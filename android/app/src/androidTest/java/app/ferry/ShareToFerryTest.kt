@@ -117,7 +117,9 @@ class ShareToFerryTest {
         grants("after_service_stopped")
 
         LaunchHelpers.launch(open = MainActivity.OPEN_TRANSFER).use {
-            SendHelpers.waitText("3 saved", 15_000)
+            // U3 (Ph14): the finished title is "Done — 3 sent to <PC>" (was "3 saved · 0 already on PC").
+            assertTrue(SendHelpers.doneTitle(), SendHelpers.doneTitle().startsWith("Done — 3 sent to "))
+            SendHelpers.waitText(SendHelpers.doneTitle(), 15_000)
             SendHelpers.settle()
             Shots.take("share-summary")
         }

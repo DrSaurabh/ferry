@@ -106,8 +106,19 @@ object SendHelpers {
      * Taps a button by its text through UiAutomator (real input events, no Compose test rule; B48/B50).
      */
     fun tap(text: String, timeoutMs: Long = 10_000) {
-        val o = device.wait(Until.findObject(By.text(text)), timeoutMs)
-        checkNotNull(o) { "no '$text' on screen" }.click()
+        // Ph14 (B-row in the build log): a node that went stale between find and click (the album list recomposed,
+        // run 46224246578) throws before anything is clicked, so it is looked up again, as clickDesc does.
+        repeat(3) { i ->
+            val o = device.wait(Until.findObject(By.text(text)), timeoutMs)
+            try {
+                checkNotNull(o) { "no '$text' on screen" }.click()
+                return
+            } catch (e: androidx.test.uiautomator.StaleObjectException) {
+                Probe.record("stale_retry", "$text #${i + 1}")
+                Thread.sleep(300)
+            }
+        }
+        throw AssertionError("'$text' kept going stale")
     }
 
     /**

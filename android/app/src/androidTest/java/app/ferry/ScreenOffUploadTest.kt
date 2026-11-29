@@ -24,7 +24,7 @@ import org.junit.runner.RunWith
  * the notification shade shows the progress notification with "MB/s"; then **Home** (the activity no longer keeps
  * the process important) and `UiDevice.sleep()`. While the screen is off, `dumpsys activity services app.ferry`
  * must show `TransferService` running in the foreground with the `dataSync` type, so the upload is proven to run in
- * the foreground service and not in some UI scope. Wait ≤ 3 min; wake; summary "1 saved"; host check: the PC-A copy
+ * the foreground service and not in some UI scope. Wait ≤ 3 min; wake; summary "Done — 1 sent to <PC>" (U3); host check: the PC-A copy
  * has the phone file's size. No Compose test rule (B50).
  */
 @RunWith(AndroidJUnit4::class)
@@ -126,7 +126,9 @@ class ScreenOffUploadTest {
             assertEquals(1, s.summary!!.saved)
         }
         LaunchHelpers.launch(open = MainActivity.OPEN_TRANSFER).use {
-            SendHelpers.waitText("1 saved", 15_000)
+            // U3 (Ph14): the finished title is "Done — 1 sent to <PC>" (was "1 saved · 0 already on PC").
+            assertTrue(SendHelpers.doneTitle(), SendHelpers.doneTitle().startsWith("Done — 1 sent to "))
+            SendHelpers.waitText(SendHelpers.doneTitle(), 15_000)
             SendHelpers.settle()
             Shots.take("screenoff-summary")
         }
