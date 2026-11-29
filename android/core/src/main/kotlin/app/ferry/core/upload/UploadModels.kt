@@ -31,6 +31,22 @@ data class UploadItem(
     val mtimeMs: Long?,
     val original: Boolean = true,
     val skipPrecheck: Boolean = false,
+    /** 2.1 (Ph14, L5, plan §2.7): what the phone knows about a photo/video; null for other files (no headers). */
+    val meta: ItemMeta? = null,
+)
+
+/** GPS in the bytes that are sent: `X-Ferry-Gps` (plan §2.7). */
+enum class Gps(val header: String) { Yes("yes"), No("no"), Removed("removed"), Unknown("unknown") }
+
+/**
+ * Upload metadata (Ph14, PO11): [taken] = "2025-11-03 10:15:00" (local time, null = unknown); [original] = the
+ * phone read the original (MediaStore + require-original); [batch] = "<id>;<i>;<n>" (i from 1).
+ */
+data class ItemMeta(
+    val taken: String? = null,
+    val gps: Gps = Gps.Unknown,
+    val original: Boolean = false,
+    val batch: String? = null,
 )
 
 sealed interface ItemStatus {
@@ -39,7 +55,8 @@ sealed interface ItemStatus {
     data class Sending(val sent: Long, val total: Long) : ItemStatus
     /** renamed = "Saved as x (1).jpg" */
     data class Saved(val savedAs: String, val renamed: Boolean) : ItemStatus
-    data class AlreadyOnPc(val existing: String) : ItemStatus
+    /** [identical] = an identical re-send after Send anyway: final, no further button (U4). */
+    data class AlreadyOnPc(val existing: String, val identical: Boolean = false) : ItemStatus
     data class Failed(val reason: FailReason, val detail: String? = null) : ItemStatus
     object Cancelled : ItemStatus
     data class NotSent(val reason: StopReason) : ItemStatus

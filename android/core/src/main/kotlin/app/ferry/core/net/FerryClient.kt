@@ -48,6 +48,9 @@ interface FerryApi {
     /** 60 s call timeout [B4]. */
     suspend fun checkBatch(files: List<CheckFile>): CheckBatchReply
 
+    /** 2.1 (Ph14, M10): with `X-Ferry-Batch: <id>;0;<n>` when [batch] is known. Test fakes: the plain call. */
+    suspend fun checkBatch(files: List<CheckFile>, batch: String?): CheckBatchReply = checkBatch(files)
+
     suspend fun upload(item: UploadItem, opened: OpenedSource, onProgress: (Long) -> Unit): UploadReply
 
     /** 10 s call timeout [PB11]. */
@@ -102,9 +105,12 @@ class FerryClient(
         return info
     }
 
-    override suspend fun checkBatch(files: List<CheckFile>): CheckBatchReply {
+    override suspend fun checkBatch(files: List<CheckFile>): CheckBatchReply = checkBatch(files, null)
+
+    override suspend fun checkBatch(files: List<CheckFile>, batch: String?): CheckBatchReply {
         val json = FerryJson.encodeToString(CheckBatchRequest.serializer(), CheckBatchRequest(files))
         val req = Request.Builder().url(url("api/v1/check-batch")).post(json.toRequestBody(JSON))
+        if (batch != null) req.header(BATCH_HEADER, batch)
         val reply = call(checkHttp, req, 60_000) { decode(it, CheckBatchReply.serializer()) }
         if (!reply.ok || reply.results.size != files.size) {
             throw FerryException.BadReply("check-batch: ok=${reply.ok}, ${reply.results.size} of ${files.size} results")
@@ -120,6 +126,7 @@ class FerryClient(
         if (item.mtimeMs != null) u.addEncodedQueryParameter("mtime", item.mtimeMs.toString()) // omitted when unknown [B17]
         val body = StreamingBody(opened, item.size, onProgress)
         val req = Request.Builder().url(u.build()).post(body)
+        metaHeaders(item.meta).forEach { (k, v) -> req.header(k, v) }
         val reply = call(uploadHttp, req, 0, body) { decode(it, UploadReply.serializer()) }
         if (reply.result != "saved" && reply.result != "renamed" && reply.result != "skipped") {
             throw FerryException.BadReply("upload result ${reply.result}")
@@ -270,4 +277,20 @@ class FerryClient(
                 m.contains("EHOSTUNREACH")
         }
     }
+}
+
+/** Upload headers of plan §2.7 (L5, M10); empty for files without [ItemMeta] (2.0 behaviour). Ph14. */
+const val TAKEN_HEADER = "X-Ferry-Taken"
+const val GPS_HEADER = "X-Ferry-Gps"
+const val ORIGINAL_HEADER = "X-Ferry-Original"
+const val BATCH_HEADER = "X-Ferry-Batch"
+
+fun metaHeaders(meta: app.ferry.core.upload.ItemMeta?): List<Pair<String, String>> {
+    if (meta == null) return emptyList()
+    val out = ArrayList<Pair<String, String>>(4)
+    meta.taken?.let { out += TAKEN_HEADER to it }
+    out += GPS_HEADER to meta.gps.header
+    out += ORIGINAL_HEADER to if (meta.original) "1" else "0"
+    meta.batch?.let { out += BATCH_HEADER to it }
+    return out
 }

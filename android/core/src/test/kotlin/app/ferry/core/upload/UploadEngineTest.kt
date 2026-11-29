@@ -415,6 +415,47 @@ class UploadEngineTest {
     }
 
     @Test
+    fun sendAnywayOnceThenIdenticalIsFinal() = runTest { // U4 (Ph14)
+        val env = env()
+        env.fake.onPc["a.jpg"] = 100_000
+        val a = item("a.jpg")
+        env.engine.add(listOf(a))
+        env.engine.awaitFinished()
+        assertEquals(ItemStatus.AlreadyOnPc("a.jpg", identical = false), env.statuses()["a.jpg"])
+        env.engine.sendAnyway(listOf(a.id)) // the PC finds the same bytes: "skipped"
+        env.engine.awaitFinished()
+        assertEquals(1, env.fake.uploadCalls.get())
+        assertEquals(ItemStatus.AlreadyOnPc("a.jpg", identical = true), env.statuses()["a.jpg"])
+        env.engine.sendAnyway(listOf(a.id)) // offered once only: nothing happens
+        assertEquals(false, env.engine.isRunning)
+        assertEquals(1, env.fake.uploadCalls.get())
+        assertEquals(ItemStatus.AlreadyOnPc("a.jpg", identical = true), env.statuses()["a.jpg"])
+    }
+
+    @Test
+    fun metaHeadersAndBatch() { // L5, M10 (Ph14, plan §2.7)
+        assertEquals(emptyList<Pair<String, String>>(), app.ferry.core.net.metaHeaders(null))
+        val m = ItemMeta(taken = "2025-01-01 12:00:00", gps = Gps.Yes, original = true, batch = "3f2a;2;5")
+        assertEquals(
+            listOf("X-Ferry-Taken" to "2025-01-01 12:00:00", "X-Ferry-Gps" to "yes", "X-Ferry-Original" to "1", "X-Ferry-Batch" to "3f2a;2;5"),
+            app.ferry.core.net.metaHeaders(m),
+        )
+        assertEquals(listOf("X-Ferry-Gps" to "unknown", "X-Ferry-Original" to "0"), app.ferry.core.net.metaHeaders(ItemMeta()))
+        val plain = item("x.bin")
+        assertEquals(null, checkBatchHeader(listOf(plain)))
+        assertEquals("3f2a;0;5", checkBatchHeader(listOf(plain, plain.copy(meta = m))))
+    }
+
+    @Test
+    fun uploadCarriesMeta() = runTest { // headers come from UploadItem.meta (Ph14)
+        val env = env()
+        val m = ItemMeta(taken = "2025-01-01 12:00:00", gps = Gps.No, original = false, batch = "ab12;1;1")
+        env.engine.add(listOf(item("a.jpg").copy(meta = m)))
+        env.engine.awaitFinished()
+        assertEquals(m, env.fake.uploadedItems.single().meta)
+    }
+
+    @Test
     fun withoutLocationCountedInSummary() = runTest { // [A2]
         val env = env()
         env.engine.add(listOf(item("a.jpg"), item("b.jpg", original = false)))

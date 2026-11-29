@@ -57,6 +57,8 @@ class UploadEngine(
         var refreshed = false
         /** An earlier attempt of this row handed the PC every byte [B18]. */
         var bodySentOnce = false
+        /** Send anyway was used once on this row: a later duplicate answer is final (U4, Ph14). */
+        var sentAnyway = false
         /** Progress of the current attempt. */
         var sent = 0L
         var job: Job? = null
@@ -122,7 +124,8 @@ class UploadEngine(
         synchronized(lock) {
             var any = false
             for (r in rows) {
-                if (r.item.id in wanted && r.status is ItemStatus.AlreadyOnPc) {
+                if (r.item.id in wanted && r.status is ItemStatus.AlreadyOnPc && !r.sentAnyway) {
+                    r.sentAnyway = true // once per item (U4)
                     r.item = r.item.copy(skipPrecheck = true)
                     resetLocked(r)
                     any = true
@@ -353,7 +356,7 @@ class UploadEngine(
                 for ((r, dup) in results) {
                     if (r.status !is ItemStatus.Checking) continue // cancelled or stopped meanwhile
                     r.checked = true
-                    r.status = if (dup != null) ItemStatus.AlreadyOnPc(dup) else ItemStatus.Waiting
+                    r.status = if (dup != null) ItemStatus.AlreadyOnPc(dup, identical = r.sentAnyway) else ItemStatus.Waiting
                 }
                 for (r in unchecked) {
                     if (r.status !is ItemStatus.Checking) continue
@@ -373,7 +376,7 @@ class UploadEngine(
 
     private suspend fun checkCall(a: FerryApi, chunk: List<Row>): CheckBatchReply = supervisorScope {
         val files = chunk.map { CheckFile(it.item.name, it.item.size, it.item.mtimeMs) }
-        val d = async { a.checkBatch(files) }
+        val d = async { a.checkBatch(files, checkBatchHeader(chunk.map { it.item })) }
         synchronized(lock) {
             checkJob = d
             if (stop != null) d.cancel()
@@ -464,7 +467,8 @@ class UploadEngine(
                     "saved" -> ItemStatus.Saved(reply.savedAs, false)
                     "renamed" -> ItemStatus.Saved(reply.savedAs, true)
                     // [B18] an earlier attempt delivered every byte: this transfer did save it
-                    else -> if (row.bodySentOnce) ItemStatus.Saved(reply.savedAs, false) else ItemStatus.AlreadyOnPc(reply.savedAs)
+                    else -> if (row.bodySentOnce) ItemStatus.Saved(reply.savedAs, false)
+                    else ItemStatus.AlreadyOnPc(reply.savedAs, identical = row.sentAnyway) // U4: final after Send anyway
                 }
                 endLocked(row, st)
             }
@@ -807,4 +811,11 @@ class UploadEngine(
             // ignore
         }
     }
+}
+
+/** `X-Ferry-Batch: <id>;0;<n>` for a check-batch chunk: the first item that carries a batch id (Ph14, M10). */
+internal fun checkBatchHeader(items: List<UploadItem>): String? {
+    val b = items.firstNotNullOfOrNull { it.meta?.batch } ?: return null
+    val parts = b.split(';')
+    return if (parts.size == 3) "${parts[0]};0;${parts[2]}" else null
 }
