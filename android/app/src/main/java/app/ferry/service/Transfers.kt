@@ -36,6 +36,12 @@ class Transfers(
     /** 2.1 send events (L1): one per engine (batch); null in tests. */
     private val newSendEvents: () -> SendEvents? = { null },
     private val pcName: () -> String? = { null },
+    /** Ph15 (M1, M5): the send queue file; null in tests that don't need it. */
+    private val keeper: app.ferry.queue.QueueKeeper? = null,
+    /** Ph15: a saved queue to merge into a fresh run (queue file read, as prepared items) + where it came from. */
+    private val savedQueue: () -> Pair<String, List<PreparedItem>>? = { null },
+    /** Ph15: `send.resume` (batch, left, src). */
+    private val onResume: (batch: String, left: Int, src: String) -> Unit = { _, _, _ -> },
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow<EngineState?>(null)
@@ -72,15 +78,40 @@ class Transfers(
 
     fun add(items: List<PreparedItem>) {
         if (items.isEmpty()) return
-        synchronized(this) { addLocked(items) }
+        synchronized(this) { addLocked(items, "new_send") }
     }
 
-    private fun addLocked(items: List<PreparedItem>) {
+    /**
+     * Ph15 (M5): the saved send queue goes again ([src] `worker` | `tap` | `app`). While a run is going its items are
+     * merged into it by [add] already; here only when nothing runs.
+     */
+    fun resume(src: String): Boolean = synchronized(this) {
+        if (engine?.isRunning == true) return@synchronized false
+        addLocked(emptyList(), src)
+    }
+
+    private fun addLocked(newItems: List<PreparedItem>, src: String): Boolean {
         retryLost.value = false
         var e = engine
+        var items = newItems
         if (e == null || !e.isRunning) {
+            // A saved queue (handed over earlier) is sent first, in the same run (one combined summary).
+            val saved = try {
+                savedQueue()
+            } catch (ex: Exception) {
+                log("send queue: $ex")
+                null
+            }
+            val batch = saved?.first ?: newItems.firstNotNullOfOrNull { it.meta?.batch?.substringBefore(';') } ?: "%04x".format((Math.random() * 65536).toInt())
+            if (saved != null && saved.second.isNotEmpty()) {
+                items = saved.second + newItems
+                onResume(batch, saved.second.size, src)
+            }
+            if (items.isEmpty()) return false
             follow?.cancel()
-            val fresh = UploadEngine(scope, api, rediscover, SystemClock, log = log)
+            keeper?.newRun(batch)
+            val k = keeper
+            val fresh = UploadEngine(scope, api, rediscover, SystemClock, log = log, onWaiting = { if (k != null) scope.launch { k.copyNow() } })
             e = fresh
             engine = fresh
             val ev = newSendEvents()
@@ -89,6 +120,11 @@ class Transfers(
             follow = scope.launch {
                 fresh.state.collect {
                     _state.value = it
+                    try {
+                        k?.onState(it)
+                    } catch (e: Exception) {
+                        log("send queue: $e")
+                    }
                     // Logging never stops the queue's state (Ph11b): an error here is only noted.
                     try {
                         ev?.onState(it)
@@ -103,13 +139,21 @@ class Transfers(
         } catch (e: Exception) {
             log("send events: $e")
         }
-        e.add(items.map { UploadItem(it.id, sourceFor(it), it.name, it.size, it.mtimeMs, it.original, skipPrecheck = it.unreadable, meta = it.meta) })
+        keeper?.added(items.map { app.ferry.queue.QueueItems.of(it) })
+        e.add(items.map { UploadItem(it.id, sourceFor(it), it.name, it.size, it.mtimeMs, it.original, skipPrecheck = it.unreadable, meta = it.meta, ref = it.ref) })
+        return true
     }
 
     fun sendAnyway(ids: Collection<Long>) { synchronized(this) { engine?.sendAnyway(ids) } }
     fun retry() { synchronized(this) { engine?.retry() } }
     fun cancel() { synchronized(this) { engine?.cancel() } }
     fun stopForTimeLimit() { synchronized(this) { engine?.stopForTimeLimit() } }
+
+    /** Ph15 (M5, M14): the rest waits in the send queue; the engine ends in `Phase.Queued`. */
+    fun handOver() { synchronized(this) { engine?.handOver() } }
+
+    /** Ph15: writes the send queue now (hand-over); false = nothing to keep. */
+    fun saveQueue(): Boolean = keeper?.save() ?: false
 
     companion object {
         /** Files not finished yet (the interrupted-transfer marker [A8]). */

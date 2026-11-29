@@ -14,6 +14,8 @@ import app.ferry.net.ConnectionManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import app.ferry.service.Notifications
+import app.ferry.service.TransferService
+import androidx.core.content.ContextCompat
 import app.ferry.ui.common.TapLog
 import app.ferry.ui.nav.Navigator
 import app.ferry.ui.nav.Screen
@@ -40,6 +42,7 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG && intent?.getStringExtra(DeviceMode.EXTRA_NET) == "any") {
             AppGraph.network.anyNetworkOverride = true
         }
+        if (BuildConfig.DEBUG) intent?.getLongExtra(EXTRA_WAIT_LIMIT_MS, 0L)?.takeIf { it > 0 }?.let { AppGraph.debugWaitLimitMs = it }
         val override = if (BuildConfig.DEBUG) intent?.getStringExtra(DeviceMode.EXTRA_UI) else null
         val tv = DeviceMode.isTv(this, override)
         AppGraph.isTv = tv
@@ -108,11 +111,13 @@ class MainActivity : ComponentActivity() {
         val open = i.getStringExtra(EXTRA_OPEN)
         if (open != null && (i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
             val action = when {
+                i.getBooleanExtra(EXTRA_RESUME, false) -> "resume"
                 i.getBooleanExtra(EXTRA_RETRY, false) -> "retry"
                 i.getBooleanExtra(EXTRA_WRONG, false) -> "wrong"
                 else -> "open"
             }
-            AppGraph.event("notif", "name" to open, "tapped" to 1, "action" to action)
+            val name = if (action == "resume") "tap_to_send" else open
+            AppGraph.event("notif", "name" to name, "tapped" to 1, "action" to action)
         }
         when (open) {
             OPEN_TRANSFER -> {
@@ -120,10 +125,23 @@ class MainActivity : ComponentActivity() {
                 val fromHistory = (i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
                 if (i.getBooleanExtra(EXTRA_RETRY, false) && !fromHistory) retryFromNotification()
                 if (i.getBooleanExtra(EXTRA_WRONG, false) && !fromHistory) AppGraph.wrongFromNotification.value = true
+                if (i.getBooleanExtra(EXTRA_RESUME, false) && !fromHistory) resumeFromNotification()
                 nav?.show(Screen.Transfer)
             }
             OPEN_FROM_PC -> nav?.show(Screen.FromPc)
             OPEN_REMOTE -> nav?.show(Screen.Remote)
+        }
+    }
+
+    /** Ph15 (H71): "<PC> is back — tap to send": the saved queue goes from this visible screen. */
+    private fun resumeFromNotification() {
+        Notifications.cancelQueued(this)
+        try {
+            ContextCompat.startForegroundService(
+                this, Intent(this, TransferService::class.java).setAction(TransferService.ACTION_RESUME).putExtra(TransferService.EXTRA_SRC, "tap"),
+            )
+        } catch (e: Exception) {
+            AppGraph.log("queue", "resume from the notification not started: $e")
         }
     }
 
@@ -155,6 +173,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         AppGraph.names.refresh() // a rename in the system settings while Ferry was away
         AppGraph.connection.start()
+        if (!AppGraph.isTv) app.ferry.queue.ResumeScheduler.rearmOnOpen(this) // C12/D2
     }
 
     override fun onDestroy() {
@@ -168,7 +187,11 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_RETRY = "retry"
         /** With `open = transfer`: the send notification's "Something's wrong" (L4, Ph14). */
         const val EXTRA_WRONG = "wrong"
+        /** With `open = transfer`: "<PC> is back — tap to send" (Ph15, H71). */
+        const val EXTRA_RESUME = "resume"
         const val OPEN_TRANSFER = "transfer"
+        /** Debug only (plan §4.10): the 10-min foreground wait in ms (staged CI job: 5000). */
+        const val EXTRA_WAIT_LIMIT_MS = "app.ferry.debug.WAIT_LIMIT_MS"
         const val OPEN_FROM_PC = "fromPc"
         const val OPEN_REMOTE = "remote"
     }

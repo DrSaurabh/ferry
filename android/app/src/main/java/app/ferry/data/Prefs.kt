@@ -80,6 +80,16 @@ class Prefs(ctx: Context) : PcStore {
         get() = sp.getString(K_DEVICE_NAME, null)?.takeIf { it.isNotBlank() }
         set(v) = sp.edit().putString(K_DEVICE_NAME, v?.trim()?.takeIf { it.isNotEmpty() }).apply()
 
+    /** Ph15 (M5, C12): when the current send queue started waiting in the background (0 = none). */
+    var waitingSince: Long
+        get() = sp.getLong(K_WAITING_SINCE, 0L)
+        set(v) = sp.edit().putLong(K_WAITING_SINCE, v).apply()
+
+    /** Ph15 (C12, D2): the periodic checks stopped after 3 days; opening Ferry re-arms them. */
+    var checksStopped: Boolean
+        get() = sp.getBoolean(K_CHECKS_STOPPED, false)
+        set(v) = sp.edit().putBoolean(K_CHECKS_STOPPED, v).apply()
+
     /** Tests start from a clean state (plan §4.14: never `pm clear`, which would drop granted permissions). */
     fun clear() {
         val id = sp.getString(K_INSTALL_ID, null)
@@ -107,6 +117,8 @@ class Prefs(ctx: Context) : PcStore {
         const val K_LOG_DETAILED = "log_detailed"
         const val K_INSTALL_ID = "install_id"
         const val K_DEVICE_NAME = "device_name_override"
+        const val K_WAITING_SINCE = "waiting_since"
+        const val K_CHECKS_STOPPED = "checks_stopped"
 
         fun newInstallId(): String = String.format(java.util.Locale.US, "%04x", java.security.SecureRandom().nextInt(0x10000))
     }

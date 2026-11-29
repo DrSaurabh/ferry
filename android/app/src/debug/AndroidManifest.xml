@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug-only test hooks (plan §4.10, CP113): never in the release APK. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name="app.ferry.debug.ResumeWorkReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="app.ferry.debug.RUN_RESUME_WORK" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

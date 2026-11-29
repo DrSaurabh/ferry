@@ -28,7 +28,7 @@ class SendEvents(
     private val index = java.util.concurrent.atomic.AtomicInteger()
 
     fun added(files: Int, bytes: Long, pc: String?) {
-        if (startMs == 0L || lastPhase == Phase.Finished) startMs = nowMs()
+        if (startMs == 0L || lastPhase?.ended == true) startMs = nowMs()
         log.event("send.start", "batch" to batch, "files" to files, "bytes" to bytes, "pc" to (pc ?: "?"))
     }
 
@@ -39,6 +39,7 @@ class SendEvents(
                 is ItemStatus.AlreadyOnPc -> "already_on_pc"
                 is ItemStatus.Failed -> "failed_" + st.reason.name.lowercase(Locale.US)
                 ItemStatus.Cancelled -> "cancelled"
+                ItemStatus.Unreadable -> "unreadable"
                 is ItemStatus.NotSent -> "not_sent_" + reasonName(st.reason)
                 else -> {
                     logged.remove(r.id) // Retry / Send anyway: the file goes again
@@ -53,6 +54,10 @@ class SendEvents(
         if (s.phase == was) return
         when (s.phase) {
             Phase.WaitingForPc -> log.event("send.wait", "batch" to batch, "reason" to "pc_not_found")
+            Phase.Queued -> { // Ph15 (M5): the rest waits in the send queue for the background check
+                log.event("send.queued", "batch" to batch, "left" to (s.summary?.notSent ?: 0))
+                onEnded()
+            }
             Phase.Finished -> {
                 val sum = s.summary
                 val ms = nowMs() - startMs
@@ -76,5 +81,6 @@ class SendEvents(
         StopReason.TimeLimit -> "time_limit"
         StopReason.OldPc -> "old_pc"
         StopReason.Cancelled -> "cancelled"
+        StopReason.HandedOver -> "handed_over"
     }
 }

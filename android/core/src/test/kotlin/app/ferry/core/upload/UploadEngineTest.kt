@@ -34,6 +34,7 @@ class UploadEngineTest {
         val clock = Clock { scope.testScheduler.currentTime }
         val fake = FakeApi(clock)
         val rediscoverTimes = mutableListOf<Long>()
+        val waitingCalls = java.util.concurrent.atomic.AtomicInteger()
         val engine = UploadEngine(
             scope.backgroundScope,
             { fake },
@@ -44,6 +45,7 @@ class UploadEngineTest {
             clock,
             config,
             log = { println("[${clock.nowMs()}] $it") },
+            onWaiting = { waitingCalls.incrementAndGet() },
         )
 
         fun statuses(): Map<String, ItemStatus> = engine.state.value.items.associate { it.name to it.status }
@@ -171,8 +173,8 @@ class UploadEngineTest {
     }
 
     @Test
-    fun waitingForPcEndsAfter30MinWithNotSent() = runTest { // [B20]
-        val env = env()
+    fun waitingForPcEndsAfter30MinWithNotSent() = runTest { // [B20] (2.0 stop, kept behind giveUpHandsOver=false)
+        val env = env(EngineConfig(giveUpHandsOver = false))
         env.fake.reachable = false
         env.engine.add(listOf(item("a.jpg"), item("b.jpg")))
         val s = env.engine.awaitFinished()
@@ -184,6 +186,51 @@ class UploadEngineTest {
         assertEquals(0, env.fake.uploadCalls.get())
         // probed about every 3 s
         assertTrue("info calls ${env.fake.infoCalls.get()}", env.fake.infoCalls.get() in 590..610)
+    }
+
+    @Test
+    fun giveUpAfter30MinHandsOverAsQueued() = runTest { // Ph15 (M5): Queued, not failed
+        val env = env()
+        env.fake.reachable = false
+        env.engine.add(listOf(item("a.jpg"), item("b.jpg")))
+        val s = env.engine.awaitFinished()
+        assertEquals(StopReason.HandedOver, s.stop)
+        assertEquals(Phase.Queued, env.engine.state.value.phase)
+        assertTrue(env.engine.state.value.phase.ended)
+        assertEquals(0, s.failed)
+        assertEquals(listOf("a.jpg", "b.jpg"), env.engine.handedOverItems().map { it.name })
+        assertEquals(1, env.waitingCalls.get()) // onWaiting once (M1 copy step)
+        val t = testScheduler.currentTime
+        assertTrue("finished at $t", t in 30 * 60_000L..30 * 60_000L + 10_000)
+    }
+
+    @Test
+    fun handOverWhileWaitingEndsQueued() = runTest { // Ph15 (M5 10-min service wait, M14 onTimeout)
+        val env = env()
+        env.fake.reachable = false
+        env.engine.add(listOf(item("a.jpg"), item("b.jpg"), item("c.jpg")))
+        env.engine.state.first { it.phase == Phase.WaitingForPc }
+        delay(10 * 60_000L)
+        env.engine.handOver()
+        val s = env.engine.awaitFinished()
+        assertEquals(StopReason.HandedOver, s.stop)
+        assertEquals(Phase.Queued, env.engine.state.value.phase)
+        assertEquals(3, env.engine.handedOverItems().size)
+        assertTrue(env.statuses().values.all { it == ItemStatus.NotSent(StopReason.HandedOver) })
+        assertEquals(0, env.fake.uploadCalls.get())
+    }
+
+    @Test
+    fun unreadableQueuedItemContinuesWithTheRest() = runTest { // Ph15 (M1)
+        val env = env()
+        val gone = FakeSource(100_000, "gone.jpg").apply { openError = FerryException.SourceUnreadable(java.io.FileNotFoundException("deleted")) }
+        val queued = UploadItem(ids.incrementAndGet(), gone, "gone.jpg", 100_000, 1L, ref = "media:42")
+        env.engine.add(listOf(queued, item("b.jpg"), item("c.jpg")))
+        val s = env.engine.awaitFinished()
+        assertEquals(ItemStatus.Unreadable, env.statuses()["gone.jpg"])
+        assertEquals(2, s.saved)
+        assertEquals(1, s.failed)
+        assertEquals(Phase.Finished, env.engine.state.value.phase)
     }
 
     @Test

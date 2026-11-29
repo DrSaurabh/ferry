@@ -298,4 +298,17 @@
     <string name="stop_card_vivo_steps">So vivo doesn\'t stop Ferry again, do this once:\n1. Press ≡ (or swipe up from the bottom and pause) to see your recent apps.\n2. Tap “Ferry” above its card → Lock.\n3. Settings → Battery → Background power consumption → Ferry → Allow.</string>
     <string name="stop_card_generic_steps">Your phone closed Ferry to save battery. So it can keep sending with the screen off, tap Allow below and choose Allow (or “Don\'t restrict”).</string>
     <string name="stop_card_battery">Allow</string>
+    <!-- Ph15: sends wait for the PC (M1, M5, M25-C7/C12, D2) -->
+    <string name="queued_title">Waiting for %1$s — checks about every 15 minutes</string>
+    <string name="queued_stopped">Waiting for %1$s — open Ferry to check again</string>
+    <string name="queued_line">Ferry sends the rest by itself when %1$s is on.</string>
+    <string name="row_queued">Waits for the PC</string>
+    <string name="row_unreadable">Couldn\'t open %1$s any more — it may have been deleted</string>
+    <string name="row_share_again">Share again when the PC is on</string>
+    <string name="tap_to_send">%1$s is back — tap to send</string>
+    <plurals name="waiting_banner">
+        <item quantity="one">%1$d send waiting for %2$s</item>
+        <item quantity="other">%1$d sends waiting for %2$s</item>
+    </plurals>
+    <string name="waiting_battery">Ferry can only check for %1$s in the background if battery saving lets it.</string>
 </resources>

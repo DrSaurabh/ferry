@@ -23,6 +23,7 @@ import app.ferry.net.NetworkBinder
 import app.ferry.net.UpdateState
 import app.ferry.service.Downloads
 import app.ferry.service.Transfers
+import app.ferry.service.Notifications
 import app.ferry.core.model.OutboxList
 import app.ferry.install.AppUpdater
 import app.ferry.media.DownloadSinks
@@ -67,6 +68,12 @@ object AppGraph {
 
     /** The upload queue (`AppGraph.transfer` of the plan is [Transfers.state]); driven by TransferService (Ph5a). */
     lateinit var transfers: Transfers
+
+    /** Debug only (Ph15, plan §4.10): `app.ferry.debug.WAIT_LIMIT_MS` from MainActivity's intent; 0 = product 10 min. */
+    @Volatile var debugWaitLimitMs = 0L
+
+    /** Ph15 (M1, M5): `files/send-queue.json` + `files/pending/` copies. */
+    lateinit var sendQueue: app.ferry.queue.SendQueueStore
         private set
 
     /** Outbox downloads (Ph7), driven by TransferService (`ACTION_DOWNLOAD`). */
@@ -172,6 +179,25 @@ object AppGraph {
                 shipper.afterPcCall()
             },
         )
+        sendQueue = app.ferry.queue.SendQueueStore(app.filesDir, {
+            app.ferry.queue.ResumeScheduler.cancel(app)
+            prefs.waitingSince = 0
+            prefs.checksStopped = false
+            Notifications.cancelQueued(app)
+        }, { log("queue", it) })
+        val keeper = app.ferry.queue.QueueKeeper(
+            store = sendQueue,
+            copier = { app.ferry.queue.PendingCopier(app.ferry.queue.AndroidCopyFs(app), { log("queue", it) }) },
+            pc = {
+                val c = connection.state.value as? app.ferry.net.ConnectionState.Connected
+                app.ferry.core.queue.QueuePc(
+                    id = null, name = c?.name ?: prefs.chosenName ?: app.getString(R.string.your_pc),
+                    address = (c?.api?.base ?: prefs.lastKnown)?.let { "${it.host}:${it.port}" },
+                )
+            },
+            now = System::currentTimeMillis,
+            log = { log("queue", it) },
+        )
         transfers = Transfers(
             api = { connection.api() },
             rediscover = { connection.relocate() },
@@ -179,6 +205,14 @@ object AppGraph {
             log = { log("engine", it) },
             newSendEvents = { SendEvents(events, System::currentTimeMillis, onEnded = { shipper.afterSend() }) },
             pcName = { (connection.state.value as? app.ferry.net.ConnectionState.Connected)?.name },
+            keeper = keeper,
+            savedQueue = {
+                sendQueue.read()?.let { q -> q.batch to app.ferry.queue.QueueItems.toPrepared(q, app.filesDir) { transfers.newId() } }
+            },
+            onResume = { batch, left, src ->
+                Notifications.cancelQueued(app)
+                event("send.resume", "batch" to batch, "left" to left, "src" to src)
+            },
         )
         downloads = Downloads(
             api = { connection.api() },

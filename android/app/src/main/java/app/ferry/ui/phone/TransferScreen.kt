@@ -133,7 +133,7 @@ fun TransferScreen(nav: Navigator, vm: TransferViewModel = viewModel()) {
 
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.TransferBody(st: EngineState, words: TransferWords, onCancel: () -> Unit, onDone: () -> Unit) {
-    val running = st.phase != Phase.Finished
+    val running = !st.phase.ended
     Text(words.headline(st), Modifier.testTag("transfer-headline"), style = MaterialTheme.typography.titleMedium)
     val detail = words.detail(st)
     if (detail.isNotEmpty()) Text(detail, Modifier.testTag("transfer-detail"), style = MaterialTheme.typography.bodyMedium)

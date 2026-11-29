@@ -25,6 +25,8 @@ import androidx.compose.material3.Text
 import app.ferry.ui.common.LogError
 import app.ferry.ui.common.onClickLogged
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -129,13 +131,21 @@ fun HomeScreen(nav: Navigator, vm: HomeViewModel = viewModel()) {
             }
             UpdateBanner(update)
             if (access == MediaAccess.Partial) PartialAccessBanner()
+            // Ph15 (M5, PO16b): a send waits in the queue: "1 send waiting for <PC> · Cancel" (+ battery Fix).
+            val waiting by AppGraph.sendQueue.queue.collectAsState()
+            val q = waiting
+            if (q != null && q.sendable.isNotEmpty() && transfer?.phase?.ended != false) {
+                var exempt by remember { mutableStateOf(true) }
+                LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { exempt = app.ferry.ui.common.Battery.isIgnoringOptimizations(ctx) }
+                WaitingBanner(q.pc.name, exempt, onCancel = { app.ferry.media.SendCoordinator.cancel(ctx) }, onFix = { app.ferry.ui.common.Battery.request(ctx) })
+            }
             transfer?.let { t ->
                 // Ongoing (or last) transfer card → Transfer screen (design §4.1)
                 val words = remember(ctx) { TransferWords(ctx.resources) }
                 Card(Modifier.fillMaxWidth().clickable(onClick = onClickLogged("home.transfer_card") { nav.push(Screen.Transfer) }).testTag("home-transfer")) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(words.headline(t), style = MaterialTheme.typography.titleMedium)
-                        if (t.phase != Phase.Finished) LinearProgressIndicator(progress = { TransferMath.fraction(t) }, Modifier.fillMaxWidth())
+                        if (!t.phase.ended) LinearProgressIndicator(progress = { TransferMath.fraction(t) }, Modifier.fillMaxWidth())
                         Text(stringResource(R.string.transfer_card_open), color = MaterialTheme.colorScheme.primary)
                     }
                 }
@@ -174,5 +184,40 @@ fun HomeScreen(nav: Navigator, vm: HomeViewModel = viewModel()) {
             }
         }
         flow.Overlay()
+    }
+}
+
+
+/** Ph15: "1 send waiting for <PC>" with Cancel; without the battery exemption a second line with Fix (PO16b). */
+@Composable
+private fun WaitingBanner(pc: String, exempt: Boolean, onCancel: () -> Unit, onFix: () -> Unit) {
+    Surface(
+        color = app.ferry.ui.theme.FerryAmber,
+        contentColor = androidx.compose.ui.graphics.Color.Black,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+        modifier = Modifier.fillMaxWidth().testTag("waiting-banner"),
+    ) {
+        Column(Modifier.padding(start = 12.dp, end = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    pluralStringResource(R.plurals.waiting_banner, 1, 1, pc),
+                    style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(vertical = 12.dp),
+                )
+                TextButton(onClick = onClickLogged("home.waiting_cancel", onCancel), Modifier.testTag("waiting-cancel")) {
+                    Text(stringResource(R.string.cancel), color = androidx.compose.ui.graphics.Color.Black)
+                }
+            }
+            if (!exempt) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.waiting_battery, pc),
+                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).padding(bottom = 8.dp),
+                    )
+                    TextButton(onClick = onClickLogged("home.waiting_fix_battery", onFix), Modifier.testTag("waiting-fix")) {
+                        Text(stringResource(R.string.fix), color = androidx.compose.ui.graphics.Color.Black)
+                    }
+                }
+            }
+        }
     }
 }

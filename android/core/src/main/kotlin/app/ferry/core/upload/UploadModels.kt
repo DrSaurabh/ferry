@@ -33,6 +33,11 @@ data class UploadItem(
     val skipPrecheck: Boolean = false,
     /** 2.1 (Ph14, L5, plan §2.7): what the phone knows about a photo/video (other files: batch only); null = no headers. */
     val meta: ItemMeta? = null,
+    /**
+     * 2.1 (Ph15, M1): set only on items restored from the send queue (`media:<id>` | `copy:pending/…` | `uri:…`,
+     * plan §2.6). Such an item that can no longer be opened ends as [ItemStatus.Unreadable] and the send continues.
+     */
+    val ref: String? = null,
 )
 
 /** GPS in the bytes that are sent: `X-Ferry-Gps` (plan §2.7). */
@@ -55,6 +60,8 @@ data class ItemMeta(
     val locationNote: Boolean = false,
     /** Not sent: what the Transfer screen's thumbnail loads (a content URI string), null = icon (P11). */
     val thumb: String? = null,
+    /** Not sent: Ph15 (M25-C14) the shared item could not be copied while waiting → "Share again when the PC is on". */
+    val shareAgain: Boolean = false,
 )
 
 sealed interface ItemStatus {
@@ -67,6 +74,8 @@ sealed interface ItemStatus {
     data class AlreadyOnPc(val existing: String, val identical: Boolean = false) : ItemStatus
     data class Failed(val reason: FailReason, val detail: String? = null) : ItemStatus
     object Cancelled : ItemStatus
+    /** Ph15 (M1): a queued item that can't be opened any more ("Couldn't open <name> any more …"). */
+    object Unreadable : ItemStatus
     data class NotSent(val reason: StopReason) : ItemStatus
 }
 
@@ -82,9 +91,17 @@ sealed interface StopReason {
     /** [B15] */
     object OldPc : StopReason
     object Cancelled : StopReason
+    /** Ph15 (M5, M14): the rest waits in the send queue for the background check (`Phase.Queued`, not failed). */
+    object HandedOver : StopReason
 }
 
-enum class Phase { Idle, Checking, Sending, WaitingForPc, Finished }
+/** [Queued] (Ph15, M5): finished by a hand-over: the rest is in the send queue, not failed. */
+enum class Phase {
+    Idle, Checking, Sending, WaitingForPc, Finished, Queued;
+
+    /** The run is over (finished, or handed over to the send queue). */
+    val ended: Boolean get() = this == Finished || this == Queued
+}
 
 data class ItemRow(
     val id: Long,
@@ -125,6 +142,8 @@ data class EngineConfig(
     val probeEveryMs: Long = 3_000,
     val rediscoverEveryMs: Long = 30_000,
     val waitLimitMs: Long = 30 * 60_000L,
+    /** Ph15 (M5): the 30-min give-up hands the rest over to the send queue; false = the 2.0 "Not sent" stop [B20]. */
+    val giveUpHandsOver: Boolean = true,
     val maxNetFailures: Int = 3,
     val cancelGraceMs: Long = 10_000,
     val progressEveryMs: Long = 250,

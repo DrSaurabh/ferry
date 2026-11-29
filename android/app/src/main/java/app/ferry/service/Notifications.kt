@@ -32,6 +32,9 @@ object Notifications {
     const val ID_PROGRESS = 101
     const val ID_RESULTS = 102
     const val ID_CAST = 103
+    /** Ph15: the waiting send (queued / checks stopped) and "<PC> is back — tap to send". */
+    const val ID_QUEUED = 104
+    const val ID_TAP_TO_SEND = 105
 
     fun progress(ctx: Context, s: EngineState?): Notification {
         val w = TransferWords(ctx.resources)
@@ -82,6 +85,56 @@ object Notifications {
             app.ferry.AppGraph.event("notif", "name" to "results", "posted" to 1)
         } catch (e: SecurityException) { // notifications not allowed: the summary is on the Transfer screen
             AppGraph.log("transfer", "results notification not shown: $e")
+        }
+    }
+
+    /**
+     * Ph15 (M5, D2): quiet "Waiting for <PC> — checks about every 15 minutes" with Cancel; after the checks stopped
+     * (day 3) "Waiting for <PC> — open Ferry to check again". A tap opens Ferry (which re-arms the checks).
+     */
+    fun postQueued(ctx: Context, pcName: String?, stopped: Boolean = false) {
+        val pc = pcName ?: ctx.getString(R.string.your_pc)
+        val b = NotificationCompat.Builder(ctx, FerryApp.CH_TRANSFERS)
+            .setSmallIcon(R.drawable.ic_stat_ferry)
+            .setSilent(true)
+            .setContentTitle(ctx.getString(if (stopped) R.string.queued_stopped else R.string.queued_title, pc))
+            .setContentIntent(openTransfer(ctx))
+            .addAction(0, ctx.getString(R.string.cancel), serviceAction(ctx, TransferService.ACTION_CANCEL, 10))
+        try {
+            NotificationManagerCompat.from(ctx).notify(ID_QUEUED, b.build())
+            AppGraph.event("notif", "name" to if (stopped) "queued_stopped" else "queued", "posted" to 1)
+        } catch (e: SecurityException) { // the Home banner says the same
+            AppGraph.log("queue", "queued notification not shown: $e")
+        }
+    }
+
+    /** H71, M25-C7: the PC is back but Ferry may not start sending from the background. */
+    fun postTapToSend(ctx: Context, pcName: String?) {
+        val pc = pcName ?: ctx.getString(R.string.your_pc)
+        val b = NotificationCompat.Builder(ctx, FerryApp.CH_RESULTS)
+            .setSmallIcon(R.drawable.ic_stat_ferry)
+            .setContentTitle(ctx.getString(R.string.tap_to_send, pc))
+            .setAutoCancel(true)
+            .setContentIntent(PendingIntent.getActivity(ctx, 11, tapToSendIntent(ctx), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        try {
+            NotificationManagerCompat.from(ctx).notify(ID_TAP_TO_SEND, b.build())
+            AppGraph.event("notif", "name" to "tap_to_send", "posted" to 1)
+        } catch (e: SecurityException) {
+            AppGraph.log("queue", "tap-to-send notification not shown: $e")
+        }
+    }
+
+    /** The tap-to-send notification's intent; `WaitForPcNoExemptB` starts exactly this one [PS2]. */
+    fun tapToSendIntent(ctx: Context): Intent = Intent(ctx, MainActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        .putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_TRANSFER)
+        .putExtra(MainActivity.EXTRA_RESUME, true)
+
+    fun cancelQueued(ctx: Context) {
+        try {
+            NotificationManagerCompat.from(ctx).cancel(ID_QUEUED)
+            NotificationManagerCompat.from(ctx).cancel(ID_TAP_TO_SEND)
+        } catch (e: SecurityException) {
         }
     }
 

@@ -37,6 +37,8 @@ data class PreparedItem(
     val unreadable: Boolean = false,
     /** Ph14: upload headers + row texts + thumbnail; null for files that are not photos/videos. */
     val meta: ItemMeta? = null,
+    /** Ph15: set when restored from the send queue (`media:` / `copy:` / `uri:`), see `QueueItems`. */
+    val ref: String? = null,
 )
 
 data class Prepared(

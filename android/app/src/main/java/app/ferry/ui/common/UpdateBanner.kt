@@ -52,7 +52,7 @@ fun UpdateBanner(state: UpdateState, modifier: Modifier = Modifier) {
     val cast by AppGraph.casting.session.collectAsState()
     val tvCast by CastSinkImpl.show.collectAsState()
     // Ph9: casting counts too (phone sending to a TV, or this TV showing a cast) [B21].
-    val busy = (transfer != null && transfer?.phase != Phase.Finished) ||
+    val busy = (transfer != null && transfer?.phase?.ended != true) ||
         downloads.values.any { it is DownloadStatus.Queued || it is DownloadStatus.Running } ||
         (cast != null && cast?.phase != CastPhase.Ended) || tvCast != null
     val installer = rememberInstallFlow()

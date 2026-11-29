@@ -9,6 +9,9 @@ import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.ServiceCompat
 import app.ferry.AppGraph
+import app.ferry.BuildConfig
+import app.ferry.queue.HandOver
+import app.ferry.queue.ResumeScheduler
 import app.ferry.core.FerryJson
 import app.ferry.core.model.OutFile
 import kotlinx.serialization.builtins.ListSerializer
@@ -39,6 +42,8 @@ class TransferService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var locks: TransferLocks
     private var ticker: Job? = null
+    /** Ph15 (M5): when the engine started waiting for the PC in this service (0 = not waiting). */
+    private var waitStart = 0L
     private var stopping = false
     /** Uploads ran while this service lived (else the last upload summary is not posted again at the stop). */
     @Volatile private var uploadsSeen = false
@@ -83,7 +88,16 @@ class TransferService : Service() {
                 t.retry()
                 uploadsSeen = true
             }
-            ACTION_CANCEL -> t.cancel()
+            ACTION_CANCEL -> {
+                t.cancel()
+                // Ph15: Cancel on the waiting notification / Home banner while nothing runs: the saved queue goes.
+                if (!t.busy) AppGraph.sendQueue.delete("cancelled")
+            }
+            ACTION_RESUME -> { // Ph15 (M5): the saved queue from the worker, tap-to-send or the app
+                val src = i.getStringExtra(EXTRA_SRC) ?: "app"
+                if (!t.resume(src)) AppGraph.log("transfer", "resume ($src): nothing to send or already sending")
+                uploadsSeen = true
+            }
             ACTION_DOWNLOAD -> {
                 val files = try {
                     FerryJson.decodeFromString(ListSerializer(OutFile.serializer()), i.getStringExtra(EXTRA_FILES) ?: "[]")
@@ -120,6 +134,15 @@ class TransferService : Service() {
             val s = t.state.value
             val uploading = t.busy
             if (uploading) uploadsSeen = true
+            if (uploading && s?.phase == Phase.WaitingForPc) {
+                if (waitStart == 0L) waitStart = System.currentTimeMillis()
+                if (System.currentTimeMillis() - waitStart >= waitLimitMs()) {
+                    waitStart = 0L
+                    handOver("wait_limit")
+                }
+            } else {
+                waitStart = 0L
+            }
             if (busy) {
                 locks.acquire(t.scope)
                 // Uploads first; while only downloads run, the notification shows them (Ph7).
@@ -147,7 +170,9 @@ class TransferService : Service() {
         val sum = s?.summary
         AppGraph.log("transfer", "service stopped: $sum")
         AppGraph.event("svc.stop", "name" to "transfer", "reason" to "idle")
-        if (uploadsSeen && s != null && sum != null && sum.stop != StopReason.Cancelled && s.phase == Phase.Finished) {
+        if (uploadsSeen && s != null && s.phase == Phase.Queued) { // Ph15 (M5): waits for the background check
+            Notifications.postQueued(this, s.pcName ?: AppGraph.sendQueue.queue.value?.pc?.name)
+        } else if (uploadsSeen && s != null && sum != null && sum.stop != StopReason.Cancelled && s.phase == Phase.Finished) {
             Notifications.postResults(this, sum, s.pcName ?: getString(app.ferry.R.string.your_pc))
         }
         File(cacheDir, UploadItemFactory.SHARE_CACHE).listFiles()?.forEach { it.delete() }
@@ -156,17 +181,36 @@ class TransferService : Service() {
     override fun onTimeout(startId: Int, fgsType: Int) { // API 35: the dataSync daily limit [A6] [PR15]
         AppGraph.log("transfer", "dataSync time limit reached")
         AppGraph.event("svc.stop", "name" to "transfer", "reason" to "time_limit")
-        t.stopForTimeLimit()
+        // Ph15 (M14): the rest is saved and the periodic check resumes it (same hand-over as M5).
+        if (!handOver("time_limit")) t.stopForTimeLimit()
         d.cancelAll()
         stopSelf()
     }
 
+    /** M5/M14 hand-over: engine → Queued, queue saved, periodic check enqueued; the idle check then stops us. */
+    private fun handOver(why: String): Boolean = HandOver(
+        stopEngine = { t.handOver() },
+        saveQueue = { t.saveQueue() },
+        schedule = {
+            if (AppGraph.prefs.waitingSince == 0L) AppGraph.prefs.waitingSince = System.currentTimeMillis()
+            ResumeScheduler.schedule(this)
+        },
+        log = { AppGraph.log("transfer", it) },
+    ).run(why)
+
+    /** 10 min (M5); the debug-only `app.ferry.debug.WAIT_LIMIT_MS` extra shortens it for the staged CI job. */
+    private fun waitLimitMs(): Long = AppGraph.debugWaitLimitMs.takeIf { BuildConfig.DEBUG && it > 0 } ?: WAIT_LIMIT_MS
+
     override fun onDestroy() {
         ticker?.cancel()
         if (t.busy) { // stopped by the user ("Active apps") or the system: Cancel, not a crash [A6]
-            AppGraph.log("transfer", "service destroyed while busy: cancel")
             AppGraph.event("svc.stop", "name" to "transfer", "reason" to "destroyed_busy")
-            t.cancel()
+            if (t.state.value?.phase == Phase.WaitingForPc && handOver("destroyed_waiting")) {
+                AppGraph.log("transfer", "service destroyed while waiting for the PC: handed over") // Ph15 (M5)
+            } else {
+                AppGraph.log("transfer", "service destroyed while busy: cancel")
+                t.cancel()
+            }
         }
         if (d.busy) {
             AppGraph.log("transfer", "service destroyed while downloading: cancel")
@@ -192,6 +236,10 @@ class TransferService : Service() {
         const val ACTION_SEND_ANYWAY = "app.ferry.action.SEND_ANYWAY"
         const val ACTION_RETRY = "app.ferry.action.RETRY"
         const val ACTION_CANCEL = "app.ferry.action.CANCEL"
+        /** Ph15: send the saved queue ([EXTRA_SRC] = worker | tap | app). */
+        const val ACTION_RESUME = "app.ferry.action.RESUME"
+        const val EXTRA_SRC = "app.ferry.extra.SRC"
+        const val WAIT_LIMIT_MS = 10 * 60_000L
         const val EXTRA_TOKEN = "app.ferry.extra.TOKEN"
         const val EXTRA_IDS = "app.ferry.extra.IDS"
     }

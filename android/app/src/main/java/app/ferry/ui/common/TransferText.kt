@@ -63,6 +63,7 @@ class TransferWords(private val r: Resources) {
         Phase.Sending -> TransferMath.position(s.items).let { (n, total) -> r.getString(R.string.transfer_sending, n, total) }
         Phase.WaitingForPc -> r.getString(R.string.waiting_for_pc, pcName(s))
         Phase.Finished -> s.summary?.let { summary(it, pcName(s)) } ?: ""
+        Phase.Queued -> r.getString(R.string.queued_title, pcName(s))
     }
 
     fun notificationTitle(s: EngineState): String =
@@ -99,6 +100,7 @@ class TransferWords(private val r: Resources) {
         StopReason.PcNotFound -> r.getQuantityString(R.plurals.gave_up_waiting, s.notSent, pcName, s.notSent)
         StopReason.OldPc -> r.getString(R.string.status_old_pc)
         StopReason.TimeLimit -> r.getString(R.string.time_limit)
+        StopReason.HandedOver -> r.getString(R.string.queued_line, pcName)
         StopReason.Cancelled, null -> null
     }
 
@@ -124,12 +126,15 @@ class TransferWords(private val r: Resources) {
             FailReason.BadRequest -> r.getString(R.string.status_pc_error, st.detail ?: "400")
         }
         ItemStatus.Cancelled -> r.getString(R.string.row_cancelled)
+        ItemStatus.Unreadable ->
+            if (row.meta?.shareAgain == true) r.getString(R.string.row_share_again) else r.getString(R.string.row_unreadable, row.name)
         is ItemStatus.NotSent -> when (st.reason) {
             StopReason.PcNotFound -> r.getString(R.string.row_not_sent)
             is StopReason.DiskFull -> r.getString(R.string.row_not_sent_disk)
             StopReason.TimeLimit -> r.getString(R.string.row_not_sent_time)
             StopReason.OldPc -> r.getString(R.string.row_not_sent_old)
             StopReason.Cancelled -> r.getString(R.string.row_cancelled)
+            StopReason.HandedOver -> r.getString(R.string.row_queued)
         }
     }
 }

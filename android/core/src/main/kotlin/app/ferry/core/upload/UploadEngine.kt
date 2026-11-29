@@ -49,6 +49,8 @@ class UploadEngine(
     private val clock: Clock,
     private val config: EngineConfig = EngineConfig(),
     private val log: (String) -> Unit = {},
+    /** Ph15 (M1): called once each time the engine enters `WaitingForPc` (the app copies shared items then). */
+    private val onWaiting: () -> Unit = {},
 ) {
     private class Row(var item: UploadItem) {
         var status: ItemStatus = ItemStatus.Waiting
@@ -190,6 +192,28 @@ class UploadEngine(
                 r.job?.cancel()
             }
         }
+    }
+
+    /**
+     * Ph15 (M5, M14): the 10-min foreground wait or the dataSync time limit hands the rest over to the send queue:
+     * everything not finished → NotSent(HandedOver), in-flight requests aborted, the run ends in `Phase.Queued`.
+     */
+    fun handOver() {
+        synchronized(lock) {
+            if (!runningLocked()) return
+            log("hand-over")
+            stopLocked(StopReason.HandedOver)
+            for (r in rows) {
+                if (r.status !is ItemStatus.Sending) continue
+                r.cancelRequested = true
+                r.job?.cancel()
+            }
+        }
+    }
+
+    /** The items a hand-over left for the send queue (NotSent(HandedOver)), in selection order. */
+    fun handedOverItems(): List<UploadItem> = synchronized(lock) {
+        rows.filter { it.status == ItemStatus.NotSent(StopReason.HandedOver) }.map { it.item }
     }
 
     suspend fun awaitFinished(): Summary = finished.filterNotNull().first()
@@ -426,7 +450,10 @@ class UploadEngine(
             synchronized(lock) { endLocked(row, ItemStatus.Failed(FailReason.CantReadOriginal, e.cause?.toString())) }
             return
         } catch (e: Exception) {
-            synchronized(lock) { endLocked(row, ItemStatus.Failed(FailReason.CantRead, (e.cause ?: e).toString())) }
+            // Ph15 (M1): a queued item that can't be opened any more (grant lost, photo deleted): the rest continues.
+            val st = if (item.ref != null) ItemStatus.Unreadable else ItemStatus.Failed(FailReason.CantRead, (e.cause ?: e).toString())
+            if (item.ref != null) log("${item.name}: unreadable (${item.ref}): ${e.cause ?: e}")
+            synchronized(lock) { endLocked(row, st) }
             return
         }
         if (opened.length >= 0 && opened.length != item.size) {
@@ -599,6 +626,11 @@ class UploadEngine(
             bump()
             proberJob = runScope?.launch { probeLoop() }
         }
+        try {
+            onWaiting()
+        } catch (e: Exception) {
+            log("onWaiting: $e")
+        }
     }
 
     private suspend fun probeLoop() {
@@ -608,7 +640,7 @@ class UploadEngine(
             val now = clock.nowMs()
             if (now - synchronized(lock) { waitStart } >= config.waitLimitMs) {
                 log("PC not found for ${config.waitLimitMs / 60_000} min")
-                stopWith(StopReason.PcNotFound) // [B20]
+                stopWith(if (config.giveUpHandsOver) StopReason.HandedOver else StopReason.PcNotFound) // [B20], M5
                 return
             }
             var a = pick()
@@ -767,6 +799,7 @@ class UploadEngine(
             }
         }
         val phase = when {
+            finishedFlag && stop == StopReason.HandedOver -> Phase.Queued
             finishedFlag -> Phase.Finished
             waiting -> Phase.WaitingForPc
             checking -> Phase.Checking
@@ -798,6 +831,7 @@ class UploadEngine(
                 is ItemStatus.Failed -> failed++
                 is ItemStatus.NotSent -> notSent++
                 ItemStatus.Cancelled -> cancelled++
+                ItemStatus.Unreadable -> failed++
                 else -> {}
             }
         }
