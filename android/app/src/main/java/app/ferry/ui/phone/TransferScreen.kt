@@ -56,6 +56,19 @@ import app.ferry.core.upload.Phase
 import app.ferry.media.SendCoordinator
 import app.ferry.ui.common.Format
 import app.ferry.ui.common.TransferMath
+import app.ferry.ui.common.TransferText
+import app.ferry.ui.common.WrongDialog
+import app.ferry.media.MediaThumb
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import app.ferry.ui.common.TransferWords
 import app.ferry.ui.nav.Navigator
 
@@ -97,9 +110,11 @@ fun TransferScreen(nav: Navigator, vm: TransferViewModel = viewModel()) {
                 modifier = Modifier.testTag(if (lost) "transfer-retry-lost" else "transfer-nothing"),
             )
         } else {
-            TransferBody(st, words, onCancel = { confirmCancel = true })
+            TransferBody(st, words, onCancel = { confirmCancel = true }, onDone = { nav.home() })
         }
     }
+    val wrongAsked by AppGraph.wrongFromNotification.collectAsState()
+    if (wrongAsked) WrongDialog("send_notification") { AppGraph.wrongFromNotification.value = false }
     if (confirmCancel) {
         LogDialog("cancel_confirm")
         AlertDialog(
@@ -117,7 +132,7 @@ fun TransferScreen(nav: Navigator, vm: TransferViewModel = viewModel()) {
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.TransferBody(st: EngineState, words: TransferWords, onCancel: () -> Unit) {
+private fun androidx.compose.foundation.layout.ColumnScope.TransferBody(st: EngineState, words: TransferWords, onCancel: () -> Unit, onDone: () -> Unit) {
     val running = st.phase != Phase.Finished
     Text(words.headline(st), Modifier.testTag("transfer-headline"), style = MaterialTheme.typography.titleMedium)
     val detail = words.detail(st)
@@ -126,6 +141,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.TransferBody(st: Engi
         LinearProgressIndicator(progress = { TransferMath.fraction(st) }, modifier = Modifier.fillMaxWidth())
         OutlinedButton(onClick = onClickLogged("transfer.cancel", onCancel), Modifier.testTag("transfer-cancel")) { Text(stringResource(R.string.cancel)) }
     } else {
+        // U3: a primary Done button back to Home.
+        Button(onClick = onClickLogged("transfer.done", onDone), Modifier.testTag("transfer-done")) { Text(stringResource(R.string.done)) }
         SummaryCard(st, words)
     }
     HorizontalDivider()
@@ -140,7 +157,7 @@ private fun SummaryCard(st: EngineState, words: TransferWords) {
     val ctx = LocalContext.current
     // The summary line itself is the headline above; the card holds the extras and the actions.
     val extras = words.summaryExtras(sum, words.pcName(st))
-    val already = st.items.filter { it.status is ItemStatus.AlreadyOnPc }.map { it.id }
+    val already = st.items.filter { TransferText.offersSendAnyway(it) }.map { it.id }
     if (extras.isEmpty() && already.isEmpty() && TransferMath.retryable(sum) == 0) return
     Card(Modifier.fillMaxWidth().testTag("transfer-summary")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -162,14 +179,40 @@ private fun SummaryCard(st: EngineState, words: TransferWords) {
 @Composable
 private fun RowLine(row: ItemRow, words: TransferWords, finished: Boolean) {
     val ctx = LocalContext.current
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        RowThumb(row)
         Column(Modifier.weight(1f)) {
             Text(row.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
             Text(Format.size(row.size) + " · " + words.row(row), Modifier.testTag("row-status-${row.id}"),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (finished && row.status is ItemStatus.AlreadyOnPc) {
+        if (finished && TransferText.offersSendAnyway(row)) {
             TextButton(onClick = onClickLogged("transfer.send_anyway") { SendCoordinator.sendAnyway(ctx, listOf(row.id)) }) { Text(stringResource(R.string.send_anyway)) }
+        }
+    }
+}
+
+/** P11: a 48 dp thumbnail (MediaStore thumbnail through the picker's Coil loader) or a file icon. */
+@Composable
+private fun RowThumb(row: ItemRow) {
+    val ctx = LocalContext.current
+    val t = row.meta?.thumb
+    val thumb = t?.substringAfter(':')?.toLongOrNull()?.let { MediaThumb(it, t.startsWith("video:")) }
+    Box(
+        Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+            .testTag("row-thumb-${row.id}"),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (thumb != null) {
+            AsyncImage(
+                model = ImageRequest.Builder(ctx).data(thumb).build(),
+                imageLoader = AppGraph.thumbnails,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Icon(painterResource(R.drawable.ic_file), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

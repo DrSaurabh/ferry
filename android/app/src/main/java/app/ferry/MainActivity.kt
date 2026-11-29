@@ -107,13 +107,19 @@ class MainActivity : ComponentActivity() {
         if (AppGraph.isTv || i == null) return
         val open = i.getStringExtra(EXTRA_OPEN)
         if (open != null && (i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
-            AppGraph.event("notif", "name" to open, "tapped" to 1, "action" to if (i.getBooleanExtra(EXTRA_RETRY, false)) "retry" else "open")
+            val action = when {
+                i.getBooleanExtra(EXTRA_RETRY, false) -> "retry"
+                i.getBooleanExtra(EXTRA_WRONG, false) -> "wrong"
+                else -> "open"
+            }
+            AppGraph.event("notif", "name" to open, "tapped" to 1, "action" to action)
         }
         when (open) {
             OPEN_TRANSFER -> {
                 // Not when the task is reopened from Recents with the notification's old intent.
                 val fromHistory = (i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
                 if (i.getBooleanExtra(EXTRA_RETRY, false) && !fromHistory) retryFromNotification()
+                if (i.getBooleanExtra(EXTRA_WRONG, false) && !fromHistory) AppGraph.wrongFromNotification.value = true
                 nav?.show(Screen.Transfer)
             }
             OPEN_FROM_PC -> nav?.show(Screen.FromPc)
@@ -160,6 +166,8 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN = "open"
         /** With `open = transfer`: the Results notification's Retry was tapped. */
         const val EXTRA_RETRY = "retry"
+        /** With `open = transfer`: the send notification's "Something's wrong" (L4, Ph14). */
+        const val EXTRA_WRONG = "wrong"
         const val OPEN_TRANSFER = "transfer"
         const val OPEN_FROM_PC = "fromPc"
         const val OPEN_REMOTE = "remote"

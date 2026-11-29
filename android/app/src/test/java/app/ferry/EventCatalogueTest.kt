@@ -62,7 +62,6 @@ class EventCatalogueTest {
     companion object {
         /** Catalogued events of later phases (plan §3); emptied phase by phase, empty by Ph19. */
         val PENDING = setOf(
-            "share.resolve", // Ph14
             "send.queued", "send.resume", "work.run", // Ph15
             "ctl.rx", "caps", "volume", // Ph16
             "zoom", // Ph17a

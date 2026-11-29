@@ -6,6 +6,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.content.ContextCompat
 import app.ferry.AppGraph
+import app.ferry.core.upload.Gps
+import app.ferry.core.upload.ItemMeta
 import app.ferry.service.TransferService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -33,6 +35,8 @@ data class PreparedItem(
     val requireOriginal: Boolean,
     val original: Boolean = true,
     val unreadable: Boolean = false,
+    /** Ph14: upload headers + row texts + thumbnail; null for files that are not photos/videos. */
+    val meta: ItemMeta? = null,
 )
 
 data class Prepared(
@@ -59,17 +63,24 @@ object SendCoordinator {
             is SendRequest.Picks -> req.picks.map { f.fromPick(it, hasLocation) }
             is SendRequest.Uris -> req.uris.map { f.fromUri(it, hasLocation) }
         }
+        // One batch id per send for the PC's summary line (M10): "<id>;<i>;<n>" on every photo/video.
+        val batchId = ItemMetaRules.newBatchId()
+        val count = ones.size
+        val items = ones.mapIndexed { i, o -> o.item.copy(meta = (o.item.meta ?: ItemMeta(media = false)).copy(batch = ItemMetaRules.batch(batchId, i, count))) }
         val grants = if (req is SendRequest.Uris) req.uris.filter { it.scheme == "content" } else emptyList()
         AppGraph.log("send", "prepared ${ones.size} item(s) from ${req.javaClass.simpleName}; location choice for " +
             "${ones.count { it.needsChoice }}; location permission=$hasLocation")
-        Prepared(ones.map { it.item }, ones.filter { it.needsChoice }.map { it.item.id }, ones.any { it.loseLocation }, grants)
+        Prepared(items, ones.filter { it.needsChoice }.map { it.item.id }, ones.any { it.loseLocation }, grants)
     }
 
     /** "Send without location": those items go on the plain (redacted) URI and count as "Saved without location". */
     fun withoutLocation(p: Prepared): Prepared {
         val ids = p.needsLocationChoice.toHashSet()
         return p.copy(
-            items = p.items.map { if (it.id in ids) it.copy(original = false, requireOriginal = false) else it },
+            items = p.items.map {
+                if (it.id in ids) it.copy(original = false, requireOriginal = false, meta = it.meta?.copy(gps = Gps.Removed, original = false))
+                else it
+            },
             needsLocationChoice = emptyList(),
         )
     }

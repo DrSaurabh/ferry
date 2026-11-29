@@ -30,6 +30,29 @@ object TransferMath {
     fun retryable(s: Summary): Int = s.failed + s.notSent
 }
 
+/** Which text a row/the finished title gets (Ph14: U3, U4, M4); pure Kotlin (`TransferTextTest`). */
+object TransferText {
+    enum class Saved { Plain, Renamed, WithoutLocation, OriginalSent, AsShared, AsSharedNote }
+
+    fun saved(row: ItemRow, st: ItemStatus.Saved): Saved {
+        val m = row.meta
+        return when {
+            !row.original -> Saved.WithoutLocation
+            st.renamed -> Saved.Renamed
+            m != null && m.shared && m.original -> Saved.OriginalSent
+            m != null && m.shared && m.locationNote -> Saved.AsSharedNote
+            m != null && m.shared && m.media -> Saved.AsShared
+            else -> Saved.Plain
+        }
+    }
+
+    /** U4: Send anyway is offered once per row; after it the row is final. */
+    fun offersSendAnyway(row: ItemRow): Boolean = (row.status as? ItemStatus.AlreadyOnPc)?.identical == false
+
+    /** U3: "Done — N sent to <PC>" counts saved files; "· M already on the PC" only when M > 0. */
+    fun doneCounts(s: Summary): Pair<Int, Int> = s.saved to s.alreadyOnPc
+}
+
 /** All transfer wording (plan §4.12) for the Transfer screen, Home's card and the notifications. */
 class TransferWords(private val r: Resources) {
     fun pcName(s: EngineState?): String = s?.pcName?.takeIf { it.isNotBlank() } ?: r.getString(R.string.your_pc)
@@ -39,7 +62,7 @@ class TransferWords(private val r: Resources) {
         Phase.Checking -> r.getString(R.string.transfer_checking, pcName(s))
         Phase.Sending -> TransferMath.position(s.items).let { (n, total) -> r.getString(R.string.transfer_sending, n, total) }
         Phase.WaitingForPc -> r.getString(R.string.waiting_for_pc, pcName(s))
-        Phase.Finished -> s.summary?.let { summary(it) } ?: ""
+        Phase.Finished -> s.summary?.let { summary(it, pcName(s)) } ?: ""
     }
 
     fun notificationTitle(s: EngineState): String =
@@ -56,7 +79,12 @@ class TransferWords(private val r: Resources) {
             .joinToString(" · ")
     }
 
-    fun summary(s: Summary): String = r.getString(R.string.summary, s.saved, s.alreadyOnPc)
+    /** U3: "Done — 4 sent to Saurabhs-PC · 3 already on the PC" (screen title and notification). */
+    fun summary(s: Summary, pcName: String): String {
+        val (n, already) = TransferText.doneCounts(s)
+        val title = r.getQuantityString(R.plurals.done_title, n, n, pcName)
+        return if (already > 0) title + " " + r.getString(R.string.done_already, already) else title
+    }
 
     /** The lines under the summary: without location, failed (Retry), and why the queue stopped. */
     fun summaryExtras(s: Summary, pcName: String): List<String> = listOfNotNull(
@@ -78,12 +106,15 @@ class TransferWords(private val r: Resources) {
         ItemStatus.Waiting -> r.getString(R.string.row_waiting)
         ItemStatus.Checking -> r.getString(R.string.row_checking)
         is ItemStatus.Sending -> r.getString(R.string.row_sending, TransferMath.percent(st))
-        is ItemStatus.Saved -> when {
-            !row.original -> r.getString(R.string.row_saved_no_location)
-            st.renamed -> r.getString(R.string.row_saved_as, st.savedAs)
-            else -> r.getString(R.string.row_saved)
+        is ItemStatus.Saved -> when (TransferText.saved(row, st)) {
+            TransferText.Saved.WithoutLocation -> r.getString(R.string.row_saved_no_location)
+            TransferText.Saved.Renamed -> r.getString(R.string.row_saved_as, st.savedAs)
+            TransferText.Saved.OriginalSent -> r.getString(R.string.row_original_sent)
+            TransferText.Saved.AsShared -> r.getString(R.string.row_as_shared)
+            TransferText.Saved.AsSharedNote -> r.getString(R.string.lose_location_note)
+            TransferText.Saved.Plain -> r.getString(R.string.row_saved)
         }
-        is ItemStatus.AlreadyOnPc -> r.getString(R.string.row_already)
+        is ItemStatus.AlreadyOnPc -> r.getString(if (st.identical) R.string.row_identical else R.string.row_already)
         is ItemStatus.Failed -> when (st.reason) {
             FailReason.ConnectionKeptDropping -> r.getString(R.string.row_failed_drops)
             FailReason.FileChanged -> r.getString(R.string.row_failed_changed)

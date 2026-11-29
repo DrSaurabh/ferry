@@ -90,6 +90,9 @@ object AppGraph {
     /** Files left unsent when the previous process died mid-transfer [A8]; 0 = no banner. */
     val interrupted = MutableStateFlow(0)
 
+    /** The send notification's "Something's wrong" was tapped: the Transfer screen shows the note dialog (L4, Ph14). */
+    val wrongFromNotification = MutableStateFlow(false)
+
     /** Why the previous process ended (API 30+, `ExitReason`; null when unknown): the stop card rule (M23). */
     @Volatile var lastExit: String? = null
         private set

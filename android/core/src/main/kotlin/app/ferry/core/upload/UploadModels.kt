@@ -31,7 +31,7 @@ data class UploadItem(
     val mtimeMs: Long?,
     val original: Boolean = true,
     val skipPrecheck: Boolean = false,
-    /** 2.1 (Ph14, L5, plan §2.7): what the phone knows about a photo/video; null for other files (no headers). */
+    /** 2.1 (Ph14, L5, plan §2.7): what the phone knows about a photo/video (other files: batch only); null = no headers. */
     val meta: ItemMeta? = null,
 )
 
@@ -47,6 +47,14 @@ data class ItemMeta(
     val gps: Gps = Gps.Unknown,
     val original: Boolean = false,
     val batch: String? = null,
+    /** false = not a photo/video: only `X-Ferry-Batch` is sent. */
+    val media: Boolean = true,
+    /** Not sent as headers: the item came through Share → Ferry (row texts, M4) … */
+    val shared: Boolean = false,
+    /** … and the location may have been removed by the sharing app (evidence rule, M4). */
+    val locationNote: Boolean = false,
+    /** Not sent: what the Transfer screen's thumbnail loads (a content URI string), null = icon (P11). */
+    val thumb: String? = null,
 )
 
 sealed interface ItemStatus {
@@ -78,7 +86,15 @@ sealed interface StopReason {
 
 enum class Phase { Idle, Checking, Sending, WaitingForPc, Finished }
 
-data class ItemRow(val id: Long, val name: String, val size: Long, val original: Boolean, val status: ItemStatus)
+data class ItemRow(
+    val id: Long,
+    val name: String,
+    val size: Long,
+    val original: Boolean,
+    val status: ItemStatus,
+    /** Ph14: for the row text (shared: "Original sent" / "Sent as the sharing app gave it") and the thumbnail. */
+    val meta: ItemMeta? = null,
+)
 
 data class EngineState(
     val phase: Phase,

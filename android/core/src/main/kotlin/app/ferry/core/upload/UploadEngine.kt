@@ -744,7 +744,7 @@ class UploadEngine(
     }
 
     private fun snapshotLocked(): EngineState {
-        val items = rows.map { ItemRow(it.item.id, it.item.name, it.item.size, it.item.original, it.status) }
+        val items = rows.map { ItemRow(it.item.id, it.item.name, it.item.size, it.item.original, it.status, it.item.meta) }
         var total = 0L
         var sent = 0L
         var checking = false

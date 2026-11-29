@@ -75,6 +75,16 @@ class Navigator(
         if (current != s) push(s)
     }
 
+    /** "Done" on the Transfer screen (U3, Ph14): back down to Home (`back result=done`), or Home as the only screen. */
+    fun home() {
+        val i = stack.indexOfFirst { it == Screen.Home }
+        if (i < 0) {
+            replaceAll(Screen.Home)
+            return
+        }
+        while (stack.size > i + 1) pop("done")
+    }
+
     fun replaceAll(s: Screen) {
         stack.clear()
         stack.add(s)

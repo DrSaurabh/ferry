@@ -441,6 +441,7 @@ class UploadEngineTest {
             app.ferry.core.net.metaHeaders(m),
         )
         assertEquals(listOf("X-Ferry-Gps" to "unknown", "X-Ferry-Original" to "0"), app.ferry.core.net.metaHeaders(ItemMeta()))
+        assertEquals(listOf("X-Ferry-Batch" to "ab;1;2"), app.ferry.core.net.metaHeaders(ItemMeta(media = false, batch = "ab;1;2", taken = "x")))
         val plain = item("x.bin")
         assertEquals(null, checkBatchHeader(listOf(plain)))
         assertEquals("3f2a;0;5", checkBatchHeader(listOf(plain, plain.copy(meta = m))))

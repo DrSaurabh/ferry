@@ -44,6 +44,8 @@ object Notifications {
             .setContentIntent(openTransfer(ctx))
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .addAction(0, ctx.getString(R.string.cancel), serviceAction(ctx, TransferService.ACTION_CANCEL, 1))
+            // L4, M25-C1: "Something's wrong" on the send notification → Transfer screen with the note dialog.
+            .addAction(0, ctx.getString(R.string.wrong_menu), wrongFromSend(ctx))
         if (s == null) {
             b.setContentTitle(ctx.getString(R.string.preparing)).setProgress(0, 0, true)
         } else {
@@ -64,7 +66,7 @@ object Notifications {
         val extras = w.summaryExtras(s, pcName)
         val b = NotificationCompat.Builder(ctx, FerryApp.CH_RESULTS)
             .setSmallIcon(R.drawable.ic_stat_ferry)
-            .setContentTitle(w.summary(s))
+            .setContentTitle(w.summary(s, pcName))
             .setAutoCancel(true)
             .setContentIntent(openTransfer(ctx))
         if (extras.isNotEmpty()) {
@@ -185,6 +187,16 @@ object Notifications {
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         .putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_TRANSFER)
         .putExtra(MainActivity.EXTRA_RETRY, true)
+
+    /** The send notification's "Something's wrong" (L4): Ferry's Transfer screen opens with the dialog. */
+    internal fun wrongIntent(ctx: Context): Intent = Intent(ctx, MainActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        .putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_TRANSFER)
+        .putExtra(MainActivity.EXTRA_WRONG, true)
+
+    private fun wrongFromSend(ctx: Context): PendingIntent = PendingIntent.getActivity(
+        ctx, 9, wrongIntent(ctx), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 
     private fun retryFromApp(ctx: Context): PendingIntent = PendingIntent.getActivity(
         ctx, 4, retryIntent(ctx), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,

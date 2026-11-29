@@ -73,7 +73,19 @@
     <string name="location_allow">Allow</string>
     <string name="location_settings">Ferry still can\'t read the location in these photos. Tap Open Settings → Permissions → Photos and videos → Allow all, then send them again. Or send them now without location.</string>
     <string name="location_without">Send without location</string>
-    <string name="lose_location_note">Photos sent this way may lose their location. For photos, use Send photos &amp; videos.</string>
+    <string name="lose_location_note">Sent as the sharing app gave it — its location may have been removed. To keep locations, send from Ferry\'s own picker.</string>
+    <!-- Ph14 (U3, U4, M4, P12) -->
+    <string name="row_original_sent">Original sent</string>
+    <string name="row_as_shared">Sent as the sharing app gave it</string>
+    <string name="row_identical">Identical copy already on the PC</string>
+    <plurals name="done_title">
+        <item quantity="one">Done — %1$d sent to %2$s</item>
+        <item quantity="other">Done — %1$d sent to %2$s</item>
+    </plurals>
+    <string name="done_already">· %1$d already on the PC</string>
+    <string name="done">Done</string>
+    <string name="preview_title">Preview</string>
+    <string name="preview_open">Preview</string>
     <string name="partial_access">Ferry can only see some photos. Tap here to allow all.</string>
     <string name="media_rationale">To send photos and videos, Ferry needs to see them. On the next screen choose “Allow all”. If vivo asks again, choose “Allow”.</string>
     <string name="media_denied">Ferry can\'t see your photos and videos. Tap Open Settings → Permissions → Photos and videos → Allow all.</string>

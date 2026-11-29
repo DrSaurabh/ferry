@@ -103,7 +103,7 @@ class Transfers(
         } catch (e: Exception) {
             log("send events: $e")
         }
-        e.add(items.map { UploadItem(it.id, sourceFor(it), it.name, it.size, it.mtimeMs, it.original, skipPrecheck = it.unreadable) })
+        e.add(items.map { UploadItem(it.id, sourceFor(it), it.name, it.size, it.mtimeMs, it.original, skipPrecheck = it.unreadable, meta = it.meta) })
     }
 
     fun sendAnyway(ids: Collection<Long>) { synchronized(this) { engine?.sendAnyway(ids) } }

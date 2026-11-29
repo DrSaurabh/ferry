@@ -288,9 +288,11 @@ const val BATCH_HEADER = "X-Ferry-Batch"
 fun metaHeaders(meta: app.ferry.core.upload.ItemMeta?): List<Pair<String, String>> {
     if (meta == null) return emptyList()
     val out = ArrayList<Pair<String, String>>(4)
-    meta.taken?.let { out += TAKEN_HEADER to it }
-    out += GPS_HEADER to meta.gps.header
-    out += ORIGINAL_HEADER to if (meta.original) "1" else "0"
+    if (meta.media) {
+        meta.taken?.let { out += TAKEN_HEADER to it }
+        out += GPS_HEADER to meta.gps.header
+        out += ORIGINAL_HEADER to if (meta.original) "1" else "0"
+    }
     meta.batch?.let { out += BATCH_HEADER to it }
     return out
 }
