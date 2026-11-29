@@ -105,3 +105,6 @@
 - Stop card: `StopCardView(where)` (Home, Transfer) from `AppGraph.interrupted` + `AppGraph.lastExit`.
 - Discovery back-off: `ConnectionManager.retryIfNotFound()` is ticked every 1 s and `RetrySchedule` decides; Ph18's
   `TvPoller`/controller can reuse `RetrySchedule` for "TV not found" retries.
+- Ph14: the finished Transfer title is "Done — N sent to <PC>" (U3); tests compute it with `SendHelpers.doneTitle()`,
+  never the 2.0 "N saved". `SendHelpers.tap(text)` now retries stale nodes; for rows that stay stale (album list,
+  top bar) use `SendHelpers.tapUntil(..) { result }` (B151). Photo preview zoom box is `clipToBounds()` (B150).
