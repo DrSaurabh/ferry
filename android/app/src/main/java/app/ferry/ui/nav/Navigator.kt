@@ -15,6 +15,8 @@ sealed interface Screen {
     object PlayOnTv : Screen
     /** Phone → TV (Ph9): the remote control of the cast that is running. */
     object Remote : Screen
+    /** Phone preview of one picker item before sending (Ph14, P12). */
+    data class Preview(val item: app.ferry.media.MediaItem) : Screen
     object TvHome : Screen
     /** The TV video player (Ph8b); [url] is absolute; [resumeKey] = `name|size|mtime` (null: no resume). */
     data class TvPlayer(val name: String, val url: String, val resumeKey: String? = null) : Screen
@@ -33,6 +35,7 @@ val Screen.logName: String
         is Screen.Picker -> "picker_" + mode.name.lowercase(java.util.Locale.US)
         Screen.PlayOnTv -> "play_on_tv"
         Screen.Remote -> "remote"
+        is Screen.Preview -> "preview"
         Screen.TvHome -> "tv_home"
         is Screen.TvPlayer -> "tv_player"
         is Screen.TvViewer -> if (slideshow) "tv_slideshow" else "tv_viewer"

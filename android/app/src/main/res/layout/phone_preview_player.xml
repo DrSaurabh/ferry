@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ph14 (P12, B3 phone part): the preview's PlayerView on a TextureView, so rotated (portrait) videos are drawn upright. -->
+<androidx.media3.ui.PlayerView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000"
+    app:surface_type="texture_view"
+    app:show_buffering="when_playing"
+    app:show_shuffle_button="false"
+    app:show_subtitle_button="false" />

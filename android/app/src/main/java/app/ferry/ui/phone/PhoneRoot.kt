@@ -40,6 +40,7 @@ fun PhoneRoot(nav: Navigator) {
                 Screen.FromPc -> FromPcScreen(nav)
                 Screen.PlayOnTv -> PlayOnTvScreen(nav, castVm)
                 Screen.Remote -> RemoteScreen(nav, castVm)
+                is Screen.Preview -> PreviewScreen(nav, s.item)
                 is Screen.Picker -> PickerScreen(
                     nav, s.mode,
                     onCast = if (s.mode == PickerMode.Send) null else { picks ->

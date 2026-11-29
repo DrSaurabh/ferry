@@ -9,6 +9,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import app.ferry.ui.common.TapLog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +32,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -259,7 +262,7 @@ fun PickerScreen(nav: Navigator, mode: PickerMode, onCast: ((List<MediaPick>) ->
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
-                    !albumsTab -> MediaGrid(lib.recent, sel, vm::toggle, "grid-recent")
+                    !albumsTab -> MediaGrid(lib.recent, sel, vm::toggle, "grid-recent") { nav.push(Screen.Preview(it)) }
                     album != null -> Column {
                         Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(album.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f),
@@ -273,7 +276,7 @@ fun PickerScreen(nav: Navigator, mode: PickerMode, onCast: ((List<MediaPick>) ->
                             }
                         }
                         val cells = lib.items.filter { it.bucketId == album.bucketId }.map { GridEntry.Cell(it) }
-                        MediaGrid(cells, sel, vm::toggle, "grid-album")
+                        MediaGrid(cells, sel, vm::toggle, "grid-album") { nav.push(Screen.Preview(it)) }
                     }
                     else -> AlbumList(lib.albums) { vm.openAlbum.value = it.bucketId }
                 }
@@ -326,7 +329,7 @@ fun PickerScreen(nav: Navigator, mode: PickerMode, onCast: ((List<MediaPick>) ->
 }
 
 @Composable
-private fun MediaGrid(entries: List<GridEntry>, sel: Set<Long>, onToggle: (Long) -> Unit, tag: String) {
+private fun MediaGrid(entries: List<GridEntry>, sel: Set<Long>, onToggle: (Long) -> Unit, tag: String, onPreview: (MediaItem) -> Unit) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(96.dp),
         modifier = Modifier.fillMaxSize().testTag(tag),
@@ -340,18 +343,24 @@ private fun MediaGrid(entries: List<GridEntry>, sel: Set<Long>, onToggle: (Long)
             when (e) {
                 is GridEntry.Header -> Text(e.label, style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(start = 12.dp, top = 16.dp, bottom = 6.dp))
-                is GridEntry.Cell -> MediaCell(e.item, e.item.id in sel) { onToggle(e.item.id) }
+                is GridEntry.Cell -> MediaCell(e.item, e.item.id in sel, { onToggle(e.item.id) }, { onPreview(e.item) })
             }
         }
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun MediaCell(m: MediaItem, selected: Boolean, onToggle: () -> Unit) {
+private fun MediaCell(m: MediaItem, selected: Boolean, onToggle: () -> Unit, onPreview: () -> Unit) {
+    // Tap toggles; long-press opens the preview (P12, Ph14). Semantics as before (a checkbox named after the file).
     Box(
         Modifier.aspectRatio(1f).padding(1.dp)
-            .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onToggle() })
-            .semantics { contentDescription = m.name },
+            .combinedClickable( // tap-id: picker.cell
+                role = Role.Checkbox,
+                onClick = onToggle, // tap-id: picker toggles are logged by the send itself (count of picks)
+                onLongClick = { TapLog.tap("picker.preview_long"); onPreview() },
+            )
+            .semantics { contentDescription = m.name; toggleableState = ToggleableState(selected) },
     ) {
         AsyncImage(
             model = MediaThumb(m.id, m.isVideo),
@@ -361,8 +370,11 @@ private fun MediaCell(m: MediaItem, selected: Boolean, onToggle: () -> Unit) {
             modifier = Modifier.fillMaxSize().background(Color(0xFFE5E7EB)),
         )
         if (m.isVideo) {
+            // ▶ badge: tap opens the preview (P12); the rest of the cell still toggles.
             Surface(color = Color(0x99000000), contentColor = Color.White, shape = RoundedCornerShape(4.dp),
-                modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)) {
+                modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)
+                    .clickable(onClick = onClickLogged("picker.preview") { onPreview() })
+                    .semantics { contentDescription = "▶ " + m.name }) {
                 Text("▶ " + PickerLogic.duration(m.durationMs), style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
             }
