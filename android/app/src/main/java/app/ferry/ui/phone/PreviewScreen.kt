@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -139,7 +140,8 @@ private fun PreviewPhoto(uri: android.net.Uri) {
     var viewW by remember { mutableStateOf(0f) }
     var viewH by remember { mutableStateOf(0f) }
     Box(
-        Modifier.fillMaxSize()
+        // B150: the zoomed image must not draw over the top bar (Back, ⋮, name), seen in run 46278285747.
+        Modifier.fillMaxSize().clipToBounds()
             .onSizeChanged {
                 viewW = it.width.toFloat()
                 viewH = it.height.toFloat()
