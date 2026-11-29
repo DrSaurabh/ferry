@@ -44,11 +44,13 @@ fun TvRoot(nav: Navigator, vm: TvViewModel = viewModel()) {
         } else when (val s = nav.current) {
             is Screen.TvPlayer -> TvPlayerScreen(s) { nav.pop() }
             is Screen.TvViewer -> TvViewerScreen(s, onBack = { nav.pop() })
+            is Screen.TvDoc -> app.ferry.ui.tv.doc.TvDocScreen(s) { nav.pop() }
             else -> Column(
                 Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 27.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                TvHeader(conn)
+                val noPc = conn !is ConnectionState.Connected && conn != ConnectionState.Looking
+                if (noPc) TvNoPcHeader() else TvHeader(conn)
                 when (val c = conn) {
                     is ConnectionState.Connected -> TvHomeScreen(vm, c, nav)
                     ConnectionState.Looking -> Text(statusText(c), style = MaterialTheme.typography.titleLarge)
@@ -57,6 +59,19 @@ fun TvRoot(nav: Navigator, vm: TvViewModel = viewModel()) {
             }
         }
         TvMenu.Overlay() // Ph17a (M22): the Menu over whatever is showing; composed last, so its Back comes first
+    }
+}
+
+/** Ph17b (T9, H73): the TV without a PC is ready for the phone; the PC part is one card below. */
+@Composable
+private fun TvNoPcHeader() {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            stringResource(R.string.tv_ready_title),
+            style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.testTag("tv-no-pc-header"),
+        )
+        TvIdentityLine()
     }
 }
 

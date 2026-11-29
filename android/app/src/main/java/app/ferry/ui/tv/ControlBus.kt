@@ -39,7 +39,7 @@ object ControlBus {
     /** The playback actions of the player (outbox and cast). */
     val PLAYER = arrayOf(ControlRequest.TOGGLE, ControlRequest.PLAY, ControlRequest.PAUSE, ControlRequest.SEEK, ControlRequest.SEEK_TO)
 
-    /** The viewer / slideshow (outbox and cast); shuffle and date_line are stored for Ph17b. */
+    /** The viewer / slideshow (outbox and cast); shuffle and date_line (T10). */
     val VIEWER = arrayOf(
         ControlRequest.TOGGLE, ControlRequest.PLAY, ControlRequest.PAUSE, ControlRequest.NEXT, ControlRequest.PREV,
         ControlRequest.INTERVAL, ControlRequest.SHUFFLE, ControlRequest.DATE_LINE,

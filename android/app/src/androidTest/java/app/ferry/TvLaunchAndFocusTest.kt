@@ -56,6 +56,7 @@ class TvLaunchAndFocusTest {
             }
             Probe.record("tv_outbox", t.vm.outbox.value?.files?.joinToString { "${it.name}:${it.kind}" })
             assertEquals("video", t.vm.outbox.value!!.files.first { it.name == "old.avi" }.kind)
+            assertEquals("text", t.vm.outbox.value!!.files.first { it.name == "notes.txt" }.kind) // Ph17b [E1]
 
             // First visit: the first card of the first non-empty row (Videos) has focus.
             t.waitFocus("first Videos card focused", 20_000) { t.current == RowFocus("videos", 0) }
@@ -78,6 +79,9 @@ class TvLaunchAndFocusTest {
             SendHelpers.settle()
             Shots.take("tv-home-photos")
             t.press("down") { it?.row == "apps" }
+            // Ph17b [E1, PS7]: notes.txt (kind text) is in the new Documents row between Apps and Other.
+            t.press("down") { it?.row == "documents" }
+            assertEquals("notes.txt is under Documents (T8)", "notes.txt", t.title)
             t.press("down") { it?.row == "other" }
             if (t.title != "old.avi") {
                 val i = t.current!!.index
@@ -93,10 +97,14 @@ class TvLaunchAndFocusTest {
             Thread.sleep(1_500)
             Probe.record("clicks_after_one_ok", t.vm.clicks.get() - c0)
             assertEquals("one OK press must give exactly one click", c0 + 1, t.vm.clicks.get())
+            // H96 [PO16c]: the line says what the TV can show (a toast, not a dialog: focus stays on the card).
+            assertEquals(ctx.getString(R.string.tv_doc_kinds), t.vm.otherMessage)
+            assertEquals("other", t.current?.row)
             SendHelpers.settle()
             Shots.take("tv-home-other-files")
 
             // Back up to the Videos row, card 2.
+            t.press("up") { it?.row == "documents" }
             t.press("up") { it?.row == "apps" }
             t.press("up") { it?.row == "photos" }
             t.press("up") { it?.row == "videos" }

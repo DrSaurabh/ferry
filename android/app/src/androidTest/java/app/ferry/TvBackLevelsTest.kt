@@ -13,7 +13,8 @@ import org.junit.runner.RunWith
 
 /**
  * TV suite (Ph17a, U1 TV levels [PO9]): Back goes one level up — Menu open → Back closes it; zoom mode → Back leaves
- * zoom mode; viewer / player → Back to Home; the Menu on Home → Back closes it and Ferry stays open.
+ * zoom mode; viewer / player → Back to Home; the Menu on Home → Back closes it and Ferry stays open; Ph17b: document
+ * → Back to Home.
  */
 @RunWith(AndroidJUnit4::class)
 class TvBackLevelsTest {
@@ -49,6 +50,21 @@ class TvBackLevelsTest {
             t.ok("viewer") { it is Screen.TvViewer }
             SendHelpers.waitUntil("photo1 shown", 10_000) { "photo1.jpg" in TvViewerState.shown }
             levels(t) { it is Screen.TvViewer }
+
+            // Ph17b [PO9]: a document (PC-T's notes.txt, Documents row) → Menu → Back closes it → Back → Home.
+            t.waitFocus("focus back on photos", 10_000) { t.current?.row == "photos" }
+            t.press("down") { it?.row == "apps" }
+            t.press("down") { it?.row == "documents" }
+            t.ok("document") { it is Screen.TvDoc }
+            SendHelpers.waitUntil("text shown", 15_000) { app.ferry.ui.tv.doc.TvDocState.lines > 0 }
+            t.key(KeyEvent.KEYCODE_MENU)
+            SendHelpers.waitUntil("menu open on the document", 5_000) { TvMenu.open.value != null }
+            TvHelpers.pressRemote("back")
+            SendHelpers.waitUntil("menu closed", 5_000) { TvMenu.open.value == null }
+            Thread.sleep(500)
+            assertTrue("Back on the menu stays on the document (${t.screen()})", t.screen() is Screen.TvDoc)
+            TvHelpers.pressRemote("back")
+            SendHelpers.waitUntil("document → Back → Home", 10_000) { t.screen() is Screen.TvHome }
         }
     }
 

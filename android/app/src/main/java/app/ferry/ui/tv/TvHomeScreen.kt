@@ -60,7 +60,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /** What OK on a card does. */
-enum class CardKind { Video, Slideshow, Photo, Apk, Other }
+enum class CardKind { Video, Slideshow, Photo, Doc, Apk, Other }
 
 /** One card of a TV home row; [key] keeps the list diff stable across the 5 s refresh (outbox id). */
 class TvCardData(val key: Any, val kind: CardKind, val title: String, val sub: String, val file: OutFile?)
@@ -94,7 +94,7 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
     // The Photos row's files in row order, for the viewer and the slideshow (T3).
     val photos = remember(outbox, conn) {
         outbox?.files.orEmpty().filter { it.kind == "image" }
-            .map { TvPhoto(it.name, conn.api.absoluteUrl(it.url), ResumeRule.key(it.name, it.size, it.mtime)) }
+            .map { TvPhoto(it.name, conn.api.absoluteUrl(it.url), ResumeRule.key(it.name, it.size, it.mtime), dateMs = it.mtime) }
     }
     val counts = rows.map { it.key to it.cards.size }
     val empty = outbox != null && rows.isEmpty()
@@ -150,7 +150,12 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
                 val start = photos.indexOfFirst { it.key == f?.let { x -> ResumeRule.key(x.name, x.size, x.mtime) } }
                 if (start >= 0) nav.push(Screen.TvViewer(photos, start, slideshow = false))
             }
-            CardKind.Other -> {} // "Open these on your phone or PC": no action [A12]
+            CardKind.Doc -> if (f != null) nav.push(Screen.TvDoc(f.name, conn.api.absoluteUrl(f.url), Screen.TvDoc.kindOf(f.name)))
+            CardKind.Other -> { // H96 [PO16c]: a line, not a dialog (one OK = one click)
+                val msg = ctx.getString(R.string.tv_doc_kinds)
+                vm.otherMessage = msg
+                android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -179,14 +184,19 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
 
 private val HOME_STATE = app.ferry.core.model.TvStateV2(screen = app.ferry.core.model.TvStateV2.SCREEN_HOME)
 
-/** Splits the outbox into the four TV rows [A12]; Photos starts with the Slideshow card. */
+/** The PC's `file_kind`s the Documents row shows (Ph17b, design §4): PDF and text only [H96]. */
+private val DOC_KINDS = setOf("pdf", "text")
+
+/** Splits the outbox into the TV rows [A12] (Documents from Ph17b, between Apps and Other, B176); Photos starts with the Slideshow card. */
 private fun buildRows(files: List<OutFile>, ctx: android.content.Context): List<TvRowData> {
     val res = ctx.resources
     fun card(kind: CardKind, f: OutFile) = TvCardData(f.id, kind, f.name, Format.size(f.size), f)
     val videos = files.filter { it.kind == "video_playable" }.map { card(CardKind.Video, it) }
     val photos = files.filter { it.kind == "image" }
+    val docs = files.filter { it.kind in DOC_KINDS }.map { card(CardKind.Doc, it) }
     val apps = files.filter { it.kind == "apk" }.map { card(CardKind.Apk, it) }
-    val other = files.filter { it.kind != "video_playable" && it.kind != "image" && it.kind != "apk" }.map { card(CardKind.Other, it) }
+    val other = files.filter { it.kind != "video_playable" && it.kind != "image" && it.kind != "apk" && it.kind !in DOC_KINDS }
+        .map { card(CardKind.Other, it) }
     val rows = mutableListOf<TvRowData>()
     if (videos.isNotEmpty()) rows += TvRowData("videos", res.getString(R.string.tv_row_videos), null, videos)
     if (photos.isNotEmpty()) {
@@ -195,6 +205,7 @@ private fun buildRows(files: List<OutFile>, ctx: android.content.Context): List<
         rows += TvRowData("photos", res.getString(R.string.tv_row_photos), null, cards)
     }
     if (apps.isNotEmpty()) rows += TvRowData("apps", res.getString(R.string.tv_row_apps), null, apps)
+    if (docs.isNotEmpty()) rows += TvRowData("documents", res.getString(R.string.tv_row_documents), null, docs) // B176: Apps → Documents → Other
     if (other.isNotEmpty()) rows += TvRowData("other", res.getString(R.string.tv_row_other), res.getString(R.string.tv_other_files), other)
     return rows
 }

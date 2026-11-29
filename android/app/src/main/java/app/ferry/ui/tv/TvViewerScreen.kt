@@ -51,19 +51,19 @@ import okhttp3.Call
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CopyOnWriteArraySet
 
-/** One photo of the viewer: [url] absolute, [key] = `name|size|mtime` (cache key). */
-data class TvPhoto(val name: String, val url: String, val key: String)
+/** One photo of the viewer: [url] absolute, [key] = `name|size|mtime` (cache key); [dateMs] for the date line (T10, B177). */
+data class TvPhoto(val name: String, val url: String, val key: String, val dateMs: Long? = null)
 
 /**
  * Photo viewer and slideshow (design §5.3 [T3], plan §4.10): full-screen photo decoded at screen size (Coil, EXIF
- * orientation honoured), 400 ms cross-fade, the next 2 photos preloaded. Slideshow: auto-advance every 3/5/10 s
+ * orientation honoured), 300 ms cross-fade (T10), the next 2 photos preloaded. Slideshow: auto-advance every 3/5/10 s
  * (default 5; **Up / Down** on the remote change it and the TV remembers it, audit O8), looping; OK / Play-Pause pause and resume; Left/Right previous/next (that photo then gets
  * a full interval before the slideshow moves on, B76); overlay "3 / 24 · name" for 2 s after each key and photo
  * change. A photo that can't be decoded shows "Can't show this photo" and the slideshow moves on after 2 s [A20].
  * The viewer (OK on one photo) is the same screen, started paused at that photo. Keys through [TvKeys] (B74).
  *
  * A cast from the phone (Ph9, design §5.5) uses the same screen with the phone's [intervalMs]. The phone's commands
- * (toggle / play / pause / next / prev / interval; 2.1: shuffle / date_line flags, kept for Ph17b) arrive through
+ * (toggle / play / pause / next / prev / interval; 2.1: shuffle / date_line, T10) arrive through
  * [ControlBus] for a cast and, from 2.1, for the outbox viewer too [H64]; the remote's keys keep working [T5].
  * [publish] = this screen's state v2 (`viewer`, source pc); a cast's state comes from the cast screen.
  */
@@ -115,6 +115,19 @@ fun TvViewerScreen(
     // The phone's Remote (cast, and the outbox viewer from 2.1): the same actions as the remote's keys.
     var shuffle by remember(s) { mutableStateOf(false) }
     var dateLine by remember(s) { mutableStateOf(false) }
+    val order = remember(s) { SlideshowOrder(n) } // Ph17b (T10): shuffled rounds without repeats
+    fun setShuffle(on: Boolean, src: String) {
+        if (on && !shuffle) order.newRound(index)
+        shuffle = on
+        TvViewerState.shuffle = on
+        AppGraph.detailed("slide", "event" to if (on) "shuffle_on_$src" else "shuffle_off_$src")
+    }
+    fun setDateLine(on: Boolean, src: String) {
+        dateLine = on
+        TvViewerState.dateLine = on
+        AppGraph.detailed("slide", "event" to if (on) "date_on_$src" else "date_off_$src")
+    }
+    fun nextIndex() = if (shuffle) order.next(index, true) else index + 1
     ControlBus.Accept(*ControlBus.VIEWER, ControlRequest.ZOOM)
     LaunchedEffect(s) {
         ControlBus.requests.collect { c ->
@@ -123,11 +136,11 @@ fun TvViewerScreen(
                 ControlRequest.TOGGLE -> { playing = !playing; overlay++ }
                 ControlRequest.PLAY -> { playing = true; overlay++ }
                 ControlRequest.PAUSE -> { playing = false; overlay++ }
-                ControlRequest.NEXT -> { go(index + 1, "phone"); restart++ }
+                ControlRequest.NEXT -> { go(nextIndex(), "phone"); restart++ }
                 ControlRequest.PREV -> { go(index - 1, "phone"); restart++ }
                 ControlRequest.INTERVAL -> c.intervalMs?.takeIf { it > 0 }?.let { interval = it; restart++; overlay++ }
-                ControlRequest.SHUFFLE -> { shuffle = c.on == true; TvViewerState.shuffle = shuffle } // used from Ph17b
-                ControlRequest.DATE_LINE -> { dateLine = c.on == true; TvViewerState.dateLine = dateLine } // used from Ph17b
+                ControlRequest.SHUFFLE -> setShuffle(c.on == true, "phone")
+                ControlRequest.DATE_LINE -> setDateLine(c.on == true, "phone")
                 else -> {}
             }
             Unit
@@ -146,10 +159,10 @@ fun TvViewerScreen(
         if (!playing || n < 2) return@LaunchedEffect
         if (failed[index] == true) {
             delay(2_000)
-            go(index + 1, "skip")
+            go(nextIndex(), "skip")
         } else {
             delay(interval)
-            go(index + 1, "auto")
+            go(nextIndex(), "auto")
         }
     }
     // Preload the next 2 at screen size (same memory key as the shown photo, so the switch is instant).
@@ -180,8 +193,7 @@ fun TvViewerScreen(
         AppGraph.detailed("slide", "event" to "interval_${next}s")
     }
 
-    // The Menu (M22): Zoom, Slideshow speed (3 → 5 → 10 s, then 3 again), Shuffle, Date (flags stored; the slideshow
-    // uses them from Ph17b), Something's wrong. A cast from the phone: Something's wrong only (M22 "cast screens").
+    // The Menu (M22): Zoom, Slideshow speed (3 → 5 → 10 s, then 3 again), Shuffle, Date (T10), Something's wrong. A cast from the phone: Something's wrong only (M22 "cast screens").
     val res = ctx.resources
     fun onOff(b: Boolean) = res.getString(if (b) R.string.tv_on else R.string.tv_off)
     TvMenu.Items(
@@ -206,8 +218,8 @@ fun TvViewerScreen(
                 restart++
                 AppGraph.detailed("slide", "event" to "interval_${next}s")
             }
-            TvMenuItem.SHUFFLE -> { shuffle = !shuffle; TvViewerState.shuffle = shuffle }
-            TvMenuItem.DATE -> { dateLine = !dateLine; TvViewerState.dateLine = dateLine }
+            TvMenuItem.SHUFFLE -> setShuffle(!shuffle, "remote")
+            TvMenuItem.DATE -> setDateLine(!dateLine, "remote")
             TvMenuItem.WRONG -> {}
         }
     }
@@ -221,7 +233,7 @@ fun TvViewerScreen(
             code == KeyEvent.KEYCODE_MEDIA_PLAY -> { if (first) { playing = true; overlay++ }; true }
             code == KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (first) { playing = false; overlay++ }; true }
             code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || code == KeyEvent.KEYCODE_MEDIA_NEXT ->
-                { if (down) { go(index + 1, "key"); restart++ }; true }
+                { if (down) { go(nextIndex(), "key"); restart++ }; true }
             code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_MEDIA_REWIND || code == KeyEvent.KEYCODE_MEDIA_PREVIOUS ->
                 { if (down) { go(index - 1, "key"); restart++ }; true }
             code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN -> {
@@ -237,7 +249,7 @@ fun TvViewerScreen(
             .onSizeChanged { viewSize = it.width.toFloat() to it.height.toFloat() },
     ) {
         if (n > 0) {
-            Crossfade(targetState = index, animationSpec = tween(400), label = "photo") { i ->
+            Crossfade(targetState = index, animationSpec = tween(CROSSFADE_MS), label = "photo") { i -> // T10: ≤ 300 ms
                 Box(Modifier.fillMaxSize()) {
                     if (failed[i] == true) {
                         val line = stringResource(if (heifUnsupported(photos[i].name)) R.string.cant_show_format else R.string.cant_show_photo)
@@ -281,6 +293,21 @@ fun TvViewerScreen(
             }
         }
         ZoomBadge(zoom)
+        // Ph17b (T10): the date line (the file's date, B177) while switched on in the Menu or from the phone.
+        val date = photos.getOrNull(index)?.dateMs?.takeIf { dateLine && it > 0 }?.let { dateText(it) }
+        DisposableEffect(date) {
+            TvViewerState.dateShown = date
+            onDispose { TvViewerState.dateShown = null }
+        }
+        if (date != null) {
+            Text(
+                date,
+                style = MaterialTheme.typography.titleLarge,
+                color = Color.White,
+                modifier = Modifier.align(Alignment.TopStart).padding(horizontal = 48.dp, vertical = 27.dp)
+                    .background(Color(0x99000000)).padding(10.dp).testTag("tv-viewer-date"),
+            )
+        }
         if (overlayShown && n > 0) {
             val paused = if (playing) "" else "  ·  " + stringResource(R.string.cast_paused) // text, not ⏸ (emoji on some fonts)
             val every = if (intervalShown) "  ·  " + stringResource(R.string.tv_slideshow_every, (interval / 1000).toInt()) else ""
@@ -294,6 +321,13 @@ fun TvViewerScreen(
         }
     }
 }
+
+/** The slideshow's cross-fade (T10: ≤ 300 ms; 2.0 had 400 ms). */
+const val CROSSFADE_MS = 300
+
+/** "12 March 2025" in the TV's language. */
+private fun dateText(ms: Long): String =
+    java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG).format(java.util.Date(ms))
 
 /** HEIC/HEIF is decoded by the platform only from Android 9 (design §5.3). */
 private fun heifUnsupported(name: String): Boolean {
@@ -352,9 +386,10 @@ object TvViewerState {
     @Volatile var slideshow = false
     @Volatile var playing = false
     @Volatile var intervalMs = 0L
-    /** The phone's shuffle / date-line choices (2.1; the slideshow uses them from Ph17b). */
+    /** Shuffle / date line (T10; from the Menu or the phone) and the date line's text on screen (null = none). */
     @Volatile var shuffle = false
     @Volatile var dateLine = false
+    @Volatile var dateShown: String? = null
     @Volatile var index = -1
     @Volatile var name: String? = null
     @Volatile var overlayVisible = false
@@ -365,6 +400,8 @@ object TvViewerState {
 
     fun open(n: Int, slideshow: Boolean) {
         open = true
+        shuffle = false
+        dateLine = false
         count = n
         this.slideshow = slideshow
         playing = slideshow

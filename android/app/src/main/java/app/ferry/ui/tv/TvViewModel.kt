@@ -47,6 +47,9 @@ class TvViewModel : ViewModel() {
         }
     }
 
+    /** The line shown for OK on an "Other files" card (H96; tests). */
+    @Volatile var otherMessage: String? = null
+
     /** Card clicks so far (tests: one OK press = one click [PA14]). */
     val clicks = AtomicInteger()
 

@@ -142,4 +142,57 @@ class TvSlideshowTest {
             SendHelpers.waitUntil("home again", 10_000) { t.screen() is Screen.TvHome }
         }
     }
+
+    /**
+     * Ph17b (T10): Menu → Shuffle → the slideshow walks every photo once before any repeats (the 6 photos of PC-T,
+     * broken.jpg skipped after its message); Menu → Date → the date line shows; the cross-fade is ≤ 300 ms.
+     */
+    @Test
+    fun shuffleAndDateLineFromTheMenu() {
+        LaunchHelpers.cleanPrefs(welcomeDone = false)
+        AppGraph.prefs.slideshowSeconds = 3
+        TvHelpers.leaveTouchMode()
+        LaunchHelpers.launch().use { sc ->
+            SendHelpers.waitConnected()
+            val t = TvHelpers(sc)
+            t.waitOutbox("photo1.jpg", "photo5.jpg", "broken.jpg")
+            t.waitFocus("a card focused", 20_000) { t.current != null }
+            t.press("down") { it?.row == "photos" }
+            t.focusFirstInRow()
+            t.ok("slideshow shown") { it is Screen.TvViewer }
+            SendHelpers.waitUntil("slideshow playing", 5_000) { TvViewerState.open && TvViewerState.playing }
+            assertTrue("cross-fade ≤ 300 ms (T10)", app.ferry.ui.tv.CROSSFADE_MS <= 300)
+
+            // Menu: Zoom, Speed, Shuffle, Date, Something's wrong → Shuffle (2 down), OK; Date (1 down), OK.
+            t.key(android.view.KeyEvent.KEYCODE_MENU)
+            SendHelpers.waitUntil("menu open", 5_000) { app.ferry.ui.tv.TvMenu.open.value != null }
+            t.key(android.view.KeyEvent.KEYCODE_DPAD_DOWN)
+            t.key(android.view.KeyEvent.KEYCODE_DPAD_DOWN)
+            SendHelpers.waitUntil("Shuffle selected", 3_000) { app.ferry.ui.tv.TvMenu.selected.value == 2 }
+            t.key(android.view.KeyEvent.KEYCODE_DPAD_CENTER)
+            SendHelpers.waitUntil("shuffle on", 5_000) { TvViewerState.shuffle }
+            t.key(android.view.KeyEvent.KEYCODE_DPAD_DOWN)
+            SendHelpers.waitUntil("Date selected", 3_000) { app.ferry.ui.tv.TvMenu.selected.value == 3 }
+            t.key(android.view.KeyEvent.KEYCODE_DPAD_CENTER)
+            SendHelpers.waitUntil("date line on", 5_000) { TvViewerState.dateLine }
+            TvHelpers.pressRemote("back")
+            SendHelpers.waitUntil("menu closed", 5_000) { app.ferry.ui.tv.TvMenu.open.value == null }
+            SendHelpers.waitUntil("date line shown (${TvViewerState.dateShown})", 10_000) { TvViewerState.dateShown != null }
+            Probe.record("date_line", TvViewerState.dateShown)
+            SendHelpers.settle()
+            Shots.take("tv-slideshow-date-line")
+
+            // One full round from the photo on screen: the next 5 photos are the other 5, none twice.
+            val startIndex = TvViewerState.index
+            val movesBefore = TvViewerState.moves.size
+            SendHelpers.waitUntil("5 shuffled moves (${TvViewerState.moves})", 40_000) {
+                TvViewerState.moves.drop(movesBefore).count { it.how == "auto" || it.how == "skip" } >= 5
+            }
+            val round = TvViewerState.moves.drop(movesBefore).filter { it.how == "auto" || it.how == "skip" }.take(5).map { it.index }
+            Probe.record("shuffle_round", "start=$startIndex then $round")
+            assertEquals("every photo once before any repeats: start=$startIndex round=$round", 6, (listOf(startIndex) + round).toSet().size)
+            TvHelpers.pressRemote("back")
+            SendHelpers.waitUntil("home again", 10_000) { t.screen() is Screen.TvHome }
+        }
+    }
 }

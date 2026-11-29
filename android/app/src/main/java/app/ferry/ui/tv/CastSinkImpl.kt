@@ -55,7 +55,6 @@ object CastSinkImpl : CastSink {
     }
 
     override fun onCast(req: CastRequest, fromIp: String): Boolean {
-        if (req.kind == CastRequest.DOCUMENT) return false // the document screen comes in Ph17b (409 until then)
         val s = Show(ids.incrementAndGet(), req, fromIp)
         snapshot = CastStateMapper.starting(req)
         note("cast ${req.kind} ×${req.items.size}")
@@ -104,6 +103,7 @@ object CastSinkImpl : CastSink {
     override fun state(): TvStateV2 {
         val s = snapshot
         if (s.kind == CastState.IDLE) return TvStates.hub.snapshot()
+        if (s.kind == CastRequest.DOCUMENT) return TvStates.hub.snapshot() // the document screen publishes `cast_doc` (Ph17b)
         val screen = if (s.kind == CastRequest.VIDEO) TvStateV2.SCREEN_CAST_VIDEO else TvStateV2.SCREEN_CAST_PHOTOS
         // Ph17a: the zoom of the cast's player / viewer (the phone zooms whatever is shown, R8).
         return TvStates.hub.snapshot(TvStateV2.fromCast(s, screen).copy(zoom = TvZoom.currentInfo ?: ZoomInfo()))

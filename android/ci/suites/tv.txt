@@ -19,6 +19,10 @@ app.ferry.ZoomPanTest | |
 app.ferry.MenuOverlayTest | |
 app.ferry.TvBackLevelsTest | |
 app.ferry.NoSettingsButtonTest | |
+# Ph17b: TV viewing II — documents (PC-D), the TV without a PC; TvSlideshowTest gains shuffle / date line.
+app.ferry.PdfViewerTest | |
+app.ferry.TxtViewerTest | |
+app.ferry.TvNoPcHomeTest | |
 app.ferry.TvScreenshotTour | |
 # Network diagnostic kept from Ph0b (audit O17): can the emulator reach the host PCs? Its results explain red runs.
 app.ferry.probe.HostReachProbe | |

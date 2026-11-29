@@ -22,6 +22,16 @@ sealed interface Screen {
     data class TvPlayer(val name: String, val url: String, val resumeKey: String? = null) : Screen
     /** TV photo viewer (paused at [start]) or slideshow (auto-advance from [start]) (Ph8b). */
     data class TvViewer(val photos: List<app.ferry.ui.tv.TvPhoto>, val start: Int, val slideshow: Boolean) : Screen
+    /** TV document (Ph17b, T8): a PDF or text file; [url] absolute; [kind] = [PDF] | [TEXT]. */
+    data class TvDoc(val name: String, val url: String, val kind: String) : Screen {
+        companion object {
+            const val PDF = "pdf"
+            const val TEXT = "text"
+
+            /** `.pdf` → pdf, everything else (`.txt`) → text (the PC's `file_kind`, design §4). */
+            fun kindOf(name: String) = if (name.substringAfterLast('.', "").equals("pdf", ignoreCase = true)) PDF else TEXT
+        }
+    }
 }
 
 /** The screen's name in the log (`screen name=`, `back screen=`, `tap … screen=`; design §7.1). */
@@ -39,6 +49,7 @@ val Screen.logName: String
         Screen.TvHome -> "tv_home"
         is Screen.TvPlayer -> "tv_player"
         is Screen.TvViewer -> if (slideshow) "tv_slideshow" else "tv_viewer"
+        is Screen.TvDoc -> "tv_doc"
     }
 
 /**

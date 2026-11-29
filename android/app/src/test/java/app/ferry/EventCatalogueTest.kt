@@ -62,7 +62,6 @@ class EventCatalogueTest {
     companion object {
         /** Catalogued events of later phases (plan §3); emptied phase by phase, empty by Ph19. */
         val PENDING = setOf(
-            "doc", // Ph17b
             "ctl.tx", "ctl.ack", "poll.start", "poll.stop", // Ph18
         )
 

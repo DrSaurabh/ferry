@@ -38,6 +38,7 @@ import java.util.concurrent.TimeUnit
 fun TvCastScreen(show: CastSinkImpl.Show) {
     when (show.req.kind) {
         CastRequest.VIDEO -> CastVideo(show)
+        CastRequest.DOCUMENT -> CastDoc(show)
         else -> CastPhotos(show)
     }
     LaunchedEffect(show.id) { watchPhone(show) }
@@ -81,6 +82,14 @@ private fun CastVideo(show: CastSinkImpl.Show) {
             delay(500)
         }
     }
+}
+
+/** Ph17b (T8): one PDF / text file from the phone; the document screen publishes the state (`cast_doc`). */
+@Composable
+private fun CastDoc(show: CastSinkImpl.Show) {
+    val item = show.req.items.first()
+    val screen = remember(show.id) { Screen.TvDoc(item.name, item.url, Screen.TvDoc.kindOf(item.name)) }
+    app.ferry.ui.tv.doc.TvDocScreen(screen, cast = true) { CastSinkImpl.stop("Back on the TV") }
 }
 
 @Composable

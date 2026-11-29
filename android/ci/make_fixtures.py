@@ -5,13 +5,17 @@ Run locally once (needs Pillow and ffmpeg); the results are committed, CI never 
     python3 android/ci/make_fixtures.py
 Writes: gps.jpg (EXIF with GPS, checked with ferry.exif_gps_status == "present"),
 photo1..5.jpg, broken.jpg, small.mp4, report.pdf (Ph7: the From PC download test), cast.mp4 (Ph9: 60 s,
-for the cast loopback test), portrait.mp4 (Ph17a: rotation tag 90, CP120).
+for the cast loopback test), portrait.mp4 (Ph17a: rotation tag 90, CP120), three-pages.pdf, notes-long.txt,
+broken.pdf (Ph17b, CP121: the TV's document screen; `--docs` writes only these three, no Pillow/ffmpeg needed).
 """
 import os
 import subprocess
 import sys
 
-from PIL import Image, ImageDraw, ExifTags
+try:
+    from PIL import Image, ImageDraw, ExifTags
+except ImportError:  # `--docs` needs no Pillow
+    Image = ImageDraw = ExifTags = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "fixtures")
@@ -72,6 +76,27 @@ def report_pdf(path, pages=40):
         f.write(out)
 
 
+def notes_long_txt(path, lines=400):
+    """A UTF-8 text file longer than a few TV screens (Ph17b TxtViewerTest: Down scrolls by a screen)."""
+    body = "".join("Line %d — Ferry notes on the TV: déjà vu, naïve café, 東京.\n" % (n + 1) for n in range(lines))
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(body)
+
+
+def broken_pdf(src, path):
+    """The first 300 bytes of a valid PDF: no xref, no pages (Ph17b: "This PDF can't be shown on the TV")."""
+    with open(src, "rb") as f:
+        head = f.read(300)
+    with open(path, "wb") as f:
+        f.write(head)
+
+
+def docs():
+    report_pdf(os.path.join(OUT, "three-pages.pdf"), pages=3)
+    notes_long_txt(os.path.join(OUT, "notes-long.txt"))
+    broken_pdf(os.path.join(OUT, "three-pages.pdf"), os.path.join(OUT, "broken.pdf"))
+
+
 def cast_mp4(path):
     """Ph9 cast loopback test: 60 s (small.mp4's 6 s end before pause and +10 s can be checked), small and light."""
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error",
@@ -112,6 +137,7 @@ def main():
 
     cast_mp4(os.path.join(OUT, "cast.mp4"))
     portrait_mp4(os.path.join(OUT, "portrait.mp4"))
+    docs()
 
     sys.path.insert(0, PC)
     import ferry  # noqa: E402
@@ -125,4 +151,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if "--docs" in sys.argv:
+        docs()
+    else:
+        main()

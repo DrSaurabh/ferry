@@ -189,6 +189,14 @@
     <string name="tv_row_photos">Photos</string>
     <string name="tv_row_apps">Apps</string>
     <string name="tv_row_other">Other files</string>
+    <string name="tv_row_documents">Documents</string>
+    <string name="tv_doc_kinds">The TV can show photos, videos, PDF and text files</string>
+    <string name="tv_doc_opening">Opening…</string>
+    <string name="tv_doc_too_large">Too large to show on the TV</string>
+    <string name="tv_doc_pdf_broken">This PDF can\'t be shown on the TV</string>
+    <string name="tv_doc_failed">Can\'t open this file</string>
+    <string name="tv_ready_title">Ready for your phone</string>
+    <string name="tv_pc_card_hint">PC not found · Try again · Enter address</string>
     <string name="tv_slideshow_every">%1$d s per photo (Up / Down to change)</string>
     <string name="tv_slideshow_card">▶ Slideshow (%1$d)</string>
     <string name="tv_found_pcs">PCs found:</string>

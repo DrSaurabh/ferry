@@ -74,8 +74,8 @@ object TvRemoteBridge {
 
     /**
      * `open` [H63]: PC outbox items on the TV, not a cast (the phone leaving does not stop it): video → the player,
-     * photos → the viewer at [ControlRequest.start] (a slideshow when `interval_ms` is given). Documents come with the
-     * document screen (Ph17b); until then `ignored:no_player` (B165).
+     * photos → the viewer at [ControlRequest.start] (a slideshow when `interval_ms` is given), document → the
+     * document screen (Ph17b) with the item at `start`.
      */
     fun open(c: ControlRequest): ControlResult {
         val a = foreground() ?: return ControlResult.ignored(ControlResult.NOT_FOREGROUND)
@@ -84,6 +84,7 @@ object TvRemoteBridge {
         val screen = when (c.kind) {
             CastRequest.VIDEO -> Screen.TvPlayer(items[start].name, items[start].url, resumeKey = null)
             CastRequest.PHOTOS -> Screen.TvViewer(items.map { TvPhoto(it.name, it.url, key = it.url) }, start, slideshow = c.intervalMs != null)
+            CastRequest.DOCUMENT -> Screen.TvDoc(items[start].name, items[start].url, Screen.TvDoc.kindOf(items[start].name))
             else -> return ControlResult.ignored(ControlResult.NO_PLAYER)
         }
         main.post {

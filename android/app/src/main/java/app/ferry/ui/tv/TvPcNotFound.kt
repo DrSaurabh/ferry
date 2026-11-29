@@ -12,6 +12,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -44,6 +46,7 @@ import app.ferry.ui.common.LogError
 import app.ferry.ui.common.tvFocusRing
 
 /**
+ * Ph17b (T9, H73): now a card on the TV home without a PC ("Ready for your phone" above it, `TvRoot`).
  * "Can't find your PC" on the TV (design §5.1 [A18], plan §4.9): Try again, the PCs that answered, Enter
  * address with the number keyboard prefilled with the TV's first three octets. Also shows "not on Wi-Fi" and
  * "older Ferry" in the same place.
@@ -107,8 +110,14 @@ fun TvPcNotFound(vm: TvViewModel, conn: ConnectionState) {
     fun ring(name: String) = Modifier.tvFocusRing(pill) { has ->
         if (has) vm.pcNotFoundFocus = name else if (vm.pcNotFoundFocus == name) vm.pcNotFoundFocus = null
     }
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.testTag("tv-pc-not-found")) {
-        Text(stringResource(R.string.tv_pc_not_found), style = MaterialTheme.typography.headlineMedium)
+    // Ph17b (T9, H73): one card under "Ready for your phone" (TvRoot), not a full screen.
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.testTag("tv-pc-card"),
+    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(24.dp).testTag("tv-pc-not-found")) {
+        Text(stringResource(R.string.tv_pc_not_found), style = MaterialTheme.typography.titleLarge)
         Text(statusText(conn), style = MaterialTheme.typography.titleMedium)
         LogError(statusText(conn))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -153,10 +162,10 @@ fun TvPcNotFound(vm: TvViewModel, conn: ConnectionState) {
             }
             if (bad) Text(stringResource(R.string.settings_address_bad), color = MaterialTheme.colorScheme.error)
         }
-        // Casting needs no PC (P9): say so here too, with this TV's address for the phone (O2).
-        Text(stringResource(R.string.tv_ready), style = MaterialTheme.typography.titleMedium)
-        TvIdentityLine()
     }
+    }
+    // Casting needs no PC (P9): the header says "Ready for your phone" with this TV's address (O2, TvRoot).
+    Text(stringResource(R.string.tv_ready), style = MaterialTheme.typography.titleMedium)
 }
 
 private val PC_NOT_FOUND_STATE = app.ferry.core.model.TvStateV2(screen = app.ferry.core.model.TvStateV2.SCREEN_PC_NOT_FOUND)
