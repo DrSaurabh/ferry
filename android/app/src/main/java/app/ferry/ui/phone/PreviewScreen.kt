@@ -154,7 +154,7 @@ private fun PreviewPhoto(uri: android.net.Uri) {
             }
             .pointerInput(Unit) {
                 detectTapGestures(onDoubleTap = {
-                    if (zoom.scale > 1.01f) zoom.fit() else zoom.setScale(2f)
+                    if (zoom.scale > 1.01f) zoom.fit() else zoom.zoomTo(2f)
                     PreviewProbe.photoScale = zoom.scale
                 })
             }

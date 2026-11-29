@@ -68,7 +68,7 @@ class ZoomState {
         clampOffsets()
     }
 
-    fun setScale(s: Float) {
+    fun zoomTo(s: Float) {
         scale = ZoomMath.clampScale(s)
         clampOffsets()
     }
