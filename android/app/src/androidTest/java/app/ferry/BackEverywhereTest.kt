@@ -3,6 +3,7 @@ package app.ferry
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiSelector
 import app.ferry.media.PickerMode
 import app.ferry.probe.Probe
 import app.ferry.ui.nav.Screen
@@ -57,7 +58,7 @@ class BackEverywhereTest {
             SendHelpers.clickDesc("PICK_A1.jpg")
             PhoneNav.waitSelection(sc, "PICK_A1.jpg")
             SendHelpers.tap(ctx.getString(R.string.picker_albums))
-            SendHelpers.tap("AlbumB", 15_000)
+            SendHelpers.tapUntil("AlbumB", By.text("AlbumB"), UiSelector().text("AlbumB")) { vm.openAlbum.value != null } // B151
             SendHelpers.waitUntil("AlbumB open", 10_000) { vm.openAlbum.value != null }
             SendHelpers.clickDesc("PICK_B1.jpg")
             PhoneNav.waitSelection(sc, "PICK_A1.jpg", "PICK_B1.jpg")
@@ -67,12 +68,12 @@ class BackEverywhereTest {
             assertEquals(picker, PhoneNav.screen(sc))
             PhoneNav.waitSelection(sc, "PICK_A1.jpg", "PICK_B1.jpg")
 
-            SendHelpers.tap("AlbumA", 15_000)
+            SendHelpers.tapUntil("AlbumA", By.text("AlbumA"), UiSelector().text("AlbumA")) { vm.openAlbum.value != null } // B151
             SendHelpers.waitUntil("AlbumA open", 10_000) { vm.openAlbum.value != null }
             SendHelpers.tap(ctx.getString(R.string.picker_albums)) // Albums tab inside an album → the list
             SendHelpers.waitUntil("Albums tab: album list", 10_000) { vm.openAlbum.value == null && vm.albumsTab.value }
 
-            SendHelpers.tap("AlbumB", 15_000)
+            SendHelpers.tapUntil("AlbumB", By.text("AlbumB"), UiSelector().text("AlbumB")) { vm.openAlbum.value != null } // B151
             SendHelpers.waitUntil("AlbumB open again", 10_000) { vm.openAlbum.value != null }
             d.pressBack() // system Back: album → album list, as the top Back
             SendHelpers.waitUntil("system Back: album list", 10_000) { vm.openAlbum.value == null && vm.albumsTab.value }
@@ -81,7 +82,7 @@ class BackEverywhereTest {
 
             // ---- Ph14 (P12, PO9): Preview (long-press a cell) — top Back and system Back return to the same album,
             // picks intact, and the long-press itself picks nothing.
-            SendHelpers.tap("AlbumA", 15_000)
+            SendHelpers.tapUntil("AlbumA", By.text("AlbumA"), UiSelector().text("AlbumA")) { vm.openAlbum.value != null } // B151
             SendHelpers.waitUntil("AlbumA open for the preview", 10_000) { vm.openAlbum.value != null }
             for (how in listOf("top", "system")) {
                 SendHelpers.longClickDesc("PICK_A2.jpg")
