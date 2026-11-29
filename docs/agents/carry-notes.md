@@ -143,3 +143,24 @@
   The key flake hit attempt 2 of run 46307437942 with Ferry's window holding the WM focus; B170 now records
   `windowFocused` (ViewRootImpl's view) and `dumpsys input` on a loss — read the `key_lost` records if it recurs.
 - `TvControlV2Test` is the loopback pattern for v2 actions: `CastClient(AppGraph.httpClient(), 127.0.0.1:8766)`.
+
+## From Ph17a (for Ph17b and later)
+- Menu: a screen registers its items with `TvMenu.Items(screen, TvMenuKind.X, label = { item -> … }) { item -> … }`
+  (items from `TvMenuItems.forScreen`, M22; PDF/TEXT kinds exist already). Keys reach the Menu in
+  `MainActivity.dispatchKeyEvent` before `TvKeys`; no Compose focus. Shuffle / Date in the viewer's Menu only toggle
+  the stored flags (`shuffle`, `dateLine` in `TvViewerScreen`) — Ph17b makes the slideshow use them. About: Ph19
+  adds `TvMenuItem.ABOUT` (CP145) and adapts `TvMenuItemsTest`/`MenuOverlayTest`.
+- Zoom: `TvZoom(owner) { onZoomStart }` + `zoom.Shown()` + `ZoomBadge(zoom)` in the screen's Box, `zoom.key(e)` first in
+  `TvKeys.Handle`, `BackHandler { if (zoom.mode) zoom.leaveMode() else onBack() }`, `ControlBus.Accept(…, ZOOM)` →
+  `zoom.control(c)`, publish `zoom = zoom.info()`. The PDF page (Ph17b) should do the same; `TvZoom.state` is the
+  shared `ZoomState` (call `setSizes(view, content)`).
+- Evidence for tests: `TvZoomEvidence` (level, offsets, mode, badge), `TvMenu.open/openItems/selected/notedShown`,
+  `PlayerHost.view` (the PlayerView), `PlayerHost.firstFrameRotation`.
+- PC-D (port 18770, TV suite, `-e pcD`) serves only `portrait.mp4` so far; Ph17b adds `report.pdf`, `three-pages.pdf`,
+  `notes-long.txt`, `broken.pdf` to its `start_pc D` line (`PortraitVideoTest` waits for `portrait.mp4` as the first
+  video card: keep it the only video on PC-D).
+- PC-T's photo1.jpg is the **last** photo in the viewer (6 photos, index 5): Right from it wraps to index 0.
+- Ph19 wording: the zoom-mode badge's ⏪/⏩ (design text) render as colour emoji on the emulator (as the Remote's
+  symbols did in Ph9); consider words or icons.
+- `check_device_log` right after a class can race the background log ship (seen with `wrong`); assert in the app's own
+  log instead, or ship explicitly first.
