@@ -167,7 +167,7 @@ class UploadItemFactory(private val ctx: Context, private val newId: () -> Long)
             val e = ExifInterface(input)
             Exif(
                 e.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL), e.getAttribute(ExifInterface.TAG_DATETIME),
-                e.latLong != null,
+                e.getLatLong(FloatArray(2)),
                 e.getAttribute(ExifInterface.TAG_MAKE) != null || e.getAttribute(ExifInterface.TAG_MODEL) != null,
             )
         }

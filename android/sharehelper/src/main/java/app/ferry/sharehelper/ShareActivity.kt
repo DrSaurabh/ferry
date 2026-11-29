@@ -2,6 +2,9 @@ package app.ferry.sharehelper
 
 import android.app.Activity
 import android.content.ClipData
+import android.content.ContentUris
+import android.os.Build
+import android.provider.MediaStore
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -18,6 +21,11 @@ class ShareActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val dir = File(filesDir, "share").apply { mkdirs() }
+        intent.getStringExtra("gpsName")?.let { name ->
+            shareGpsPhoto(dir, name)
+            finish()
+            return
+        }
         val uris = ArrayList<Uri>()
         for ((index, name, size) in FILES) {
             val f = File(dir, name)
@@ -40,6 +48,43 @@ class ShareActivity : Activity() {
         Log.i("FerryShareHelper", "sharing $uris")
         startActivity(send)
         finish()
+    }
+
+    /**
+     * GPS-photo mode (Ph14, PS6): like a gallery app's FileProvider share. Copies the DCIM photo [name] (read as the
+     * original: the host granted this helper READ_MEDIA_IMAGES + ACCESS_MEDIA_LOCATION) into `files/share/`, sets
+     * its mtime to the DCIM copy's, and shares it to Ferry with `ACTION_SEND` + read grant. Ferry must find the
+     * MediaStore row by name + size + date (step 3) and send the original from there.
+     */
+    private fun shareGpsPhoto(dir: File, name: String) {
+        val cr = contentResolver
+        var id = -1L
+        var modifiedS = 0L
+        cr.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DATE_MODIFIED),
+            "${MediaStore.MediaColumns.DISPLAY_NAME} = ?", arrayOf(name), null)?.use {
+            if (it.moveToFirst()) {
+                id = it.getLong(0)
+                modifiedS = it.getLong(1)
+            }
+        }
+        if (id < 0) {
+            Log.e("FerryShareHelper", "gps mode: $name not in MediaStore")
+            return
+        }
+        var src = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
+        if (Build.VERSION.SDK_INT >= 29) src = MediaStore.setRequireOriginal(src)
+        val f = File(dir, name)
+        cr.openInputStream(src)!!.use { input -> f.outputStream().use { input.copyTo(it) } }
+        if (modifiedS > 0) f.setLastModified(modifiedS * 1000)
+        val uri = FileProvider.getUriForFile(this, "app.ferry.sharehelper.files", f)
+        val send = Intent(Intent.ACTION_SEND)
+            .setClassName("app.ferry", "app.ferry.share.ShareReceiverActivity")
+            .setType("image/jpeg")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newRawUri("photo", uri)
+        Log.i("FerryShareHelper", "gps mode: sharing $uri (${f.length()} bytes, mtime ${f.lastModified()})")
+        startActivity(send)
     }
 
     companion object {

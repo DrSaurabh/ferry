@@ -144,6 +144,27 @@ object SendHelpers {
         throw AssertionError("'$desc' kept going stale")
     }
 
+    /** Ph14 (U3): the finished Transfer title for the current state, "Done — N sent to <PC> (· M already on the PC)". */
+    fun doneTitle(): String {
+        val s = AppGraph.transfers.state.value!!
+        val w = app.ferry.ui.common.TransferWords(Probe.context.resources)
+        return w.summary(s.summary!!, w.pcName(s))
+    }
+
+    /** Long-press on a picker cell (Ph14: opens the preview); stale nodes are looked up again. */
+    fun longClickDesc(desc: String) {
+        repeat(3) { i ->
+            try {
+                findDesc(desc).longClick()
+                return
+            } catch (e: androidx.test.uiautomator.StaleObjectException) {
+                Probe.record("stale_retry", "long $desc #${i + 1}")
+                Thread.sleep(300)
+            }
+        }
+        throw AssertionError("'$desc' kept going stale")
+    }
+
     /**
      * Taps [sel] until [done] holds (Ph13, B141/B142): after leaving Settings, the next screen's top Back / ⋮ node
      * stayed stale or its click got no answer for a while (runs 45489801982, 45494643731). Each try finds the node

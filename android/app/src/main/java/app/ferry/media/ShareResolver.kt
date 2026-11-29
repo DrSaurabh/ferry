@@ -71,7 +71,7 @@ object ShareResolver {
     /** The photo picker's URIs (`content://media/picker/…`, `picker_get_content`) are not MediaStore ids (C11). */
     fun isPicker(s: Shape) = isMediaStore(s) && s.segments.firstOrNull()?.startsWith("picker") == true
 
-    /** "/…/#####/*.jpg": digits → '#', file names → "*.ext", long segments → "…" (no names or ids in the log). */
+    /** E.g. "/root/DCIM/#####/[star].jpg": digits → '#', file names → "*" + ext, long segments → "…" (no names/ids logged). */
     fun pathShape(s: Shape): String = "/" + s.segments.joinToString("/") { seg ->
         when {
             seg.all { it.isDigit() } -> "#".repeat(seg.length.coerceAtMost(12))

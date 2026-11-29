@@ -69,7 +69,8 @@ class PickerAcrossAlbumsTest {
             Probe.record("picker_sent", s.items.map { "${it.name}=${it.status}" })
             assertEquals("sent in pick order", picked, s.items.map { it.name })
             assertTrue(s.items.all { it.status is ItemStatus.Saved })
-            SendHelpers.waitText("3 saved · 0 already on PC")
+            assertTrue(SendHelpers.doneTitle(), SendHelpers.doneTitle().startsWith("Done — 3 sent to ")) // U3 (Ph14)
+            SendHelpers.waitText(SendHelpers.doneTitle())
             SendHelpers.settle()
             Shots.take("picker-sent-summary")
         }

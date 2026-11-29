@@ -42,7 +42,8 @@ class GpsOriginalTest {
             var s = AppGraph.transfers.state.value!!
             assertEquals(ItemStatus.Saved(SendHelpers.gpsName, false), s.items[0].status)
             assertEquals(0, s.summary!!.savedWithoutLocation)
-            SendHelpers.waitText("1 saved · 0 already on PC")
+            assertTrue(SendHelpers.doneTitle(), SendHelpers.doneTitle().startsWith("Done — 1 sent to ")) // U3 (Ph14)
+            SendHelpers.waitText(SendHelpers.doneTitle())
             SendHelpers.settle()
             Shots.take("transfer-summary-saved")
 
@@ -53,7 +54,8 @@ class GpsOriginalTest {
             s = AppGraph.transfers.state.value!!
             assertTrue("resend: ${s.items[0].status}", s.items[0].status is ItemStatus.AlreadyOnPc)
             assertEquals(1, s.summary!!.alreadyOnPc)
-            SendHelpers.waitText("0 saved · 1 already on PC")
+            assertTrue(SendHelpers.doneTitle(), SendHelpers.doneTitle().endsWith(" · 1 already on the PC"))
+            SendHelpers.waitText(SendHelpers.doneTitle())
             SendHelpers.settle()
             Shots.take("transfer-summary-already")
 
@@ -64,6 +66,12 @@ class GpsOriginalTest {
             s = AppGraph.transfers.state.value!!
             assertTrue("send anyway: ${s.items[0].status}", s.items[0].status is ItemStatus.AlreadyOnPc)
             Probe.record("original_send_anyway", s.items[0].status)
+            // U4 (Ph14): Send anyway was offered once; the identical copy is final, no button any more.
+            assertEquals(ItemStatus.AlreadyOnPc(SendHelpers.gpsName, identical = true), s.items[0].status)
+            SendHelpers.waitText(Probe.context.getString(R.string.row_identical))
+            SendHelpers.settle()
+            assertTrue("no Send anyway after the identical copy", !SendHelpers.device.hasObject(androidx.test.uiautomator.By.text("Send anyway")))
+            Shots.take("transfer-identical-copy")
         }
     }
 }

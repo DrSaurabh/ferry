@@ -15,6 +15,8 @@ app.ferry.GpsNegativeControlTest | grant READ_MEDIA_IMAGES; grant READ_MEDIA_VID
 # Stage 7 (audit O1): Allow in the share activity's location dialog; still without ACCESS_MEDIA_LOCATION. PC-U.
 app.ferry.ShareLocationAllowTest | push_media gps.jpg /sdcard/DCIM/Camera/$SHARE_GPS_NAME; scan_media /sdcard/DCIM/Camera/$SHARE_GPS_NAME | check_share_original
 app.ferry.GpsOriginalTest | grant ACCESS_MEDIA_LOCATION | check_original
+# Ph14 (B2, M4, PS6): a gallery-like FileProvider share (the helper's GPS mode) is sent as the original; no question.
+app.ferry.ShareOriginalTest | push_media gps.jpg /sdcard/DCIM/Camera/$SHARE_ORIG_NAME; scan_media /sdcard/DCIM/Camera/$SHARE_ORIG_NAME; grant_helper READ_MEDIA_IMAGES; grant_helper ACCESS_MEDIA_LOCATION | check_share_resolved
 # Ph6: the picker across two albums [P3].
 app.ferry.PickerAcrossAlbumsTest | push_pick_photos | check_picker
 # Ph11b: a send ships the app's log to PC-A (L3, CP137).
@@ -29,6 +31,9 @@ app.ferry.UpdateBannerTest | |
 # Ph9: casting through the loopback (the TV's receiver in this app, debug CAST_RECEIVER) [P9] [T5].
 app.ferry.CastLoopbackTest | push_cast_media |
 # Ph13: Back is the same everywhere (B1, U1, L4) and leaving the picker with picks asks (H59); PICK_ photos from above.
+# Ph14 (U3, L4, P11): Done title/button, the send notification's text and "Something's wrong"; preview (P12).
+app.ferry.TransferDoneTest | |
+app.ferry.PreviewTest | push_cast_media |
 app.ferry.BackEverywhereTest | |
 app.ferry.PickerDiscardTest | |
 # Ph10: screenshot tour (states the other classes do not reach; dialogs drawn on their own).

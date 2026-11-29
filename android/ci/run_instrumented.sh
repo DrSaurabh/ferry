@@ -130,6 +130,12 @@ allow_installs() { adbs appops set "$PKG" REQUEST_INSTALL_PACKAGES allow > /dev/
 # API 25 suite, whose image is a phone image: Fire OS 6 is API 25, and it only ever runs the TV layout.
 CLASS_ARGS=()
 tv_mode() { CLASS_ARGS=(-e app.ferry.debug.UI tv -e pcA 10.0.2.2:18769); log "tv_mode: next class in the TV layout, PC-T on 18769"; }
+# Ph14 (PS6): permissions for the share helper's GPS-photo mode (ShareOriginalTest).
+grant_helper() {
+  local err
+  if err=$(adb shell pm grant "$PKG.sharehelper" "android.permission.$1" 2>&1 | tr -d '\r') && [ -z "$err" ]; then log "helper granted $1"
+  else log "helper grant $1 refused: $(echo "$err" | grep -m1 -i exception)"; fi
+}
 push_media() { adb push "$CI/fixtures/$1" "$2" > /dev/null && log "pushed $1 -> $2"; }
 
 # Media shown to Ferry must be created and indexed by the shell user, never by Ferry (plan §4.14).
@@ -217,8 +223,14 @@ check_original() {
   sleep 1 # the PC writes its request log on a background thread
   verify identical --inbox "$TMP/A/inbox" --name "$GPS_NAME" --fixture "$CI/fixtures/gps.jpg" --mtime-s "$(date_modified "$GPS_NAME")" --label PC-A
   verify uploads --log "$TMP/A/data/logs/ferry-log.txt" --name "$GPS_NAME" --expect saved,skipped --label PC-A
-  # 2.1 (Ph12, L5): the PC's readable line read the photo's GPS itself
-  verify readable-line --log "$TMP/A/data/logs/ferry-log.txt" --name "$GPS_NAME" --expect "GPS yes" --label PC-A
+  # 2.1 (Ph12, L5): the PC's readable line read the photo's GPS itself; Ph14: the phone's headers (taken, original)
+  verify readable-line --log "$TMP/A/data/logs/ferry-log.txt" --name "$GPS_NAME" --expect "GPS yes (phone: yes),taken 2025,(phone: yes) · original" --label PC-A
+}
+# Ph14 (B2, PS6): the helper's FileProvider share was resolved to the MediaStore row and the ORIGINAL reached PC-A.
+check_share_resolved() {
+  sleep 1
+  verify identical --inbox "$TMP/A/inbox" --name "$SHARE_ORIG_NAME" --fixture "$CI/fixtures/gps.jpg" --mtime-s "$(date_modified "$SHARE_ORIG_NAME")" --label PC-A
+  verify readable-line --log "$TMP/A/data/logs/ferry-log.txt" --name "$SHARE_ORIG_NAME" --expect "GPS yes (phone: yes),taken 2025,(phone: yes) · original" --label PC-A
 }
 # Stage 7 (audit O1): the photo shared with "Allow" reached PC-U as the original.
 check_share_original() {
@@ -324,10 +336,11 @@ esac
 
 GPS_NAME=IMG_20250101_120000.jpg
 SHARE_GPS_NAME=IMG_20250102_130000.jpg
+SHARE_ORIG_NAME=IMG_20250103_140000.jpg
 GPS_SHA=$(sha256sum "$CI/fixtures/gps.jpg" | cut -d' ' -f1)
 # Where the app keeps screenshots/probe files [CP16]: the shell can't read Android/data on API 30 TV (Ph0b).
 case $suite in tv) STORE=internal ;; *) STORE=external ;; esac
-INST_ARGS=(-e pcA 10.0.2.2:18765 -e pcB 10.0.2.2:18766 -e pcU 10.0.2.2:18767 -e pcE 10.0.2.2:18768 -e suite "$suite" -e store "$STORE" -e gpsName "$GPS_NAME" -e shareGpsName "$SHARE_GPS_NAME" -e gpsSha "$GPS_SHA" -e bigName BIG_300MB.jpg -e screenOffName SCREENOFF_280MB.jpg)
+INST_ARGS=(-e pcA 10.0.2.2:18765 -e pcB 10.0.2.2:18766 -e pcU 10.0.2.2:18767 -e pcE 10.0.2.2:18768 -e suite "$suite" -e store "$STORE" -e gpsName "$GPS_NAME" -e shareGpsName "$SHARE_GPS_NAME" -e shareOrigName "$SHARE_ORIG_NAME" -e gpsSha "$GPS_SHA" -e bigName BIG_300MB.jpg -e screenOffName SCREENOFF_280MB.jpg)
 # API 25 image: its only network is reported as cellular, so the app uses the debug NET=any override [PR2].
 if [ "$suite" = api25 ]; then INST_ARGS+=(-e app.ferry.debug.NET any); fi
 

@@ -192,6 +192,11 @@ private fun RowLine(row: ItemRow, words: TransferWords, finished: Boolean) {
     }
 }
 
+/** What `TransferDoneTest` reads in-process: thumbnails drawn on the Transfer screen (P11). */
+object TransferProbe {
+    @Volatile var thumbsShown = 0
+}
+
 /** P11: a 48 dp thumbnail (MediaStore thumbnail through the picker's Coil loader) or a file icon. */
 @Composable
 private fun RowThumb(row: ItemRow) {
@@ -209,6 +214,7 @@ private fun RowThumb(row: ItemRow) {
                 imageLoader = AppGraph.thumbnails,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                onSuccess = { TransferProbe.thumbsShown++ },
                 modifier = Modifier.fillMaxSize(),
             )
         } else {

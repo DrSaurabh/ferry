@@ -18,7 +18,7 @@ import org.junit.runner.RunWith
  * phone screen. Visits Settings, Transfer and From PC (each left once with the top Back and once with the system
  * Back → Home), the picker (album → album list with both Backs, the Albums tab inside an album → list, picks kept),
  * checks ⋮ on each screen and writes one "Something's wrong" marker from the picker; leaving the picker with picks
- * asks first; Back on Home leaves Ferry. Ph14 adds Preview, Ph18 Controller/Browse. Needs the PICK_ photos
+ * asks first; Back on Home leaves Ferry. Ph14: Preview (long-press) with both Backs. Ph18 adds Controller/Browse. Needs the PICK_ photos
  * (`push_pick_photos`) and media access (granted by the earlier classes). Checks are on app state (B57).
  */
 @RunWith(AndroidJUnit4::class)
@@ -78,6 +78,24 @@ class BackEverywhereTest {
             SendHelpers.waitUntil("system Back: album list", 10_000) { vm.openAlbum.value == null && vm.albumsTab.value }
             assertEquals(picker, PhoneNav.screen(sc))
             PhoneNav.waitSelection(sc, "PICK_A1.jpg", "PICK_B1.jpg")
+
+            // ---- Ph14 (P12, PO9): Preview (long-press a cell) — top Back and system Back return to the same album,
+            // picks intact, and the long-press itself picks nothing.
+            SendHelpers.tap("AlbumA", 15_000)
+            SendHelpers.waitUntil("AlbumA open for the preview", 10_000) { vm.openAlbum.value != null }
+            for (how in listOf("top", "system")) {
+                SendHelpers.longClickDesc("PICK_A2.jpg")
+                SendHelpers.waitUntil("preview open ($how)", 10_000) { PhoneNav.screen(sc) is Screen.Preview }
+                SendHelpers.settle()
+                PhoneNav.waitOverflow("preview")
+                if (how == "top") PhoneNav.tapTopBack { PhoneNav.screen(sc) == picker } else d.pressBack()
+                PhoneNav.waitScreen(sc, picker, "$how Back from preview → picker")
+                assertTrue("still in the album after the preview", vm.openAlbum.value != null)
+                PhoneNav.waitSelection(sc, "PICK_A1.jpg", "PICK_B1.jpg")
+                Probe.record("back_ok", "$how preview → picker")
+            }
+            PhoneNav.tapTopBack { vm.openAlbum.value == null } // album → album list again
+            SendHelpers.waitUntil("album list after the preview", 10_000) { vm.openAlbum.value == null && vm.albumsTab.value }
 
             // ---- ⋮ → Something's wrong in the picker: one marker with the picker's screen name (L4, PO5).
             PhoneNav.tapMore()
