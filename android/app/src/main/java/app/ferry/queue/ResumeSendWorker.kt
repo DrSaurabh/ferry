@@ -28,8 +28,10 @@ class ResumeSendWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
         val q = g.sendQueue.read()
         var action = ResumeDecision.beforeLocate(q, t0, g.prefs.waitingSince, wifi = true)
         var found = "no"
+        var pcName = q?.pc?.name
         if (action == null) {
             val api = g.connection.relocate(quiet = true)
+            (g.connection.state.value as? ConnectionState.Connected)?.name?.let { pcName = it } // the name it has now
             val noWifi = g.connection.state.value == ConnectionState.NoWifi
             if (api != null) found = "yes" else if (noWifi) found = "no_wifi"
             action = if (noWifi) ResumeAction.Skip("no_wifi") else ResumeDecision.afterLocate(api != null, Battery.isIgnoringOptimizations(ctx))
@@ -39,7 +41,7 @@ class ResumeSendWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
         g.event("work.run", "found" to found, "ms" to (System.currentTimeMillis() - t0))
         when (action) {
             is ResumeAction.Skip -> g.log("queue", "check: ${action.why}")
-            is ResumeAction.StopChecks -> stopChecks(ctx, action.why, q?.pc?.name)
+            is ResumeAction.StopChecks -> stopChecks(ctx, action.why, pcName)
             ResumeAction.StartService -> {
                 val i = Intent(ctx, TransferService::class.java).setAction(TransferService.ACTION_RESUME)
                     .putExtra(TransferService.EXTRA_SRC, "worker")
@@ -47,10 +49,10 @@ class ResumeSendWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
                     ContextCompat.startForegroundService(ctx, i)
                 } catch (e: IllegalStateException) { // incl. ForegroundServiceStartNotAllowedException (31+), C7
                     g.log("queue", "service start refused: $e")
-                    Notifications.postTapToSend(ctx, q?.pc?.name)
+                    Notifications.postTapToSend(ctx, pcName)
                 }
             }
-            ResumeAction.PostTapToSend -> Notifications.postTapToSend(ctx, q?.pc?.name)
+            ResumeAction.PostTapToSend -> Notifications.postTapToSend(ctx, pcName)
         }
         return Result.success()
     }
