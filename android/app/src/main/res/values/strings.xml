@@ -313,4 +313,17 @@
         <item quantity="other">%1$d sends waiting for %2$s</item>
     </plurals>
     <string name="waiting_battery">Ferry can only check for %1$s in the background if battery saving lets it.</string>
+    <!-- 2.1 TV viewing I (Ph17a): Menu (M22), zoom badge (design §3, PO16e), 4K message (M24) -->
+    <string name="tv_menu_zoom">Zoom</string>
+    <string name="tv_menu_speed">Slideshow speed</string>
+    <string name="tv_menu_speed_value">Slideshow speed · %1$d s</string>
+    <string name="tv_menu_shuffle">Shuffle</string>
+    <string name="tv_menu_shuffle_value">Shuffle · %1$s</string>
+    <string name="tv_menu_date">Date</string>
+    <string name="tv_menu_date_value">Date · %1$s</string>
+    <string name="tv_on">On</string>
+    <string name="tv_off">Off</string>
+    <string name="tv_zoom_mode_badge">Zoom %1$s — arrows move, ⏪/⏩ zoom, OK fit, Back done</string>
+    <string name="tv_zoom_badge">Zoom %1$s · ☰ to change</string>
+    <string name="tv_too_large">This video is 4K/8K — too large for this TV stick</string>
 </resources>

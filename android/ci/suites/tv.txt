@@ -13,6 +13,12 @@ app.ferry.TvCastReceiveTest | |
 app.ferry.KeyInjectionTest | |
 app.ferry.CapsReportTest | |
 app.ferry.TvControlV2Test | |
+# Ph17a: TV viewing I — TextureView/portrait (PC-D), zoom & pan, Menu, Back levels, no settings button.
+app.ferry.PortraitVideoTest | |
+app.ferry.ZoomPanTest | |
+app.ferry.MenuOverlayTest | | check_device_log T wrong,zoom
+app.ferry.TvBackLevelsTest | |
+app.ferry.NoSettingsButtonTest | |
 app.ferry.TvScreenshotTour | |
 # Network diagnostic kept from Ph0b (audit O17): can the emulator reach the host PCs? Its results explain red runs.
 app.ferry.probe.HostReachProbe | |

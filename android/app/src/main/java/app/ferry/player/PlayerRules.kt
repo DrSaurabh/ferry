@@ -64,3 +64,42 @@ object CodecName {
         return if (c.isNullOrBlank()) "unknown" else c.uppercase(Locale.US)
     }
 }
+
+/**
+ * Which line the TV shows for a video that does not play (design M24, U7). A decoder error on a video larger than
+ * the TV's hardware decoders take ([app.ferry.cast.CapsCheck] against `TvCaps`, long and short side after rotation)
+ * says "This video is 4K/8K — too large for this TV stick"; anything else keeps the 2.0 lines. B171: only when the
+ * video really is 4K or more (long side > 2560), so a 1440p video on a 1080p stick never reads "4K/8K". Pure Kotlin
+ * (`PlayerRulesTest`, fake format and caps).
+ */
+object PlayerRules {
+    enum class Line { TOO_LARGE, FORMAT, OTHER }
+
+    const val FOUR_K_LONG_SIDE = 2560
+
+    /** [decoderProblem] = a decoder init/format error (or a container the extractors don't know: never TOO_LARGE). */
+    fun line(
+        decoderProblem: Boolean,
+        containerProblem: Boolean,
+        mime: String?,
+        width: Int,
+        height: Int,
+        rotation: Int,
+        caps: app.ferry.core.model.CapsInfo,
+    ): Line {
+        if (!decoderProblem && !containerProblem) return Line.OTHER
+        if (decoderProblem && tooLarge(mime, width, height, rotation, caps)) return Line.TOO_LARGE
+        return Line.FORMAT
+    }
+
+    fun tooLarge(mime: String?, width: Int, height: Int, rotation: Int, caps: app.ferry.core.model.CapsInfo): Boolean {
+        if (maxOf(width, height) <= FOUR_K_LONG_SIDE) return false
+        val max = when (mime?.lowercase()) {
+            "video/avc" -> caps.avcMax
+            "video/hevc" -> caps.hevcMax
+            "video/x-vnd.on2.vp9" -> caps.vp9Max
+            else -> null
+        }
+        return app.ferry.cast.CapsCheck.fits(width, height, rotation, max) == false
+    }
+}

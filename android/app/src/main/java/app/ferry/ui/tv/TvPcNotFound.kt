@@ -88,6 +88,7 @@ fun TvPcNotFound(vm: TvViewModel, conn: ConnectionState) {
     }
     LaunchedEffect(Unit) { requestFocusSoon(first) { vm.pcNotFoundFocus == "try" } }
     TvStates.Publish("pc_not_found", PC_NOT_FOUND_STATE) // state v2 (design §1.3)
+    TvMenu.Items("tv_pc_not_found", TvMenuKind.PC_NOT_FOUND) // M22: Something's wrong
     // The phone can type the address (design §1.4, `text` action) while the field is shown.
     if (editing) {
         val label = stringResource(R.string.tv_text_pc_address)

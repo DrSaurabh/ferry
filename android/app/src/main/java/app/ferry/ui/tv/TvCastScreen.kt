@@ -51,7 +51,7 @@ private fun CastVideo(show: CastSinkImpl.Show) {
     val item = items[index]
     key(show.id, index) {
         val screen = remember { Screen.TvPlayer(item.name, item.url, resumeKey = null) } // no resume for casts
-        TvPlayerScreen(screen, publish = false) { CastSinkImpl.stop("Back on the TV") }
+        TvPlayerScreen(screen, publish = false, menu = TvMenuKind.CAST) { CastSinkImpl.stop("Back on the TV") }
     }
     ControlBus.Accept(ControlRequest.NEXT, ControlRequest.PREV)
     LaunchedEffect(show.id) {
@@ -87,7 +87,7 @@ private fun CastVideo(show: CastSinkImpl.Show) {
 private fun CastPhotos(show: CastSinkImpl.Show) {
     val photos = remember(show.id) { show.req.items.map { TvPhoto(it.name, it.url, key = it.url) } }
     val screen = remember(show.id) { Screen.TvViewer(photos, show.req.start, slideshow = true) }
-    TvViewerScreen(screen, onBack = { CastSinkImpl.stop("Back on the TV") }, intervalMs = show.req.intervalMs, publish = false)
+    TvViewerScreen(screen, onBack = { CastSinkImpl.stop("Back on the TV") }, intervalMs = show.req.intervalMs, publish = false, menu = TvMenuKind.CAST)
     LaunchedEffect(show.id) {
         while (true) {
             if (TvViewerState.open && TvViewerState.index >= 0) {

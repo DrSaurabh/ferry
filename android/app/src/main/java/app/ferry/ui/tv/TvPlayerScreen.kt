@@ -2,6 +2,7 @@ package app.ferry.ui.tv
 
 import app.ferry.ui.common.onClickLogged
 import android.view.KeyEvent
+import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
@@ -25,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -59,7 +61,7 @@ import kotlinx.coroutines.delay
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun TvPlayerScreen(s: Screen.TvPlayer, publish: Boolean = true, onBack: () -> Unit) {
+fun TvPlayerScreen(s: Screen.TvPlayer, publish: Boolean = true, menu: TvMenuKind = TvMenuKind.VIDEO, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val host = remember(s) { PlayerHost(ctx, s.url, s.name) }
     val offer = remember(s) {
@@ -69,6 +71,21 @@ fun TvPlayerScreen(s: Screen.TvPlayer, publish: Boolean = true, onBack: () -> Un
     var view by remember { mutableStateOf<PlayerView?>(null) }
     var controls by remember { mutableStateOf(false) }
     val message by host.message.collectAsState()
+    // Ph17a (design §3, T7, R8): zoom of the video view; Menu › Zoom (remote) or the phone's `zoom`.
+    val zoom = remember(host) { TvZoom("tv_player") }
+    zoom.Shown()
+    TvMenu.Items(if (menu == TvMenuKind.CAST) "tv_cast" else "tv_player", menu) { item ->
+        if (item == TvMenuItem.ZOOM) zoom.enterMode("remote")
+    }
+    LaunchedEffect(host) {
+        while (true) { // view and picture sizes for the zoom's pan limits (the content frame is the fitted picture)
+            view?.let { v ->
+                val frame = v.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_content_frame)
+                if (frame != null) zoom.setSizes(v.width.toFloat(), v.height.toFloat(), frame.width.toFloat(), frame.height.toFloat())
+            }
+            delay(500)
+        }
+    }
 
     fun savePosition() {
         val key = s.resumeKey ?: return
@@ -90,7 +107,7 @@ fun TvPlayerScreen(s: Screen.TvPlayer, publish: Boolean = true, onBack: () -> Un
             TvPlayerState.closedAtMs = host.player.currentPosition
             savePosition()
             AppGraph.log("player", "closed ${s.name} at ${host.player.currentPosition / 1000} s")
-            AppGraph.event("play", "event" to "stop", "pos" to host.player.currentPosition)
+            AppGraph.event("play", "event" to "stop", "pos" to host.player.currentPosition, "dropped" to host.dropped.get())
             TvPlayerState.host = null
             TvPlayerState.resumeOffer = null
             TvPlayerState.resumeFocused = false
@@ -104,10 +121,11 @@ fun TvPlayerScreen(s: Screen.TvPlayer, publish: Boolean = true, onBack: () -> Un
         }
     }
     // 2.1 (CP118, H64): the phone's playback actions, for an outbox video as for a cast.
-    ControlBus.Accept(*ControlBus.PLAYER)
+    ControlBus.Accept(*ControlBus.PLAYER, ControlRequest.ZOOM)
     LaunchedEffect(host) {
         ControlBus.requests.collect { c ->
             when (c.action) {
+                ControlRequest.ZOOM -> { zoom.control(c); return@collect }
                 ControlRequest.TOGGLE -> host.toggle()
                 ControlRequest.PLAY -> host.player.play()
                 ControlRequest.PAUSE -> host.player.pause()
@@ -130,7 +148,7 @@ fun TvPlayerScreen(s: Screen.TvPlayer, publish: Boolean = true, onBack: () -> Un
                     TvStateV2(
                         screen = TvStateV2.SCREEN_PLAYER, kind = CastRequest.VIDEO, source = TvStateV2.SOURCE_PC, title = s.name,
                         index = 0, count = 1, playing = p.playWhenReady && p.playbackState != Player.STATE_ENDED,
-                        positionMs = p.currentPosition.coerceAtLeast(0), durationMs = dur,
+                        positionMs = p.currentPosition.coerceAtLeast(0), durationMs = dur, zoom = zoom.info(),
                     ),
                 )
                 delay(500)
@@ -139,7 +157,7 @@ fun TvPlayerScreen(s: Screen.TvPlayer, publish: Boolean = true, onBack: () -> Un
     }
     val isPlaying by host.playing.collectAsState()
     KeepScreenOn.Pinned(active = isPlaying) // paused / ended: the 30-minute rule (audit O4)
-    BackHandler { onBack() }
+    BackHandler { if (zoom.mode) zoom.leaveMode() else onBack() } // zoom mode → Back leaves it, keeping the zoom
 
     fun show() {
         view?.showController()
@@ -149,6 +167,7 @@ fun TvPlayerScreen(s: Screen.TvPlayer, publish: Boolean = true, onBack: () -> Un
         val first = down && e.repeatCount == 0
         val code = e.keyCode
         when {
+            zoom.key(e) -> true // zoom mode: arrows pan, ⏪/⏩ zoom, OK fit
             TvKeys.isOk(code) || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { if (first) { host.toggle(); show() }; true }
             code == KeyEvent.KEYCODE_MEDIA_PLAY -> { if (first) { host.player.play(); show() }; true }
             code == KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (first) { host.player.pause(); show() }; true }
@@ -161,10 +180,12 @@ fun TvPlayerScreen(s: Screen.TvPlayer, publish: Boolean = true, onBack: () -> Un
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black).testTag("tv-player")) {
+    Box(Modifier.fillMaxSize().background(Color.Black).clipToBounds().testTag("tv-player")) {
         AndroidView(
             factory = { c ->
-                PlayerView(c).apply {
+                // TextureView (H67): portrait videos upright, and the picture can be scaled (M16).
+                (LayoutInflater.from(c).inflate(R.layout.tv_player_view, null, false) as PlayerView).apply {
+                    removeSettings(this)
                     player = host.player
                     useController = true
                     controllerAutoShow = true
@@ -180,6 +201,16 @@ fun TvPlayerScreen(s: Screen.TvPlayer, publish: Boolean = true, onBack: () -> Un
                         TvPlayerState.controllerVisible = controls
                     })
                     view = this
+                    host.view = this
+                }
+            },
+            update = { v ->
+                // M16: zoom / pan on the picture's frame inside the PlayerView (which clips it); the controller stays.
+                v.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_content_frame)?.apply {
+                    scaleX = zoom.state.scale
+                    scaleY = zoom.state.scale
+                    translationX = zoom.state.offsetX
+                    translationY = zoom.state.offsetY
                 }
             },
             onRelease = { it.player = null },
@@ -194,6 +225,7 @@ fun TvPlayerScreen(s: Screen.TvPlayer, publish: Boolean = true, onBack: () -> Un
                     .background(Color(0x99000000)).padding(8.dp),
             )
         }
+        ZoomBadge(zoom)
         message?.let {
             Text(
                 it,
@@ -221,6 +253,15 @@ fun TvPlayerScreen(s: Screen.TvPlayer, publish: Boolean = true, onBack: () -> Un
             onDismiss = onBack,
         )
     }
+}
+
+/**
+ * U8, M24: the TV controller has no settings button (speed / tracks menus can't be reached with the remote, and the
+ * controller is display-only). It is taken out of the view tree, so it can neither show nor take focus (B172).
+ */
+private fun removeSettings(v: PlayerView) {
+    val b = v.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_settings) ?: return
+    (b.parent as? ViewGroup)?.removeView(b)
 }
 
 /** "Resume from 12:34" (focused first) / "Start over" (design §5.2 [A12]). Back leaves the player. */

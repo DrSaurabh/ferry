@@ -9,14 +9,16 @@ import app.ferry.probe.Probe
 import app.ferry.probe.Shots
 import app.ferry.ui.nav.Screen
 import app.ferry.ui.tv.TvPlayerState
+import app.ferry.ui.tv.TvMenu
 import app.ferry.ui.tv.TvViewerState
+import app.ferry.ui.tv.TvZoomEvidence
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
  * TV suite class 7 (plan §4.14): screenshots of home with the update banner, the player with its controller
  * (playing, then paused mid-video), the viewer and the slideshow overlay; Ph10 adds "not on Wi-Fi" / "PC not found"
- * in the TV's words and the empty home (PC-E). The install dialog and the PC-not-found screen with its buttons are
+ * in the TV's words and the empty home (PC-E); Ph17a adds the Menu, zoom mode and the zoom badge on the viewer. The install dialog and the PC-not-found screen with its buttons are
  * shot by TvInstallTest / TvPcNotFoundTest.
  */
 @RunWith(AndroidJUnit4::class)
@@ -58,6 +60,22 @@ class TvScreenshotTour {
             SendHelpers.waitUntil("photo1 shown", 10_000) { "photo1.jpg" in TvViewerState.shown }
             Thread.sleep(2_500) // the overlay hides after 2 s
             Shots.take("tour-viewer")
+            // Ph17a (M22, design §3): the Menu, zoom mode with its badge, then the "☰ to change" badge.
+            t.key(KeyEvent.KEYCODE_MENU)
+            SendHelpers.waitUntil("menu", 5_000) { TvMenu.open.value != null }
+            SendHelpers.settle()
+            Shots.take("tour-menu")
+            t.key(KeyEvent.KEYCODE_DPAD_CENTER)
+            SendHelpers.waitUntil("zoom mode", 5_000) { TvZoomEvidence.mode }
+            t.key(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)
+            t.key(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)
+            SendHelpers.waitUntil("2×", 5_000) { TvZoomEvidence.level == 2f }
+            SendHelpers.settle()
+            Shots.take("tour-zoom-mode")
+            TvHelpers.pressRemote("back")
+            SendHelpers.waitUntil("zoom badge", 5_000) { !TvZoomEvidence.mode && TvZoomEvidence.badge != null }
+            SendHelpers.settle()
+            Shots.take("tour-zoom-badge")
             TvHelpers.pressRemote("center") // starts the slideshow from here
             SendHelpers.waitUntil("slideshow playing", 3_000) { TvViewerState.playing }
             TvHelpers.pressRemote("right")

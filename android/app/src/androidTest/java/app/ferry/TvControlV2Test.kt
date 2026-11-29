@@ -25,7 +25,8 @@ import org.junit.runner.RunWith
  * and `submit` saves it → the PC is found. Then on Home: `volume` up changes the level (or `volume_fixed` on a
  * fixed-volume image), `open` of PC-T's big.mp4 starts the player with `source=pc`, `seek_to`, `pause`, `key ok`,
  * `key back` = one level up, `open` photos + `next` + `shuffle`, `key home` returns home; `zoom` and `text` without a
- * field are ignored with their reasons; every control is logged `ctl.rx`.
+ * field are ignored with their reasons; every control is logged `ctl.rx`. Ph17a (adapted): `zoom` on the player is
+ * applied (in → 1.5, pan, fit); `zoom` on Home stays `ignored:not_zoomable`.
  */
 @RunWith(AndroidJUnit4::class)
 class TvControlV2Test {
@@ -118,10 +119,16 @@ class TvControlV2Test {
             waitState("paused") { !it.playing }
             assertEquals(CastClient.Answer.Applied, ctl(ControlRequest(ControlRequest.KEY, key = "ok"))) // injected OK = Play/Pause
             waitState("OK from the phone plays") { it.playing }
-            assertEquals(CastClient.Answer.Ignored("not_zoomable"), ctl(ControlRequest(ControlRequest.ZOOM, zoom = "in")))
+            // Ph17a (adapted): the player is zoomable now (was ignored:not_zoomable in Ph16); Home is not.
+            assertEquals(CastClient.Answer.Applied, ctl(ControlRequest(ControlRequest.ZOOM, zoom = "in")))
+            waitState("zoom 1.5 from the phone") { it.zoom.zoomable && it.zoom.level == 1.5 && it.playing }
+            assertEquals(CastClient.Answer.Applied, ctl(ControlRequest(ControlRequest.ZOOM, panDx = 0.1)))
+            assertEquals(CastClient.Answer.Applied, ctl(ControlRequest(ControlRequest.ZOOM, zoom = "fit")))
+            waitState("zoom fit") { it.zoom.level == 1.0 }
             assertEquals(CastClient.Answer.Applied, ctl(ControlRequest(ControlRequest.KEY, key = "back")))
             SendHelpers.waitUntil("back = one level up (Home)", 10_000) { t.screen() is Screen.TvHome }
             waitState("state home after back") { it.screen == TvStateV2.SCREEN_HOME }
+            assertEquals(CastClient.Answer.Ignored("not_zoomable"), ctl(ControlRequest(ControlRequest.ZOOM, zoom = "in")))
 
             // ---- open photos at photo2 as a slideshow; next; shuffle flag; home.
             val photos = listOf("photo1.jpg", "photo2.jpg", "photo3.jpg").map { item(it, "image/jpeg") }
@@ -138,6 +145,7 @@ class TvControlV2Test {
             // ---- every control logged on the TV (M18).
             assertTrue(SendHelpers.logged("ctl.rx id=${id - 1} action=shuffle result=applied") || SendHelpers.logged("action=shuffle result=applied"))
             assertTrue(SendHelpers.logged("result=ignored:not_zoomable"))
+            assertTrue(SendHelpers.logged("zoom level=1.5 src=phone"))
         }
     }
 }

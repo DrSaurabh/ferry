@@ -99,6 +99,8 @@ class MainActivity : ComponentActivity() {
                 AppGraph.detailed("key", "code" to KeyEvent.keyCodeToString(event.keyCode).removePrefix("KEYCODE_").lowercase(), "src" to TvKeys.lastSource)
             }
         }
+        // Ph17a (M22): the Menu key, and every key while the Menu is open, go to the Menu first.
+        if (AppGraph.isTv && app.ferry.ui.tv.TvMenu.dispatch(event)) return true
         // Player / Viewer keys go to the screen itself, whatever has focus (B74).
         if (AppGraph.isTv && TvKeys.dispatch(event)) return true
         return super.dispatchKeyEvent(event)

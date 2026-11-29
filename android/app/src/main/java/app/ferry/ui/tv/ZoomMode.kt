@@ -1,0 +1,221 @@
+package app.ferry.ui.tv
+
+import android.view.KeyEvent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.ferry.AppGraph
+import app.ferry.R
+import app.ferry.core.model.ControlRequest
+import app.ferry.core.model.ZoomInfo
+import app.ferry.ui.common.ZoomState
+import java.util.Locale
+
+/** What a remote key does in zoom mode (design §3 [H68]). */
+enum class ZoomAction { PAN_UP, PAN_DOWN, PAN_LEFT, PAN_RIGHT, ZOOM_IN, ZOOM_OUT, FIT }
+
+/**
+ * Zoom mode's keys (design §3, M22; `ZoomModeKeysTest`): arrows pan by 15 % of the view, Rewind / Fast-forward zoom
+ * out / in, OK fits. Every other key (Play/Pause, Menu) is not zoom mode's: null, the screen handles it as in 2.0.
+ * Back is never a key here (each screen's `BackHandler`: zoom mode → Back leaves it, keeping the zoom).
+ */
+object ZoomModeKeys {
+    const val PAN_FRACTION = 0.15f
+
+    fun action(code: Int): ZoomAction? = when (code) {
+        KeyEvent.KEYCODE_DPAD_UP -> ZoomAction.PAN_UP
+        KeyEvent.KEYCODE_DPAD_DOWN -> ZoomAction.PAN_DOWN
+        KeyEvent.KEYCODE_DPAD_LEFT -> ZoomAction.PAN_LEFT
+        KeyEvent.KEYCODE_DPAD_RIGHT -> ZoomAction.PAN_RIGHT
+        KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> ZoomAction.ZOOM_IN
+        KeyEvent.KEYCODE_MEDIA_REWIND -> ZoomAction.ZOOM_OUT
+        KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> ZoomAction.FIT
+        else -> null
+    }
+
+    /**
+     * The content's move for a pan, as a fraction of the view: an arrow moves the **view** over the picture (Right
+     * shows more of the right side, so the picture moves left).
+     */
+    fun panFraction(a: ZoomAction): Pair<Float, Float> = when (a) {
+        ZoomAction.PAN_RIGHT -> -PAN_FRACTION to 0f
+        ZoomAction.PAN_LEFT -> PAN_FRACTION to 0f
+        ZoomAction.PAN_DOWN -> 0f to -PAN_FRACTION
+        ZoomAction.PAN_UP -> 0f to PAN_FRACTION
+        else -> 0f to 0f
+    }
+
+    /** "2×", "1.5×". */
+    fun levelText(level: Float): String =
+        if (level % 1f == 0f) "${level.toInt()}×" else String.format(Locale.US, "%.1f×", level)
+}
+
+/**
+ * One screen's zoom (viewer, player; design §3, T7, R8): [state] (scale / offset over [ZoomState]) and zoom [mode].
+ * Remote keys in zoom mode ([key]) and the phone's `zoom` action ([control]) both end here; every level change is
+ * logged `zoom level= src=`. [onZoomStart] is called when zooming starts (the slideshow pauses, R10). While shown,
+ * [Shown] keeps [current] = this screen's zoom for the state of a cast ([CastSinkImpl.state]).
+ */
+class TvZoom(val owner: String, private val onZoomStart: () -> Unit = {}) {
+    val state = ZoomState()
+    var mode by mutableStateOf(false)
+        private set
+    private var viewW = 0f
+    private var viewH = 0f
+
+    val level: Float get() = state.scale
+    fun info() = ZoomInfo(zoomable = true, level = state.scale.toDouble())
+
+    fun setSizes(viewW: Float, viewH: Float, contentW: Float, contentH: Float) {
+        this.viewW = viewW
+        this.viewH = viewH
+        state.setSizes(viewW, viewH, contentW, contentH)
+    }
+
+    fun enterMode(src: String) {
+        if (!mode) AppGraph.log("tv", "$owner: zoom mode on ($src)")
+        mode = true
+        TvZoomEvidence.mode = true
+        onZoomStart()
+    }
+
+    fun leaveMode() {
+        if (mode) AppGraph.log("tv", "$owner: zoom mode off at ${ZoomModeKeys.levelText(level)}")
+        mode = false
+        TvZoomEvidence.mode = false
+    }
+
+    /** Next / previous photo, a new video: back to fit (design §3), zoom mode left. */
+    fun reset() {
+        val was = state.scale
+        state.fit()
+        leaveMode()
+        if (was != 1f) logLevel("reset")
+        publish()
+    }
+
+    /** A key while in zoom mode: true = taken. */
+    fun key(e: KeyEvent): Boolean {
+        if (!mode) return false
+        val a = ZoomModeKeys.action(e.keyCode) ?: return false
+        if (e.action == KeyEvent.ACTION_DOWN) apply(a, "remote")
+        return true
+    }
+
+    fun apply(a: ZoomAction, src: String) {
+        val before = state.scale
+        when (a) {
+            ZoomAction.ZOOM_IN -> state.zoomTo(app.ferry.ui.common.ZoomMath.stepUp(state.scale))
+            ZoomAction.ZOOM_OUT -> state.zoomTo(app.ferry.ui.common.ZoomMath.stepDown(state.scale))
+            ZoomAction.FIT -> state.fit()
+            else -> {
+                val (fx, fy) = ZoomModeKeys.panFraction(a)
+                state.panBy(fx * viewW, fy * viewH)
+            }
+        }
+        if (state.scale > 1f && before == 1f) onZoomStart()
+        if (state.scale != before) logLevel(src)
+        publish()
+    }
+
+    /** The phone's `zoom` action (design §1.1): in / out / fit, or pan_dx / pan_dy as a fraction of the view. */
+    fun control(c: ControlRequest) {
+        when (c.zoom) {
+            "in" -> apply(ZoomAction.ZOOM_IN, "phone")
+            "out" -> apply(ZoomAction.ZOOM_OUT, "phone")
+            "fit" -> apply(ZoomAction.FIT, "phone")
+        }
+        val dx = c.panDx ?: 0.0
+        val dy = c.panDy ?: 0.0
+        if (dx != 0.0 || dy != 0.0) {
+            state.panBy(dx.toFloat() * viewW, dy.toFloat() * viewH)
+            publish()
+        }
+    }
+
+    private fun logLevel(src: String) {
+        AppGraph.event("zoom", "level" to ZoomModeKeys.levelText(state.scale).removeSuffix("×"), "src" to src)
+    }
+
+    private fun publish() {
+        TvZoomEvidence.level = state.scale
+        TvZoomEvidence.offsetX = state.offsetX
+        TvZoomEvidence.offsetY = state.offsetY
+        if (current === this) currentInfo = info()
+    }
+
+    /** While composed: this is the screen's zoom ([current]); a cast's state reads [currentInfo]. */
+    @Composable
+    fun Shown() {
+        DisposableEffect(this) {
+            current = this@TvZoom
+            publish()
+            onDispose {
+                if (current === this@TvZoom) {
+                    current = null
+                    currentInfo = null
+                }
+                TvZoomEvidence.mode = false
+            }
+        }
+    }
+
+    companion object {
+        @Volatile var current: TvZoom? = null
+            private set
+        /** The zoom of the screen on show (null = nothing zoomable), for the state of a cast (server threads). */
+        @Volatile var currentInfo: ZoomInfo? = null
+            private set
+    }
+}
+
+/** Test evidence and the screenshot tour: the zoom on screen (main thread writes). */
+object TvZoomEvidence {
+    @Volatile var level = 1f
+    @Volatile var offsetX = 0f
+    @Volatile var offsetY = 0f
+    @Volatile var mode = false
+    @Volatile var badge: String? = null
+}
+
+/**
+ * The zoom badge (M22, design §3; texts PO16e): in zoom mode "Zoom 2× — arrows move, ⏪/⏩ zoom, OK fit, Back done";
+ * zoomed outside zoom mode "Zoom 2× · ☰ to change"; nothing at 1× outside zoom mode.
+ */
+@Composable
+fun BoxScope.ZoomBadge(zoom: TvZoom) {
+    val lvl = ZoomModeKeys.levelText(zoom.state.scale)
+    val text = when {
+        zoom.mode -> stringResource(R.string.tv_zoom_mode_badge, lvl)
+        zoom.state.scale > 1f -> stringResource(R.string.tv_zoom_badge, lvl)
+        else -> null
+    }
+    DisposableEffect(text) {
+        TvZoomEvidence.badge = text
+        onDispose { TvZoomEvidence.badge = null }
+    }
+    if (text != null) {
+        Box(Modifier.align(Alignment.TopEnd).padding(horizontal = 48.dp, vertical = 27.dp)) {
+            Text(
+                text,
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+                modifier = Modifier.background(Color(0xB3000000)).padding(10.dp).testTag("tv-zoom-badge"),
+            )
+        }
+    }
+}

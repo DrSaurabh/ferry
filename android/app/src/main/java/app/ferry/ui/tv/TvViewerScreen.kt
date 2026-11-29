@@ -25,6 +25,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -69,6 +73,7 @@ fun TvViewerScreen(
     onBack: () -> Unit,
     intervalMs: Long? = null,
     publish: Boolean = true,
+    menu: TvMenuKind = TvMenuKind.PHOTOS,
 ) {
     val ctx = LocalContext.current
     val photos = s.photos
@@ -84,10 +89,17 @@ fun TvViewerScreen(
     val dm = ctx.resources.displayMetrics
     val (w, h) = dm.widthPixels to dm.heightPixels
     val loader = remember { TvViewerImages.loader(ctx) }
+    var viewSize by remember { mutableStateOf(w.toFloat() to h.toFloat()) }
+
+    // Ph17a (design §3, T7, R8): zoom of the photo; zooming pauses the slideshow (R10), another photo resets it.
+    val zoom = remember(s) { TvZoom(if (s.slideshow) "tv_slideshow" else "tv_viewer") { if (playing) { playing = false; overlay++ } } }
+    zoom.Shown()
 
     fun go(to: Int, how: String) {
         if (n == 0) return
-        index = ((to % n) + n) % n
+        val next = ((to % n) + n) % n
+        if (next != index) zoom.reset()
+        index = next
         TvViewerState.moved(index, photos[index].name, how)
         AppGraph.detailed("slide", "event" to how, "i" to index, "n" to n)
     }
@@ -103,10 +115,11 @@ fun TvViewerScreen(
     // The phone's Remote (cast, and the outbox viewer from 2.1): the same actions as the remote's keys.
     var shuffle by remember(s) { mutableStateOf(false) }
     var dateLine by remember(s) { mutableStateOf(false) }
-    ControlBus.Accept(*ControlBus.VIEWER)
+    ControlBus.Accept(*ControlBus.VIEWER, ControlRequest.ZOOM)
     LaunchedEffect(s) {
         ControlBus.requests.collect { c ->
             when (c.action) {
+                ControlRequest.ZOOM -> zoom.control(c)
                 ControlRequest.TOGGLE -> { playing = !playing; overlay++ }
                 ControlRequest.PLAY -> { playing = true; overlay++ }
                 ControlRequest.PAUSE -> { playing = false; overlay++ }
@@ -124,7 +137,7 @@ fun TvViewerScreen(
         val part = TvStateV2(
             screen = TvStateV2.SCREEN_VIEWER, kind = CastRequest.PHOTOS, source = TvStateV2.SOURCE_PC,
             title = photos.getOrNull(index)?.name, index = index, count = n, playing = playing && n > 1,
-            intervalMs = interval, shuffle = shuffle, dateLine = dateLine,
+            intervalMs = interval, shuffle = shuffle, dateLine = dateLine, zoom = zoom.info(),
         )
         TvStates.Publish("viewer", part)
     }
@@ -153,7 +166,7 @@ fun TvViewerScreen(
         TvViewerState.overlayVisible = false
     }
     KeepScreenOn.Pinned(active = playing && n > 1) // paused or a single photo: the 30-minute rule (audit O4)
-    BackHandler { onBack() }
+    BackHandler { if (zoom.mode) zoom.leaveMode() else onBack() } // zoom mode → Back leaves it, keeping the zoom
 
     /** Up / Down in a slideshow: 3 → 5 → 10 s per photo (audit O8, H6); the TV remembers it for its own slideshows. */
     fun stepInterval(up: Boolean) {
@@ -166,11 +179,44 @@ fun TvViewerScreen(
         AppGraph.log("tv", "slideshow: $next s per photo")
         AppGraph.detailed("slide", "event" to "interval_${next}s")
     }
+
+    // The Menu (M22): Zoom, Slideshow speed (3 → 5 → 10 s, then 3 again), Shuffle, Date (flags stored; the slideshow
+    // uses them from Ph17b), Something's wrong. A cast from the phone: Something's wrong only (M22 "cast screens").
+    val res = ctx.resources
+    fun onOff(b: Boolean) = res.getString(if (b) R.string.tv_on else R.string.tv_off)
+    TvMenu.Items(
+        if (menu == TvMenuKind.CAST) "tv_cast" else if (s.slideshow) "tv_slideshow" else "tv_viewer",
+        menu,
+        label = { item ->
+            when (item) {
+                TvMenuItem.SPEED -> res.getString(R.string.tv_menu_speed_value, (interval / 1000).toInt())
+                TvMenuItem.SHUFFLE -> res.getString(R.string.tv_menu_shuffle_value, onOff(shuffle))
+                TvMenuItem.DATE -> res.getString(R.string.tv_menu_date_value, onOff(dateLine))
+                else -> null
+            }
+        },
+    ) { item ->
+        when (item) {
+            TvMenuItem.ZOOM -> zoom.enterMode("remote")
+            TvMenuItem.SPEED -> {
+                val cur = (interval / 1000).toInt()
+                val next = SlideshowIntervals.CHOICES.firstOrNull { it > cur } ?: SlideshowIntervals.CHOICES.first()
+                interval = next * 1000L
+                if (intervalMs == null) AppGraph.prefs.slideshowSeconds = next
+                restart++
+                AppGraph.detailed("slide", "event" to "interval_${next}s")
+            }
+            TvMenuItem.SHUFFLE -> { shuffle = !shuffle; TvViewerState.shuffle = shuffle }
+            TvMenuItem.DATE -> { dateLine = !dateLine; TvViewerState.dateLine = dateLine }
+            TvMenuItem.WRONG -> {}
+        }
+    }
     TvKeys.Handle { e ->
         val down = e.action == KeyEvent.ACTION_DOWN
         val first = down && e.repeatCount == 0
         val code = e.keyCode
         when {
+            zoom.key(e) -> true // zoom mode: arrows pan, ⏪/⏩ zoom, OK fit
             TvKeys.isOk(code) || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { if (first) { playing = !playing; overlay++ }; true }
             code == KeyEvent.KEYCODE_MEDIA_PLAY -> { if (first) { playing = true; overlay++ }; true }
             code == KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (first) { playing = false; overlay++ }; true }
@@ -186,7 +232,10 @@ fun TvViewerScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black).testTag("tv-viewer")) {
+    Box(
+        Modifier.fillMaxSize().background(Color.Black).clipToBounds().testTag("tv-viewer")
+            .onSizeChanged { viewSize = it.width.toFloat() to it.height.toFloat() },
+    ) {
         if (n > 0) {
             Crossfade(targetState = index, animationSpec = tween(400), label = "photo") { i ->
                 Box(Modifier.fillMaxSize()) {
@@ -209,17 +258,29 @@ fun TvViewerScreen(
                             contentDescription = photos[i].name,
                             imageLoader = loader,
                             contentScale = ContentScale.Fit,
-                            onSuccess = { TvViewerState.shown += photos[i].name },
+                            onSuccess = {
+                                TvViewerState.shown += photos[i].name
+                                val px = it.painter.intrinsicSize
+                                if (i == index && px.isSpecified) zoom.setSizes(viewSize.first, viewSize.second, px.width, px.height)
+                            },
                             onError = {
                                 AppGraph.log("tv", "can't show ${photos[i].name}: ${it.result.throwable}")
                                 failed[i] = true
                             },
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().then(
+                                if (i == index) {
+                                    Modifier.graphicsLayer(
+                                        scaleX = zoom.state.scale, scaleY = zoom.state.scale,
+                                        translationX = zoom.state.offsetX, translationY = zoom.state.offsetY,
+                                    )
+                                } else Modifier,
+                            ),
                         )
                     }
                 }
             }
         }
+        ZoomBadge(zoom)
         if (overlayShown && n > 0) {
             val paused = if (playing) "" else "  ·  " + stringResource(R.string.cast_paused) // text, not ⏸ (emoji on some fonts)
             val every = if (intervalShown) "  ·  " + stringResource(R.string.tv_slideshow_every, (interval / 1000).toInt()) else ""

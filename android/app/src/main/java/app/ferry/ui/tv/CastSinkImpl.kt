@@ -13,6 +13,7 @@ import app.ferry.core.model.CastState
 import app.ferry.core.model.ControlRequest
 import app.ferry.core.model.ControlResult
 import app.ferry.core.model.TvStateV2
+import app.ferry.core.model.ZoomInfo
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.lang.ref.WeakReference
 import java.util.concurrent.CopyOnWriteArrayList
@@ -104,7 +105,8 @@ object CastSinkImpl : CastSink {
         val s = snapshot
         if (s.kind == CastState.IDLE) return TvStates.hub.snapshot()
         val screen = if (s.kind == CastRequest.VIDEO) TvStateV2.SCREEN_CAST_VIDEO else TvStateV2.SCREEN_CAST_PHOTOS
-        return TvStates.hub.snapshot(TvStateV2.fromCast(s, screen))
+        // Ph17a: the zoom of the cast's player / viewer (the phone zooms whatever is shown, R8).
+        return TvStates.hub.snapshot(TvStateV2.fromCast(s, screen).copy(zoom = TvZoom.currentInfo ?: ZoomInfo()))
     }
 
     /** Main thread: ends the cast on screen (Back on the TV, stop from the phone, phone lost, Ferry left the screen). */

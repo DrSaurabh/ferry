@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ph17a (design §3 [H67], M2, M24): the TV player's PlayerView on a TextureView, so Media3 draws rotated (portrait)
+     videos upright and the view can be zoomed (scaleX/Y, translationX/Y). The controller's settings button
+     (exo_settings) is taken out of the view tree after inflation (TvPlayerScreen.removeSettings, B172). -->
+<androidx.media3.ui.PlayerView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000"
+    app:surface_type="texture_view"
+    app:show_shuffle_button="false"
+    app:show_subtitle_button="false" />

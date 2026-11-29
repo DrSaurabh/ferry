@@ -20,6 +20,12 @@ import androidx.media3.exoplayer.source.MediaLoadData
 import app.ferry.AppGraph
 import app.ferry.R
 import app.ferry.player.CodecName
+import app.ferry.player.PlayerRules
+import app.ferry.player.RotationTransform
+import android.graphics.Matrix
+import android.view.TextureView
+import androidx.media3.common.VideoSize
+import androidx.media3.ui.PlayerView
 import app.ferry.player.FerryLoadErrorPolicy
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.IOException
@@ -56,6 +62,16 @@ class PlayerHost(ctx: Context, val url: String, val title: String) {
     @Volatile var playbackError: PlaybackException? = null
         private set
     val loadErrors = AtomicInteger()
+    /** Frames the renderer dropped (logged with `play event=stop dropped=`). */
+    val dropped = AtomicInteger()
+    /** The rotation tag of the video on show (first frame), for tests and the log. */
+    @Volatile var firstFrameRotation: Int? = null
+        private set
+    @Volatile var videoSizeNow: VideoSize = VideoSize.UNKNOWN
+        private set
+
+    /** The PlayerView showing this player (set by the screen): its size for the log, its TextureView for M2. */
+    var view: PlayerView? = null
     val loadsStarted = AtomicInteger()
 
     val player: ExoPlayer = run {
@@ -105,11 +121,19 @@ class PlayerHost(ctx: Context, val url: String, val title: String) {
 
             override fun onRenderedFirstFrame() {
                 if (!frameShown) {
-                    val size = player.videoFormat?.let { "${it.width}x${it.height}" }
+                    // M2: the rotation facts that judge B3 on the real stick (rotation tag, what Media3 left to the
+                    // view, the view's size) next to the first-frame time.
+                    val f = player.videoFormat
+                    val size = f?.let { "${it.width}x${it.height}" }
+                    @Suppress("DEPRECATION")
+                    val unapplied = player.videoSize.unappliedRotationDegrees
+                    val v = view
                     AppGraph.event(
                         "play", "event" to "first_frame", "first_frame_ms" to (System.currentTimeMillis() - preparedAt),
-                        "codec" to player.videoFormat?.sampleMimeType, "size" to size,
+                        "codec" to f?.sampleMimeType, "size" to size, "rotation" to (f?.rotationDegrees ?: 0),
+                        "unapplied" to unapplied, "view" to v?.let { "${it.width}x${it.height}" },
                     )
+                    firstFrameRotation = f?.rotationDegrees ?: 0
                 }
                 frameShown = true
                 trackLine?.let { clearTrackLine(it, "the video does play") }
@@ -118,6 +142,15 @@ class PlayerHost(ctx: Context, val url: String, val title: String) {
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onLoadStarted(t: AnalyticsListener.EventTime, l: LoadEventInfo, d: MediaLoadData) {
                 loadsStarted.incrementAndGet()
+            }
+
+            override fun onDroppedVideoFrames(t: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
+                dropped.addAndGet(droppedFrames) // M2 / design §3: the cost of TextureView on the stick
+            }
+
+            override fun onVideoSizeChanged(t: AnalyticsListener.EventTime, videoSize: VideoSize) {
+                videoSizeNow = videoSize
+                if (RotationTransform.MANUAL_ROTATION) applyManualRotation()
             }
 
             override fun onLoadError(
@@ -152,6 +185,15 @@ class PlayerHost(ctx: Context, val url: String, val title: String) {
         player.seekTo(to.coerceAtLeast(0))
     }
 
+    /** M2 fallback, only with [RotationTransform.MANUAL_ROTATION]: the TextureView's matrix from the rotation tag. */
+    private fun applyManualRotation() {
+        val tv = view?.videoSurfaceView as? TextureView ?: return
+        val f = player.videoFormat ?: return
+        val r = RotationTransform.compute(tv.width.toFloat(), tv.height.toFloat(), f.width.toFloat(), f.height.toFloat(), f.rotationDegrees)
+        tv.setTransform(Matrix().apply { setValues(r.values) })
+        AppGraph.log("player", "manual rotation ${f.rotationDegrees}: box ${r.boxW.toInt()}x${r.boxH.toInt()}")
+    }
+
     fun release() {
         main.removeCallbacksAndMessages(null)
         player.release()
@@ -180,13 +222,15 @@ class PlayerHost(ctx: Context, val url: String, val title: String) {
     private fun codec(f: Format?): String = CodecName.of(f?.sampleMimeType, f?.codecs)
 
     private fun errorLine(e: PlaybackException): String {
-        val formatProblem = e.errorCode in PlaybackException.ERROR_CODE_DECODER_INIT_FAILED..PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ||
-            e.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
-        if (formatProblem) {
-            val f = (e as? ExoPlaybackException)?.takeIf { it.type == ExoPlaybackException.TYPE_RENDERER }?.rendererFormat
-                ?: player.videoFormat
-            return res.getString(R.string.cant_play_format, codec(f))
+        val decoder = e.errorCode in PlaybackException.ERROR_CODE_DECODER_INIT_FAILED..PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
+        val container = e.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
+        val f = (e as? ExoPlaybackException)?.takeIf { it.type == ExoPlaybackException.TYPE_RENDERER }?.rendererFormat
+            ?: player.videoFormat
+        // M24: a decoder error on a video bigger than the TV's decoders take says so (PlayerRules).
+        return when (PlayerRules.line(decoder, container, f?.sampleMimeType, f?.width ?: 0, f?.height ?: 0, f?.rotationDegrees ?: 0, TvCaps.info())) {
+            PlayerRules.Line.TOO_LARGE -> res.getString(R.string.tv_too_large)
+            PlayerRules.Line.FORMAT -> res.getString(R.string.cant_play_format, codec(f))
+            PlayerRules.Line.OTHER -> res.getString(R.string.cant_play)
         }
-        return res.getString(R.string.cant_play)
     }
 }

@@ -155,6 +155,7 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
     }
 
     TvStates.Publish("home", HOME_STATE) // state v2 (design §1.3)
+    TvMenu.Items("tv_home", TvMenuKind.HOME) // M22: Something's wrong
     // The banner sits above the list, so it is on screen whenever it exists (it may arrive after focus was placed).
     UpdateBanner(update, Modifier.onFocusChanged { vm.bannerFocused = it.isFocused })
     // The idle line stays on screen too [A10]: a focused lower row scrolling the list must not hide it (Ph8a run 2).

@@ -5,7 +5,7 @@ Run locally once (needs Pillow and ffmpeg); the results are committed, CI never 
     python3 android/ci/make_fixtures.py
 Writes: gps.jpg (EXIF with GPS, checked with ferry.exif_gps_status == "present"),
 photo1..5.jpg, broken.jpg, small.mp4, report.pdf (Ph7: the From PC download test), cast.mp4 (Ph9: 60 s,
-for the cast loopback test).
+for the cast loopback test), portrait.mp4 (Ph17a: rotation tag 90, CP120).
 """
 import os
 import subprocess
@@ -81,6 +81,19 @@ def cast_mp4(path):
                     "-c:a", "aac", "-b:a", "32k", "-movflags", "+faststart", path], check=True)
 
 
+def portrait_mp4(path):
+    """Ph17a (CP120, M2): coded 640x360 landscape with a display-rotation tag of 90 degrees (ffprobe: rotation=90), so a
+    player that honours the tag shows it portrait. Encoded first, then tagged by a stream copy (re-encoding with the
+    tag would auto-rotate the pixels instead). 8 s (CP120 said 3 s; longer so the test sees it playing)."""
+    tmp = path + ".land.mp4"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25",
+                    "-t", "8", "-c:v", "libx264", "-preset", "veryfast", "-crf", "30", "-pix_fmt", "yuv420p",
+                    "-an", tmp], check=True)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-display_rotation", "90", "-i", tmp,
+                    "-c", "copy", "-movflags", "+faststart", path], check=True)
+    os.remove(tmp)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     gps_jpeg(os.path.join(OUT, "gps.jpg"))
@@ -98,6 +111,7 @@ def main():
                     os.path.join(OUT, "small.mp4")], check=True)
 
     cast_mp4(os.path.join(OUT, "cast.mp4"))
+    portrait_mp4(os.path.join(OUT, "portrait.mp4"))
 
     sys.path.insert(0, PC)
     import ferry  # noqa: E402
