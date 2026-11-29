@@ -9,6 +9,10 @@ app.ferry.TvInstallAllowedTest | allow_installs |
 app.ferry.TvPcNotFoundTest | |
 # Ph9: receiving casts in TV mode (discovery reply, cast on top of Home, remote + phone controls, lost phone) [T5].
 app.ferry.TvCastReceiveTest | |
+# Ph16: TV control API v2 — injected keys = the remote's (M6), decoder caps (M7), the v2 actions and state.
+app.ferry.KeyInjectionTest | |
+app.ferry.CapsReportTest | |
+app.ferry.TvControlV2Test | |
 app.ferry.TvScreenshotTour | |
 # Network diagnostic kept from Ph0b (audit O17): can the emulator reach the host PCs? Its results explain red runs.
 app.ferry.probe.HostReachProbe | |

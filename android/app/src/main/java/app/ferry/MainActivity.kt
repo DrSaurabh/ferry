@@ -2,6 +2,7 @@ package app.ferry
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -24,7 +25,9 @@ import app.ferry.ui.theme.FerryTheme
 import app.ferry.ui.theme.TvTheme
 import app.ferry.ui.tv.CastReceiverHost
 import app.ferry.ui.tv.KeepScreenOn
+import app.ferry.ui.tv.TvCaps
 import app.ferry.ui.tv.TvKeys
+import app.ferry.ui.tv.TvRemoteBridge
 import app.ferry.ui.tv.TvRoot
 
 /**
@@ -77,6 +80,8 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (tv) {
+            // Decoder caps (M7): computed once and logged at start, off the main thread.
+            AppGraph.scope.launch(kotlinx.coroutines.Dispatchers.IO) { TvCaps.info() }
             KeepScreenOn.poke(this) // opening Ferry counts as a key press (design §5.1 [A10])
             setContent { TvTheme { TvRoot(nav) } }
         } else {
@@ -88,14 +93,30 @@ class MainActivity : ComponentActivity() {
     /** TV: every key press keeps the screen on for another 30 min on Home (design §5.1 [A10] [H24]). */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (AppGraph.isTv && event.action == KeyEvent.ACTION_DOWN) {
+            TvKeys.downs.incrementAndGet()
             KeepScreenOn.poke(this)
             if (event.repeatCount == 0) {
-                AppGraph.detailed("key", "code" to KeyEvent.keyCodeToString(event.keyCode).removePrefix("KEYCODE_").lowercase(), "src" to "remote")
+                AppGraph.detailed("key", "code" to KeyEvent.keyCodeToString(event.keyCode).removePrefix("KEYCODE_").lowercase(), "src" to TvKeys.lastSource)
             }
         }
         // Player / Viewer keys go to the screen itself, whatever has focus (B74).
         if (AppGraph.isTv && TvKeys.dispatch(event)) return true
         return super.dispatchKeyEvent(event)
+    }
+
+    /**
+     * TV control API v2 `key` (M6, CP117): one key press from the phone as down + up key events dispatched through
+     * [dispatchKeyEvent], the same path as the remote's keys (TvKeys, then the focused Compose node). Main thread.
+     */
+    fun injectKey(code: Int) {
+        val down = SystemClock.uptimeMillis()
+        TvKeys.lastSource = "phone"
+        try {
+            dispatchKeyEvent(KeyEvent(down, down, KeyEvent.ACTION_DOWN, code, 0))
+            dispatchKeyEvent(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0))
+        } finally {
+            TvKeys.lastSource = "remote"
+        }
     }
 
     /** singleTask: a notification tap while Ferry is open arrives here. */
@@ -173,7 +194,13 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         AppGraph.names.refresh() // a rename in the system settings while Ferry was away
         AppGraph.connection.start()
+        if (AppGraph.castReceiverOn) TvRemoteBridge.attach(this) // the phone's keys reach this activity (Ph16)
         if (!AppGraph.isTv) app.ferry.queue.ResumeScheduler.rearmOnOpen(this) // C12/D2
+    }
+
+    override fun onStop() {
+        TvRemoteBridge.detach(this)
+        super.onStop()
     }
 
     override fun onDestroy() {

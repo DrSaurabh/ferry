@@ -154,6 +154,7 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
         }
     }
 
+    TvStates.Publish("home", HOME_STATE) // state v2 (design §1.3)
     // The banner sits above the list, so it is on screen whenever it exists (it may arrive after focus was placed).
     UpdateBanner(update, Modifier.onFocusChanged { vm.bannerFocused = it.isFocused })
     // The idle line stays on screen too [A10]: a focused lower row scrolling the list must not hide it (Ph8a run 2).
@@ -174,6 +175,8 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
     installing?.let { f -> TvInstallDialog(f, installer) { vm.installing.value = null } }
     installer.Overlay()
 }
+
+private val HOME_STATE = app.ferry.core.model.TvStateV2(screen = app.ferry.core.model.TvStateV2.SCREEN_HOME)
 
 /** Splits the outbox into the four TV rows [A12]; Photos starts with the Slideshow card. */
 private fun buildRows(files: List<OutFile>, ctx: android.content.Context): List<TvRowData> {

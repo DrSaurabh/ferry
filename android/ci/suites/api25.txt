@@ -5,5 +5,7 @@ app.ferry.Api25LaunchTest | |
 # D-pad focus, keep-screen-on; the cast receiver (discovery answer, TCP 8766) and the Media3 player on API 25.
 app.ferry.TvLaunchAndFocusTest | tv_mode |
 app.ferry.TvCastReceiveTest | tv_mode |
+# Ph16: injected keys land where the remote's do on Fire OS 6's level too (M6).
+app.ferry.KeyInjectionTest | tv_mode |
 # Network diagnostic kept from Ph0b (audit O17): can the emulator reach the host PCs? Its results explain red runs.
 app.ferry.probe.HostReachProbe | |

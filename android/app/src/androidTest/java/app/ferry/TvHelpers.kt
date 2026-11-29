@@ -5,6 +5,7 @@ import androidx.test.core.app.ActivityScenario
 import app.ferry.probe.Probe
 import app.ferry.ui.nav.Screen
 import app.ferry.ui.tv.RowFocus
+import app.ferry.ui.tv.TvKeys
 import app.ferry.ui.tv.TvViewModel
 
 /**
@@ -22,6 +23,49 @@ class TvHelpers(private val sc: ActivityScenario<MainActivity>) {
         fun leaveTouchMode() {
             Probe.instrumentation.setInTouchMode(false)
             Probe.record("touch_mode", "left")
+        }
+
+        /**
+         * One remote key through UiAutomator, made robust against the emulator-tv flake (Ph11b–Ph15: D-pad keys that
+         * never reached Ferry's window, no `key` line at all) [B164]: if no key-down reached `MainActivity` within 3 s
+         * ([TvKeys.downs] unchanged), the window focus (`dumpsys window`) is recorded and the key pressed again (at
+         * most 3 tries). A key that arrives is never repeated, so what the test then checks is unchanged.
+         */
+        fun remote(what: String, press: () -> Unit) {
+            for (attempt in 1..3) {
+                val before = TvKeys.downs.get()
+                press()
+                val end = System.currentTimeMillis() + 3_000
+                while (System.currentTimeMillis() < end) {
+                    if (TvKeys.downs.get() > before) {
+                        if (attempt > 1) Probe.record("key_retry_ok", "$what on attempt $attempt")
+                        return
+                    }
+                    Thread.sleep(50)
+                }
+                val focus = runCatching {
+                    SendHelpers.shell("dumpsys window").lines()
+                        .filter { "mCurrentFocus" in it || "mFocusedApp" in it || "mFocusedWindow" in it || "mInputMethodWindow" in it }
+                        .joinToString(" | ") { it.trim() }.take(800)
+                }.getOrElse { "dumpsys failed: $it" }
+                Probe.record("key_lost", "$what attempt $attempt: $focus")
+            }
+            Probe.record("key_lost", "$what: never reached Ferry after 3 tries")
+        }
+
+        fun pressRemote(key: String) {
+            val d = SendHelpers.device
+            remote(key) {
+                when (key) {
+                    "right" -> d.pressDPadRight()
+                    "left" -> d.pressDPadLeft()
+                    "up" -> d.pressDPadUp()
+                    "down" -> d.pressDPadDown()
+                    "center", "ok" -> d.pressDPadCenter()
+                    "back" -> d.pressBack()
+                    else -> error(key)
+                }
+            }
         }
     }
 
@@ -87,7 +131,7 @@ class TvHelpers(private val sc: ActivityScenario<MainActivity>) {
 
     /** OK on the focused card; [expect] is the screen it must open. */
     fun ok(what: String, expect: (Screen?) -> Boolean) {
-        SendHelpers.device.pressDPadCenter()
+        pressRemote("center")
         SendHelpers.waitUntil(what, 10_000) { expect(screen()) }
     }
 
@@ -101,22 +145,13 @@ class TvHelpers(private val sc: ActivityScenario<MainActivity>) {
 
     /** A remote key by key code (media keys, D-pad), as the Fire TV remote sends it. */
     fun key(code: Int) {
-        SendHelpers.device.pressKeyCode(code)
+        remote("keycode $code") { SendHelpers.device.pressKeyCode(code) }
     }
 
     /** One key press, then the focus must have moved to [expect] (and still be there 400 ms later: no double move). */
     fun press(key: String, expect: (RowFocus?) -> Boolean) {
         val before = describe()
-        val d = SendHelpers.device
-        when (key) {
-            "right" -> d.pressDPadRight()
-            "left" -> d.pressDPadLeft()
-            "up" -> d.pressDPadUp()
-            "down" -> d.pressDPadDown()
-            "center" -> d.pressDPadCenter()
-            "back" -> d.pressBack()
-            else -> error(key)
-        }
+        pressRemote(key)
         waitFocus("after $key from $before") { expect(vm.current) }
         Thread.sleep(400)
         val after = describe()

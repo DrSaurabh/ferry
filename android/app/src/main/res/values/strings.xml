@@ -141,6 +141,8 @@
     <string name="tv_ready">Ready for your phone. On the phone, open Ferry → Play on TV.</string>
     <string name="tv_this_tv">This TV: %1$s · address %2$s</string>
     <string name="tv_pc_not_found">Can\'t find your PC</string>
+    <!-- Ph16: the label of the PC-address field as the phone sees it (TV state v2 text_field). -->
+    <string name="tv_text_pc_address">PC address</string>
     <string name="tv_empty">Nothing here yet. On your PC, put files in Desktop → Ferry outbox. They\'ll appear here.</string>
     <string name="tv_other_files">Open these on your phone or PC</string>
     <string name="cant_play_format">This TV can\'t play this video format (%1$s).</string>

@@ -33,7 +33,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.ferry.AppGraph
 import app.ferry.R
+import app.ferry.core.model.CastRequest
 import app.ferry.core.model.ControlRequest
+import app.ferry.core.model.TvStateV2
 import app.ferry.ui.nav.Screen
 import coil.ImageLoader
 import coil.compose.AsyncImage
@@ -41,7 +43,6 @@ import coil.memory.MemoryCache
 import coil.request.ImageRequest
 import coil.size.Precision
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import okhttp3.Call
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CopyOnWriteArraySet
@@ -57,15 +58,17 @@ data class TvPhoto(val name: String, val url: String, val key: String)
  * change. A photo that can't be decoded shows "Can't show this photo" and the slideshow moves on after 2 s [A20].
  * The viewer (OK on one photo) is the same screen, started paused at that photo. Keys through [TvKeys] (B74).
  *
- * A cast from the phone (Ph9, design §5.5) uses the same screen with the phone's [intervalMs] and the phone's
- * [commands] (toggle / play / pause / next / prev / interval); the remote's keys keep working too [T5].
+ * A cast from the phone (Ph9, design §5.5) uses the same screen with the phone's [intervalMs]. The phone's commands
+ * (toggle / play / pause / next / prev / interval; 2.1: shuffle / date_line flags, kept for Ph17b) arrive through
+ * [ControlBus] for a cast and, from 2.1, for the outbox viewer too [H64]; the remote's keys keep working [T5].
+ * [publish] = this screen's state v2 (`viewer`, source pc); a cast's state comes from the cast screen.
  */
 @Composable
 fun TvViewerScreen(
     s: Screen.TvViewer,
     onBack: () -> Unit,
     intervalMs: Long? = null,
-    commands: Flow<ControlRequest>? = null,
+    publish: Boolean = true,
 ) {
     val ctx = LocalContext.current
     val photos = s.photos
@@ -97,9 +100,12 @@ fun TvViewerScreen(
     }
     LaunchedEffect(playing) { TvViewerState.playing = playing }
     LaunchedEffect(interval) { TvViewerState.intervalMs = interval }
-    // The phone's Remote (cast): the same actions as the remote's keys.
-    LaunchedEffect(s, commands) {
-        commands?.collect { c ->
+    // The phone's Remote (cast, and the outbox viewer from 2.1): the same actions as the remote's keys.
+    var shuffle by remember(s) { mutableStateOf(false) }
+    var dateLine by remember(s) { mutableStateOf(false) }
+    ControlBus.Accept(*ControlBus.VIEWER)
+    LaunchedEffect(s) {
+        ControlBus.requests.collect { c ->
             when (c.action) {
                 ControlRequest.TOGGLE -> { playing = !playing; overlay++ }
                 ControlRequest.PLAY -> { playing = true; overlay++ }
@@ -107,10 +113,20 @@ fun TvViewerScreen(
                 ControlRequest.NEXT -> { go(index + 1, "phone"); restart++ }
                 ControlRequest.PREV -> { go(index - 1, "phone"); restart++ }
                 ControlRequest.INTERVAL -> c.intervalMs?.takeIf { it > 0 }?.let { interval = it; restart++; overlay++ }
+                ControlRequest.SHUFFLE -> { shuffle = c.on == true; TvViewerState.shuffle = shuffle } // used from Ph17b
+                ControlRequest.DATE_LINE -> { dateLine = c.on == true; TvViewerState.dateLine = dateLine } // used from Ph17b
                 else -> {}
             }
             Unit
         }
+    }
+    if (publish) {
+        val part = TvStateV2(
+            screen = TvStateV2.SCREEN_VIEWER, kind = CastRequest.PHOTOS, source = TvStateV2.SOURCE_PC,
+            title = photos.getOrNull(index)?.name, index = index, count = n, playing = playing && n > 1,
+            intervalMs = interval, shuffle = shuffle, dateLine = dateLine,
+        )
+        TvStates.Publish("viewer", part)
     }
     // Auto-advance; a photo that failed moves on after the message's 2 s [A20].
     LaunchedEffect(index, playing, restart, failed[index], interval) {
@@ -275,6 +291,9 @@ object TvViewerState {
     @Volatile var slideshow = false
     @Volatile var playing = false
     @Volatile var intervalMs = 0L
+    /** The phone's shuffle / date-line choices (2.1; the slideshow uses them from Ph17b). */
+    @Volatile var shuffle = false
+    @Volatile var dateLine = false
     @Volatile var index = -1
     @Volatile var name: String? = null
     @Volatile var overlayVisible = false

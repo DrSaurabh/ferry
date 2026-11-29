@@ -14,6 +14,12 @@ import androidx.compose.runtime.rememberUpdatedState
 object TvKeys {
     private var handler: ((KeyEvent) -> Boolean)? = null
 
+    /** Who sends the key being dispatched: `remote`, or `phone` while `MainActivity.injectKey` runs (M18 `key src=`). */
+    @Volatile var lastSource = "remote"
+
+    /** Key-down events that reached Ferry's window (tests: tell a lost emulator key from a wrong reaction). */
+    val downs = java.util.concurrent.atomic.AtomicInteger()
+
     /** Called by MainActivity for every key event; true = consumed. */
     fun dispatch(e: KeyEvent): Boolean {
         if (e.keyCode == KeyEvent.KEYCODE_BACK) return false

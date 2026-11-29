@@ -69,6 +69,7 @@ fun TvPcNotFound(vm: TvViewModel, conn: ConnectionState) {
         }
         AppGraph.prefs.manual = hp
         AppGraph.log("tv", "manual address: $hp")
+        keyboard?.hide() // Ph16: also when the phone submitted the address (text action)
         editing = false
         AppGraph.connection.refresh()
     }
@@ -86,6 +87,21 @@ fun TvPcNotFound(vm: TvViewModel, conn: ConnectionState) {
         }
     }
     LaunchedEffect(Unit) { requestFocusSoon(first) { vm.pcNotFoundFocus == "try" } }
+    TvStates.Publish("pc_not_found", PC_NOT_FOUND_STATE) // state v2 (design §1.3)
+    // The phone can type the address (design §1.4, `text` action) while the field is shown.
+    if (editing) {
+        val label = stringResource(R.string.tv_text_pc_address)
+        TvTextTargets.Register(
+            label,
+            value = { field.text },
+            set = { v ->
+                field = TextFieldValue(v, TextRange(v.length))
+                vm.addressDraft = v
+                bad = false
+            },
+            submit = { save() },
+        )
+    }
     val pill = RoundedCornerShape(50)
     fun ring(name: String) = Modifier.tvFocusRing(pill) { has ->
         if (has) vm.pcNotFoundFocus = name else if (vm.pcNotFoundFocus == name) vm.pcNotFoundFocus = null
@@ -141,6 +157,8 @@ fun TvPcNotFound(vm: TvViewModel, conn: ConnectionState) {
         TvIdentityLine()
     }
 }
+
+private val PC_NOT_FOUND_STATE = app.ferry.core.model.TvStateV2(screen = app.ferry.core.model.TvStateV2.SCREEN_PC_NOT_FOUND)
 
 /** "This TV: Fire TV Stick · address 192.168.1.30" (audit O2): what the phone's "Enter the TV's address" needs. */
 @Composable

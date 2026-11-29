@@ -22,7 +22,6 @@ import app.ferry.core.model.ControlRequest
 import app.ferry.ui.nav.Screen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.io.IOException
@@ -30,7 +29,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * A cast from the phone on the TV (design §5.5, plan §4.10): the same player and slideshow screens as for the PC's
- * files, fed with the phone's URLs. The phone's controls arrive through [CastSinkImpl.commands]; the remote's keys
+ * files, fed with the phone's URLs. The phone's controls arrive through [ControlBus] (playback in the player and
+ * viewer themselves, next/prev of a video cast here); the remote's keys
  * work as usual [T5]; Back ends the cast. The state the phone polls is refreshed every 500 ms. If the phone's file
  * server stops answering for 10 s: "Lost connection to the phone" and back to Home.
  */
@@ -51,16 +51,13 @@ private fun CastVideo(show: CastSinkImpl.Show) {
     val item = items[index]
     key(show.id, index) {
         val screen = remember { Screen.TvPlayer(item.name, item.url, resumeKey = null) } // no resume for casts
-        TvPlayerScreen(screen) { CastSinkImpl.stop("Back on the TV") }
+        TvPlayerScreen(screen, publish = false) { CastSinkImpl.stop("Back on the TV") }
     }
+    ControlBus.Accept(ControlRequest.NEXT, ControlRequest.PREV)
     LaunchedEffect(show.id) {
-        CastSinkImpl.commands.collect { c ->
+        ControlBus.requests.collect { c ->
             val h = TvPlayerState.host
-            when (c.action) {
-                ControlRequest.TOGGLE -> h?.toggle()
-                ControlRequest.PLAY -> h?.player?.play()
-                ControlRequest.PAUSE -> h?.player?.pause()
-                ControlRequest.SEEK -> h?.seekBy(c.deltaMs ?: 0L)
+            when (c.action) { // toggle / play / pause / seek / seek_to: the player screen's own collector
                 ControlRequest.NEXT -> if (index < items.size - 1) index++
                 ControlRequest.PREV -> if (h != null && h.player.currentPosition > 3_000) h.player.seekTo(0) else if (index > 0) index--
                 else -> {}
@@ -90,8 +87,7 @@ private fun CastVideo(show: CastSinkImpl.Show) {
 private fun CastPhotos(show: CastSinkImpl.Show) {
     val photos = remember(show.id) { show.req.items.map { TvPhoto(it.name, it.url, key = it.url) } }
     val screen = remember(show.id) { Screen.TvViewer(photos, show.req.start, slideshow = true) }
-    val commands = remember(show.id) { CastSinkImpl.commands.filter { it.action != ControlRequest.STOP } }
-    TvViewerScreen(screen, onBack = { CastSinkImpl.stop("Back on the TV") }, intervalMs = show.req.intervalMs, commands = commands)
+    TvViewerScreen(screen, onBack = { CastSinkImpl.stop("Back on the TV") }, intervalMs = show.req.intervalMs, publish = false)
     LaunchedEffect(show.id) {
         while (true) {
             if (TvViewerState.open && TvViewerState.index >= 0) {

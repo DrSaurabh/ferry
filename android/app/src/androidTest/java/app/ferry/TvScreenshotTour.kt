@@ -41,7 +41,7 @@ class TvScreenshotTour {
             val host = checkNotNull(TvPlayerState.host)
             SendHelpers.waitUntil("playing", 30_000) { t.main { host.player.isPlaying } }
             SendHelpers.waitUntil("8 s in", 30_000) { t.main { host.player.currentPosition } > 8_000 }
-            SendHelpers.device.pressDPadUp()
+            TvHelpers.pressRemote("up")
             SendHelpers.waitUntil("controller", 5_000) { TvPlayerState.controllerVisible }
             Thread.sleep(400)
             Shots.take("tour-player-controller")
@@ -49,7 +49,7 @@ class TvScreenshotTour {
             SendHelpers.waitUntil("paused", 5_000) { t.main { !host.player.playWhenReady } }
             Thread.sleep(600)
             Shots.take("tour-player-paused")
-            SendHelpers.device.pressBack()
+            TvHelpers.pressRemote("back")
             SendHelpers.waitUntil("home", 10_000) { t.screen() is Screen.TvHome }
 
             // Viewer on photo1.jpg, then the slideshow overlay after Right.
@@ -58,13 +58,13 @@ class TvScreenshotTour {
             SendHelpers.waitUntil("photo1 shown", 10_000) { "photo1.jpg" in TvViewerState.shown }
             Thread.sleep(2_500) // the overlay hides after 2 s
             Shots.take("tour-viewer")
-            SendHelpers.device.pressDPadCenter() // starts the slideshow from here
+            TvHelpers.pressRemote("center") // starts the slideshow from here
             SendHelpers.waitUntil("slideshow playing", 3_000) { TvViewerState.playing }
-            SendHelpers.device.pressDPadRight()
+            TvHelpers.pressRemote("right")
             SendHelpers.waitUntil("overlay", 3_000) { TvViewerState.overlayVisible }
             Thread.sleep(600)
             Shots.take("tour-slideshow-overlay")
-            SendHelpers.device.pressBack()
+            TvHelpers.pressRemote("back")
             SendHelpers.waitUntil("home", 10_000) { t.screen() is Screen.TvHome }
 
             // Ph10: "not on Wi-Fi" and "PC not found" as the TV words them ("this TV", not "this phone").

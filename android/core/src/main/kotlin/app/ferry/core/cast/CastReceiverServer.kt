@@ -6,19 +6,21 @@ import app.ferry.core.http.HttpResponder
 import app.ferry.core.http.MiniHttpConfig
 import app.ferry.core.http.MiniHttpServer
 import app.ferry.core.model.CastRequest
-import app.ferry.core.model.CastState
 import app.ferry.core.model.ControlRequest
+import app.ferry.core.model.ControlResult
+import app.ferry.core.model.ControlValidation
+import app.ferry.core.model.TvStateV2
 import kotlinx.serialization.KSerializer
 
 /**
- * Implemented by the TV UI (design §5.5, plan §3.3). Called on server threads: forward to the UI through a
+ * Implemented by the TV UI (design §5.5, §1; plan §3.3, §2.4). Called on server threads: forward to the UI through a
  * Channel/StateFlow and answer [state] from a @Volatile snapshot; never block on the main thread.
- * `false` from [onCast]/[onControl] = refused (the phone gets 409).
+ * `false` from [onCast] = refused (409); [onControl] answers applied (200) or ignored with a reason (409).
  */
 interface CastSink {
     fun onCast(req: CastRequest, fromIp: String): Boolean
-    fun onControl(c: ControlRequest): Boolean
-    fun state(): CastState
+    fun onControl(c: ControlRequest): ControlResult
+    fun state(): TvStateV2
 }
 
 /**
@@ -39,7 +41,7 @@ class CastReceiverServer(
         server.route("POST", CONTROL) { req, res -> exact(req, res, CONTROL) { control(req, res) } }
         server.route("GET", STATE) { req, res ->
             exact(req, res, STATE) {
-                res.json(200, FerryJson.encodeToString(CastState.serializer(), sink.state()))
+                res.json(200, FerryJson.encodeToString(TvStateV2.serializer(), sink.state()))
             }
         }
     }
@@ -51,7 +53,9 @@ class CastReceiverServer(
 
     private fun cast(req: HttpRequest, res: HttpResponder) {
         val c = parse(req, res, CastRequest.serializer()) ?: return
-        val valid = (c.kind == CastRequest.VIDEO || c.kind == CastRequest.PHOTOS) && c.items.isNotEmpty() &&
+        val kindOk = c.kind == CastRequest.VIDEO || c.kind == CastRequest.PHOTOS ||
+            (c.kind == CastRequest.DOCUMENT && c.items.size == 1)
+        val valid = kindOk && c.items.isNotEmpty() &&
             c.start in c.items.indices && c.intervalMs > 0 &&
             c.items.all { it.url.startsWith("http://") && it.name.isNotEmpty() }
         if (!valid) return bad(res, "invalid cast request")
@@ -61,11 +65,13 @@ class CastReceiverServer(
 
     private fun control(req: HttpRequest, res: HttpResponder) {
         val c = parse(req, res, ControlRequest.serializer()) ?: return
-        val valid = c.action in ControlRequest.ACTIONS &&
-            (c.action != ControlRequest.SEEK || c.deltaMs != null) &&
-            (c.action != ControlRequest.INTERVAL || (c.intervalMs != null && c.intervalMs > 0))
-        if (!valid) return bad(res, "invalid control request")
-        answer(res, sink.onControl(c))
+        val problem = ControlValidation.problem(c)
+        if (problem != null) {
+            log("control ${c.action} id=${c.id} refused: $problem")
+            return bad(res, "invalid control request: $problem")
+        }
+        val r = sink.onControl(c)
+        if (r.applied) res.json(200, APPLIED) else res.json(409, """{"result":"ignored","why":"${r.why}"}""")
     }
 
     private fun answer(res: HttpResponder, accepted: Boolean) {
@@ -98,5 +104,6 @@ class CastReceiverServer(
         const val CONTROL = "/api/v1/control"
         const val STATE = "/api/v1/state"
         private const val OK = """{"ok":true}"""
+        private const val APPLIED = """{"ok":true,"result":"applied"}"""
     }
 }

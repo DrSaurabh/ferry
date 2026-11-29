@@ -11,7 +11,8 @@ import app.ferry.core.cast.CastSink
 import app.ferry.core.model.CastRequest
 import app.ferry.core.model.CastState
 import app.ferry.core.model.ControlRequest
-import kotlinx.coroutines.flow.MutableSharedFlow
+import app.ferry.core.model.ControlResult
+import app.ferry.core.model.TvStateV2
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.lang.ref.WeakReference
 import java.util.concurrent.CopyOnWriteArrayList
@@ -20,8 +21,9 @@ import java.util.concurrent.atomic.AtomicInteger
 /**
  * The TV's side of casting (design §5.5, plan §4.10): `CastReceiverServer` calls it on server threads; it hands the
  * cast to the UI through [show] (the TV shows it **on top of whatever is showing**, see `TvRoot`) and the phone's
- * controls through [commands]; [state] answers from a @Volatile snapshot that the cast screen refreshes every 500 ms
- * (plan §3.3: never blocks on the main thread).
+ * controls through [ControlBus] (2.1, CP118; v2 actions through [TvRemoteBridge], [TvVolume], [TvTextTargets]);
+ * [state] answers from @Volatile snapshots ([snapshot] for a cast, refreshed every 500 ms by the cast screen, else
+ * [TvStates.hub]; plan §3.3: never blocks on the main thread). Every control is logged `ctl.rx id= action= result=`.
  *
  * B78: the cast is a slot of its own ([show]) rather than a screen pushed on the back stack: Back on the TV, a stop
  * from the phone or a lost phone simply empty it, and in the debug loopback (phone mode, `CAST_RECEIVER`) the phone's
@@ -36,10 +38,7 @@ object CastSinkImpl : CastSink {
 
     val show = MutableStateFlow<Show?>(null)
 
-    /** The phone's controls for the screen showing the cast (stop is handled here). */
-    val commands = MutableSharedFlow<ControlRequest>(extraBufferCapacity = 32)
-
-    /** What `GET /api/v1/state` answers. */
+    /** The cast's state (2.0 fields; idle = no cast). `GET /api/v1/state` answers it while a cast is on screen. */
     @Volatile var snapshot: CastState = CastStateMapper.IDLE
 
     /** The activity (keep-screen-on on a cast [A10]); set by [CastReceiverHost]. */
@@ -55,6 +54,7 @@ object CastSinkImpl : CastSink {
     }
 
     override fun onCast(req: CastRequest, fromIp: String): Boolean {
+        if (req.kind == CastRequest.DOCUMENT) return false // the document screen comes in Ph17b (409 until then)
         val s = Show(ids.incrementAndGet(), req, fromIp)
         snapshot = CastStateMapper.starting(req)
         note("cast ${req.kind} ×${req.items.size}")
@@ -68,17 +68,44 @@ object CastSinkImpl : CastSink {
         return true
     }
 
-    override fun onControl(c: ControlRequest): Boolean {
+    override fun onControl(c: ControlRequest): ControlResult {
         note("control ${c.action}")
-        if (c.action == ControlRequest.STOP) {
-            main.post { stop("stopped from the phone") }
-            return true
-        }
-        if (show.value == null) return false // nothing to control: 409
-        return commands.tryEmit(c)
+        val r = route(c)
+        AppGraph.event("ctl.rx", "id" to c.id, "action" to c.action, "result" to r.logText)
+        return r
     }
 
-    override fun state(): CastState = snapshot
+    private fun route(c: ControlRequest): ControlResult {
+        val casting = snapshot.kind != CastState.IDLE
+        return when (c.action) {
+            ControlRequest.STOP -> when {
+                casting -> {
+                    main.post { stop("stopped from the phone") }
+                    ControlResult.APPLIED
+                }
+                ControlBus.accepts(ControlRequest.TOGGLE) -> TvRemoteBridge.stopScreen() // an outbox player / viewer
+                else -> ControlResult.APPLIED // nothing showing: as 2.0 (200)
+            }
+            ControlRequest.KEY -> TvRemoteBridge.key(c.key!!)
+            ControlRequest.VOLUME -> TvVolume.adjust(c.volume!!)
+            ControlRequest.TEXT -> TvTextTargets.apply(c.text!!, c.submit == true)
+            ControlRequest.OPEN -> TvRemoteBridge.open(c)
+            else -> when {
+                // 2.0 behaviour kept for a cast: every 2.0 action is taken while one is on screen.
+                ControlBus.accepts(c.action) || (casting && c.action in ControlRequest.ACTIONS) ->
+                    if (ControlBus.offer(c)) ControlResult.APPLIED else ControlResult.ignored(ControlResult.NO_PLAYER)
+                c.action == ControlRequest.ZOOM -> ControlResult.ignored(ControlResult.NOT_ZOOMABLE)
+                else -> ControlResult.ignored(ControlResult.NO_PLAYER)
+            }
+        }
+    }
+
+    override fun state(): TvStateV2 {
+        val s = snapshot
+        if (s.kind == CastState.IDLE) return TvStates.hub.snapshot()
+        val screen = if (s.kind == CastRequest.VIDEO) TvStateV2.SCREEN_CAST_VIDEO else TvStateV2.SCREEN_CAST_PHOTOS
+        return TvStates.hub.snapshot(TvStateV2.fromCast(s, screen))
+    }
 
     /** Main thread: ends the cast on screen (Back on the TV, stop from the phone, phone lost, Ferry left the screen). */
     fun stop(why: String) {

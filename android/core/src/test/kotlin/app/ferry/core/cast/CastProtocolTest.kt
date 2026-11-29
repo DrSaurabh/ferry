@@ -6,6 +6,9 @@ import app.ferry.core.model.CastItem
 import app.ferry.core.model.CastRequest
 import app.ferry.core.model.CastState
 import app.ferry.core.model.ControlRequest
+import app.ferry.core.model.ControlResult
+import app.ferry.core.model.TvStateV2
+import app.ferry.core.model.VolumeInfo
 import app.ferry.core.net.FerryException
 import app.ferry.core.net.FerryHttp
 import kotlinx.coroutines.runBlocking
@@ -29,10 +32,14 @@ class CastProtocolTest {
         val casts: MutableList<Pair<CastRequest, String>> = Collections.synchronizedList(mutableListOf())
         val controls: MutableList<ControlRequest> = Collections.synchronizedList(mutableListOf())
         @Volatile var accept = true
-        @Volatile var snapshot = CastState()
+        @Volatile var why = ControlResult.NO_PLAYER
+        @Volatile var snapshot = TvStateV2()
         override fun onCast(req: CastRequest, fromIp: String): Boolean = accept.also { casts += req to fromIp }
-        override fun onControl(c: ControlRequest): Boolean = accept.also { controls += c }
-        override fun state(): CastState = snapshot
+        override fun onControl(c: ControlRequest): ControlResult {
+            controls += c
+            return if (accept) ControlResult.APPLIED else ControlResult.ignored(why)
+        }
+        override fun state(): TvStateV2 = snapshot
     }
 
     private val sink = Sink()
@@ -130,15 +137,52 @@ class CastProtocolTest {
     @Test
     fun stateJson(): Unit = runBlocking {
         assertEquals(CastState(), client.state())
-        sink.snapshot = CastState("video", 2, 5, "VID_3.mp4", true, 61_000, 300_000, 0)
-        assertEquals(sink.snapshot, client.state())
+        val cast = CastState("video", 2, 5, "VID_3.mp4", true, 61_000, 300_000, 0)
+        sink.snapshot = TvStateV2.fromCast(cast, TvStateV2.SCREEN_CAST_VIDEO).copy(api = TvStateV2.API, volume = VolumeInfo(7, 15, false))
+        assertEquals(cast, client.state()) // a 2.0 phone reads the 2.0 fields of a 2.1 TV's state
+        assertEquals(sink.snapshot, client.stateV2())
         val (code, text) = raw("GET", "/api/v1/state", null)
         assertEquals(200, code)
         val o = FerryJson.parseToJsonElement(text).jsonObject
-        assertEquals(setOf("kind", "index", "count", "title", "playing", "position_ms", "duration_ms", "interval_ms"), o.keys)
+        // Ph16 (adapted, plan §2.5): state v2 is a superset of the 2.0 keys.
+        assertTrue(o.keys.toString(), o.keys.containsAll(setOf("kind", "index", "count", "title", "playing", "position_ms", "duration_ms", "interval_ms")))
+        assertTrue(o.keys.containsAll(setOf("api", "screen", "source", "zoom", "volume", "caps", "time_ms")))
         assertEquals("video", o["kind"]!!.jsonPrimitive.content)
         assertEquals("61000", o["position_ms"]!!.jsonPrimitive.content)
+        assertEquals("2", o["api"]!!.jsonPrimitive.content)
         assertEquals("idle", FerryJson.decodeFromString(CastState.serializer(), "{}").kind)
+    }
+
+    @Test
+    fun v2ControlsAnswerAppliedOrIgnored(): Unit = runBlocking {
+        assertEquals(CastClient.Answer.Applied, client.controlV2(ControlRequest(ControlRequest.KEY, id = 7, key = "up")))
+        assertEquals(7L, sink.controls.last().id)
+        val (code, text) = raw("POST", "/api/v1/control", """{"action":"volume","id":8,"volume":"up"}""")
+        assertEquals(200, code)
+        assertEquals("applied", FerryJson.parseToJsonElement(text).jsonObject["result"]!!.jsonPrimitive.content)
+        sink.accept = false
+        sink.why = ControlResult.NOT_FOREGROUND
+        assertEquals(CastClient.Answer.Ignored("not_foreground"), client.controlV2(ControlRequest(ControlRequest.KEY, key = "ok")))
+        val (c2, t2) = raw("POST", "/api/v1/control", """{"action":"seek_to","position_ms":1000}""")
+        assertEquals(409, c2)
+        val o = FerryJson.parseToJsonElement(t2).jsonObject
+        assertEquals("ignored", o["result"]!!.jsonPrimitive.content)
+        assertEquals("not_foreground", o["why"]!!.jsonPrimitive.content)
+        // a 2.0 action ignored still throws for the 2.0 call path (2.0 phones: 409 = refused)
+        expectHttp(409) { client.control(ControlRequest(ControlRequest.NEXT)) }
+        // invalid v2 bodies: 400, never reach the sink
+        val before = sink.controls.size
+        assertEquals(400, raw("POST", "/api/v1/control", """{"action":"key","key":"power"}""").first)
+        assertEquals(400, raw("POST", "/api/v1/control", """{"action":"open","kind":"video","items":[]}""").first)
+        assertEquals(before, sink.controls.size)
+    }
+
+    @Test
+    fun documentCastIsOneItem(): Unit = runBlocking {
+        val doc = CastItem("http://h:1/c/t/0/a.pdf", "a.pdf", "application/pdf")
+        client.cast(CastRequest(CastRequest.DOCUMENT, "vivo", 5_000, 0, listOf(doc), source = "phone"))
+        assertEquals(CastRequest.DOCUMENT, sink.casts.last().first.kind)
+        expectHttp(400) { client.cast(CastRequest(CastRequest.DOCUMENT, "vivo", 5_000, 0, listOf(doc, doc))) }
     }
 
     @Test

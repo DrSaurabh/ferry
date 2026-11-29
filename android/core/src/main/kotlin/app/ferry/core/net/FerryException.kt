@@ -8,7 +8,10 @@ sealed class FerryException(message: String, cause: Throwable? = null) : java.io
         FerryException("connection lost", cause)
     /** phase = connect | write | response. */
     class Timeout(val phase: String, cause: Throwable) : FerryException("timed out ($phase)", cause)
-    class Http(val code: Int, val serverMessage: String?) : FerryException("HTTP $code")
+    class Http(val code: Int, val serverMessage: String?) : FerryException("HTTP $code") {
+        /** A 2.1 TV's 409 `{"result":"ignored","why":…}` reason (CastClient), else null. */
+        var why: String? = null
+    }
     /** 507 */
     class DiskFull : FerryException("PC disk is full")
     class BadReply(detail: String) : FerryException("unexpected reply: $detail")

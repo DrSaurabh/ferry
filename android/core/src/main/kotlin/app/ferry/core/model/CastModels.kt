@@ -14,7 +14,10 @@ data class CastItem(
     val size: Long = -1,
 )
 
-/** `POST /api/v1/cast` body. [kind] = [VIDEO] | [PHOTOS]; [start] = index of the first item to show. */
+/**
+ * `POST /api/v1/cast` body. [kind] = [VIDEO] | [PHOTOS] | [DOCUMENT] (2.1, one PDF/txt item, design §1.2);
+ * [start] = index of the first item to show. [source] (2.1) defaults to "phone" when absent (2.0 phones omit it).
+ */
 @Serializable
 data class CastRequest(
     val kind: String,
@@ -22,22 +25,39 @@ data class CastRequest(
     @SerialName("interval_ms") val intervalMs: Long = 5_000,
     val start: Int = 0,
     val items: List<CastItem>,
+    val source: String? = null,
 ) {
     companion object {
         const val VIDEO = "video"
         const val PHOTOS = "photos"
+        const val DOCUMENT = "document"
     }
 }
 
 /**
- * `POST /api/v1/control` body: `{"action":"toggle|play|pause|next|prev|seek|stop|interval","delta_ms":±N,"interval_ms":N}`.
- * `seek` needs [deltaMs]; `interval` needs [intervalMs] > 0.
+ * `POST /api/v1/control` body (2.0 actions + TV control API v2, design §1.1, plan §2.4 [CP127]). Every field but
+ * [action] is optional, so 2.0 bodies (`{"action":"seek","delta_ms":-10000}`) still decode; [id] = the phone's log
+ * `seq` (TV logs it in `ctl.rx`). Which fields each action needs: [ControlValidation].
  */
 @Serializable
 data class ControlRequest(
     val action: String,
     @SerialName("delta_ms") val deltaMs: Long? = null,
     @SerialName("interval_ms") val intervalMs: Long? = null,
+    val id: Long? = null,
+    val key: String? = null,
+    @SerialName("position_ms") val positionMs: Long? = null,
+    val zoom: String? = null,
+    @SerialName("pan_dx") val panDx: Double? = null,
+    @SerialName("pan_dy") val panDy: Double? = null,
+    val volume: String? = null,
+    val text: String? = null,
+    val submit: Boolean? = null,
+    val on: Boolean? = null,
+    val kind: String? = null,
+    val items: List<CastItem>? = null,
+    val start: Int? = null,
+    val source: String? = null,
 ) {
     companion object {
         const val TOGGLE = "toggle"
@@ -48,7 +68,82 @@ data class ControlRequest(
         const val SEEK = "seek"
         const val STOP = "stop"
         const val INTERVAL = "interval"
+        /** The 2.0 actions (a 2.0 TV answers 400 to anything else). */
         val ACTIONS = setOf(TOGGLE, PLAY, PAUSE, NEXT, PREV, SEEK, STOP, INTERVAL)
+
+        // TV control API v2 (2.1)
+        const val KEY = "key"
+        const val SEEK_TO = "seek_to"
+        const val ZOOM = "zoom"
+        const val VOLUME = "volume"
+        const val TEXT = "text"
+        const val SHUFFLE = "shuffle"
+        const val DATE_LINE = "date_line"
+        const val OPEN = "open"
+        val ACTIONS_V2 = setOf(KEY, SEEK_TO, ZOOM, VOLUME, TEXT, SHUFFLE, DATE_LINE, OPEN)
+        val ALL_ACTIONS = ACTIONS + ACTIONS_V2
+
+        /** `key` values (M6: back and home are not injected as keys; see the TV's `TvRemoteBridge`). */
+        val KEYS = setOf("up", "down", "left", "right", "ok", "back", "home", "menu", "rewind", "ff")
+        val ZOOMS = setOf("in", "out", "fit")
+        val VOLUMES = setOf("up", "down", "mute", "unmute")
+        val OPEN_KINDS = setOf(CastRequest.VIDEO, CastRequest.PHOTOS, CastRequest.DOCUMENT)
+        const val MAX_TEXT = 200
+    }
+}
+
+/**
+ * The TV's answer to a valid control request (plan §2.4): applied (200 `{"ok":true,"result":"applied"}`) or
+ * ignored with a reason (409 `{"result":"ignored","why":"…"}`).
+ */
+data class ControlResult(val applied: Boolean, val why: String? = null) {
+    /** For the `ctl.rx result=` field: `applied` or `ignored:<why>`. */
+    val logText: String get() = if (applied) "applied" else "ignored:$why"
+
+    companion object {
+        val APPLIED = ControlResult(true)
+        fun ignored(why: String) = ControlResult(false, why)
+
+        const val NO_PLAYER = "no_player"
+        const val NOT_ZOOMABLE = "not_zoomable"
+        const val NO_TEXT_FIELD = "no_text_field"
+        const val VOLUME_FIXED = "volume_fixed"
+        const val NOT_FOREGROUND = "not_foreground"
+    }
+}
+
+/** Which fields each control action needs (design §1.1); pure, shared by the TV server and its tests. */
+object ControlValidation {
+    /** null = valid; else the reason for the 400. */
+    fun problem(c: ControlRequest): String? = when (c.action) {
+        ControlRequest.SEEK -> if (c.deltaMs == null) "seek needs delta_ms" else null
+        ControlRequest.INTERVAL -> if (c.intervalMs == null || c.intervalMs <= 0) "interval needs interval_ms > 0" else null
+        in ControlRequest.ACTIONS -> null
+        ControlRequest.KEY -> if (c.key == null || c.key !in ControlRequest.KEYS) "unknown key" else null
+        ControlRequest.SEEK_TO -> if (c.positionMs == null || c.positionMs < 0) "seek_to needs position_ms >= 0" else null
+        ControlRequest.ZOOM -> zoomProblem(c)
+        ControlRequest.VOLUME -> if (c.volume == null || c.volume !in ControlRequest.VOLUMES) "unknown volume" else null
+        ControlRequest.TEXT -> if (c.text == null || c.text.length > ControlRequest.MAX_TEXT) "text needs text (<= 200 chars)" else null
+        ControlRequest.SHUFFLE, ControlRequest.DATE_LINE -> if (c.on == null) "${c.action} needs on" else null
+        ControlRequest.OPEN -> openProblem(c)
+        else -> "unknown action"
+    }
+
+    private fun zoomProblem(c: ControlRequest): String? {
+        val pan = c.panDx != null || c.panDy != null
+        if (c.zoom == null && !pan) return "zoom needs zoom or pan_dx/pan_dy"
+        if (c.zoom != null && c.zoom !in ControlRequest.ZOOMS) return "unknown zoom"
+        val inRange = listOfNotNull(c.panDx, c.panDy).all { it in -1.0..1.0 }
+        return if (inRange) null else "pan out of -1..1"
+    }
+
+    private fun openProblem(c: ControlRequest): String? {
+        val items = c.items
+        if (c.kind == null || c.kind !in ControlRequest.OPEN_KINDS) return "open needs kind video|photos|document"
+        if (items.isNullOrEmpty()) return "open needs items"
+        if ((c.start ?: 0) !in items.indices) return "start out of range"
+        if (!items.all { it.url.startsWith("http://") && it.name.isNotEmpty() }) return "bad item"
+        return null
     }
 }
 
@@ -68,3 +163,80 @@ data class CastState(
         const val IDLE = "idle"
     }
 }
+
+/**
+ * TV state v2, `GET /api/v1/state` (design §1.3, plan §2.5): a superset of 2.0's [CastState] (same names for the
+ * 2.0 fields), so a 2.0 phone keeps reading a 2.1 TV and a 2.1 phone reads a 2.0 TV: every field has a default and
+ * a missing [api] means **1** (a 2.0 TV, M16). Null fields are left out of the JSON (`FerryJson`, B163): a missing
+ * `volume` = fixed volume (M13), a missing `text_field` / `page` = none.
+ */
+@Serializable
+data class TvStateV2(
+    val api: Int = 1,
+    val app: String? = null,
+    val device: String? = null,
+    val screen: String = SCREEN_OTHER,
+    val kind: String = CastState.IDLE,
+    val source: String = SOURCE_NONE,
+    val title: String? = null,
+    val index: Int = 0,
+    val count: Int = 0,
+    val playing: Boolean = false,
+    @SerialName("position_ms") val positionMs: Long = 0,
+    @SerialName("duration_ms") val durationMs: Long = 0,
+    @SerialName("interval_ms") val intervalMs: Long = 0,
+    val shuffle: Boolean = false,
+    @SerialName("date_line") val dateLine: Boolean = false,
+    val zoom: ZoomInfo = ZoomInfo(),
+    val volume: VolumeInfo? = null,
+    @SerialName("text_field") val textField: TextFieldInfo? = null,
+    val caps: CapsInfo = CapsInfo(),
+    val page: PageInfo? = null,
+    @SerialName("time_ms") val timeMs: Long = 0,
+) {
+    /** The 2.0 view of this state (what a 2.0 phone reads). */
+    fun toCastState() = CastState(kind, index, count, title, playing, positionMs, durationMs, intervalMs)
+
+    companion object {
+        const val API = 2
+        const val SCREEN_HOME = "home"
+        const val SCREEN_PLAYER = "player"
+        const val SCREEN_VIEWER = "viewer"
+        const val SCREEN_DOC = "doc"
+        const val SCREEN_CAST_VIDEO = "cast_video"
+        const val SCREEN_CAST_PHOTOS = "cast_photos"
+        const val SCREEN_CAST_DOC = "cast_doc"
+        const val SCREEN_PC_NOT_FOUND = "pc_not_found"
+        const val SCREEN_OTHER = "other"
+        const val SOURCE_PC = "pc"
+        const val SOURCE_PHONE = "phone"
+        const val SOURCE_NONE = "none"
+
+        /** The 2.0 fields of [s] in a v2 state (TV, while a cast from the phone is on screen). */
+        fun fromCast(s: CastState, screen: String, source: String = SOURCE_PHONE) = TvStateV2(
+            screen = screen, kind = s.kind, source = source, title = s.title, index = s.index, count = s.count,
+            playing = s.playing, positionMs = s.positionMs, durationMs = s.durationMs, intervalMs = s.intervalMs,
+        )
+    }
+}
+
+@Serializable
+data class ZoomInfo(val zoomable: Boolean = false, val level: Double = 1.0)
+
+@Serializable
+data class VolumeInfo(val level: Int = 0, val max: Int = 0, val muted: Boolean = false)
+
+@Serializable
+data class TextFieldInfo(val label: String, val value: String)
+
+/** Largest size per codec the TV's **hardware** decoders take ("1920x1080"), null = none (M7). */
+@Serializable
+data class CapsInfo(
+    @SerialName("avc_max") val avcMax: String? = null,
+    @SerialName("hevc_max") val hevcMax: String? = null,
+    val hevc10: Boolean = false,
+    @SerialName("vp9_max") val vp9Max: String? = null,
+)
+
+@Serializable
+data class PageInfo(val n: Int, val of: Int)

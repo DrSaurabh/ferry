@@ -101,3 +101,26 @@ object TvAddress {
         return if (text.substringAfter("://").contains(':')) hp else HostPort(hp.host, RECEIVER_PORT)
     }
 }
+
+/**
+ * "Can this TV play it?" (M7, Ph18's warning with "Play anyway"): a video of [width]×[height] (as coded, rotated by
+ * [rotation] degrees) against the TV's `caps` maximum for its codec ("1920x1080", null = none reported). Compared by
+ * long side and short side, after the 90/270 swap. Pure (`CapsCheckTest`).
+ */
+object CapsCheck {
+    /** "3840x2160" → (3840, 2160); anything else → null. */
+    fun parse(max: String?): Pair<Int, Int>? {
+        val m = Regex("""(\d+)x(\d+)""").matchEntire(max?.trim() ?: return null) ?: return null
+        return m.groupValues[1].toInt() to m.groupValues[2].toInt()
+    }
+
+    /** true = fits, false = too large, null = unknown (no caps for that codec, or no size). */
+    fun fits(width: Int, height: Int, rotation: Int, max: String?): Boolean? {
+        val cap = parse(max) ?: return null
+        if (width <= 0 || height <= 0) return null
+        val (w, h) = if (((rotation % 360) + 360) % 360 == 90 || ((rotation % 360) + 360) % 360 == 270) height to width else width to height
+        val long = maxOf(w, h)
+        val short = minOf(w, h)
+        return long <= maxOf(cap.first, cap.second) && short <= minOf(cap.first, cap.second)
+    }
+}

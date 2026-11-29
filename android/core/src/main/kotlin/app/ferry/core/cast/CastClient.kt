@@ -5,7 +5,7 @@ import app.ferry.core.HostPort
 import app.ferry.core.model.CastRequest
 import app.ferry.core.model.CastState
 import app.ferry.core.model.ControlRequest
-import app.ferry.core.model.ErrorReply
+import app.ferry.core.model.TvStateV2
 import app.ferry.core.net.FerryException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -40,6 +40,46 @@ class CastClient(private val http: OkHttpClient, private val tv: HostPort) {
 
     suspend fun control(c: ControlRequest) {
         post(CastReceiverServer.CONTROL, FerryJson.encodeToString(ControlRequest.serializer(), c))
+    }
+
+    /**
+     * TV control API v2 (plan §2.4): [Answer.Applied], [Answer.Ignored] (409 with `why`), or [Answer.OldTv] when a
+     * TV answers 400 to an action 2.0 did not have (a 2.0 TV: the phone shows the old-TV message, M25-C10). Other
+     * failures throw as [control] does.
+     */
+    suspend fun controlV2(c: ControlRequest): Answer {
+        val req = Request.Builder().url(url(CastReceiverServer.CONTROL))
+            .post(FerryJson.encodeToString(ControlRequest.serializer(), c).toRequestBody(JSON)).build()
+        return try {
+            call(req) { Answer.Applied }
+        } catch (e: FerryException.Http) {
+            when {
+                e.code == 409 -> Answer.Ignored(e.why ?: "refused")
+                e.code == 400 && c.action !in ControlRequest.ACTIONS -> Answer.OldTv
+                else -> throw e
+            }
+        }
+    }
+
+    /** `GET /api/v1/state` as v2 (design §1.3); a 2.0 TV's answer decodes with `api = 1` (M16). */
+    suspend fun stateV2(): TvStateV2 {
+        val req = Request.Builder().url(url(CastReceiverServer.STATE)).get().build()
+        return call(req) { r ->
+            val text = r.body?.string() ?: throw FerryException.BadReply("no body")
+            try {
+                FerryJson.decodeFromString(TvStateV2.serializer(), text)
+            } catch (e: IllegalArgumentException) {
+                throw FerryException.BadReply("state: ${e.message?.take(200)}")
+            }
+        }
+    }
+
+    /** What the TV did with a v2 control request. */
+    sealed class Answer {
+        object Applied : Answer()
+        data class Ignored(val why: String) : Answer()
+        /** A 2.0 TV (400 to a 2.1 action). */
+        object OldTv : Answer()
     }
 
     suspend fun state(): CastState {
@@ -104,13 +144,22 @@ class CastClient(private val http: OkHttpClient, private val tv: HostPort) {
     }
 
     private fun httpError(r: Response): FerryException {
-        val msg = try {
-            r.body?.string()?.let { FerryJson.decodeFromString(ErrorReply.serializer(), it).message }
+        val text = try {
+            r.body?.string()
         } catch (e: Exception) {
             null
         }
-        return FerryException.Http(r.code, msg)
+        val reply = try {
+            text?.let { FerryJson.decodeFromString(IgnoredReply.serializer(), it) }
+        } catch (e: Exception) {
+            null
+        }
+        return FerryException.Http(r.code, reply?.message).also { it.why = reply?.why }
     }
+
+    /** A TV's error / ignored body: 2.0 `{"result":"error","message":…}`, 2.1 `{"result":"ignored","why":…}`. */
+    @kotlinx.serialization.Serializable
+    private data class IgnoredReply(val result: String? = null, val message: String? = null, val why: String? = null)
 
     private fun map(e: IOException): FerryException = when {
         e is FerryException -> e

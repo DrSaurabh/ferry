@@ -39,6 +39,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import app.ferry.AppGraph
 import app.ferry.R
+import app.ferry.core.model.CastRequest
+import app.ferry.core.model.ControlRequest
+import app.ferry.core.model.TvStateV2
 import app.ferry.player.ResumeRule
 import app.ferry.ui.common.requestFocusSoon
 import app.ferry.ui.common.tvFocusRing
@@ -56,7 +59,7 @@ import kotlinx.coroutines.delay
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun TvPlayerScreen(s: Screen.TvPlayer, onBack: () -> Unit) {
+fun TvPlayerScreen(s: Screen.TvPlayer, publish: Boolean = true, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val host = remember(s) { PlayerHost(ctx, s.url, s.name) }
     val offer = remember(s) {
@@ -98,6 +101,40 @@ fun TvPlayerScreen(s: Screen.TvPlayer, onBack: () -> Unit) {
         while (true) {
             delay(5_000)
             if (host.player.isPlaying) savePosition()
+        }
+    }
+    // 2.1 (CP118, H64): the phone's playback actions, for an outbox video as for a cast.
+    ControlBus.Accept(*ControlBus.PLAYER)
+    LaunchedEffect(host) {
+        ControlBus.requests.collect { c ->
+            when (c.action) {
+                ControlRequest.TOGGLE -> host.toggle()
+                ControlRequest.PLAY -> host.player.play()
+                ControlRequest.PAUSE -> host.player.pause()
+                ControlRequest.SEEK -> host.seekBy(c.deltaMs ?: 0L)
+                ControlRequest.SEEK_TO -> host.player.seekTo(c.positionMs ?: 0L)
+                else -> return@collect
+            }
+            view?.showController()
+        }
+    }
+    // State v2 (design §1.3): an outbox video (a cast's state comes from the cast screen).
+    if (publish) {
+        DisposableEffect(host) { onDispose { TvStates.hub.clear("player") } }
+        LaunchedEffect(host) {
+            while (true) {
+                val p = host.player
+                val dur = p.duration.let { if (it == C.TIME_UNSET || it < 0) 0L else it }
+                TvStates.hub.publish(
+                    "player",
+                    TvStateV2(
+                        screen = TvStateV2.SCREEN_PLAYER, kind = CastRequest.VIDEO, source = TvStateV2.SOURCE_PC, title = s.name,
+                        index = 0, count = 1, playing = p.playWhenReady && p.playbackState != Player.STATE_ENDED,
+                        positionMs = p.currentPosition.coerceAtLeast(0), durationMs = dur,
+                    ),
+                )
+                delay(500)
+            }
         }
     }
     val isPlaying by host.playing.collectAsState()
