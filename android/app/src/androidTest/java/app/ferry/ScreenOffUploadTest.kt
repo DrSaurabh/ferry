@@ -93,9 +93,9 @@ class ScreenOffUploadTest {
                     }
                 }
             } finally {
-                Probe.record("shade_texts", d.findObjects(By.textContains(" ")).take(20).joinToString(" | ") { it.text ?: "" })
+                Probe.record("shade_texts", d.findObjects(By.textContains(" ")).take(20).joinToString(" | ") { runCatching { it.text }.getOrNull() ?: "" }) // B162: diagnostics only, stale-safe
             }
-            Probe.record("notification_text", d.findObject(By.textContains("MB/s"))?.text)
+            Probe.record("notification_text", runCatching { d.findObject(By.textContains("MB/s"))?.text }.getOrNull())
             SendHelpers.settle()
             Shots.take("notification-sending")
 
