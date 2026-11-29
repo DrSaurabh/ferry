@@ -120,3 +120,26 @@
   `kill_app`, `run_resume_job`, `check_waiting_sent NAME`, `check_tap_notification`; `PC_PID`/`PC_PORT` maps.
 - The waiting banner on Home is its own composable (`WaitingBanner`, Cancel + battery Fix), not
   `MissingPermissionBanner` (it has two actions).
+
+## From Ph16 (for Ph17a and later)
+- TV control API v2 is in place: `ControlRequest` v2 fields (all optional, `id`), `ControlValidation` (400 reasons),
+  `ControlResult` (200 applied / 409 `ignored:<why>`), `TvStateV2` (`api` default 1; nulls omitted, B163),
+  `CastClient.controlV2` → `Answer.Applied|Ignored(why)|OldTv` and `stateV2()` — Ph18's controller uses these.
+- TV plumbing: a screen publishes its state with `TvStates.Publish(owner, TvStateV2(...))` (or `TvStates.hub.publish`
+  in a loop for live values), registers what it takes with `ControlBus.Accept(...)` and collects
+  `ControlBus.requests` (filter by action). Zoom (Ph17a): register `ControlRequest.ZOOM` on zoomable screens — until
+  then `CastSinkImpl` answers `ignored:not_zoomable`; publish `zoom = ZoomInfo(true, level)`. Documents (Ph17b):
+  `open kind:document` and cast `kind:document` are refused/ignored (`no_player`, B165) until `TvDocScreen` exists —
+  route them in `TvRemoteBridge.open` / `CastSinkImpl.onCast`; publish `screen=doc`, `page`.
+- Shuffle/date-line flags are stored in `TvViewerScreen` (`shuffle`, `dateLine` vars + `TvViewerState`), published in
+  the state, not used by the slideshow yet (Ph17b).
+- Text targets: `TvTextTargets.Register(label, value, set, submit)` while a field is shown (PC address today; the T9
+  home card in Ph17b should register the same way).
+- Caps: `TvCaps.info()` (computed once, logged `caps codec= max=`); on the x86 TV emulator there is **no hardware
+  decoder** (`caps_case=software only`), so all caps are null there — Ph17a's `PlayerRules` 4K message must be tested
+  with fake caps (JVM), not on the emulator.
+- TV tests: press remote keys with `TvHelpers.pressRemote(key)` / `t.key(code)` / `t.press(...)` (never
+  `UiDevice.press*` directly, B164/B170): they detect a key that never reached Ferry and retry after a refocus.
+  The key flake hit attempt 2 of run 46307437942 with Ferry's window holding the WM focus; B170 now records
+  `windowFocused` (ViewRootImpl's view) and `dumpsys input` on a loss — read the `key_lost` records if it recurs.
+- `TvControlV2Test` is the loopback pattern for v2 actions: `CastClient(AppGraph.httpClient(), 127.0.0.1:8766)`.
