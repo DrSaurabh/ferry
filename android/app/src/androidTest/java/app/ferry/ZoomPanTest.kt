@@ -92,7 +92,8 @@ class ZoomPanTest {
             SendHelpers.settle()
             Shots.take("zoom-photo-badge")
             TvHelpers.pressRemote("right")
-            SendHelpers.waitUntil("next photo", 5_000) { TvViewerState.index == i0 + 1 }
+            val next = (i0 + 1) % TvViewerState.count // photo1.jpg is PC-T's last photo: Right wraps to the first
+            SendHelpers.waitUntil("next photo ($i0 → $next, now ${TvViewerState.index})", 5_000) { TvViewerState.index == next }
             SendHelpers.waitUntil("zoom reset to 1×", 5_000) { level() == 1.0 && TvZoomEvidence.badge == null }
             assertTrue(SendHelpers.logged("zoom level=2 src=remote"))
             assertTrue(SendHelpers.logged("zoom level=1.5 src=remote"))

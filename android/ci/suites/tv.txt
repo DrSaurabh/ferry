@@ -16,7 +16,7 @@ app.ferry.TvControlV2Test | |
 # Ph17a: TV viewing I — TextureView/portrait (PC-D), zoom & pan, Menu, Back levels, no settings button.
 app.ferry.PortraitVideoTest | |
 app.ferry.ZoomPanTest | |
-app.ferry.MenuOverlayTest | | check_device_log T wrong,zoom
+app.ferry.MenuOverlayTest | |
 app.ferry.TvBackLevelsTest | |
 app.ferry.NoSettingsButtonTest | |
 app.ferry.TvScreenshotTour | |
