@@ -19,10 +19,18 @@ import app.ferry.media.MediaRepo
 import app.ferry.media.UploadItemFactory
 import coil.ImageLoader
 import app.ferry.net.ConnectionManager
+import app.ferry.net.ConnectionState
 import app.ferry.net.NetworkBinder
 import app.ferry.net.UpdateState
 import app.ferry.service.Downloads
 import app.ferry.service.Transfers
+import app.ferry.queue.SendQueueStore
+import app.ferry.queue.ResumeScheduler
+import app.ferry.queue.QueueKeeper
+import app.ferry.queue.PendingCopier
+import app.ferry.queue.AndroidCopyFs
+import app.ferry.queue.QueueItems
+import app.ferry.core.queue.QueuePc
 import app.ferry.service.Notifications
 import app.ferry.core.model.OutboxList
 import app.ferry.install.AppUpdater
@@ -73,7 +81,7 @@ object AppGraph {
     @Volatile var debugWaitLimitMs = 0L
 
     /** Ph15 (M1, M5): `files/send-queue.json` + `files/pending/` copies. */
-    lateinit var sendQueue: app.ferry.queue.SendQueueStore
+    lateinit var sendQueue: SendQueueStore
         private set
 
     /** Outbox downloads (Ph7), driven by TransferService (`ACTION_DOWNLOAD`). */
@@ -179,18 +187,18 @@ object AppGraph {
                 shipper.afterPcCall()
             },
         )
-        sendQueue = app.ferry.queue.SendQueueStore(app.filesDir, {
-            app.ferry.queue.ResumeScheduler.cancel(app)
+        sendQueue = SendQueueStore(app.filesDir, {
+            ResumeScheduler.cancel(app)
             prefs.waitingSince = 0
             prefs.checksStopped = false
             Notifications.cancelQueued(app)
         }, { log("queue", it) })
-        val keeper = app.ferry.queue.QueueKeeper(
+        val keeper = QueueKeeper(
             store = sendQueue,
-            copier = { app.ferry.queue.PendingCopier(app.ferry.queue.AndroidCopyFs(app), { log("queue", it) }) },
+            copier = { PendingCopier(AndroidCopyFs(app), { log("queue", it) }) },
             pc = {
-                val c = connection.state.value as? app.ferry.net.ConnectionState.Connected
-                app.ferry.core.queue.QueuePc(
+                val c = connection.state.value as? ConnectionState.Connected
+                QueuePc(
                     id = null, name = c?.name ?: prefs.chosenName ?: app.getString(R.string.your_pc),
                     address = (c?.api?.base ?: prefs.lastKnown)?.let { "${it.host}:${it.port}" },
                 )
@@ -207,7 +215,7 @@ object AppGraph {
             pcName = { (connection.state.value as? app.ferry.net.ConnectionState.Connected)?.name },
             keeper = keeper,
             savedQueue = {
-                sendQueue.read()?.let { q -> q.batch to app.ferry.queue.QueueItems.toPrepared(q, app.filesDir) { transfers.newId() } }
+                sendQueue.read()?.let { q -> q.batch to QueueItems.toPrepared(q, app.filesDir) { transfers.newId() } }
             },
             onResume = { batch, left, src ->
                 Notifications.cancelQueued(app)
