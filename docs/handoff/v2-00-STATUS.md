@@ -1,6 +1,6 @@
 # Ferry v2: live status
 
-_Updated: 2026-11-25 ~08:00 IST (day session 6 resumed after a usage-limit stop; it recorded the night run, which finished Ph13 but hit the usage limit at ~05:12 IST before its records). **Runs start as FRESH sessions** from one repeating scheduled task "Ferry hands-free work runs" (~20:52 and ~01:52 IST). Read `00-HANDOFF.md` §0 first, then `VISION.md`, `v2-field-test-feedback.md`, repo `docs/v2-decisions-log.md` (newest; project copy is old) and `docs/v2.1-06-build-log.md` (B-decisions). Mirrors of this file and the handoff: repo `docs/handoff/`._
+_Updated: 2026-11-29 ~09:30 IST (day session 7: resumed after the pause; Ph14 started). **Runs start as FRESH sessions** from one repeating scheduled task "Ferry hands-free work runs" (~20:52 and ~01:52 IST). Read `00-HANDOFF.md` §0 first, then `VISION.md`, `v2-field-test-feedback.md`, repo `docs/v2-decisions-log.md` (newest; project copy is old) and `docs/v2.1-06-build-log.md` (B-decisions). Mirrors of this file and the handoff: repo `docs/handoff/`._
 
 ## Morning summary (for the user — rewrite each run, covering the night's runs)
 **Since yesterday morning (24–25 Nov):** coding is going well — **4 of 11 build phases done**, each tested on the phone, TV and old-Android emulators and in the main build:
@@ -8,7 +8,7 @@ _Updated: 2026-11-25 ~08:00 IST (day session 6 resumed after a usage-limit stop;
 - **Ph13 (night run)**: a **← Back** button and **⋮** menu at the top of every phone screen; the picker's Back now goes back one level (asks before throwing away a selection); setup asks for all permissions in 4 steps; "Your phone stopped the send" card only when the phone really did; the phone looks for the PC less often when it can't find it (battery).
 Latest test build: **Ferry-2.1.126** (not for you yet). Decisions so far: about **95** (H51–H101, B101–B144). Newest worth a look: H100 if photo access is refused the picker still opens with a "Fix" banner; H101 the stop card shows on Home and the transfer screen.
 **Note:** the night run ran out of usage at ~05:12 IST just after finishing Ph13 (the work itself was saved and green; only these notes were missing, now written).
-**PAUSED (25 Nov, ~08:15 IST, user's request): weekly usage limit is close; work resumes after it refreshes on Sunday (29 Nov). The user is pausing the scheduled "Ferry hands-free work runs" himself.** Next when resumed: **Ph14** (send originals from Gallery Share, transfer screen, video preview) — not started, no ph14 branch.
+**RESUMED (29 Nov, ~09:30 IST, user's request):** a day session is coding **Ph14** (send originals from Gallery Share, transfer screen, video preview) on branch `ph14` until ~20:15 IST; the scheduled night runs are back on and continue from `docs/v2.1-progress.md`.
 
 **Progress page** (Refresh button): artifact slug `78744174-8d8c-4112-8868-011037b3874b` (https://claude.ai/artifact/FshmiE6KVBbzWJcAmwkZVU). The page reads db doc `progress/current`; update it with ONE `db_write` (merge, ifVersion from `db_get`) as the last action of each run — see handoff §0.3. Never use publish/edit/declare artifact tools in a run (they wait for approval).
 
