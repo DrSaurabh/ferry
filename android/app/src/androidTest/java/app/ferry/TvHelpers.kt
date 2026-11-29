@@ -48,7 +48,18 @@ class TvHelpers(private val sc: ActivityScenario<MainActivity>) {
                         .filter { "mCurrentFocus" in it || "mFocusedApp" in it || "mFocusedWindow" in it || "mInputMethodWindow" in it }
                         .joinToString(" | ") { it.trim() }.take(800)
                 }.getOrElse { "dumpsys failed: $it" }
-                Probe.record("key_lost", "$what attempt $attempt: $focus")
+                val input = runCatching {
+                    SendHelpers.shell("dumpsys input").lines()
+                        .filter { l -> listOf("FocusedApplication", "FocusedWindow", "PendingEvent", "Dropped", "hasFocus=true", "InboundQueue").any { it in l } }
+                        .joinToString(" | ") { it.trim() }.take(1200)
+                }.getOrElse { "dumpsys input failed: $it" }
+                Probe.record("key_lost", "$what attempt $attempt: windowFocused=${MainActivity.windowFocused} $focus ## $input")
+                if (attempt < 3) {
+                    // B170: bring Ferry's (singleTask) activity to the front again, which re-evaluates window focus.
+                    Probe.record("key_lost_refocus", runCatching { SendHelpers.shell("am start -n app.ferry/.MainActivity").trim().take(200) }.getOrElse { "$it" })
+                    Thread.sleep(1_500)
+                    Probe.record("key_lost_after_refocus", "windowFocused=${MainActivity.windowFocused}")
+                }
             }
             Probe.record("key_lost", "$what: never reached Ferry after 3 tries")
         }

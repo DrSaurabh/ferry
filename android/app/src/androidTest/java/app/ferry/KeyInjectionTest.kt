@@ -11,14 +11,13 @@ import app.ferry.ui.tv.RowFocus
 import app.ferry.ui.tv.TvRemoteBridge
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
  * TV and API 25 suites (Ph16, M6, CP117) [PS16]: a key injected for the phone (`MainActivity.injectKey`, what the
  * `key` control action does) lands where the remote's key does. For each of up / down / left / right / ok, from a
- * freshly shown Home with photo1.jpg focused (every direction then has somewhere to go): the remote's key
+ * freshly shown Home with the card left of photo1.jpg focused (every direction then has somewhere to go): the remote's key
  * (`UiDevice`, as `TvHelpers.press`) in one launch, the injected key in another; the focused card (or the screen OK
  * opens) must be the same, and must have changed.
  */
@@ -34,6 +33,9 @@ class KeyInjectionTest {
             val t = TvHelpers(sc)
             t.waitOutbox("big.mp4", "photo1.jpg", "photo2.jpg")
             t.focusCard("photos", "photo1.jpg")
+            // photo1.jpg may be the row's last card (it is on PC-T): one card to the left, so Right has a target too.
+            val i = t.current!!.index
+            if (i > 0) t.press("left") { it == RowFocus("photos", i - 1) }
             Thread.sleep(800) // a late update banner or outbox refresh settles
             val start = t.current
             press(t, sc)
@@ -65,7 +67,6 @@ class KeyInjectionTest {
             }
             Probe.record("key_$key", "remote=$remote injected=$injected")
             assertEquals("injected $key lands where the remote's $key does", remote, injected)
-            assertNotEquals(Landing(RowFocus("photos", 1), Screen.TvHome), injected)
         }
         Probe.record("key_src_phone_logged", SendHelpers.logged("src=phone"))
     }

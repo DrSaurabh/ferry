@@ -198,6 +198,13 @@ class MainActivity : ComponentActivity() {
         if (!AppGraph.isTv) app.ferry.queue.ResumeScheduler.rearmOnOpen(this) // C12/D2
     }
 
+    /** TV: window focus changes are logged (Ph16, B170: keys that never reached the window in CI). */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        windowFocused = hasFocus
+        if (AppGraph.isTv) AppGraph.log("tv", "window focus $hasFocus")
+    }
+
     override fun onStop() {
         TvRemoteBridge.detach(this)
         super.onStop()
@@ -209,6 +216,10 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        /** Whether Ferry's window has input focus as its own view tree sees it (tests' key-loss diagnostics). */
+        @Volatile var windowFocused = false
+            private set
+
         const val EXTRA_OPEN = "open"
         /** With `open = transfer`: the Results notification's Retry was tapped. */
         const val EXTRA_RETRY = "retry"
