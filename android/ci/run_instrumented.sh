@@ -57,6 +57,14 @@ start_pc() {
   (cd "$d/pc" && exec "$PY" -u ferry.py --no-open --port "$port" --discovery-port off \
       --inbox "$d/inbox" --outbox "$d/outbox" --data-dir "$d/data" "${extra[@]}") > "$OUT/console-$name.txt" 2>&1 &
   PIDS+=($!)
+  PC_PID[$name]=$!
+  PC_PORT[$name]=$port
+  wait_pc_ready "$name" "$port"
+}
+# Ph15 [PS20]: the PCs by name (stop_pc / start_pc_again keep the folders and the port).
+declare -A PC_PID PC_PORT
+wait_pc_ready() {
+  local name=$1 port=$2
   for _ in $(seq 1 60); do
     if grep -q "^FERRY_READY port=$port " "$OUT/console-$name.txt" 2>/dev/null &&
        curl -sf "http://127.0.0.1:$port/api/v1/info" > /dev/null; then
@@ -255,6 +263,70 @@ check_screen_off() {
   local n=SCREENOFF_280MB.jpg size
   size=$(adbs stat -c %s "/sdcard/DCIM/Camera/$n")
   verify size --inbox "$TMP/A/inbox" --name "$n" --size "$size" --label PC-A
+}
+
+# ---------- Ph15 staged wait-for-PC job (plan §4.4, CP132/CP144) ----------
+# Suite fields are split on "|": no pipes in the steps themselves, pipelines live in these functions [PS20].
+stop_pc() {
+  local name=$1 pid=${PC_PID[$1]:-}
+  [ -n "$pid" ] && kill "$pid" 2>/dev/null
+  for _ in $(seq 1 20); do curl -sf "http://127.0.0.1:${PC_PORT[$name]}/api/v1/info" > /dev/null 2>&1 || break; sleep 0.5; done
+  log "stop_pc $name (pid ${pid:-?})"
+}
+# Same port and folders, no copying; appends to console-NAME.txt; idempotent when it already answers.
+start_pc_again() {
+  local name=$1 port=${PC_PORT[$1]} d=$TMP/$1
+  if curl -sf "http://127.0.0.1:$port/api/v1/info" > /dev/null 2>&1; then log "start_pc_again $name: already running"; return 0; fi
+  (cd "$d/pc" && exec "$PY" -u ferry.py --no-open --port "$port" --discovery-port off \
+      --inbox "$d/inbox" --outbox "$d/outbox" --data-dir "$d/data") >> "$OUT/console-$name.txt" 2>&1 &
+  PIDS+=($!)
+  PC_PID[$name]=$!
+  wait_pc_ready "$name" "$port" && log "start_pc_again $name"
+}
+clear_inbox() { rm -rf "$TMP/$1/inbox"/* 2>/dev/null; log "clear_inbox $1: $(ls "$TMP/$1/inbox" | wc -l) left"; }
+kill_app() {
+  adbs input keyevent HOME > /dev/null 2>&1
+  sleep 2
+  adbs am kill "$PKG" > /dev/null 2>&1
+  log "kill_app: pidof=$(adbs pidof "$PKG")"
+}
+# CP113: best-effort JobScheduler run (only logged), then the debug broadcast that cold-starts the app (primary).
+run_resume_job() {
+  local ids id
+  ids=$(adbs dumpsys jobscheduler 2>/dev/null | grep -E "JOB #.*$PKG" | sed -E 's/.*\/([0-9]+): .*/\1/' | sort -u | head -5)
+  for id in $ids; do log "run_resume_job: jobscheduler run -f $id: $(adbs cmd jobscheduler run -f "$PKG" "$id" 2>&1 | head -1)"; done
+  log "run_resume_job: $(adbs am broadcast -f 32 -n "$PKG/.debug.ResumeWorkReceiver" -a app.ferry.debug.RUN_RESUME_WORK 2>&1 | tail -1)"
+}
+# PC NAME got the 3 helper files byte-identical + the photo, no .part; then the app's queue file is gone.
+check_waiting_sent() {
+  local inbox=$TMP/$1/inbox ok=0
+  for _ in $(seq 1 60); do
+    if [ -f "$inbox/ferry-share-big.bin" ] && [ -f "$inbox/ferry-share-notes.txt" ] && [ -f "$inbox/ferry-share-small.bin" ] &&
+       [ -f "$inbox/$GPS_NAME" ]; then ok=1; break; fi
+    sleep 1
+  done
+  [ "$ok" = 1 ] || { log "check_waiting_sent $1: files missing: $(ls "$inbox" | tr '\n' ' ')"; FAILED=1; }
+  check_share
+  verify no-partials --inbox "$inbox" --label "PC-$1"
+  verify size --inbox "$inbox" --name "$GPS_NAME" --size "$(stat -c %s "$CI/fixtures/gps.jpg")" --label "PC-$1"
+  for _ in $(seq 1 60); do
+    adbs run-as "$PKG" ls files/ > "$TMP/app-files.txt" 2>&1
+    grep -q send-queue.json "$TMP/app-files.txt" || { log "check_waiting_sent $1: queue file gone"; return 0; }
+    sleep 1
+  done
+  log "check_waiting_sent $1: FAIL queue file still there"; FAILED=1
+}
+# The "<PC> is back — tap to send" notification with the CI PC's name (retry <= 30 s) [PS2].
+check_tap_notification() {
+  local pc line
+  pc=$(curl -sf "http://127.0.0.1:${PC_PORT[A]}/api/v1/info" | "$PY" -c 'import json,sys; print(json.load(sys.stdin)["name"])')
+  for _ in $(seq 1 30); do
+    line=$(adbs dumpsys notification --noredact | grep -m1 "is back — tap to send")
+    [ -n "$line" ] && break
+    sleep 1
+  done
+  if [ -n "$line" ] && echo "$line" | grep -qF "$pc"; then log "check_tap_notification: OK ($(echo "$line" | sed 's/^ *//' | cut -c1-160))"
+  else log "check_tap_notification: FAIL (pc '$pc', line '${line:-none}')"; FAILED=1; fi
 }
 
 # ---------- one test class ----------

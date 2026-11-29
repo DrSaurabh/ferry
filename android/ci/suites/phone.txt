@@ -25,6 +25,12 @@ app.ferry.LogShippingTest | | check_device_log A send.start,send.done
 app.ferry.ShareToFerryTest | | check_share
 app.ferry.ScreenOffUploadTest | make_big_jpeg /sdcard/DCIM/Camera/SCREENOFF_280MB.jpg 280; scan_media /sdcard/DCIM/Camera/SCREENOFF_280MB.jpg | check_screen_off
 app.ferry.CancelAndWaitingTest | make_big_jpeg /sdcard/DCIM/Camera/BIG_300MB.jpg 300; scan_media /sdcard/DCIM/Camera/BIG_300MB.jpg | check_no_partials A
+# Ph15 (M15, CP132, §4.4): staged wait-for-PC job, host-driven. PC-A is stopped for part A, the host kills the app,
+# starts PC-A again and runs the check (debug broadcast); part B asserts the final app state. Both exemption variants.
+app.ferry.WaitForPcPartA | stop_pc A; clear_inbox A; idle_whitelist on | kill_app; start_pc_again A; run_resume_job; check_waiting_sent A
+app.ferry.WaitForPcPartB | | start_pc_again A
+app.ferry.WaitForPcNoExemptA | stop_pc A; clear_inbox A; idle_whitelist off | kill_app; start_pc_again A; run_resume_job; check_tap_notification
+app.ferry.WaitForPcNoExemptB | | check_waiting_sent A
 # Ph7: From PC downloads [P7] (empty Download/Ferry first) and the app update through PC-U [C3].
 app.ferry.FromPcDownloadTest | clear_downloads |
 app.ferry.UpdateBannerTest | |
