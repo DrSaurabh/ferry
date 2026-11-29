@@ -108,3 +108,15 @@
 - Ph14: the finished Transfer title is "Done — N sent to <PC>" (U3); tests compute it with `SendHelpers.doneTitle()`,
   never the 2.0 "N saved". `SendHelpers.tap(text)` now retries stale nodes; for rows that stay stale (album list,
   top bar) use `SendHelpers.tapUntil(..) { result }` (B151). Photo preview zoom box is `clipToBounds()` (B150).
+
+## From Ph15 (for Ph16 and later)
+- Waiting sends: `AppGraph.sendQueue` (`SendQueueStore`, `files/send-queue.json` + `files/pending/`), kept in step by
+  `QueueKeeper` inside `Transfers`; `Phase.Queued` / `StopReason.HandedOver` end a handed-over run — use
+  `phase.ended` (not `== Phase.Finished`) wherever "the run is over" is meant. A saved queue is merged into the next
+  run (`send.resume src=worker|tap|app|new_send`).
+- Debug hooks: MainActivity extra `app.ferry.debug.WAIT_LIMIT_MS` (→ `AppGraph.debugWaitLimitMs`), debug receiver
+  `app.ferry/.debug.ResumeWorkReceiver` (`RUN_RESUME_WORK`, one-time work without constraints, B155).
+- Host steps for later staged jobs: `stop_pc NAME`, `start_pc_again NAME` (idempotent), `clear_inbox NAME`,
+  `kill_app`, `run_resume_job`, `check_waiting_sent NAME`, `check_tap_notification`; `PC_PID`/`PC_PORT` maps.
+- The waiting banner on Home is its own composable (`WaitingBanner`, Cancel + battery Fix), not
+  `MissingPermissionBanner` (it has two actions).

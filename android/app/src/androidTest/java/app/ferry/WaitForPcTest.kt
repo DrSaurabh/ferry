@@ -74,7 +74,8 @@ object WaitForPc {
             assertTrue(queueFile.exists())
             val work = WorkManager.getInstance(Probe.context).getWorkInfosForUniqueWork(ResumeScheduler.WORK).get()
             Probe.record("work_infos", work.joinToString { "${it.state}" })
-            assertTrue("periodic work enqueued: $work", work.any { it.state == WorkInfo.State.ENQUEUED })
+            // Enqueued; on the emulator its first period runs at once (UNMETERED Wi-Fi), so RUNNING counts too.
+            assertTrue("periodic work enqueued: $work", work.any { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.RUNNING })
         }
         // Home shows the waiting banner (M5) — Back on Home leaves the app with the banner kept (PO9).
         LaunchHelpers.launch().use {
