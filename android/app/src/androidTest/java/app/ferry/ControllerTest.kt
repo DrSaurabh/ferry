@@ -160,6 +160,8 @@ class ControllerTest {
                 checkNotNull(edit) { "no text field on the controller" }
                 SendHelpers.settle()
                 Shots.take("controller-text-field")
+                edit.click() // focus: the Enter key goes to the focused field
+                SendHelpers.settle()
                 edit.text = "192.168.1.77"
                 SendHelpers.waitUntil("text on the TV field", 5_000) { value == "192.168.1.77" }
                 received("control text 192.168.1.77")

@@ -138,7 +138,9 @@ class BackEverywhereTest {
         CastHelpers.launchLoopback().use { sc ->
             for (how in listOf("top", "system")) {
                 PhoneNav.waitScreen(sc, Screen.Home)
-                SendHelpers.tap(ctx.getString(R.string.btn_tv))
+                val tvBtn = ctx.getString(R.string.btn_tv) // Home's nodes can be stale right after Back (B143/B151)
+                SendHelpers.settle()
+                SendHelpers.tapUntil("TV", By.text(tvBtn), androidx.test.uiautomator.UiSelector().text(tvBtn)) { PhoneNav.screen(sc) == Screen.Controller }
                 PhoneNav.waitScreen(sc, Screen.Controller)
                 SendHelpers.waitText(ctx.getString(R.string.browse_from_phone), 15_000)
                 d.pressBack()

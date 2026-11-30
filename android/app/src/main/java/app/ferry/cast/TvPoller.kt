@@ -43,6 +43,22 @@ class TvPoller(
     private val fetch: suspend () -> TvStateV2,
     private val event: (String, Array<Pair<String, Any?>>) -> Unit,
 ) {
+    /**
+     * Waits [every] ms in short steps, so a shorter interval (the controller became visible: 10 s → 1 s) applies at
+     * once; false = no more polling.
+     */
+    private suspend fun waitFor(every: Long): Boolean {
+        var waited = 0L
+        var limit = every
+        while (waited < limit) {
+            val step = minOf(STEP_MS, limit - waited)
+            delay(step)
+            waited += step
+            limit = minOf(limit, intervalMs() ?: return false)
+        }
+        return true
+    }
+
     suspend fun run(onState: suspend (TvStateV2) -> Boolean, onFailure: suspend (IOException) -> Boolean, first: Boolean = false) {
         var shown: Long? = null
         try {
@@ -53,7 +69,7 @@ class TvPoller(
                     event("poll.start", arrayOf("what" to owner.name.lowercase(), "interval" to every))
                     shown = every
                 }
-                if (!now) delay(every)
+                if (!now && !waitFor(every)) return
                 now = false
                 val st = try {
                     fetch()
@@ -68,5 +84,9 @@ class TvPoller(
         } finally {
             if (shown != null) event("poll.stop", arrayOf("what" to owner.name.lowercase()))
         }
+    }
+
+    private companion object {
+        const val STEP_MS = 250L
     }
 }
