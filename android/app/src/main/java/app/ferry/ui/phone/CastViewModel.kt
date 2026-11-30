@@ -20,6 +20,9 @@ import app.ferry.core.cast.CastClient
 import app.ferry.core.model.CastRequest
 import app.ferry.core.model.ControlRequest
 import app.ferry.media.CastFiles
+import app.ferry.media.VideoProbe
+import app.ferry.cast.CapsVerdict
+import app.ferry.core.cast.CastFile
 import app.ferry.media.MediaPick
 import app.ferry.media.PickerMode
 import app.ferry.net.BroadcastAddress
@@ -192,14 +195,14 @@ class CastViewModel : ViewModel() {
                     if (!anyway && mode == PickerMode.CastVideo) {
                         val big = picks.filter { p ->
                             val uri = android.content.ContentUris.withAppendedId(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI, p.id)
-                            val v = app.ferry.media.VideoProbe.read(app, uri)
-                            v != null && app.ferry.cast.CapsVerdict.tooLarge(v.width, v.height, v.rotation, v.mime, AppGraph.lastTvCaps)
+                            val v = VideoProbe.read(app, uri)
+                            v != null && CapsVerdict.tooLarge(v.width, v.height, v.rotation, v.mime, AppGraph.lastTvCaps)
                         }
                         if (big.isNotEmpty()) {
                             AppGraph.log("cast", "${big.size} video(s) too large for ${tv.name}: asking")
                             pendingAnyway = { start(ctx, mode, picks, anyway = true, onStarted = onStarted) }
                             tooLarge.value = big.map { it.id.toString() }
-                            return@withContext emptyList<app.ferry.core.cast.CastFile>()
+                            return@withContext emptyList<CastFile>()
                         }
                     }
                     CastFiles.build(app.contentResolver, picks)
