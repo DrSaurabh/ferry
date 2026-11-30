@@ -57,3 +57,32 @@ def test_sha_mismatch_fails(tmp_path):
     write_app(app, APK, sha256="0" * 64)
     r = build(tmp_path, app)
     assert r.returncode == 1 and "does not match" in r.stderr
+
+
+def test_licence_and_guide_in_zip(tmp_path):
+    """Ph19 (A1, A3): the MIT LICENSE (same text as pc/LICENSE.txt and the repo root's LICENSE) and, with --guide,
+    Ferry-Guide.html next to ferry.py; README.txt stays."""
+    app = tmp_path / "app"
+    write_app(app, APK, code=20099, name="2.1.99")
+    guide = tmp_path / "Ferry-Guide.html"
+    guide.write_bytes(b"<!doctype html><title>Ferry guide</title>")
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "package.py"), "--app-dir", str(app),
+                        "--out", str(tmp_path / "dist"), "--guide", str(guide)], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    with zipfile.ZipFile(str(tmp_path / "dist" / "Ferry-2.1.99.zip")) as zf:
+        names = zf.namelist()
+        assert "Ferry/LICENSE" in names and "Ferry/README.txt" in names
+        assert zf.read("Ferry/Ferry-Guide.html") == guide.read_bytes()
+        lic = zf.read("Ferry/LICENSE").replace(b"\r\n", b"\n")
+        assert b"MIT License" in lic and b"Copyright (c) 2026 Saurabh Sawhney" in lic
+    with zipfile.ZipFile(str(tmp_path / "dist" / "Ferry-2.1.99.zip")) as zf:
+        assert zf.read("Ferry/LICENSE") == zf.read("Ferry/LICENSE.txt")
+
+
+def test_pc_licence_is_the_repo_licence():
+    """A1: pc/LICENSE.txt is the MIT text of the repo root's LICENSE (same bytes)."""
+    root_lic = os.path.join(os.path.dirname(ROOT), "LICENSE")
+    if not os.path.exists(root_lic):  # the user's zip has no repo root
+        return
+    with open(root_lic, "rb") as a, open(os.path.join(ROOT, "LICENSE.txt"), "rb") as b:
+        assert a.read() == b.read()

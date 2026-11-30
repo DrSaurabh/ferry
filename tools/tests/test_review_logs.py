@@ -1,0 +1,356 @@
+"""tools/review_logs.py (L6, design §7.4 + M18, plan Ph19): one synthetic case per G-rule that fires and one that
+must not; clock shift; catalogue read from docs/v2.1-log-events.md; PC readable/batch lines; facts list; G6 on a kill
+mid-send but not on app.bg during a send [PO18]; the real CI phone/TV logs (run 166) run without error [PO4]."""
+import os
+import subprocess
+import sys
+import zipfile
+from datetime import datetime, timedelta
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import review_logs as rl  # noqa: E402
+
+FIX = os.path.join(HERE, "fixtures", "logs")
+T0 = datetime(2026, 12, 1, 9, 0, 0)
+
+
+class Dev(object):
+    """Writes one device's app-log.txt: ``at(seconds, "event k=v …")``."""
+
+    def __init__(self, layout="phone", session="1a2b", exit_="unknown", offset=None):
+        self.rows, self.seq, self.session = [], 0, session
+        self.at(0, "app.start ver=2.1.170 api=34 tz=+05:30 exit=%s layout=%s" % (exit_, layout))
+        if offset is not None:
+            self.at(0.1, "clock peer=pc offset_ms=%d" % offset)
+
+    def at(self, secs, text, session=None):
+        self.seq += 1
+        t = T0 + timedelta(seconds=secs)
+        self.rows.append("%s #%d s=%s %s" % (t.strftime("%Y-%m-%d %H:%M:%S.%f")[:-3], self.seq, session or self.session, text))
+        return self
+
+    def restart(self, secs, session, exit_):
+        self.session = session
+        return self.at(secs, "app.start ver=2.1.170 api=34 tz=+05:30 exit=%s layout=phone" % exit_)
+
+    def text(self):
+        return "\n".join(self.rows) + "\n"
+
+
+def write(tmp, devices, pc_rows=None):
+    logs = os.path.join(str(tmp), "logs")
+    for name, dev in devices.items():
+        d = os.path.join(logs, name)
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "app-log.txt"), "w", encoding="utf-8") as fh:
+            fh.write(dev.text())
+    if pc_rows:
+        os.makedirs(logs, exist_ok=True)
+        with open(os.path.join(logs, "ferry-log.txt"), "w", encoding="utf-8") as fh:
+            fh.write("\n".join(pc_rows) + "\n")
+    return logs
+
+
+def run(tmp, devices, pc_rows=None):
+    report, sigs = rl.review([write(tmp, devices, pc_rows)])
+    return report, sigs
+
+
+def rules(sigs):
+    return sorted(s.rule for s in sigs)
+
+
+def pc_row(secs, text, method="EVENT"):
+    t = (T0 + timedelta(seconds=secs)).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
+    return "\t".join([t, "192.168.1.20", "vivo V2413", method, "-", "-", "-", "-", "-", text, "-"])
+
+
+# ------------------------------------------------------------------ catalogue
+
+def test_catalogue_is_read_from_the_docs_file():
+    cat = rl.Catalogue(rl.DEFAULT_CATALOGUE)
+    assert rl.DEFAULT_CATALOGUE.endswith(os.path.join("docs", "v2.1-log-events.md"))
+    assert "send.start" in cat.events and "wrong" in cat.events
+    ids = [o.id for o in cat.outcomes]
+    assert ids[:3] == ["O1", "O2", "O3"]
+    assert list(cat.signals) == ["G%d" % i for i in range(1, 12)]
+    assert cat.g9_ids == {"O3", "O4"}
+    o4 = [o for o in cat.outcomes if o.id == "O4"][0]
+    assert o4.outcomes[0].event == "ctl.rx" and o4.outcomes[0].kind == "tv" and o4.key == "id"
+
+
+def test_a_changed_catalogue_changes_the_rules(tmp_path):
+    md = open(rl.DEFAULT_CATALOGUE, encoding="utf-8").read()
+    md = md.replace("| O1 | tap id=send | send.start \\| err.shown | 5 | - |", "| O1 | tap id=send | send.start \\| err.shown | 60 | - |")
+    alt = tmp_path / "events.md"
+    alt.write_text(md, encoding="utf-8")
+    dev = Dev().at(10, "tap id=send screen=picker").at(30, "send.start batch=aa files=1 bytes=10 pc=PC").at(40, "send.done batch=aa sent=1 skipped=0 failed=0 ms=900").at(200, "screen name=home")
+    logs = write(tmp_path, {"vivo (a3f9)": dev})
+    _, default = rl.review([logs])
+    _, relaxed = rl.review([logs], catalogue=str(alt))
+    assert "G1" in rules(default)
+    assert "G1" not in rules(relaxed)
+
+
+# ------------------------------------------------------------------ G1 / G9
+
+def test_g1_send_tap_without_start_fires(tmp_path):
+    dev = Dev().at(10, "tap id=send screen=picker").at(60, "screen name=home")
+    _, sigs = run(tmp_path, {"vivo (a3f9)": dev})
+    assert rules(sigs) == ["G1"]
+    assert "O1" in sigs[0].what
+
+
+def test_g1_send_tap_with_error_does_not_fire(tmp_path):
+    dev = Dev().at(10, "tap id=send screen=picker").at(11, 'err.shown text="PC not found" screen=picker').at(60, "screen name=home")
+    _, sigs = run(tmp_path, {"vivo (a3f9)": dev})
+    assert "G1" not in rules(sigs)
+
+
+def test_g1_send_start_without_end_before_restart_fires_but_not_at_log_end(tmp_path):
+    dev = Dev().at(10, "send.start batch=b1 files=3 bytes=30 pc=PC")
+    _, sigs = run(tmp_path, {"vivo (a3f9)": dev})
+    assert "G1" not in rules(sigs)  # still running when the log ends: listed as open, no signal
+    dev.restart(100, "2c3d", "user")
+    _, sigs = run(tmp_path / "b", {"vivo (a3f9)": dev})
+    assert "G1" in rules(sigs)
+
+
+def test_g1_outcome_paired_by_key(tmp_path):
+    dev = (Dev().at(5, "perm name=media ask=1").at(6, "perm name=battery result=granted")
+           .at(200, "screen name=home"))
+    _, sigs = run(tmp_path, {"vivo (a3f9)": dev})
+    assert rules(sigs) == ["G1"]  # the battery answer does not answer the media question
+    dev2 = Dev().at(5, "perm name=media ask=1").at(9, "perm name=media result=granted").at(200, "screen name=home")
+    _, sigs = run(tmp_path / "b", {"vivo (a3f9)": dev2})
+    assert sigs == []
+
+
+def test_g9_controller_command_without_ack_and_tv_rx(tmp_path):
+    phone = (Dev().at(10, "ctl.tx id=11 action=key").at(10.2, "ctl.ack id=11 ms=20 result=applied")
+             .at(20, "ctl.tx id=12 action=next").at(60, "screen name=home"))
+    tv = Dev(layout="tv", session="9c9c").at(10.1, 'ctl.rx id=11 action=key result=applied').at(61, "screen name=tv_home")
+    _, sigs = run(tmp_path, {"vivo (a3f9)": phone, "Fire TV (bba0)": tv})
+    assert rules(sigs) == ["G9", "G9"]  # id 12: no ack (O3) and no TV ctl.rx (O4)
+    assert all("id=12" in s.what for s in sigs)
+
+
+def test_g9_tv_part_not_judged_without_a_tv_log(tmp_path):
+    phone = Dev().at(10, "ctl.tx id=11 action=key").at(10.2, "ctl.ack id=11 ms=20 result=applied").at(60, "screen name=home")
+    report, sigs = run(tmp_path, {"vivo (a3f9)": phone})
+    assert sigs == []
+    assert "O4" in report and "not judged" in report
+
+
+def test_clock_offset_shifts_device_lines_onto_the_pc_clock(tmp_path):
+    # The TV's clock is 50 s behind the PC (offset +50 000 ms), the phone's is right: the TV's ctl.rx at TV time
+    # 09:00:00 happened at PC time 09:00:50, i.e. right after the phone's ctl.tx at 09:00:50 — no G9.
+    phone = (Dev(offset=0).at(50, "ctl.tx id=7 action=key").at(50.1, "ctl.ack id=7 ms=30 result=applied")
+             .at(120, "screen name=home"))
+    tv = Dev(layout="tv", session="9c9c", offset=50000).at(0.5, "ctl.rx id=7 action=key result=applied").at(70, "screen name=tv_home")
+    report, sigs = run(tmp_path, {"vivo (a3f9)": phone, "Fire TV (bba0)": tv})
+    assert sigs == []
+    devices = rl.build_devices(rl.read_inputs([os.path.join(str(tmp_path), "logs")])[0])
+    rx = [ln for d in devices for ln in d.lines if ln.event == "ctl.rx"][0]
+    assert rx.t == T0 + timedelta(seconds=50.5)
+    # without the clock line the TV line would be 50 s early and the pair would fail
+    tv2 = Dev(layout="tv", session="9c9c").at(0.5, "ctl.rx id=7 action=key result=applied").at(70, "screen name=tv_home")
+    _, sigs = run(tmp_path / "b", {"vivo (a3f9)": phone, "Fire TV (bba0)": tv2})
+    assert "G9" in rules(sigs)
+
+
+def test_merged_timeline_is_in_pc_time_order(tmp_path):
+    phone = Dev(offset=0).at(10, "screen name=home")
+    tv = Dev(layout="tv", session="9c9c", offset=-5000).at(20, "screen name=tv_home")  # TV ahead by 5 s → 15 s
+    logs = write(tmp_path, {"vivo (a3f9)": phone, "Fire TV (bba0)": tv}, [pc_row(12, "saved A.jpg · 1.0 MB in 0.1 s")])
+    devs, pcs = rl.read_inputs([logs])
+    devices = rl.build_devices(devs)
+    pc_lines = [ln for p in pcs for _, t in pcs[p] for ln in rl.parse_pc_text(p, t)]
+    tl = [ln for ln in rl.merge(devices, pc_lines) if ln.event in ("screen", "pc.event")]
+    assert [ln.event for ln in tl] == ["screen", "pc.event", "screen"]
+    assert tl[2].t == T0 + timedelta(seconds=15)
+
+
+# ------------------------------------------------------------------ G2–G8, G10, G11
+
+def test_g2_same_button_three_times_in_five_seconds(tmp_path):
+    dev = Dev().at(10, "tap id=home.send").at(11, "tap id=home.send").at(13, "tap id=home.send")
+    _, sigs = run(tmp_path, {"vivo (a3f9)": dev})
+    assert rules(sigs) == ["G2"]
+    dev2 = Dev().at(10, "tap id=home.send").at(13, "tap id=home.send").at(17, "tap id=home.send")
+    _, sigs = run(tmp_path / "b", {"vivo (a3f9)": dev2})
+    assert sigs == []
+
+
+def test_g3_screen_back_and_forth(tmp_path):
+    dev = Dev().at(10, "screen name=home").at(12, "screen name=settings").at(15, "screen name=home")
+    _, sigs = run(tmp_path, {"vivo (a3f9)": dev})
+    assert rules(sigs) == ["G3"]
+    dev2 = Dev().at(10, "screen name=home").at(12, "screen name=settings").at(25, "screen name=home")
+    _, sigs = run(tmp_path / "b", {"vivo (a3f9)": dev2})
+    assert sigs == []
+
+
+def test_g4_same_dialog_or_error_twice_in_a_row(tmp_path):
+    dev = Dev().at(10, 'err.shown text="PC not found" screen=home').at(20, 'err.shown text="PC not found" screen=home')
+    _, sigs = run(tmp_path, {"vivo (a3f9)": dev})
+    assert rules(sigs) == ["G4"]
+    dev2 = (Dev().at(10, 'err.shown text="PC not found" screen=home').at(20, 'err.shown text="TV not found" screen=controller')
+            .at(30, "dialog name=discard_picks shown=1").at(31, "dialog name=discard_picks choice=keep"))
+    _, sigs = run(tmp_path / "b", {"vivo (a3f9)": dev2})
+    assert sigs == []
+
+
+def test_g5_back_that_discarded_picks(tmp_path):
+    dev = Dev().at(10, "back screen=picker_send result=discarded_picks").at(20, "back screen=settings result=popped")
+    _, sigs = run(tmp_path, {"vivo (a3f9)": dev})
+    assert rules(sigs) == ["G5"]
+
+
+def test_g6_kill_mid_send_fires_but_background_during_send_does_not(tmp_path):
+    killed = (Dev().at(10, "send.start batch=k1 files=50 bytes=5000 pc=PC").at(20, "send.item batch=k1 i=1 name=a.jpg size=100 result=saved")
+              .restart(60, "2c3d", "low_memory"))
+    _, sigs = run(tmp_path, {"vivo (a3f9)": killed})
+    assert "G6" in rules(sigs)
+    g6 = [s for s in sigs if s.rule == "G6"][0]
+    assert "low_memory" in g6.what and "k1" in g6.what
+
+    bg = (Dev().at(10, "send.start batch=k2 files=50 bytes=5000 pc=PC").at(12, "app.bg")
+          .at(40, "send.done batch=k2 sent=50 skipped=0 failed=0 ms=28000").at(50, "app.fg"))
+    report, sigs = run(tmp_path / "b", {"vivo (a3f9)": bg})
+    assert "G6" not in rules(sigs)
+    assert "backgrounded during a send (designed path)" in report
+
+
+def test_g6_user_exit_and_finished_send_do_not_fire(tmp_path):
+    a = Dev().at(10, "send.start batch=k3 files=1 bytes=5 pc=PC").restart(60, "2c3d", "user")
+    _, sigs = run(tmp_path, {"vivo (a3f9)": a})
+    assert "G6" not in rules(sigs)
+    b = (Dev().at(10, "send.start batch=k4 files=1 bytes=5 pc=PC").at(11, "send.done batch=k4 sent=1 skipped=0 failed=0 ms=900")
+         .restart(60, "2c3d", "low_memory"))
+    _, sigs = run(tmp_path / "b", {"vivo (a3f9)": b})
+    assert sigs == []
+
+
+def test_g6_tv_without_exit_reason_killed_while_playing(tmp_path):
+    tv = Dev(layout="tv", session="9c9c", exit_="")
+    tv.at(10, "play event=start pos=0").at(11, "play event=first_frame first_frame_ms=900")
+    tv.session = "8d8d"
+    tv.at(100, "app.start ver=2.1.170 api=28 tz=+05:30 layout=tv")
+    _, sigs = run(tmp_path, {"Fire TV (bba0)": tv})
+    assert "G6" in rules(sigs)
+
+
+def test_g7_video_stopped_soon_after_first_frame(tmp_path):
+    tv = Dev(layout="tv").at(10, "play event=first_frame first_frame_ms=500").at(14, "play event=stop pos=4000")
+    _, sigs = run(tmp_path, {"Fire TV (bba0)": tv})
+    assert rules(sigs) == ["G7"]
+    tv2 = Dev(layout="tv").at(10, "play event=first_frame first_frame_ms=500").at(40, "play event=stop pos=30000")
+    _, sigs = run(tmp_path / "b", {"Fire TV (bba0)": tv2})
+    assert sigs == []
+
+
+def test_g8_waits_longer_than_30_seconds(tmp_path):
+    dev = (Dev().at(10, "send.start batch=w1 files=1 bytes=5 pc=PC").at(11, "send.wait batch=w1 reason=pc_not_found")
+           .at(80, "send.item batch=w1 i=1 name=a.jpg size=5 result=saved").at(81, "send.done batch=w1 sent=1 skipped=0 failed=0 ms=70000"))
+    _, sigs = run(tmp_path, {"vivo (a3f9)": dev})
+    assert rules(sigs) == ["G8"]
+    dev2 = (Dev().at(10, "send.start batch=w2 files=1 bytes=5 pc=PC").at(11, "send.wait batch=w2 reason=pc_not_found")
+            .at(20, "send.done batch=w2 sent=1 skipped=0 failed=0 ms=9000"))
+    _, sigs = run(tmp_path / "b", {"vivo (a3f9)": dev2})
+    assert sigs == []
+
+
+def test_g10_permission_refused(tmp_path):
+    dev = Dev().at(5, "perm name=media ask=1").at(8, "perm name=media result=denied").at(9, "perm name=battery result=skipped")
+    _, sigs = run(tmp_path, {"vivo (a3f9)": dev})
+    assert rules(sigs) == ["G10"]
+
+
+def test_g11_every_marker_with_30_s_context(tmp_path):
+    dev = (Dev().at(5, "screen name=far_before").at(40, "screen name=picker_send").at(60, 'wrong screen=picker_send note="slow"')
+           .at(85, "screen name=home").at(200, "screen name=far_after"))
+    report, sigs = run(tmp_path, {"vivo (a3f9)": dev})
+    assert rules(sigs) == ["G11"]
+    block = report.split("[G11]")[1].split("FACTS TO CHECK")[0]
+    assert "slow" in block and "picker_send" in block and "name=home" in block
+    assert "far_before" not in block and "far_after" not in block
+
+
+def test_quiet_log_has_no_signals(tmp_path):
+    dev = (Dev(offset=0).at(5, "screen name=home").at(10, "tap id=send screen=picker_send")
+           .at(11, "send.start batch=q1 files=2 bytes=2097152 pc=PC")
+           .at(13, "send.item batch=q1 i=1 name=a.jpg size=1048576 result=saved")
+           .at(15, "send.done batch=q1 sent=2 skipped=0 failed=0 ms=4000").at(20, "tap id=tv screen=home")
+           .at(20.5, "screen name=controller"))
+    report, sigs = run(tmp_path, {"vivo (a3f9)": dev})
+    assert sigs == []
+    assert "sends" in report and "files sent" in report
+
+
+# ------------------------------------------------------------------ PC lines, inputs, facts
+
+def test_pc_readable_and_batch_lines_are_parsed(tmp_path):
+    rows = [pc_row(1, "saved IMG_1.jpg · 4.0 MB in 0.20 s · 20.0 MB/s · taken 2025-11-03 10:15:00 · GPS yes (phone: yes) · original · from vivo V2413"),
+            pc_row(2, "already on PC IMG_2.jpg · from vivo V2413"),
+            pc_row(3, "batch 3f2a: 2 files · 1 saved · 1 already on PC · 4.0 MB in 2.00 s"),
+            pc_row(4, "WARNING IMG_3.jpg: the phone says GPS yes, the file has none"),
+            "\t".join([(T0 + timedelta(seconds=5)).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3], "192.168.1.20", "vivo V2413",
+                       "POST", "/api/v1/upload?name=IMG_1.jpg", "-", "200", "4194304", "200", "saved IMG_1.jpg", "-"])]
+    report, sigs = run(tmp_path, {"vivo (a3f9)": Dev().at(1, "screen name=home")}, rows)
+    assert "PC: files saved" in report and "PC: batch summaries" in report and "PC: already on PC" in report
+    assert "PC: warnings" in report
+    lines = rl.parse_pc_text("A", "\n".join(rows))
+    assert [ln.event for ln in lines] == ["pc.event"] * 4 + ["pc.request"]
+    assert rl.size_bytes(lines[0].raw) == 4 * (1 << 20)
+
+
+def test_zip_input_and_duplicate_lines_across_pcs(tmp_path):
+    dev = Dev().at(10, "tap id=home.send").at(11, "tap id=home.send").at(12, "tap id=home.send")
+    zp = tmp_path / "ferry-logs-20261201-100000.zip"
+    with zipfile.ZipFile(str(zp), "w") as zf:
+        zf.writestr("vivo V2413 (a3f9)/app-log.txt", dev.text())
+        zf.writestr("ferry-log.txt", pc_row(1, "saved A.jpg · 1.0 MB in 0.1 s") + "\n")
+    # The same lines also reached a second PC (a folder): de-duplicated by #seq.
+    other = write(tmp_path / "pc2", {"vivo V2413 (a3f9)": dev})
+    report, sigs = rl.review([str(zp), other])
+    assert rules(sigs) == ["G2"]
+    devices = rl.build_devices(rl.read_inputs([str(zp), other])[0])
+    assert len(devices) == 1 and len(devices[0].lines) == 4
+
+
+def test_quoted_fields():
+    f = rl.parse_fields('text="PC not found — is \\"Ferry\\" open?" screen=home note="" a=b')
+    assert f["text"] == 'PC not found — is "Ferry" open?' and f["screen"] == "home" and f["note"] == "" and f["a"] == "b"
+
+
+def test_facts_to_check_section_from_fixture():
+    report, _ = rl.review([os.path.join(FIX, "facts")])
+    facts = report.split("FACTS TO CHECK")[1]
+    assert "step=1 result=resolved ×1" in facts and "step=none result=shared ×1" in facts
+    assert "rotation=90 unapplied=90 view=608x1080" in facts
+    assert "dropped=42" in facts
+    assert "code=89 ×1" in facts and "dpad_left" not in facts
+    assert "action=up result=applied ×1" in facts
+    assert "3 runs, interval min 15.0 / median 45.0 / max 45.0 min" in facts
+    assert "found=yes ×1, found=no ×2" in facts
+    assert "exit=unknown ×1" in facts
+    assert "codec=avc max=1920x1080" in facts
+
+
+def test_real_ci_logs_run_without_error():
+    for name in ("ci-phone-run166", "ci-tv-run166"):
+        report, sigs = rl.review([os.path.join(FIX, name)])
+        assert "DAILY SUMMARY" in report and "SIGNALS (G1–G11)" in report and "FACTS TO CHECK" in report
+        assert "events not in the catalogue" not in report
+        assert not [s for s in sigs if s.rule in ("G6", "G8", "G9")], [s.what for s in sigs if s.rule in ("G6", "G8", "G9")]
+
+
+def test_command_line(tmp_path):
+    out = tmp_path / "report.txt"
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "review_logs.py"), os.path.join(FIX, "facts"), "--out", str(out)],
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    assert r.returncode == 0, r.stderr
+    assert "FERRY LOG REVIEW" in out.read_text(encoding="utf-8")

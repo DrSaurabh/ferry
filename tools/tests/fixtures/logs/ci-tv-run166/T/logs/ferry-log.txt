@@ -1,0 +1,165 @@
+2026-11-30 19:06:21.467	-	-	EVENT	-	-	-	-	-	Ferry 2.1.0 started (port 18765, Python 3.13.18)	-
+2026-11-30 19:06:42.792	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:06:42.876	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	2735	36	log 27 lines	-
+2026-11-30 19:06:46.055	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/10/photo5.jpg	-	200	222382	0	sent photo5.jpg	-
+2026-11-30 19:06:46.055	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/11/broken.jpg	-	200	1504	1	sent broken.jpg	-
+2026-11-30 19:06:46.055	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/9/photo4.jpg	-	200	195654	1	sent photo4.jpg	-
+2026-11-30 19:06:46.162	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/8/photo3.jpg	-	200	229582	3	sent photo3.jpg	-
+2026-11-30 19:06:46.666	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/7/photo2.jpg	-	200	215769	3	sent photo2.jpg	-
+2026-11-30 19:07:08.340	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/1/big.mp4	-	200	48234496	11928	cancelled big.mp4	connection lost: ConnectionResetError
+2026-11-30 19:07:10.606	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	3303	0	log 37 lines	-
+2026-11-30 19:07:15.192	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:07:15.194	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	1632	0	log 16 lines	-
+2026-11-30 19:07:15.217	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	100	0	log 1 line	-
+2026-11-30 19:08:25.626	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/1/big.mp4	-	200	46137344	68528	cancelled big.mp4	connection lost: TimeoutError
+2026-11-30 19:10:01.138	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/1/big.mp4	bytes=47061504-	206	71303168	29628	playing big.mp4 (connection closed)	connection lost: ConnectionResetError
+2026-11-30 19:10:12.448	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/1/big.mp4	bytes=51947829-	206	49283072	11304	playing big.mp4 (connection closed)	connection lost: BrokenPipeError
+2026-11-30 19:10:20.518	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	1584	1	log 20 lines	-
+2026-11-30 19:10:21.167	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/1/big.mp4	bytes=58244216-	206	49283072	8716	playing big.mp4 (connection closed)	connection lost: BrokenPipeError
+2026-11-30 19:10:22.837	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:10:22.856	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	1802	0	log 18 lines	-
+2026-11-30 19:10:22.874	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	101	0	log 1 line	-
+2026-11-30 19:10:43.517	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/1/big.mp4	-	200	85983232	18975	cancelled big.mp4	connection lost: ConnectionResetError
+2026-11-30 19:10:44.291	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/1/big.mp4	-	200	4194304	239	cancelled big.mp4	connection lost: ConnectionResetError
+2026-11-30 19:10:52.500	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/1/big.mp4	bytes=39145487-	206	49283072	8205	playing big.mp4 (connection closed)	connection lost: ConnectionResetError
+2026-11-30 19:10:53.325	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/1/big.mp4	-	200	3145728	301	cancelled big.mp4	connection lost: ConnectionResetError
+2026-11-30 19:10:53.692	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/1/big.mp4	bytes=45499663-	206	12582912	359	playing big.mp4 (connection closed)	connection lost: ConnectionResetError
+2026-11-30 19:10:55.535	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	3790	1	log 51 lines	-
+2026-11-30 19:10:55.582	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	210	0	log 3 lines	-
+2026-11-30 19:10:55.672	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/1/big.mp4	bytes=255332-	206	13631488	1931	playing big.mp4 (connection closed)	connection lost: ConnectionResetError
+2026-11-30 19:10:57.006	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:10:57.104	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	1419	0	log 13 lines	-
+2026-11-30 19:10:57.118	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	270	0	log 3 lines	-
+2026-11-30 19:10:58.843	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/11/broken.jpg	-	200	1504	0	sent broken.jpg	-
+2026-11-30 19:10:58.865	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/9/photo4.jpg	-	200	195654	0	sent photo4.jpg	-
+2026-11-30 19:10:58.866	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/10/photo5.jpg	-	200	222382	1	sent photo5.jpg	-
+2026-11-30 19:11:00.969	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/8/photo3.jpg	-	200	229582	0	sent photo3.jpg	-
+2026-11-30 19:11:03.982	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/7/photo2.jpg	-	200	215769	0	sent photo2.jpg	-
+2026-11-30 19:11:07.001	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/6/photo1.jpg	-	200	226847	0	sent photo1.jpg	-
+2026-11-30 19:11:10.049	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/11/broken.jpg	-	200	1504	0	sent broken.jpg	-
+2026-11-30 19:11:13.046	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/11/broken.jpg	-	200	1504	0	sent broken.jpg	-
+2026-11-30 19:11:38.358	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	5216	0	log 62 lines	-
+2026-11-30 19:11:38.556	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	59	0	log 1 line	-
+2026-11-30 19:11:38.659	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:11:38.813	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	641	0	log 8 lines	-
+2026-11-30 19:11:39.950	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/11/broken.jpg	-	200	1504	0	sent broken.jpg	-
+2026-11-30 19:11:45.010	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/11/broken.jpg	-	200	1504	0	sent broken.jpg	-
+2026-11-30 19:11:51.041	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/11/broken.jpg	-	200	1504	0	sent broken.jpg	-
+2026-11-30 19:11:55.630	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	3453	1	log 39 lines	-
+2026-11-30 19:11:57.220	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:11:57.239	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	1818	0	log 18 lines	-
+2026-11-30 19:11:57.989	127.0.0.1	CI probe	GET	/api/v1/outbox/3/Test.apk	-	200	15767496	210	sent Test.apk	-
+2026-11-30 19:12:00.435	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/3/Test.apk	-	200	15767496	398	sent Test.apk	-
+2026-11-30 19:12:06.423	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	2290	4	log 26 lines	-
+2026-11-30 19:12:06.436	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	69	0	log 1 line	-
+2026-11-30 19:12:08.014	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:12:08.027	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	1749	0	log 17 lines	-
+2026-11-30 19:12:08.727	127.0.0.1	CI probe	GET	/api/v1/outbox/3/Test.apk	-	200	15767496	278	sent Test.apk	-
+2026-11-30 19:12:11.048	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/3/Test.apk	-	200	15767496	323	sent Test.apk	-
+2026-11-30 19:12:13.022	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	2124	5	log 24 lines	-
+2026-11-30 19:12:29.636	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:12:29.644	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	3254	0	log 34 lines	-
+2026-11-30 19:12:30.501	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	264	2	log 4 lines	-
+2026-11-30 19:12:31.840	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:12:31.873	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	2013	0	log 17 lines	-
+2026-11-30 19:12:37.246	127.0.0.1	AOSP TV on x86	HEAD	/api/v1/outbox/1/big.mp4	-	200	0	0	-	-
+2026-11-30 19:12:39.287	127.0.0.1	AOSP TV on x86	HEAD	/api/v1/outbox/1/big.mp4	-	200	0	0	-	-
+2026-11-30 19:12:41.298	127.0.0.1	AOSP TV on x86	HEAD	/api/v1/outbox/1/big.mp4	-	200	0	0	-	-
+2026-11-30 19:12:43.322	127.0.0.1	AOSP TV on x86	HEAD	/api/v1/outbox/1/big.mp4	-	200	0	0	-	-
+2026-11-30 19:12:45.337	127.0.0.1	AOSP TV on x86	HEAD	/api/v1/outbox/1/big.mp4	-	200	0	0	-	-
+2026-11-30 19:12:45.723	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/6/photo1.jpg	-	200	226847	0	sent photo1.jpg	-
+2026-11-30 19:12:45.724	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/1/big.mp4	-	200	47185920	10532	cancelled big.mp4	connection lost: ConnectionResetError
+2026-11-30 19:12:45.777	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/7/photo2.jpg	-	200	215769	0	sent photo2.jpg	-
+2026-11-30 19:12:45.779	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/8/photo3.jpg	-	200	229582	0	sent photo3.jpg	-
+2026-11-30 19:12:47.751	127.0.0.1	AOSP TV on x86	HEAD	/api/v1/outbox/6/photo1.jpg	-	200	0	0	-	-
+2026-11-30 19:12:49.754	127.0.0.1	AOSP TV on x86	HEAD	/api/v1/outbox/8/photo3.jpg	-	200	0	0	-	-
+2026-11-30 19:13:01.127	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	2898	0	log 35 lines	-
+2026-11-30 19:13:01.168	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	59	1	log 1 line	-
+2026-11-30 19:13:02.701	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:13:02.736	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	1690	2	log 16 lines	-
+2026-11-30 19:13:03.839	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	336	0	log 5 lines	-
+2026-11-30 19:13:04.014	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	59	0	log 1 line	-
+2026-11-30 19:13:04.159	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:13:07.205	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/6/photo1.jpg	-	200	226847	0	sent photo1.jpg	-
+2026-11-30 19:13:11.069	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	2278	2	log 25 lines	-
+2026-11-30 19:13:11.308	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:13:17.677	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	2277	0	log 25 lines	-
+2026-11-30 19:13:17.924	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:13:24.260	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	2221	0	log 24 lines	-
+2026-11-30 19:13:24.275	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	59	0	log 1 line	-
+2026-11-30 19:13:24.471	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:13:31.091	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	2279	0	log 25 lines	-
+2026-11-30 19:13:31.264	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:13:31.316	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	540	2	log 7 lines	-
+2026-11-30 19:13:31.371	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	101	0	log 1 line	-
+2026-11-30 19:13:31.425	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	72	0	log 1 line	-
+2026-11-30 19:13:37.365	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	1186	2	log 14 lines	-
+2026-11-30 19:13:37.425	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	59	1	log 1 line	-
+2026-11-30 19:13:37.540	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:13:44.153	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	2600	0	log 26 lines	-
+2026-11-30 19:13:44.284	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	268	0	log 4 lines	-
+2026-11-30 19:13:44.361	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:13:50.761	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	2014	3	log 21 lines	-
+2026-11-30 19:13:51.049	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:13:57.061	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	2221	0	log 24 lines	-
+2026-11-30 19:13:57.141	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	59	0	log 1 line	-
+2026-11-30 19:13:57.311	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:14:02.745	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/7/photo2.jpg	-	200	215769	0	sent photo2.jpg	-
+2026-11-30 19:14:02.759	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/6/photo1.jpg	-	200	226847	0	sent photo1.jpg	-
+2026-11-30 19:14:02.760	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/11/broken.jpg	-	200	1504	0	sent broken.jpg	-
+2026-11-30 19:14:03.961	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	2533	1	log 28 lines	-
+2026-11-30 19:14:03.991	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	59	0	log 1 line	-
+2026-11-30 19:14:04.218	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:14:09.542	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/11/broken.jpg	-	200	1504	0	sent broken.jpg	-
+2026-11-30 19:14:10.362	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	2532	0	log 28 lines	-
+2026-11-30 19:14:11.776	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:14:11.844	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	1748	6	log 17 lines	-
+2026-11-30 19:14:18.944	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:14:19.039	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	3364	0	log 37 lines	-
+2026-11-30 19:14:28.537	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/1/big.mp4	-	200	47185920	9164	cancelled big.mp4	connection lost: BrokenPipeError
+2026-11-30 19:14:30.861	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/7/photo2.jpg	-	200	215769	0	sent photo2.jpg	-
+2026-11-30 19:14:30.876	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/1/big.mp4	bytes=45499663-	206	46137344	2335	playing big.mp4 (connection closed)	connection lost: ConnectionResetError
+2026-11-30 19:14:30.889	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/8/photo3.jpg	-	200	229582	0	sent photo3.jpg	-
+2026-11-30 19:14:30.890	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/6/photo1.jpg	-	200	226847	0	sent photo1.jpg	-
+2026-11-30 19:14:30.987	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/8/photo3.jpg	-	200	229582	0	sent photo3.jpg	-
+2026-11-30 19:14:31.000	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/7/photo2.jpg	-	200	215769	0	sent photo2.jpg	-
+2026-11-30 19:14:43.434	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:14:43.529	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	3078	0	log 35 lines	-
+2026-11-30 19:14:57.569	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/1/big.mp4	-	200	50331648	12437	cancelled big.mp4	connection lost: ConnectionResetError
+2026-11-30 19:15:01.295	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/6/photo1.jpg	-	200	226847	0	sent photo1.jpg	-
+2026-11-30 19:15:01.324	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/11/broken.jpg	-	200	1504	0	sent broken.jpg	-
+2026-11-30 19:15:01.343	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/10/photo5.jpg	-	200	222382	0	sent photo5.jpg	-
+2026-11-30 19:15:05.202	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/9/photo4.jpg	-	200	195654	1	sent photo4.jpg	-
+2026-11-30 19:15:05.203	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/11/broken.jpg	-	200	1504	1	sent broken.jpg	-
+2026-11-30 19:15:06.738	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	5850	5	log 68 lines	-
+2026-11-30 19:15:08.226	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:15:08.376	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	1749	0	log 17 lines	-
+2026-11-30 19:15:21.855	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/1/big.mp4	-	200	49283072	9471	cancelled big.mp4	connection lost: ConnectionResetError
+2026-11-30 19:15:25.562	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/6/photo1.jpg	-	200	226847	0	sent photo1.jpg	-
+2026-11-30 19:15:25.582	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/11/broken.jpg	-	200	1504	0	sent broken.jpg	-
+2026-11-30 19:15:25.610	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/10/photo5.jpg	-	200	222382	0	sent photo5.jpg	-
+2026-11-30 19:15:31.382	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:15:31.540	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	7230	0	log 83 lines	-
+2026-11-30 19:15:44.560	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/1/big.mp4	-	200	49283072	9844	cancelled big.mp4	connection lost: ConnectionResetError
+2026-11-30 19:15:48.118	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/6/photo1.jpg	-	200	226847	0	sent photo1.jpg	-
+2026-11-30 19:15:48.140	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/11/broken.jpg	-	200	1504	0	sent broken.jpg	-
+2026-11-30 19:15:48.167	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/10/photo5.jpg	-	200	222382	0	sent photo5.jpg	-
+2026-11-30 19:15:53.940	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/4/notes.txt	-	200	20	0	sent notes.txt	-
+2026-11-30 19:15:59.003	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:15:59.079	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	9729	1	log 111 lines	-
+2026-11-30 19:15:59.151	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	102	0	log 1 line	-
+2026-11-30 19:16:12.776	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/1/big.mp4	-	200	49283072	12019	cancelled big.mp4	connection lost: ConnectionResetError
+2026-11-30 19:16:12.994	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	1526	2	log 21 lines	-
+2026-11-30 19:16:21.995	127.0.0.1	AOSP TV on x86	EVENT	-	-	-	-	-	84 list refreshes	-
+2026-11-30 19:16:21.996	127.0.0.1	browser	EVENT	-	-	-	-	-	1 list refresh	-
+2026-11-30 19:16:44.810	127.0.0.1	AOSP TV on x86	GET	/api/v1/app	-	200	174	0	-	-
+2026-11-30 19:16:44.924	127.0.0.1	AOSP TV on x86	POST	/api/v1/logs	-	200	6215	0	log 70 lines	-
+2026-11-30 19:17:03.333	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/1/big.mp4	-	200	47185920	16000	cancelled big.mp4	connection lost: ConnectionResetError
+2026-11-30 19:17:06.964	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/6/photo1.jpg	-	200	226847	0	sent photo1.jpg	-
+2026-11-30 19:17:07.016	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/11/broken.jpg	-	200	1504	3	sent broken.jpg	-
+2026-11-30 19:17:07.024	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/10/photo5.jpg	-	200	222382	0	sent photo5.jpg	-
+2026-11-30 19:17:14.160	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/11/broken.jpg	-	200	1504	0	sent broken.jpg	-
+2026-11-30 19:17:14.169	127.0.0.1	AOSP TV on x86	GET	/api/v1/outbox/9/photo4.jpg	-	200	195654	0	sent photo4.jpg	-
+2026-11-30 19:17:20.562	127.0.0.1	CI probe ’📱	POST	/api/v1/check-batch	-	200	96	0	checked 1 file	-
+2026-11-30 19:17:20.584	127.0.0.1	CI probe ’📱	EVENT	-	-	-	-	-	saved probe-engine-sdk30-1796066239554.bin · 1.0 MB in 0.02 s · taken ? · GPS ? · from CI probe ’📱	-
+2026-11-30 19:17:20.584	127.0.0.1	CI probe ’📱	POST	/api/v1/upload?name=probe-engine-sdk30-1796066239554.bin&size&mtime	-	200	1048576	17	saved probe-engine-sdk30-1796066239554.bin	-

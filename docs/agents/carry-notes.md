@@ -189,3 +189,10 @@
   `controller-tv-not-found` (ControllerTest), `controller-360x800-video` (ControllerLayoutTest), `controller-video`,
   `controller-photos`, `controller-browse` (CastLoopbackTest), `cast-notification-media` (CastNotificationTest).
 - `EventCatalogueTest.PENDING` is empty since Ph18.
+
+## From Ph19 (for 2.1.x)
+- Review the user's logs with `python3 tools/review_logs.py <zip>`; read `docs/v2.1-handoff.md` first (what CI does
+  not prove, where each fact shows in the report). A new intent → add its row in `docs/v2.1-log-events.md` part 2 (the
+  script reads it; no code change).
+- The guide is `docs/guide/guide.md`; a renamed `Shots.take` name must be renamed there (the main build fails on a
+  missing shot when all suites passed).

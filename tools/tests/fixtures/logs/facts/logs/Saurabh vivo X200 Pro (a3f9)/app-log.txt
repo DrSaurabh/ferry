@@ -1,0 +1,7 @@
+2026-12-01 09:00:00.000 #1 s=1a2b app.start ver=2.1.170 api=36 tz=+05:30 exit=unknown layout=phone model="vivo V2413"
+2026-12-01 09:00:00.500 #2 s=1a2b clock peer=pc offset_ms=0
+2026-12-01 09:00:05.000 #3 s=1a2b share.resolve step=1 result=resolved name=IMG_1.jpg
+2026-12-01 09:00:06.000 #4 s=1a2b share.resolve step=none result=shared name=IMG_2.jpg
+2026-12-01 09:10:00.000 #5 s=1a2b work.run found=no ms=2600
+2026-12-01 09:25:00.000 #6 s=1a2b work.run found=no ms=2610
+2026-12-01 10:10:00.000 #7 s=1a2b work.run found=yes ms=540

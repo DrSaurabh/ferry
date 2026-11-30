@@ -1,4 +1,5 @@
-"""README.txt (C6, plan §2.12 / Ph10): the sections the user needs, readable width, no hidden test flags."""
+"""README.txt (C6, plan §2.12 / Ph10; Ph19 A3: a short pointer to Ferry-Guide.html + plain-text essentials): the sections
+the user needs, readable width, no hidden test flags."""
 import os
 import re
 
@@ -68,3 +69,12 @@ def test_vivo_steps_match_the_app():
         step = step.strip()
         if step:
             assert " ".join(step.split()) in text, step
+
+
+def test_points_to_the_guide_and_2_1_essentials():
+    """Ph19 (A3, B4, L7, A1): the guide file and /guide, the TV address /tv, the Z key, the licence."""
+    text = readme()
+    for must in ("Ferry-Guide.html", "8765/guide", "8765/tv", "Z = \"Zip logs for Claude\"", "ferry-logs-",
+                 "LICENSE", "Saurabh Sawhney", "MIT Licence", "Built with", "Claude (Anthropic)", "Something's wrong"):
+        assert must in text, must
+    assert len(text.splitlines()) < 160, "README.txt is the short version (the guide has the details)"

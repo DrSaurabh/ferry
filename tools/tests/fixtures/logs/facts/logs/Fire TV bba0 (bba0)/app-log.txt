@@ -1,0 +1,8 @@
+2026-12-01 09:00:00.000 #1 s=9c9c app.start ver=2.1.170 api=28 tz=+05:30 layout=tv model="Amazon AFTM"
+2026-12-01 09:00:01.000 #2 s=9c9c caps codec=avc max=1920x1080
+2026-12-01 09:01:00.000 #3 s=9c9c play event=start pos=0
+2026-12-01 09:01:01.000 #4 s=9c9c play event=first_frame first_frame_ms=900 codec=video/avc size=1920x1080 rotation=90 unapplied=90 view=608x1080
+2026-12-01 09:01:30.000 #5 s=9c9c key code=89 src=remote
+2026-12-01 09:01:31.000 #6 s=9c9c key code=dpad_left src=remote
+2026-12-01 09:01:40.000 #7 s=9c9c volume action=up level=7 result=applied
+2026-12-01 09:02:00.000 #8 s=9c9c play event=stop pos=59000 dropped=42

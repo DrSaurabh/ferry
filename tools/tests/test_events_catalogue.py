@@ -1,5 +1,5 @@
-"""Third pytest root (plan CP124, Ph11a [PS12]). Placeholder until Ph19 adds review_logs/build_guide tests:
-checks that the events catalogue (docs/v2.1-log-events.md) has its three machine-readable tables."""
+"""Third pytest root (plan CP124, Ph11a [PS12]): the events catalogue (docs/v2.1-log-events.md) has its three
+machine-readable tables (review_logs.py and the JVM EventCatalogueTest parse the same file)."""
 import os
 import re
 

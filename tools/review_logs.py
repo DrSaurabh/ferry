@@ -1,0 +1,813 @@
+#!/usr/bin/env python3
+"""Ferry 2.1 log review (requirement L6, design §7.4 + M18, plan CP124). Python stdlib only.
+
+    python tools/review_logs.py LOGS [LOGS ...] [--catalogue docs/v2.1-log-events.md] [--context 30] [--out FILE]
+
+LOGS = the zip made by the PC's Z key (``ferry-logs-*.zip``), a PC ``logs`` folder, any folder above them (CI keeps
+one per PC), or single files. Read:
+
+- ``app-log*.txt`` inside a ``<device name> (<id>)`` folder: a phone's / TV's shipped event log (plan §2.2). The same
+  device may appear under several PCs (each PC holds the lines shipped to it): lines are merged and de-duplicated
+  by ``#seq``.
+- ``ferry-app-log*.txt``: a device's own log file (Settings › Share diagnostics log); the device is the file's folder.
+- ``ferry-log*.txt``: a PC's request log (tab separated; readable ``saved …`` / ``batch …`` lines are EVENT rows).
+
+Each device's lines are moved onto the PC's clock with its ``clock peer=pc offset_ms=`` lines (M18), all lines are
+merged by time and the report lists: a per-day summary (sends, files, GB, speed, casts, controller use, backgrounding
+during a send/cast — H98), the distress signals **G1–G11** with ±30 s of context (rules and the intent → outcome
+table are read from ``docs/v2.1-log-events.md``, never copied here), and "Facts to check" (PO8).
+"""
+import argparse
+import io
+import os
+import re
+import sys
+import zipfile
+from collections import Counter, OrderedDict, defaultdict
+from datetime import datetime, timedelta
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_CATALOGUE = os.path.join(ROOT, "docs", "v2.1-log-events.md")
+
+TIME_FMT = "%Y-%m-%d %H:%M:%S.%f"
+DEVICE_LINE = re.compile(
+    r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}) #(\d+|-) s=([0-9a-f]+|-+) ([a-z][a-z0-9_.]*)(?: (.*))?$")
+EXIT_NOT_KILLED = {"user", "user_stopped", "self", "unknown", ""}   # G6: everything else is a kill / crash
+CONTEXT_MAX_LINES = 40
+
+
+# ---------------------------------------------------------------- parsing
+
+def parse_fields(rest):
+    """``key=value key="two words"`` → OrderedDict (plan §2.2 quoting: ``\\"``, ``\\\\``, ``\\n``)."""
+    out = OrderedDict()
+    i, n = 0, len(rest or "")
+    s = rest or ""
+    while i < n:
+        while i < n and s[i] == " ":
+            i += 1
+        if i >= n:
+            break
+        j = s.find("=", i)
+        sp = s.find(" ", i)
+        if j < 0 or (0 <= sp < j):          # a bare word (no value)
+            end = n if sp < 0 else sp
+            out[s[i:end]] = ""
+            i = end
+            continue
+        key = s[i:j]
+        i = j + 1
+        if i < n and s[i] == '"':
+            i += 1
+            buf = []
+            while i < n and s[i] != '"':
+                if s[i] == "\\" and i + 1 < n:
+                    nxt = s[i + 1]
+                    buf.append({"n": "\n", '"': '"', "\\": "\\"}.get(nxt, nxt))
+                    i += 2
+                else:
+                    buf.append(s[i])
+                    i += 1
+            i += 1
+            out[key] = "".join(buf)
+        else:
+            end = s.find(" ", i)
+            end = n if end < 0 else end
+            out[key] = s[i:end]
+            i = end
+    return out
+
+
+def parse_time(text):
+    try:
+        return datetime.strptime(text, TIME_FMT)
+    except ValueError:
+        return None
+
+
+class Line(object):
+    """One log line: device event (``kind`` phone/tv) or PC row (``kind`` pc)."""
+    __slots__ = ("t", "dev_t", "device", "kind", "seq", "session", "event", "f", "raw", "order")
+
+    def __init__(self, t, device, kind, event, f, raw, seq=None, session=None):
+        self.t = t              # on the PC's clock (after the shift)
+        self.dev_t = t          # as written
+        self.device = device
+        self.kind = kind
+        self.seq = seq
+        self.session = session
+        self.event = event
+        self.f = f
+        self.raw = raw
+        self.order = 0
+
+    def has(self, key, value=None):
+        if key not in self.f:
+            return False
+        return value is None or self.f[key] == value
+
+    def show(self):
+        return "%s  %-22s %s" % (self.t.strftime("%Y-%m-%d %H:%M:%S.%f")[:-3], self.device[:22], self.text())
+
+    def text(self):
+        if self.kind == "pc":
+            return self.raw
+        return " ".join([self.event] + ["%s=%s" % (k, quote(v)) for k, v in self.f.items()])
+
+
+def quote(v):
+    if v == "" or any(c in v for c in ' "='):
+        return '"' + v.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
+    return v
+
+
+def parse_device_text(device, text):
+    lines = []
+    for raw in text.splitlines():
+        m = DEVICE_LINE.match(raw.strip("\r"))
+        if not m:
+            continue
+        t = parse_time(m.group(1))
+        if t is None:
+            continue
+        seq = int(m.group(2)) if m.group(2) != "-" else None
+        session = m.group(3) if not m.group(3).startswith("-") else None
+        lines.append(Line(t, device, "phone", m.group(4), parse_fields(m.group(5)), raw, seq, session))
+    return lines
+
+
+def parse_pc_text(pc, text):
+    """2.0 ``RequestLog`` rows: time, ip, device, method, path, range, status, bytes, ms, outcome, error."""
+    lines = []
+    for raw in text.splitlines():
+        cols = raw.rstrip("\r").split("\t")
+        if len(cols) < 10:
+            continue
+        t = parse_time(cols[0])
+        if t is None:
+            continue
+        ip, dev, method, path, status, outcome = cols[1], cols[2], cols[3], cols[4], cols[6], cols[9]
+        f = OrderedDict([("ip", ip), ("device", dev), ("method", method), ("path", path), ("status", status),
+                         ("outcome", outcome), ("bytes", cols[7]), ("ms", cols[8])])
+        if method == "EVENT":
+            ev, shown = "pc.event", outcome
+        elif path.startswith("/api/v1/logs"):
+            ev, shown = "pc.logs", "%s %s %s %s" % (method, path, status, outcome)
+        else:
+            ev, shown = "pc.request", "%s %s %s %s · %s" % (method, path, status, outcome, dev)
+        ln = Line(t, "PC " + pc, "pc", ev, f, shown)
+        lines.append(ln)
+    return lines
+
+
+# ---------------------------------------------------------------- inputs
+
+def _device_name_for(path_parts, base):
+    """Folder of an ``app-log*.txt`` = the device; ``ferry-app-log*.txt`` → its folder (or ``device``)."""
+    if len(path_parts) >= 2:
+        return path_parts[-2]
+    return "device"
+
+
+def _pc_name_for(path_parts):
+    """The PC a ``ferry-log*.txt`` belongs to: the nearest folder that is not ``logs``/``data``."""
+    for p in reversed(path_parts[:-1]):
+        if p not in ("logs", "data", "", "."):
+            return p
+    return "PC"
+
+
+def classify(rel_parts):
+    base = rel_parts[-1].lower()
+    if not base.endswith(".txt"):
+        return None
+    if base.startswith("app-log") or base.startswith("ferry-app-log"):
+        return "device"
+    if base.startswith("ferry-log"):
+        return "pc"
+    return None
+
+
+def _rot_key(name):
+    """Older rotated files first (``app-log.1.txt`` before ``app-log.txt``)."""
+    m = re.search(r"\.(\d+)\.txt$", name)
+    return (-(int(m.group(1))) if m else 0, name)
+
+
+def read_inputs(paths):
+    """→ (device texts {device: [text…]}, pc texts {pc: [text…]}). Zips are read in memory."""
+    devices, pcs = defaultdict(list), defaultdict(list)
+
+    def take(parts, data):
+        kind = classify(parts)
+        if kind is None:
+            return
+        text = data.decode("utf-8", "replace")
+        if kind == "device":
+            devices[_device_name_for(parts, parts[-1])].append((_rot_key(parts[-1]), text))
+        else:
+            pcs[_pc_name_for(parts)].append((_rot_key(parts[-1]), text))
+
+    for p in paths:
+        if os.path.isdir(p):
+            top = os.path.basename(os.path.abspath(p))
+            for dirpath, dirnames, filenames in os.walk(p):
+                dirnames.sort()
+                for fn in sorted(filenames):
+                    full = os.path.join(dirpath, fn)
+                    rel = os.path.relpath(full, p).split(os.sep)
+                    if fn.lower().endswith(".zip"):
+                        read_zip(full, take)
+                        continue
+                    with open(full, "rb") as fh:
+                        take([top] + rel, fh.read())
+        elif p.lower().endswith(".zip"):
+            read_zip(p, take)
+        elif os.path.isfile(p):
+            ab = os.path.abspath(p).split(os.sep)
+            with open(p, "rb") as fh:
+                take(ab[-3:], fh.read())
+        else:
+            raise SystemExit("review_logs.py: no such file or folder: %s" % p)
+    return devices, pcs
+
+
+def read_zip(path, take):
+    with zipfile.ZipFile(path) as zf:
+        for info in sorted(zf.infolist(), key=lambda i: i.filename):
+            if info.is_dir():
+                continue
+            parts = [os.path.splitext(os.path.basename(path))[0]] + info.filename.replace("\\", "/").split("/")
+            take(parts, zf.read(info))
+
+
+# ---------------------------------------------------------------- catalogue
+
+def _table(md, name):
+    m = re.search(r"<!--\s*%s:start\s*-->(.*?)<!--\s*%s:end\s*-->" % (name, name), md, re.S)
+    if not m:
+        raise ValueError("catalogue: no %s table" % name)
+    rows = []
+    for raw in m.group(1).strip().splitlines():
+        raw = raw.strip()
+        if not raw.startswith("|"):
+            continue
+        cells = [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", raw.strip("|"))]
+        if all(set(c) <= set("-: ") for c in cells):
+            continue
+        rows.append(cells)
+    return rows[0], rows[1:]
+
+
+class Spec(object):
+    """``event [field=value | field]… [(TV)|(PC)]`` (catalogue part 2 syntax)."""
+
+    def __init__(self, text):
+        text = text.strip()
+        self.kind = None
+        m = re.search(r"\((TV|PC)\)", text)
+        if m:
+            self.kind = m.group(1).lower()
+            text = (text[:m.start()] + " " + text[m.end():]).strip()
+        toks = text.split()
+        self.event = toks[0]
+        self.fields = []
+        for tok in toks[1:]:
+            if "=" in tok:
+                k, v = tok.split("=", 1)
+                self.fields.append((k, v))
+            else:
+                self.fields.append((tok, None))
+        self.text = text
+
+    def matches(self, ln):
+        if ln.event != self.event:
+            return False
+        return all(ln.has(k, v) for k, v in self.fields)
+
+
+class Outcome(object):
+    def __init__(self, cells):
+        self.id, intent, outcome, within, key = cells[:5]
+        self.intent = Spec(intent)
+        self.outcomes = [Spec(o) for o in outcome.split("|")]
+        self.within = None if within.strip() in ("-", "") else float(within)
+        self.key = None if key.strip() in ("-", "") else key.strip()
+        self.text = "%s → %s" % (intent, outcome)
+
+
+class Catalogue(object):
+    def __init__(self, path):
+        with open(path, encoding="utf-8") as fh:
+            md = fh.read()
+        hdr, rows = _table(md, "events")
+        if hdr[:4] != ["event", "layouts", "fields", "level"]:
+            raise ValueError("catalogue: events header %r" % hdr)
+        self.events = {r[0]: r for r in rows}
+        hdr, rows = _table(md, "outcomes")
+        if hdr[:5] != ["id", "intent", "outcome", "within_s", "key"]:
+            raise ValueError("catalogue: outcomes header %r" % hdr)
+        self.outcomes = [Outcome(r) for r in rows]
+        hdr, rows = _table(md, "signals")
+        self.signals = OrderedDict((r[0], r[1]) for r in rows)
+        need = ["G%d" % i for i in range(1, 12)]
+        missing = [g for g in need if g not in self.signals]
+        if missing:
+            raise ValueError("catalogue: signals table lacks %s" % missing)
+        # G9 = the outcome rows whose intent is a controller command (O3, O4); the rest are G1.
+        self.g9_ids = {o.id for o in self.outcomes if o.intent.event == "ctl.tx"}
+
+
+# ---------------------------------------------------------------- the model
+
+class Device(object):
+    def __init__(self, name, lines):
+        self.name = name
+        self.lines = lines
+        self.kind = self._kind()
+        for ln in lines:
+            ln.kind = self.kind
+
+    def _kind(self):
+        for ln in self.lines:
+            if ln.event == "app.start" and ln.f.get("layout") in ("tv", "phone"):
+                return ln.f["layout"]
+        evs = {ln.event for ln in self.lines}
+        if not any(e.startswith("send.") for e in evs) and ({"caps", "key", "ctl.rx"} & evs):
+            return "tv"
+        return "phone"
+
+
+def build_devices(device_texts):
+    devices = []
+    for name in sorted(device_texts):
+        lines, seen = [], set()
+        for _, text in sorted(device_texts[name], key=lambda x: x[0]):
+            for ln in parse_device_text(name, text):
+                if ln.seq is not None:
+                    if ln.seq in seen:
+                        continue
+                    seen.add(ln.seq)
+                lines.append(ln)
+        lines.sort(key=lambda l: (l.dev_t, l.seq if l.seq is not None else -1))
+        shift_clock(lines)
+        devices.append(Device(name, lines))
+    return devices
+
+
+def shift_clock(lines):
+    """M18: ``clock peer=pc offset_ms=O`` means PC time = device time + O. Each line takes the offset in force at
+    that time; lines before the first clock line take the first offset."""
+    offsets = [(ln.dev_t, int(ln.f["offset_ms"])) for ln in lines
+               if ln.event == "clock" and ln.f.get("peer") == "pc" and re.match(r"^-?\d+$", ln.f.get("offset_ms", ""))]
+    if not offsets:
+        return
+    i, cur = 0, offsets[0][1]
+    for ln in lines:
+        while i < len(offsets) and offsets[i][0] <= ln.dev_t:
+            cur = offsets[i][1]
+            i += 1
+        ln.t = ln.dev_t + timedelta(milliseconds=cur)
+
+
+def merge(devices, pc_lines):
+    allv = [ln for d in devices for ln in d.lines] + pc_lines
+    for i, ln in enumerate(allv):
+        ln.order = i
+    allv.sort(key=lambda l: (l.t, l.order))
+    return allv
+
+
+# ---------------------------------------------------------------- signals
+
+class Signal(object):
+    def __init__(self, rule, ln, what, extra=None):
+        self.rule = rule
+        self.line = ln
+        self.what = what
+        self.extra = extra
+
+
+def sessions(dev):
+    """[(session id, [lines])] in order; a new ``app.start`` or ``s=`` starts one."""
+    out = []
+    for ln in dev.lines:
+        if ln.event == "gap":
+            continue
+        if not out or (ln.session and ln.session != out[-1][0]) or (ln.event == "app.start" and out[-1][1]):
+            out.append((ln.session, []))
+        out[-1][1].append(ln)
+    return out
+
+
+def open_tasks(lines):
+    """Sends / plays still open at the end of these lines: {"send": {batch}, "play": bool}."""
+    sends, playing = set(), False
+    for ln in lines:
+        if ln.event == "send.start" or ln.event == "send.resume":
+            sends.add(ln.f.get("batch"))
+        elif ln.event in ("send.done", "send.cancel", "send.queued"):
+            sends.discard(ln.f.get("batch"))
+        elif ln.event == "play":
+            ev = ln.f.get("event")
+            if ev in ("start", "first_frame"):
+                playing = True
+            elif ev in ("stop", "end", "error", "back"):
+                playing = False
+    return sends, playing
+
+
+def rule_outcomes(cat, devices, last_t):
+    """G1 / G9: every intent of catalogue part 2 needs one of its outcomes within the time limit."""
+    sigs, notes = [], []
+    tv_present = any(d.kind == "tv" for d in devices)
+    for o in cat.outcomes:
+        needs_tv = any(s.kind == "tv" for s in o.outcomes)
+        if needs_tv and not tv_present:
+            uses = sum(1 for d in devices for ln in d.lines if o.intent.matches(ln))
+            if uses:
+                notes.append("%s (%s): not judged — no TV log in the input (%d intents)" % (o.id, o.text, uses))
+            continue
+        for d in devices:
+            starts = [i for i, ln in enumerate(d.lines) if ln.event == "app.start"]
+            for i, ln in enumerate(d.lines):
+                if not o.intent.matches(ln):
+                    continue
+                kv = ln.f.get(o.key) if o.key else None
+                if o.within is not None:
+                    end = ln.t + timedelta(seconds=o.within)
+                    if end > last_t:
+                        continue           # the log ends before the time limit: can't judge
+                else:
+                    nxt = [j for j in starts if j > i]
+                    if not nxt:
+                        continue           # still open at the end of the log (listed in the summary)
+                    end = d.lines[nxt[0]].t
+                found = False
+                for s in o.outcomes:
+                    pool = []
+                    if s.kind == "tv":
+                        pool = [x for dd in devices if dd.kind == "tv" or dd is d for x in dd.lines]
+                    else:
+                        pool = d.lines
+                    for x in pool:
+                        if x is ln or x.t < ln.t or x.t > end:
+                            continue
+                        if s.matches(x) and (o.key is None or x.f.get(o.key) == kv):
+                            found = True
+                            break
+                    if found:
+                        break
+                if not found:
+                    rule = "G9" if o.id in cat.g9_ids else "G1"
+                    lim = ("within %g s" % o.within) if o.within is not None else "before the next app start"
+                    sigs.append(Signal(rule, ln, "%s: %s — no %s %s" % (o.id, ln.text(), " | ".join(
+                        s.text + (" (TV)" if s.kind == "tv" else "") for s in o.outcomes), lim)))
+    return sigs, notes
+
+
+def rule_device(dev, params):
+    sigs = []
+    L = dev.lines
+    # G2: same tap id ≥ 3× within 5 s (one signal per burst).
+    taps = defaultdict(list)
+    for ln in L:
+        if ln.event == "tap":
+            taps[ln.f.get("id")].append(ln)
+    for tid, ts in taps.items():
+        i = 0
+        while i + 2 < len(ts):
+            if (ts[i + 2].t - ts[i].t).total_seconds() <= 5:
+                j = i + 2
+                while j + 1 < len(ts) and (ts[j + 1].t - ts[i].t).total_seconds() <= 5:
+                    j += 1
+                sigs.append(Signal("G2", ts[i], "tap id=%s %d× in %.1f s" % (tid, j - i + 1, (ts[j].t - ts[i].t).total_seconds())))
+                i = j + 1
+            else:
+                i += 1
+    # G3: screen A → B → A within 10 s.
+    scr = [ln for ln in L if ln.event == "screen"]
+    for a, b, c in zip(scr, scr[1:], scr[2:]):
+        na, nb, nc = a.f.get("name"), b.f.get("name"), c.f.get("name")
+        if na == nc and na != nb and (c.t - a.t).total_seconds() <= 10:
+            sigs.append(Signal("G3", a, "screen %s → %s → %s in %.1f s" % (na, nb, nc, (c.t - a.t).total_seconds())))
+    # G4: the same dialog / error twice in a row (among dialogs and errors shown).
+    prev = None
+    for ln in L:
+        if ln.event == "dialog" and ln.has("shown"):
+            cur = ("dialog", ln.f.get("name"))
+        elif ln.event == "err.shown":
+            cur = ("error", ln.f.get("text"))
+        elif ln.event == "app.start":
+            prev = None
+            continue
+        else:
+            continue
+        if cur == prev:
+            sigs.append(Signal("G4", ln, "%s %r shown twice in a row" % cur))
+        prev = cur
+    # G5: Back that discarded picks.  G10: permission refused.  G11: every marker.
+    for ln in L:
+        if ln.event == "back" and ln.f.get("result") == "discarded_picks":
+            sigs.append(Signal("G5", ln, "Back discarded picks on %s" % ln.f.get("screen")))
+        if ln.event == "perm" and ln.f.get("result") == "denied":
+            sigs.append(Signal("G10", ln, "permission %s refused" % ln.f.get("name")))
+        if ln.event == "wrong":
+            note = ln.f.get("note") or ""
+            sigs.append(Signal("G11", ln, "Something's wrong on %s%s" % (ln.f.get("screen"), (" — “%s”" % note) if note else "")))
+    # G6: killed mid-task.
+    ss = sessions(dev)
+    for (sid, prev_lines), (_, lines) in zip(ss, ss[1:]):
+        start = lines[0]
+        if start.event != "app.start":
+            continue
+        sends, playing = open_tasks(prev_lines)
+        if not sends and not playing:
+            continue
+        task = ", ".join(["send %s" % b for b in sorted(x for x in sends if x)] + (["playing"] if playing else []))
+        exit_ = start.f.get("exit")
+        if exit_ is None or exit_ == "":
+            if prev_lines and prev_lines[-1].event == "app.stop":
+                continue
+            sigs.append(Signal("G6", start, "app restarted while %s was open (no exit reason on this Android; no app.stop)" % task))
+        elif exit_ not in EXIT_NOT_KILLED:
+            sigs.append(Signal("G6", start, "app killed (exit=%s) while %s was open" % (exit_, task)))
+    # G7: video stopped < 10 s after the first frame.
+    ff = None
+    for ln in L:
+        if ln.event == "play":
+            ev = ln.f.get("event")
+            if ev == "first_frame":
+                ff = ln
+            elif ev in ("stop", "back") and ff is not None:
+                secs = (ln.t - ff.t).total_seconds()
+                if secs < 10:
+                    sigs.append(Signal("G7", ln, "video stopped %.1f s after its first frame" % secs))
+                ff = None
+            elif ev in ("end", "error"):
+                ff = None
+        elif ln.event == "app.start":
+            ff = None
+    # G8: send.wait lasting > 30 s (until the batch moves on, or the device's last line).
+    for i, ln in enumerate(L):
+        if ln.event != "send.wait":
+            continue
+        b = ln.f.get("batch")
+        end = None
+        for x in L[i + 1:]:
+            if x.event.startswith("send.") and x.event != "send.wait" and x.f.get("batch") == b:
+                end = x
+                break
+            if x.event == "app.start":
+                end = x
+                break
+        until = end.t if end is not None else L[-1].t
+        secs = (until - ln.t).total_seconds()
+        if secs > 30:
+            sigs.append(Signal("G8", ln, "send %s waited %s%s" % (b, dur(secs), "" if end is not None else " (still waiting at the end of the log)")))
+    return sigs
+
+
+def dur(secs):
+    secs = int(round(secs))
+    if secs < 60:
+        return "%d s" % secs
+    if secs < 3600:
+        return "%d min %02d s" % (secs // 60, secs % 60)
+    return "%d h %02d min" % (secs // 3600, (secs % 3600) // 60)
+
+
+def context(timeline, ln, secs):
+    lo, hi = ln.t - timedelta(seconds=secs), ln.t + timedelta(seconds=secs)
+    rows = [x for x in timeline if lo <= x.t <= hi and x.event not in ("pc.logs",)]
+    if len(rows) > CONTEXT_MAX_LINES:
+        idx = rows.index(ln) if ln in rows else len(rows) // 2
+        a = max(0, idx - CONTEXT_MAX_LINES // 2)
+        rows = rows[a:a + CONTEXT_MAX_LINES]
+    return rows
+
+
+# ---------------------------------------------------------------- summary and facts
+
+SIZE = re.compile(r"([\d.]+) (B|KB|MB|GB)\b")
+
+
+def size_bytes(text):
+    m = SIZE.search(text)
+    if not m:
+        return 0
+    return float(m.group(1)) * {"B": 1, "KB": 1 << 10, "MB": 1 << 20, "GB": 1 << 30}[m.group(2)]
+
+
+def summary(devices, pc_lines):
+    days = defaultdict(lambda: Counter())
+    for d in devices:
+        batches = {}
+        open_send, playing, casting = set(), False, False
+        for ln in d.lines:
+            day = ln.t.strftime("%Y-%m-%d")
+            c = days[day]
+            ev = ln.event
+            if ev == "app.start":
+                c["app starts"] += 1
+                open_send, playing, casting = set(), False, False
+            elif ev == "send.start":
+                c["sends"] += 1
+                batches[ln.f.get("batch")] = int(ln.f.get("bytes", "0") or 0) if (ln.f.get("bytes") or "").isdigit() else 0
+                open_send.add(ln.f.get("batch"))
+            elif ev == "send.resume":
+                open_send.add(ln.f.get("batch"))
+            elif ev == "send.done":
+                c["files sent"] += int(ln.f.get("sent", "0") or 0)
+                c["files already on PC"] += int(ln.f.get("skipped", "0") or 0)
+                c["files failed"] += int(ln.f.get("failed", "0") or 0)
+                c["_bytes"] += batches.get(ln.f.get("batch"), 0)
+                c["_ms"] += int(ln.f.get("ms", "0") or 0)
+                open_send.discard(ln.f.get("batch"))
+            elif ev in ("send.cancel", "send.queued"):
+                c["sends cancelled" if ev == "send.cancel" else "sends handed to background checks"] += 1
+                open_send.discard(ln.f.get("batch"))
+            elif ev == "svc.start" and ln.f.get("name") == "cast":
+                c["casts from the phone"] += 1
+                casting = True
+            elif ev == "svc.stop" and ln.f.get("name") == "cast":
+                casting = False
+            elif ev == "screen" and ln.f.get("name") == "controller":
+                c["controller opened"] += 1
+            elif ev == "ctl.tx":
+                c["controller commands"] += 1
+            elif ev == "play":
+                pe = ln.f.get("event")
+                if pe == "first_frame":
+                    c["videos started (%s)" % d.kind] += 1
+                    playing = True
+                elif pe in ("stop", "end", "error", "back"):
+                    playing = False
+            elif ev == "app.bg":
+                if open_send:
+                    c["backgrounded during a send (designed path)"] += 1
+                if playing or casting:
+                    c["backgrounded during a cast/video (designed path)"] += 1
+            elif ev == "err.shown":
+                c["errors shown"] += 1
+            elif ev == "wrong":
+                c["Something's wrong markers"] += 1
+    for ln in pc_lines:
+        if ln.event != "pc.event":
+            continue
+        c = days[ln.t.strftime("%Y-%m-%d")]
+        txt = ln.raw
+        if txt.startswith("saved "):
+            c["PC: files saved"] += 1
+            c["_pc_bytes"] += size_bytes(txt)
+        elif txt.startswith("already on PC"):
+            c["PC: already on PC"] += 1
+        elif txt.startswith("batch "):
+            c["PC: batch summaries"] += 1
+        elif txt.startswith("WARNING"):
+            c["PC: warnings"] += 1
+    return days
+
+
+def facts(devices):
+    """PO8: one fixed list of what a person checks by eye after the first real use."""
+    out = []
+    lines = [ln for d in devices for ln in d.lines]
+
+    def section(title, rows):
+        out.append(title)
+        out.extend(["  " + r for r in rows] if rows else ["  (none in these logs)"])
+
+    sr = Counter("step=%s result=%s" % (ln.f.get("step"), ln.f.get("result")) for ln in lines if ln.event == "share.resolve")
+    section("share.resolve steps (B2, M4):", ["%s ×%d" % (k, v) for k, v in sorted(sr.items())])
+    ff = []
+    for ln in lines:
+        if ln.event == "play" and ln.f.get("event") == "first_frame":
+            ff.append("%s %s: size=%s rotation=%s unapplied=%s view=%s first_frame_ms=%s" % (
+                ln.t.strftime("%m-%d %H:%M:%S"), ln.device, ln.f.get("size"), ln.f.get("rotation"),
+                ln.f.get("unapplied"), ln.f.get("view"), ln.f.get("first_frame_ms")))
+        if ln.event == "play" and ln.f.get("dropped") not in (None, ""):
+            ff.append("%s %s: %s dropped=%s" % (ln.t.strftime("%m-%d %H:%M:%S"), ln.device, ln.f.get("event"), ln.f.get("dropped")))
+    section("play first frame — rotation / view box / dropped frames (B3, M2):", ff[:40])
+    keys = Counter(ln.f.get("code") for ln in lines if ln.event == "key" and re.match(r"^\d+$", ln.f.get("code", "")))
+    section("TV key codes with no name (not mapped to an action):", ["code=%s ×%d" % (k, v) for k, v in sorted(keys.items())])
+    vol = Counter("action=%s result=%s" % (ln.f.get("action"), ln.f.get("result")) for ln in lines if ln.event == "volume")
+    section("volume (R5):", ["%s ×%d" % (k, v) for k, v in sorted(vol.items())])
+    wr = []
+    for d in devices:
+        runs = [ln for ln in d.lines if ln.event == "work.run"]
+        if runs:
+            gaps = sorted((b.t - a.t).total_seconds() / 60 for a, b in zip(runs, runs[1:]))
+            if gaps:
+                wr.append("%s: %d runs, interval min %.1f / median %.1f / max %.1f min" % (
+                    d.name, len(runs), gaps[0], gaps[len(gaps) // 2], gaps[-1]))
+            else:
+                wr.append("%s: 1 run" % d.name)
+            wr.append("%s: found=yes ×%d, found=no ×%d" % (d.name, sum(1 for r in runs if r.f.get("found") == "yes"),
+                                                           sum(1 for r in runs if r.f.get("found") == "no")))
+    section("work.run intervals (P13/P14, M5):", wr)
+    ex = Counter("%s exit=%s" % (ln.device, ln.f.get("exit", "")) for ln in lines if ln.event == "app.start")
+    section("app.start exit reasons:", ["%s ×%d" % (k, v) for k, v in sorted(ex.items())])
+    caps = Counter("%s: codec=%s max=%s" % (ln.device, ln.f.get("codec"), ln.f.get("max")) for ln in lines if ln.event == "caps")
+    section("caps (TV decoders, M7):", ["%s ×%d" % (k, v) for k, v in sorted(caps.items())])
+    return out
+
+
+# ---------------------------------------------------------------- report
+
+def review(paths, catalogue=DEFAULT_CATALOGUE, context_s=30):
+    cat = Catalogue(catalogue)
+    device_texts, pc_texts = read_inputs(paths)
+    devices = build_devices(device_texts)
+    pc_lines = []
+    for pc in sorted(pc_texts):
+        for _, text in sorted(pc_texts[pc], key=lambda x: x[0]):
+            pc_lines.extend(parse_pc_text(pc, text))
+    timeline = merge(devices, pc_lines)
+    out = []
+    w = out.append
+    w("FERRY LOG REVIEW")
+    w("=" * 78)
+    if not timeline:
+        w("No Ferry log lines found in: %s" % ", ".join(paths))
+        return "\n".join(out) + "\n", []
+    w("From %s to %s" % (timeline[0].t.strftime("%Y-%m-%d %H:%M:%S"), timeline[-1].t.strftime("%Y-%m-%d %H:%M:%S")))
+    for d in devices:
+        offs = sorted({ln.f.get("offset_ms") for ln in d.lines if ln.event == "clock"})
+        w("  %-34s %-5s %6d lines  clock offset(s) ms: %s" % (d.name, d.kind, len(d.lines), ", ".join(offs[:5]) or "none"))
+    for pc in sorted(pc_texts):
+        w("  PC %-31s %-5s %6d lines" % (pc, "pc", sum(1 for ln in pc_lines if ln.device == "PC " + pc)))
+    unknown = Counter(ln.event for d in devices for ln in d.lines if ln.event not in cat.events)
+    if unknown:
+        w("  events not in the catalogue: %s" % ", ".join("%s ×%d" % kv for kv in sorted(unknown.items())))
+
+    w("")
+    w("DAILY SUMMARY")
+    w("-" * 78)
+    for day, c in sorted(summary(devices, pc_lines).items()):
+        parts = []
+        if c["_bytes"]:
+            gb = c["_bytes"] / float(1 << 30)
+            speed = (c["_bytes"] / float(1 << 20)) / (c["_ms"] / 1000.0) if c["_ms"] else 0
+            parts.append("sent %.2f GB, average %.1f MB/s" % (gb, speed))
+        if c["_pc_bytes"]:
+            parts.append("PC saved %.2f GB" % (c["_pc_bytes"] / float(1 << 30)))
+        w("%s  %s" % (day, "; ".join(parts)))
+        for k in sorted(k for k in c if not k.startswith("_") and c[k]):
+            w("    %-48s %d" % (k, c[k]))
+
+    sigs, notes = rule_outcomes(cat, devices, timeline[-1].t)
+    for d in devices:
+        sigs.extend(rule_device(d, None))
+    sigs.sort(key=lambda s: (int(s.rule[1:]), s.line.t))
+    w("")
+    w("SIGNALS (G1–G11)")
+    w("-" * 78)
+    counts = Counter(s.rule for s in sigs)
+    for g, text in cat.signals.items():
+        w("  %-4s %-48s %d" % (g, text[:48], counts.get(g, 0)))
+    for n in notes:
+        w("  note: %s" % n)
+    for s in sigs:
+        w("")
+        w("[%s] %s — %s" % (s.rule, s.line.t.strftime("%Y-%m-%d %H:%M:%S"), s.what))
+        w("     %s" % s.line.device)
+        for x in context(timeline, s.line, context_s):
+            w("   %s %s" % (">" if x is s.line else " ", x.show()))
+    w("")
+    w("FACTS TO CHECK")
+    w("-" * 78)
+    out.extend(facts(devices))
+    still = []
+    for d in devices:
+        if not d.lines:
+            continue
+        sends, playing = open_tasks(sessions(d)[-1][1] if sessions(d) else [])
+        if sends:
+            still.append("%s: send(s) %s still open at the end of the log" % (d.name, ", ".join(sorted(b for b in sends if b))))
+    if still:
+        w("Open at the end of the log:")
+        out.extend("  " + s for s in still)
+    return "\n".join(out) + "\n", sigs
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description="Review Ferry logs (L6): summary, signals G1–G11, facts to check")
+    p.add_argument("paths", nargs="+", help="logs zip(s), logs folder(s) or log files")
+    p.add_argument("--catalogue", default=DEFAULT_CATALOGUE, help="docs/v2.1-log-events.md")
+    p.add_argument("--context", type=int, default=30, help="seconds of context around each signal (default 30)")
+    p.add_argument("--out", help="also write the report to this file")
+    a = p.parse_args(argv)
+    report, _ = review(a.paths, a.catalogue, a.context)
+    if a.out:
+        with io.open(a.out, "w", encoding="utf-8") as fh:
+            fh.write(report)
+    try:
+        sys.stdout.write(report)
+    except UnicodeEncodeError:   # a Windows console without UTF-8
+        sys.stdout.write(report.encode("ascii", "replace").decode("ascii"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

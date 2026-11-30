@@ -1,0 +1,1192 @@
+2026-11-30 18:38:58.859 #1 s=388f app.start ver=2.1.166 api=34 tz=+00:00 exit=unknown layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:38:59.253 #2 s=388f device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:38:59.796 #3 s=388f diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:39:00.563 #4 s=388f screen name=welcome
+2026-11-30 18:39:01.430 #5 s=388f app.fg
+2026-11-30 18:39:02.213 #6 s=388f disc target=pc result=connected ms=777 retry=0
+2026-11-30 18:39:02.214 #7 s=388f conn peer=pc result=connected
+2026-11-30 18:39:02.219 #8 s=388f diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:39:02.263 #9 s=388f clock peer=pc offset_ms=68
+2026-11-30 18:39:02.677 #10 s=388f diag tag=setup msg="steps [media, battery, updates, name], starting at media"
+2026-11-30 18:39:03.317 #11 s=388f screen name=setup_media
+2026-11-30 18:39:06.100 #12 s=388f tap id=setup.skip_media screen=setup_media
+2026-11-30 18:39:06.109 #13 s=388f perm name=media result=skipped
+2026-11-30 18:39:06.460 #14 s=388f screen name=setup_battery
+2026-11-30 18:39:06.614 #15 s=388f tap id=setup.skip_battery screen=setup_battery
+2026-11-30 18:39:06.616 #16 s=388f perm name=battery result=skipped
+2026-11-30 18:39:06.725 #17 s=388f screen name=setup_updates
+2026-11-30 18:39:06.852 #18 s=388f tap id=setup.skip_updates screen=setup_updates
+2026-11-30 18:39:06.862 #19 s=388f perm name=updates result=skipped
+2026-11-30 18:39:06.944 #20 s=388f screen name=setup_name
+2026-11-30 18:39:07.019 #21 s=388f tap id=setup.done screen=setup_name
+2026-11-30 18:39:07.026 #22 s=388f screen name=home
+2026-11-30 18:39:08.351 #23 s=388f app.bg
+2026-11-30 18:39:08.481 #24 s=388f app.stop reason=finish
+2026-11-30 18:39:09.176 #25 s=388f screen name=home
+2026-11-30 18:39:09.620 #26 s=388f app.fg
+2026-11-30 18:39:09.761 #27 s=388f disc target=pc result=connected ms=139 retry=0
+2026-11-30 18:39:09.771 #28 s=388f conn peer=pc result=connected
+2026-11-30 18:39:09.774 #29 s=388f diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:39:11.346 #30 s=388f tap id=home.settings screen=home
+2026-11-30 18:39:11.351 #31 s=388f screen name=settings
+2026-11-30 18:39:14.714 #32 s=388f app.bg
+2026-11-30 18:39:14.925 #33 s=388f app.stop reason=finish
+2026-11-30 18:39:20.475 #34 s=1747 app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:39:20.499 #35 s=1747 device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:39:20.561 #36 s=1747 diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:39:21.346 #37 s=1747 screen name=home
+2026-11-30 18:39:21.368 #38 s=1747 notif name=transfer tapped=1 action=retry
+2026-11-30 18:39:21.378 #39 s=1747 diag tag=transfer msg="Retry from the notification, but the queue is gone (Ferry was closed since)"
+2026-11-30 18:39:21.527 #40 s=1747 screen name=transfer
+2026-11-30 18:39:21.694 #41 s=1747 app.fg
+2026-11-30 18:39:22.153 #42 s=1747 disc target=pc result=connected ms=450 retry=0
+2026-11-30 18:39:22.159 #43 s=1747 conn peer=pc result=connected
+2026-11-30 18:39:22.161 #44 s=1747 diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:39:22.163 #45 s=1747 clock peer=pc offset_ms=78
+2026-11-30 18:39:25.827 #46 s=1747 app.bg
+2026-11-30 18:39:25.947 #47 s=1747 app.stop reason=finish
+2026-11-30 18:39:30.261 #48 s=4d1b app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:39:30.274 #49 s=4d1b device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:39:30.308 #50 s=4d1b diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:39:30.952 #51 s=4d1b screen name=home
+2026-11-30 18:39:31.358 #52 s=4d1b app.fg
+2026-11-30 18:39:31.784 #53 s=4d1b disc target=pc result=connected ms=404 retry=0
+2026-11-30 18:39:31.793 #54 s=4d1b conn peer=pc result=connected
+2026-11-30 18:39:31.815 #55 s=4d1b diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:39:31.827 #56 s=4d1b clock peer=pc offset_ms=59
+2026-11-30 18:39:34.898 #57 s=4d1b tap id=home.send_photos screen=home
+2026-11-30 18:39:34.903 #58 s=4d1b screen name=picker_send
+2026-11-30 18:39:35.103 #59 s=4d1b diag tag=picker msg="loaded 0 items, 0 albums in 69 ms (Send)"
+2026-11-30 18:39:35.408 #60 s=4d1b err.shown text="Ferry isn't allowed to see your photos and videos." screen=picker_send
+2026-11-30 18:39:37.493 #61 s=4d1b tap id=banner.fix_media screen=picker_send
+2026-11-30 18:39:37.943 #62 s=4d1b dialog name=media_rationale shown=1
+2026-11-30 18:39:40.412 #63 s=4d1b tap id=media_rationale.continue screen=picker_send
+2026-11-30 18:39:40.434 #64 s=4d1b dialog name=media_rationale choice=continue
+2026-11-30 18:39:40.436 #65 s=4d1b perm name=media ask=1
+2026-11-30 18:39:44.046 #66 s=4d1b diag tag=perm msg="media permissions [] → None"
+2026-11-30 18:39:44.133 #67 s=4d1b perm name=media result=denied
+2026-11-30 18:39:45.944 #68 s=4d1b tap id=media_rationale.cancel screen=picker_send
+2026-11-30 18:39:45.945 #69 s=4d1b dialog name=media_rationale choice=cancel
+2026-11-30 18:39:46.982 #70 s=4d1b app.bg
+2026-11-30 18:39:53.547 #71 s=4d1b app.stop reason=finish
+2026-11-30 18:39:57.624 #72 s=96db app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:39:57.652 #73 s=96db device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:39:57.702 #74 s=96db diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:39:59.008 #75 s=96db screen name=home
+2026-11-30 18:39:59.285 #76 s=96db app.fg
+2026-11-30 18:39:59.508 #77 s=96db disc target=pc result=connected ms=212 retry=0
+2026-11-30 18:39:59.512 #78 s=96db conn peer=pc result=connected
+2026-11-30 18:39:59.526 #79 s=96db diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:39:59.601 #80 s=96db clock peer=pc offset_ms=76
+2026-11-30 18:40:03.932 #81 s=96db app.bg
+2026-11-30 18:40:08.551 #82 s=96db app.stop reason=finish
+2026-11-30 18:40:22.605 #83 s=fe50 app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:40:22.634 #84 s=fe50 device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:40:22.666 #85 s=fe50 diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:40:23.075 #86 s=fe50 screen name=home
+2026-11-30 18:40:23.561 #87 s=fe50 app.fg
+2026-11-30 18:40:24.132 #88 s=fe50 disc target=pc result=connected ms=560 retry=0
+2026-11-30 18:40:24.134 #89 s=fe50 conn peer=pc result=connected
+2026-11-30 18:40:24.134 #90 s=fe50 diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:40:24.153 #91 s=fe50 clock peer=pc offset_ms=47
+2026-11-30 18:40:26.347 #92 s=fe50 tap id=home.send_photos screen=home
+2026-11-30 18:40:26.356 #93 s=fe50 screen name=picker_send
+2026-11-30 18:40:26.451 #94 s=fe50 diag tag=picker msg="loaded 0 items, 0 albums in 22 ms (Send)"
+2026-11-30 18:40:29.078 #95 s=fe50 app.bg
+2026-11-30 18:40:29.240 #96 s=fe50 app.stop reason=finish
+2026-11-30 18:41:04.985 #156 s=abb8 app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:41:04.992 #157 s=abb8 device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:41:05.010 #158 s=abb8 diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:41:05.263 #159 s=abb8 screen name=home
+2026-11-30 18:41:05.281 #160 s=abb8 notif name=transfer tapped=1 action=open
+2026-11-30 18:41:05.283 #161 s=abb8 screen name=transfer
+2026-11-30 18:41:05.471 #162 s=abb8 app.fg
+2026-11-30 18:41:06.087 #163 s=abb8 disc target=pc result=connected ms=610 retry=0
+2026-11-30 18:41:06.089 #164 s=abb8 conn peer=pc result=connected
+2026-11-30 18:41:06.090 #165 s=abb8 diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:41:06.094 #166 s=abb8 clock peer=pc offset_ms=-373
+2026-11-30 18:41:06.325 #167 s=abb8 diag tag=send msg="prepared 1 item(s) from Picks; location choice for 0; location permission=true"
+2026-11-30 18:41:06.353 #168 s=abb8 svc.start name=transfer
+2026-11-30 18:41:06.369 #169 s=abb8 diag tag=transfer msg="service: app.ferry.action.SEND_PICKS"
+2026-11-30 18:41:06.378 #170 s=abb8 send.start batch=f744 files=1 bytes=194975 pc=runnervm0j63q
+2026-11-30 18:41:06.390 #171 s=abb8 diag tag=engine msg="add 1 item(s)"
+2026-11-30 18:41:07.604 #172 s=abb8 send.item batch=f744 i=1 name=IMG_20250101_120000.jpg size=194975 result=saved
+2026-11-30 18:41:07.606 #173 s=abb8 diag tag=engine msg="finished: Summary(saved=1, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=0, cancelled=0, stop=null)"
+2026-11-30 18:41:07.608 #174 s=abb8 diag tag=queue msg="queue deleted: send ended"
+2026-11-30 18:41:07.611 #175 s=abb8 send.done batch=f744 sent=1 skipped=0 failed=0 ms=1233
+2026-11-30 18:41:08.405 #176 s=abb8 lock what=transfer held_ms=2013
+2026-11-30 18:41:08.411 #177 s=abb8 diag tag=transfer msg="service stopped: Summary(saved=1, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=0, cancelled=0, stop=null)"
+2026-11-30 18:41:08.413 #178 s=abb8 svc.stop name=transfer reason=idle
+2026-11-30 18:41:08.421 #179 s=abb8 notif name=results posted=1
+2026-11-30 18:41:10.339 #180 s=abb8 diag tag=send msg="prepared 1 item(s) from Picks; location choice for 0; location permission=true"
+2026-11-30 18:41:10.346 #181 s=abb8 svc.start name=transfer
+2026-11-30 18:41:10.353 #182 s=abb8 diag tag=transfer msg="service: app.ferry.action.SEND_PICKS"
+2026-11-30 18:41:10.355 #183 s=abb8 send.start batch=aa34 files=1 bytes=194975 pc=runnervm0j63q
+2026-11-30 18:41:10.357 #184 s=abb8 diag tag=engine msg="add 1 item(s)"
+2026-11-30 18:41:11.386 #185 s=abb8 diag tag=engine msg="finished: Summary(saved=0, renamed=0, alreadyOnPc=1, savedWithoutLocation=0, failed=0, notSent=0, cancelled=0, stop=null)"
+2026-11-30 18:41:11.388 #186 s=abb8 send.item batch=aa34 i=1 name=IMG_20250101_120000.jpg size=194975 result=already_on_pc
+2026-11-30 18:41:11.390 #187 s=abb8 diag tag=queue msg="queue deleted: send ended"
+2026-11-30 18:41:11.392 #188 s=abb8 send.done batch=aa34 sent=0 skipped=1 failed=0 ms=1037
+2026-11-30 18:41:12.355 #189 s=abb8 lock what=transfer held_ms=1997
+2026-11-30 18:41:12.360 #190 s=abb8 diag tag=transfer msg="service stopped: Summary(saved=0, renamed=0, alreadyOnPc=1, savedWithoutLocation=0, failed=0, notSent=0, cancelled=0, stop=null)"
+2026-11-30 18:41:12.361 #191 s=abb8 svc.stop name=transfer reason=idle
+2026-11-30 18:41:12.364 #192 s=abb8 notif name=results posted=1
+2026-11-30 18:41:13.293 #193 s=abb8 tap id=transfer.send_anyway_all screen=transfer
+2026-11-30 18:41:13.319 #194 s=abb8 svc.start name=transfer
+2026-11-30 18:41:13.327 #195 s=abb8 diag tag=transfer msg="service: app.ferry.action.SEND_ANYWAY"
+2026-11-30 18:41:14.431 #196 s=abb8 send.item batch=aa34 i=2 name=IMG_20250101_120000.jpg size=194975 result=already_on_pc
+2026-11-30 18:41:14.437 #197 s=abb8 diag tag=engine msg="finished: Summary(saved=0, renamed=0, alreadyOnPc=1, savedWithoutLocation=0, failed=0, notSent=0, cancelled=0, stop=null)"
+2026-11-30 18:41:14.440 #198 s=abb8 send.done batch=aa34 sent=0 skipped=1 failed=0 ms=4085
+2026-11-30 18:41:15.331 #199 s=abb8 lock what=transfer held_ms=2002
+2026-11-30 18:41:15.336 #200 s=abb8 diag tag=transfer msg="service stopped: Summary(saved=0, renamed=0, alreadyOnPc=1, savedWithoutLocation=0, failed=0, notSent=0, cancelled=0, stop=null)"
+2026-11-30 18:41:15.337 #201 s=abb8 svc.stop name=transfer reason=idle
+2026-11-30 18:41:15.340 #202 s=abb8 notif name=results posted=1
+2026-11-30 18:41:16.964 #203 s=abb8 app.bg
+2026-11-30 18:41:17.120 #204 s=abb8 app.stop reason=finish
+2026-11-30 18:41:24.380 #205 s=135f app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:41:24.389 #206 s=135f device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:41:24.408 #207 s=135f diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:41:25.318 #208 s=135f diag tag=share msg="share android.intent.action.SEND: 1 URI(s)"
+2026-11-30 18:41:25.354 #209 s=135f app.fg
+2026-11-30 18:41:25.997 #210 s=135f disc target=pc result=connected ms=675 retry=0
+2026-11-30 18:41:26.001 #211 s=135f conn peer=pc result=connected
+2026-11-30 18:41:26.003 #212 s=135f diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:41:26.076 #213 s=135f clock peer=pc offset_ms=-455
+2026-11-30 18:41:26.494 #214 s=135f share.resolve step=3 result=original candidates=1 sizes_equal=true gps_in_stream=true scheme=content authority=app.ferry.sharehelper.files path_shape=/share/*.jpg
+2026-11-30 18:41:26.614 #215 s=135f diag tag=send msg="prepared 1 item(s) from Uris; location choice for 0; location permission=true"
+2026-11-30 18:41:26.742 #216 s=135f diag tag=send msg="service started with the read grant for 1 URI(s)"
+2026-11-30 18:41:26.886 #217 s=135f svc.start name=transfer
+2026-11-30 18:41:26.899 #218 s=135f diag tag=transfer msg="service: app.ferry.action.SEND_PICKS"
+2026-11-30 18:41:26.907 #219 s=135f send.start batch=65d7 files=1 bytes=194975 pc=runnervm0j63q
+2026-11-30 18:41:26.914 #220 s=135f diag tag=engine msg="add 1 item(s)"
+2026-11-30 18:41:27.731 #221 s=135f app.bg
+2026-11-30 18:41:27.791 #222 s=135f diag tag=share msg="share activity destroyed"
+2026-11-30 18:41:27.834 #223 s=135f diag tag=engine msg="finished: Summary(saved=1, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=0, cancelled=0, stop=null)"
+2026-11-30 18:41:27.839 #224 s=135f diag tag=queue msg="queue deleted: send ended"
+2026-11-30 18:41:27.851 #225 s=135f send.item batch=65d7 i=1 name=IMG_20250103_140000.jpg size=194975 result=saved
+2026-11-30 18:41:27.853 #226 s=135f send.done batch=65d7 sent=1 skipped=0 failed=0 ms=946
+2026-11-30 18:41:27.935 #227 s=135f lock what=transfer held_ms=1005
+2026-11-30 18:41:28.037 #228 s=135f diag tag=transfer msg="service stopped: Summary(saved=1, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=0, cancelled=0, stop=null)"
+2026-11-30 18:41:28.039 #229 s=135f svc.stop name=transfer reason=idle
+2026-11-30 18:41:28.048 #230 s=135f notif name=results posted=1
+2026-11-30 18:41:36.997 #231 s=75ed app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:41:37.004 #232 s=75ed device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:41:37.020 #233 s=75ed diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:41:37.630 #234 s=75ed screen name=home
+2026-11-30 18:41:37.843 #235 s=75ed app.fg
+2026-11-30 18:41:38.202 #236 s=75ed disc target=pc result=connected ms=354 retry=0
+2026-11-30 18:41:38.203 #237 s=75ed conn peer=pc result=connected
+2026-11-30 18:41:38.204 #238 s=75ed diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:41:38.207 #239 s=75ed clock peer=pc offset_ms=66
+2026-11-30 18:41:40.310 #240 s=75ed tap id=home.send_photos screen=home
+2026-11-30 18:41:40.313 #241 s=75ed screen name=picker_send
+2026-11-30 18:41:40.414 #242 s=75ed diag tag=picker msg="loaded 9 items, 3 albums in 13 ms (Send)"
+2026-11-30 18:41:43.532 #243 s=75ed tap id=picker.albums screen=picker_send
+2026-11-30 18:41:45.267 #244 s=75ed tap id=picker.album screen=picker_send
+2026-11-30 18:41:47.972 #245 s=75ed tap id=picker.recent screen=picker_send
+2026-11-30 18:41:49.456 #246 s=75ed tap id=send screen=picker_send
+2026-11-30 18:41:49.465 #247 s=75ed diag tag=picker msg="send 3 picked item(s)"
+2026-11-30 18:41:49.470 #248 s=75ed pick count=3 kind=send
+2026-11-30 18:41:49.642 #249 s=75ed diag tag=send msg="prepared 3 item(s) from Picks; location choice for 0; location permission=true"
+2026-11-30 18:41:49.722 #250 s=75ed back screen=picker_send result=popped
+2026-11-30 18:41:49.723 #251 s=75ed screen name=home
+2026-11-30 18:41:49.757 #252 s=75ed screen name=transfer
+2026-11-30 18:41:49.857 #253 s=75ed svc.start name=transfer
+2026-11-30 18:41:49.884 #254 s=75ed diag tag=transfer msg="service: app.ferry.action.SEND_PICKS"
+2026-11-30 18:41:49.891 #255 s=75ed send.start batch=255e files=3 bytes=638270 pc=runnervm0j63q
+2026-11-30 18:41:49.897 #256 s=75ed diag tag=engine msg="add 3 item(s)"
+2026-11-30 18:41:51.470 #257 s=75ed send.item batch=255e i=1 name=PICK_A1.jpg size=226847 result=saved
+2026-11-30 18:41:51.722 #258 s=75ed send.item batch=255e i=2 name=PICK_A2.jpg size=215769 result=saved
+2026-11-30 18:41:51.984 #259 s=75ed send.item batch=255e i=3 name=PICK_B1.jpg size=195654 result=saved
+2026-11-30 18:41:51.986 #260 s=75ed diag tag=engine msg="finished: Summary(saved=3, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=0, cancelled=0, stop=null)"
+2026-11-30 18:41:51.989 #261 s=75ed diag tag=queue msg="queue deleted: send ended"
+2026-11-30 18:41:51.991 #262 s=75ed send.done batch=255e sent=3 skipped=0 failed=0 ms=2100
+2026-11-30 18:41:52.872 #263 s=75ed lock what=transfer held_ms=2973
+2026-11-30 18:41:52.876 #264 s=75ed diag tag=transfer msg="service stopped: Summary(saved=3, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=0, cancelled=0, stop=null)"
+2026-11-30 18:41:52.877 #265 s=75ed svc.stop name=transfer reason=idle
+2026-11-30 18:41:52.880 #266 s=75ed notif name=results posted=1
+2026-11-30 18:41:53.855 #267 s=75ed app.bg
+2026-11-30 18:41:54.031 #268 s=75ed app.stop reason=finish
+2026-11-30 18:41:57.164 #269 s=2d2d app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:41:57.171 #270 s=2d2d device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:41:57.191 #271 s=2d2d diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:41:57.563 #272 s=2d2d screen name=home
+2026-11-30 18:41:57.565 #273 s=2d2d notif name=transfer tapped=1 action=open
+2026-11-30 18:41:57.574 #274 s=2d2d screen name=transfer
+2026-11-30 18:41:57.758 #275 s=2d2d app.fg
+2026-11-30 18:41:58.373 #276 s=2d2d disc target=pc result=connected ms=612 retry=0
+2026-11-30 18:41:58.375 #277 s=2d2d conn peer=pc result=connected
+2026-11-30 18:41:58.384 #278 s=2d2d diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:41:58.388 #279 s=2d2d clock peer=pc offset_ms=-367
+2026-11-30 18:41:58.555 #280 s=2d2d diag tag=send msg="prepared 1 item(s) from Picks; location choice for 0; location permission=true"
+2026-11-30 18:41:58.570 #281 s=2d2d svc.start name=transfer
+2026-11-30 18:41:58.595 #282 s=2d2d diag tag=transfer msg="service: app.ferry.action.SEND_PICKS"
+2026-11-30 18:41:58.602 #283 s=2d2d send.start batch=cf5d files=1 bytes=226847 pc=runnervm0j63q
+2026-11-30 18:41:58.606 #284 s=2d2d diag tag=engine msg="add 1 item(s)"
+2026-11-30 18:41:59.554 #285 s=2d2d send.item batch=cf5d i=1 name=PICK_A1.jpg size=226847 result=already_on_pc
+2026-11-30 18:41:59.557 #286 s=2d2d diag tag=engine msg="finished: Summary(saved=0, renamed=0, alreadyOnPc=1, savedWithoutLocation=0, failed=0, notSent=0, cancelled=0, stop=null)"
+2026-11-30 18:41:59.560 #287 s=2d2d diag tag=queue msg="queue deleted: send ended"
+2026-11-30 18:41:59.563 #288 s=2d2d send.done batch=cf5d sent=0 skipped=1 failed=0 ms=960
+2026-11-30 18:41:59.647 #289 s=2d2d lock what=transfer held_ms=1039
+2026-11-30 18:41:59.651 #290 s=2d2d diag tag=transfer msg="service stopped: Summary(saved=0, renamed=0, alreadyOnPc=1, savedWithoutLocation=0, failed=0, notSent=0, cancelled=0, stop=null)"
+2026-11-30 18:41:59.652 #291 s=2d2d svc.stop name=transfer reason=idle
+2026-11-30 18:41:59.657 #292 s=2d2d notif name=results posted=1
+2026-11-30 18:42:01.323 #293 s=2d2d app.bg
+2026-11-30 18:42:01.610 #294 s=2d2d app.stop reason=finish
+2026-11-30 18:42:05.168 #295 s=0a4c app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:42:05.175 #296 s=0a4c device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:42:05.196 #297 s=0a4c diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:42:06.310 #298 s=0a4c diag tag=share msg="share android.intent.action.SEND_MULTIPLE: 3 URI(s)"
+2026-11-30 18:42:06.433 #299 s=0a4c app.fg
+2026-11-30 18:42:07.208 #300 s=0a4c disc target=pc result=connected ms=893 retry=0
+2026-11-30 18:42:07.240 #301 s=0a4c conn peer=pc result=connected
+2026-11-30 18:42:07.241 #302 s=0a4c diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:42:07.269 #303 s=0a4c clock peer=pc offset_ms=-519
+2026-11-30 18:42:07.274 #304 s=0a4c share.resolve step=none result=as_shared candidates=0 sizes_equal="" gps_in_stream="" scheme=content authority=app.ferry.sharehelper.files path_shape=/share/*.bin
+2026-11-30 18:42:07.488 #305 s=0a4c share.resolve step=none result=as_shared candidates=0 sizes_equal="" gps_in_stream="" scheme=content authority=app.ferry.sharehelper.files path_shape=/share/*.txt
+2026-11-30 18:42:07.578 #306 s=0a4c share.resolve step=none result=as_shared candidates=0 sizes_equal="" gps_in_stream="" scheme=content authority=app.ferry.sharehelper.files path_shape=/share/*.bin
+2026-11-30 18:42:07.587 #307 s=0a4c diag tag=send msg="prepared 3 item(s) from Uris; location choice for 0; location permission=true"
+2026-11-30 18:42:07.625 #308 s=0a4c diag tag=send msg="service started with the read grant for 3 URI(s)"
+2026-11-30 18:42:07.825 #309 s=0a4c svc.start name=transfer
+2026-11-30 18:42:08.068 #310 s=0a4c diag tag=transfer msg="service: app.ferry.action.SEND_PICKS"
+2026-11-30 18:42:08.275 #311 s=0a4c send.start batch=4b92 files=3 bytes=31777280 pc=runnervm0j63q
+2026-11-30 18:42:08.344 #312 s=0a4c diag tag=engine msg="add 3 item(s)"
+2026-11-30 18:42:08.799 #313 s=0a4c app.bg
+2026-11-30 18:42:08.874 #314 s=0a4c diag tag=share msg="share activity destroyed"
+2026-11-30 18:42:10.107 #315 s=0a4c send.item batch=4b92 i=1 name=ferry-share-notes.txt size=20000 result=saved
+2026-11-30 18:42:10.641 #316 s=0a4c send.item batch=4b92 i=2 name=ferry-share-small.bin size=300000 result=saved
+2026-11-30 18:42:14.192 #317 s=0a4c diag tag=engine msg="finished: Summary(saved=3, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=0, cancelled=0, stop=null)"
+2026-11-30 18:42:14.196 #318 s=0a4c diag tag=queue msg="queue deleted: send ended"
+2026-11-30 18:42:14.198 #319 s=0a4c send.item batch=4b92 i=3 name=ferry-share-big.bin size=31457280 result=saved
+2026-11-30 18:42:14.200 #320 s=0a4c send.done batch=4b92 sent=3 skipped=0 failed=0 ms=5925
+2026-11-30 18:42:15.121 #321 s=0a4c lock what=transfer held_ms=6547
+2026-11-30 18:42:15.129 #322 s=0a4c diag tag=transfer msg="service stopped: Summary(saved=3, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=0, cancelled=0, stop=null)"
+2026-11-30 18:42:15.142 #323 s=0a4c svc.stop name=transfer reason=idle
+2026-11-30 18:42:15.172 #324 s=0a4c notif name=results posted=1
+2026-11-30 18:42:16.844 #325 s=0a4c screen name=home
+2026-11-30 18:42:16.853 #326 s=0a4c notif name=transfer tapped=1 action=open
+2026-11-30 18:42:16.908 #327 s=0a4c screen name=transfer
+2026-11-30 18:42:17.274 #328 s=0a4c app.fg
+2026-11-30 18:42:17.821 #329 s=0a4c disc target=pc result=connected ms=544 retry=0
+2026-11-30 18:42:17.824 #330 s=0a4c conn peer=pc result=connected
+2026-11-30 18:42:17.826 #331 s=0a4c diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:42:20.443 #332 s=0a4c app.bg
+2026-11-30 18:42:20.507 #333 s=0a4c app.stop reason=finish
+2026-11-30 18:42:28.944 #334 s=1e54 app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:42:28.950 #335 s=1e54 device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:42:28.974 #336 s=1e54 diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:42:29.530 #337 s=1e54 screen name=home
+2026-11-30 18:42:29.532 #338 s=1e54 notif name=transfer tapped=1 action=open
+2026-11-30 18:42:29.534 #339 s=1e54 screen name=transfer
+2026-11-30 18:42:29.903 #340 s=1e54 app.fg
+2026-11-30 18:42:30.537 #341 s=1e54 disc target=pc result=connected ms=632 retry=0
+2026-11-30 18:42:30.538 #342 s=1e54 conn peer=pc result=connected
+2026-11-30 18:42:30.539 #343 s=1e54 diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:42:30.542 #344 s=1e54 clock peer=pc offset_ms=-332
+2026-11-30 18:42:30.791 #345 s=1e54 diag tag=send msg="prepared 1 item(s) from Picks; location choice for 0; location permission=true"
+2026-11-30 18:42:30.831 #346 s=1e54 svc.start name=transfer
+2026-11-30 18:42:30.841 #347 s=1e54 diag tag=transfer msg="service: app.ferry.action.SEND_PICKS"
+2026-11-30 18:42:30.849 #348 s=1e54 send.start batch=8f59 files=1 bytes=293828127 pc=runnervm0j63q
+2026-11-30 18:42:30.854 #349 s=1e54 diag tag=engine msg="add 1 item(s)"
+2026-11-30 18:42:43.964 #350 s=1e54 app.bg
+2026-11-30 18:43:08.847 #351 s=1e54 send.item batch=8f59 i=1 name=SCREENOFF_280MB.jpg size=293828127 result=saved
+2026-11-30 18:43:08.850 #352 s=1e54 diag tag=engine msg="finished: Summary(saved=1, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=0, cancelled=0, stop=null)"
+2026-11-30 18:43:08.853 #353 s=1e54 diag tag=queue msg="queue deleted: send ended"
+2026-11-30 18:43:08.855 #354 s=1e54 send.done batch=8f59 sent=1 skipped=0 failed=0 ms=38006
+2026-11-30 18:43:09.033 #355 s=1e54 lock what=transfer held_ms=38176
+2026-11-30 18:43:09.118 #356 s=1e54 diag tag=transfer msg="service stopped: Summary(saved=1, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=0, cancelled=0, stop=null)"
+2026-11-30 18:43:09.120 #357 s=1e54 svc.stop name=transfer reason=idle
+2026-11-30 18:43:09.415 #358 s=1e54 notif name=results posted=1
+2026-11-30 18:43:10.424 #359 s=1e54 app.stop reason=finish
+2026-11-30 18:43:11.415 #360 s=1e54 screen name=home
+2026-11-30 18:43:11.420 #361 s=1e54 notif name=transfer tapped=1 action=open
+2026-11-30 18:43:11.427 #362 s=1e54 screen name=transfer
+2026-11-30 18:43:11.507 #363 s=1e54 app.fg
+2026-11-30 18:43:11.750 #364 s=1e54 disc target=pc result=connected ms=195 retry=0
+2026-11-30 18:43:11.752 #365 s=1e54 conn peer=pc result=connected
+2026-11-30 18:43:11.753 #366 s=1e54 diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:43:14.245 #367 s=1e54 app.bg
+2026-11-30 18:43:14.284 #368 s=1e54 app.stop reason=finish
+2026-11-30 18:43:20.970 #369 s=69c1 app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:43:20.977 #370 s=69c1 device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:43:20.993 #371 s=69c1 diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:43:21.257 #372 s=69c1 screen name=home
+2026-11-30 18:43:21.319 #373 s=69c1 notif name=transfer tapped=1 action=open
+2026-11-30 18:43:21.321 #374 s=69c1 screen name=transfer
+2026-11-30 18:43:21.472 #375 s=69c1 app.fg
+2026-11-30 18:43:22.361 #376 s=69c1 disc target=pc result=connected ms=861 retry=0
+2026-11-30 18:43:22.363 #377 s=69c1 conn peer=pc result=connected
+2026-11-30 18:43:22.364 #378 s=69c1 diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:43:22.370 #379 s=69c1 clock peer=pc offset_ms=-367
+2026-11-30 18:43:22.624 #380 s=69c1 diag tag=send msg="prepared 1 item(s) from Picks; location choice for 0; location permission=true"
+2026-11-30 18:43:22.639 #381 s=69c1 svc.start name=transfer
+2026-11-30 18:43:22.651 #382 s=69c1 diag tag=transfer msg="service: app.ferry.action.SEND_PICKS"
+2026-11-30 18:43:22.659 #383 s=69c1 send.start batch=039b files=1 bytes=314799647 pc=runnervm0j63q
+2026-11-30 18:43:22.665 #384 s=69c1 diag tag=engine msg="add 1 item(s)"
+2026-11-30 18:43:36.712 #385 s=69c1 tap id=transfer.cancel screen=transfer
+2026-11-30 18:43:37.416 #386 s=69c1 dialog name=cancel_confirm shown=1
+2026-11-30 18:43:39.179 #387 s=69c1 tap id=cancel_confirm.yes screen=transfer
+2026-11-30 18:43:39.194 #388 s=69c1 dialog name=cancel_confirm choice=yes
+2026-11-30 18:43:39.537 #389 s=69c1 diag tag=transfer msg="service: app.ferry.action.CANCEL"
+2026-11-30 18:43:39.539 #390 s=69c1 diag tag=engine msg=cancel
+2026-11-30 18:43:39.584 #391 s=69c1 diag tag=engine msg="finished: Summary(saved=0, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=0, cancelled=1, stop=app.ferry.core.upload.StopReason$Cancelled@3c38431)"
+2026-11-30 18:43:39.598 #392 s=69c1 diag tag=queue msg="queue deleted: cancelled"
+2026-11-30 18:43:39.606 #393 s=69c1 send.item batch=039b i=1 name=BIG_300MB.jpg size=314799647 result=cancelled
+2026-11-30 18:43:39.655 #394 s=69c1 send.cancel batch=039b left=1
+2026-11-30 18:43:39.794 #395 s=69c1 lock what=transfer held_ms=17127
+2026-11-30 18:43:39.827 #396 s=69c1 diag tag=transfer msg="service stopped: Summary(saved=0, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=0, cancelled=1, stop=app.ferry.core.upload.StopReason$Cancelled@3c38431)"
+2026-11-30 18:43:39.838 #397 s=69c1 svc.stop name=transfer reason=idle
+2026-11-30 18:43:41.308 #398 s=69c1 diag tag=conn msg="locate: typed address 10.0.2.2:18799 does not answer"
+2026-11-30 18:43:43.917 #399 s=69c1 disc target=pc result=not_found ms=2614 retry=0
+2026-11-30 18:43:43.919 #400 s=69c1 conn peer=pc result=not_found
+2026-11-30 18:43:43.920 #401 s=69c1 diag tag=conn msg="locate: not found (0 answered the broadcast)"
+2026-11-30 18:43:43.930 #402 s=69c1 diag tag=conn msg="locate: typed address 10.0.2.2:18799 does not answer"
+2026-11-30 18:43:43.941 #403 s=69c1 diag tag=send msg="prepared 1 item(s) from Picks; location choice for 0; location permission=true"
+2026-11-30 18:43:43.946 #404 s=69c1 svc.start name=transfer
+2026-11-30 18:43:43.953 #405 s=69c1 diag tag=transfer msg="service: app.ferry.action.SEND_PICKS"
+2026-11-30 18:43:43.955 #406 s=69c1 send.start batch=5995 files=1 bytes=194975 pc=?
+2026-11-30 18:43:43.958 #407 s=69c1 diag tag=engine msg="add 1 item(s)"
+2026-11-30 18:43:46.537 #408 s=69c1 disc target=pc result=not_found ms=2615 retry=1
+2026-11-30 18:43:46.546 #409 s=69c1 diag tag=conn msg="locate: typed address 10.0.2.2:18799 does not answer"
+2026-11-30 18:43:49.151 #410 s=69c1 disc target=pc result=not_found ms=2612 retry=0
+2026-11-30 18:43:49.154 #411 s=69c1 conn peer=pc result=not_found
+2026-11-30 18:43:49.155 #412 s=69c1 diag tag=conn msg="locate: not found (0 answered the broadcast)"
+2026-11-30 18:43:49.156 #413 s=69c1 diag tag=engine msg="waiting for PC: no PC known yet"
+2026-11-30 18:43:49.224 #414 s=69c1 send.wait batch=5995 reason=pc_not_found
+2026-11-30 18:43:50.198 #415 s=69c1 tap id=transfer.cancel screen=transfer
+2026-11-30 18:43:50.448 #416 s=69c1 dialog name=cancel_confirm shown=1
+2026-11-30 18:43:51.781 #417 s=69c1 tap id=cancel_confirm.yes screen=transfer
+2026-11-30 18:43:51.786 #418 s=69c1 dialog name=cancel_confirm choice=yes
+2026-11-30 18:43:51.871 #419 s=69c1 diag tag=transfer msg="service: app.ferry.action.CANCEL"
+2026-11-30 18:43:51.875 #420 s=69c1 diag tag=engine msg=cancel
+2026-11-30 18:43:51.911 #421 s=69c1 diag tag=engine msg="finished: Summary(saved=0, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=0, cancelled=1, stop=app.ferry.core.upload.StopReason$Cancelled@3c38431)"
+2026-11-30 18:43:51.916 #422 s=69c1 diag tag=queue msg="queue deleted: cancelled"
+2026-11-30 18:43:52.051 #423 s=69c1 send.item batch=5995 i=1 name=IMG_20250101_120000.jpg size=194975 result=cancelled
+2026-11-30 18:43:52.055 #424 s=69c1 send.cancel batch=5995 left=1
+2026-11-30 18:43:52.060 #425 s=69c1 lock what=transfer held_ms=8101
+2026-11-30 18:43:52.065 #426 s=69c1 diag tag=transfer msg="service stopped: Summary(saved=0, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=0, cancelled=1, stop=app.ferry.core.upload.StopReason$Cancelled@3c38431)"
+2026-11-30 18:43:52.067 #427 s=69c1 svc.stop name=transfer reason=idle
+2026-11-30 18:43:52.981 #428 s=69c1 app.bg
+2026-11-30 18:43:53.047 #429 s=69c1 app.stop reason=finish
+2026-11-30 18:43:56.682 #430 s=482b app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:43:56.690 #431 s=482b device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:43:56.707 #432 s=482b diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:43:57.149 #433 s=482b screen name=home
+2026-11-30 18:43:57.340 #434 s=482b app.fg
+2026-11-30 18:43:57.452 #435 s=482b diag tag=conn msg="locate: typed address 10.0.2.2:18765 does not answer"
+2026-11-30 18:43:58.348 #436 s=482b share.resolve step=1 result=original candidates=0 sizes_equal=true gps_in_stream=true scheme=content authority=media path_shape=/external/images/media/##########
+2026-11-30 18:43:58.351 #437 s=482b diag tag=send msg="prepared 1 item(s) from Uris; location choice for 0; location permission=true"
+2026-11-30 18:43:58.359 #438 s=482b diag tag=send msg="service started with the read grant for 1 URI(s)"
+2026-11-30 18:43:58.376 #439 s=482b svc.start name=transfer
+2026-11-30 18:43:58.442 #440 s=482b diag tag=transfer msg="service: app.ferry.action.SEND_PICKS"
+2026-11-30 18:43:58.465 #441 s=482b send.start batch=b49a files=1 bytes=194975 pc=?
+2026-11-30 18:43:58.476 #442 s=482b diag tag=engine msg="add 1 item(s)"
+2026-11-30 18:43:58.657 #443 s=482b diag tag=share msg="share android.intent.action.SEND_MULTIPLE: 3 URI(s)"
+2026-11-30 18:43:59.252 #444 s=482b share.resolve step=none result=as_shared candidates=0 sizes_equal="" gps_in_stream="" scheme=content authority=app.ferry.sharehelper.files path_shape=/share/*.bin
+2026-11-30 18:43:59.748 #445 s=482b share.resolve step=none result=as_shared candidates=0 sizes_equal="" gps_in_stream="" scheme=content authority=app.ferry.sharehelper.files path_shape=/share/*.txt
+2026-11-30 18:43:59.832 #446 s=482b share.resolve step=none result=as_shared candidates=0 sizes_equal="" gps_in_stream="" scheme=content authority=app.ferry.sharehelper.files path_shape=/share/*.bin
+2026-11-30 18:43:59.859 #447 s=482b diag tag=send msg="prepared 3 item(s) from Uris; location choice for 0; location permission=true"
+2026-11-30 18:43:59.879 #448 s=482b diag tag=send msg="service started with the read grant for 3 URI(s)"
+2026-11-30 18:43:59.927 #449 s=482b diag tag=transfer msg="service: app.ferry.action.SEND_PICKS"
+2026-11-30 18:43:59.939 #450 s=482b send.start batch=b49a files=3 bytes=31777280 pc=?
+2026-11-30 18:43:59.951 #451 s=482b diag tag=engine msg="add 3 item(s)"
+2026-11-30 18:44:00.086 #452 s=482b disc target=pc result=not_found ms=2741 retry=0
+2026-11-30 18:44:00.091 #453 s=482b conn peer=pc result=not_found
+2026-11-30 18:44:00.173 #454 s=482b diag tag=conn msg="locate: not found (0 answered the broadcast)"
+2026-11-30 18:44:00.377 #455 s=482b diag tag=share msg="share activity destroyed"
+2026-11-30 18:44:00.389 #456 s=482b diag tag=conn msg="locate: typed address 10.0.2.2:18765 does not answer"
+2026-11-30 18:44:03.131 #457 s=482b disc target=pc result=not_found ms=2950 retry=0
+2026-11-30 18:44:03.133 #458 s=482b conn peer=pc result=not_found
+2026-11-30 18:44:03.134 #459 s=482b diag tag=conn msg="locate: not found (0 answered the broadcast)"
+2026-11-30 18:44:03.136 #460 s=482b diag tag=engine msg="waiting for PC: no PC known yet"
+2026-11-30 18:44:03.139 #461 s=482b send.wait batch=b49a reason=pc_not_found
+2026-11-30 18:44:03.252 #462 s=482b diag tag=queue msg="copy step: 3 copied, 0 share again"
+2026-11-30 18:44:03.264 #463 s=482b err.shown text="PC not found. Is Ferry open on the PC, and is this phone on the same Wi-Fi?" screen=home
+2026-11-30 18:44:08.633 #464 s=482b diag tag=transfer msg="hand-over: wait_limit"
+2026-11-30 18:44:08.635 #465 s=482b diag tag=engine msg=hand-over
+2026-11-30 18:44:08.642 #466 s=482b diag tag=engine msg="finished: Summary(saved=0, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=4, cancelled=0, stop=app.ferry.core.upload.StopReason$HandedOver@5f71866)"
+2026-11-30 18:44:08.644 #467 s=482b send.item batch=b49a i=1 name=IMG_20250101_120000.jpg size=194975 result=not_sent_handed_over
+2026-11-30 18:44:08.646 #468 s=482b send.item batch=b49a i=2 name=ferry-share-big.bin size=31457280 result=not_sent_handed_over
+2026-11-30 18:44:08.648 #469 s=482b send.item batch=b49a i=3 name=ferry-share-notes.txt size=20000 result=not_sent_handed_over
+2026-11-30 18:44:08.650 #470 s=482b send.item batch=b49a i=4 name=ferry-share-small.bin size=300000 result=not_sent_handed_over
+2026-11-30 18:44:08.658 #471 s=482b send.queued batch=b49a left=4
+2026-11-30 18:44:08.660 #472 s=482b diag tag=queue msg="periodic check enqueued"
+2026-11-30 18:44:08.698 #473 s=482b lock what=transfer held_ms=10218
+2026-11-30 18:44:08.722 #474 s=482b diag tag=transfer msg="service stopped: Summary(saved=0, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=4, cancelled=0, stop=app.ferry.core.upload.StopReason$HandedOver@5f71866)"
+2026-11-30 18:44:08.724 #475 s=482b svc.stop name=transfer reason=idle
+2026-11-30 18:44:08.755 #476 s=482b notif name=queued posted=1
+2026-11-30 18:44:08.888 #477 s=482b diag tag=conn msg="locate: typed address 10.0.2.2:18765 does not answer"
+2026-11-30 18:44:09.513 #478 s=482b app.bg
+2026-11-30 18:44:09.670 #479 s=482b app.stop reason=finish
+2026-11-30 18:44:10.860 #480 s=482b screen name=home
+2026-11-30 18:44:10.931 #481 s=482b app.fg
+2026-11-30 18:44:10.996 #482 s=482b diag tag=queue msg="periodic check enqueued"
+2026-11-30 18:44:11.498 #483 s=482b disc target=pc result=not_found ms=2656 retry=0
+2026-11-30 18:44:11.511 #484 s=482b work.run found=no ms=2674
+2026-11-30 18:44:11.513 #485 s=482b diag tag=queue msg="check: pc_not_found"
+2026-11-30 18:44:11.524 #486 s=482b diag tag=conn msg="locate: typed address 10.0.2.2:18765 does not answer"
+2026-11-30 18:44:11.564 #487 s=482b err.shown text="PC not found. Is Ferry open on the PC, and is this phone on the same Wi-Fi?" screen=home
+2026-11-30 18:44:13.757 #488 s=482b app.bg
+2026-11-30 18:44:13.815 #489 s=482b app.stop reason=finish
+2026-11-30 18:44:14.138 #490 s=482b disc target=pc result=not_found ms=2633 retry=0
+2026-11-30 18:44:14.139 #491 s=482b conn peer=pc result=not_found
+2026-11-30 18:44:14.140 #492 s=482b diag tag=conn msg="locate: not found (0 answered the broadcast)"
+2026-11-30 18:44:18.507 #493 s=bb60 app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:44:18.515 #494 s=bb60 device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:44:18.541 #495 s=bb60 diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:44:18.545 #496 s=bb60 diag tag=queue msg="debug: run the resume check now"
+2026-11-30 18:44:19.135 #497 s=bb60 disc target=pc result=connected ms=544 retry=0
+2026-11-30 18:44:19.136 #498 s=bb60 conn peer=pc result=connected
+2026-11-30 18:44:19.137 #499 s=bb60 diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:44:19.139 #500 s=bb60 clock peer=pc offset_ms=-338
+2026-11-30 18:44:19.146 #501 s=bb60 work.run found=yes ms=563
+2026-11-30 18:44:19.156 #502 s=bb60 svc.start name=transfer
+2026-11-30 18:44:19.168 #503 s=bb60 diag tag=transfer msg="service: app.ferry.action.RESUME"
+2026-11-30 18:44:19.181 #504 s=bb60 send.resume batch=bd13 left=4 src=worker
+2026-11-30 18:44:19.195 #505 s=bb60 send.start batch=e355 files=4 bytes=31972255 pc=runnervm0j63q
+2026-11-30 18:44:19.206 #506 s=bb60 diag tag=engine msg="add 4 item(s)"
+2026-11-30 18:44:20.607 #507 s=bb60 send.item batch=e355 i=1 name=IMG_20250101_120000.jpg size=194975 result=saved
+2026-11-30 18:44:21.106 #508 s=bb60 send.item batch=e355 i=2 name=ferry-share-notes.txt size=20000 result=saved
+2026-11-30 18:44:21.612 #509 s=bb60 send.item batch=e355 i=3 name=ferry-share-small.bin size=300000 result=saved
+2026-11-30 18:44:24.042 #510 s=bb60 diag tag=engine msg="finished: Summary(saved=4, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=0, cancelled=0, stop=null)"
+2026-11-30 18:44:24.052 #511 s=bb60 diag tag=queue msg="queue deleted: send ended"
+2026-11-30 18:44:24.055 #512 s=bb60 send.item batch=e355 i=4 name=ferry-share-big.bin size=31457280 result=saved
+2026-11-30 18:44:24.056 #513 s=bb60 send.done batch=e355 sent=4 skipped=0 failed=0 ms=4861
+2026-11-30 18:44:24.225 #514 s=bb60 lock what=transfer held_ms=4983
+2026-11-30 18:44:24.228 #515 s=bb60 diag tag=transfer msg="service stopped: Summary(saved=4, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=0, cancelled=0, stop=null)"
+2026-11-30 18:44:24.230 #516 s=bb60 svc.stop name=transfer reason=idle
+2026-11-30 18:44:24.249 #517 s=bb60 notif name=results posted=1
+2026-11-30 18:44:27.504 #518 s=f8eb app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:44:27.512 #519 s=f8eb device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:44:27.534 #520 s=f8eb diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:44:28.820 #521 s=cfc7 app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:44:28.827 #522 s=cfc7 device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:44:28.845 #523 s=cfc7 diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:44:29.104 #524 s=cfc7 screen name=home
+2026-11-30 18:44:29.235 #525 s=cfc7 app.fg
+2026-11-30 18:44:29.481 #526 s=cfc7 diag tag=conn msg="locate: typed address 10.0.2.2:18765 does not answer"
+2026-11-30 18:44:30.230 #527 s=cfc7 share.resolve step=1 result=original candidates=0 sizes_equal=true gps_in_stream=true scheme=content authority=media path_shape=/external/images/media/##########
+2026-11-30 18:44:30.235 #528 s=cfc7 diag tag=send msg="prepared 1 item(s) from Uris; location choice for 0; location permission=true"
+2026-11-30 18:44:30.244 #529 s=cfc7 diag tag=send msg="service started with the read grant for 1 URI(s)"
+2026-11-30 18:44:30.263 #530 s=cfc7 svc.start name=transfer
+2026-11-30 18:44:30.330 #531 s=cfc7 diag tag=transfer msg="service: app.ferry.action.SEND_PICKS"
+2026-11-30 18:44:30.341 #532 s=cfc7 send.start batch=0204 files=1 bytes=194975 pc=?
+2026-11-30 18:44:30.393 #533 s=cfc7 diag tag=engine msg="add 1 item(s)"
+2026-11-30 18:44:30.617 #534 s=cfc7 diag tag=share msg="share android.intent.action.SEND_MULTIPLE: 3 URI(s)"
+2026-11-30 18:44:31.383 #535 s=cfc7 share.resolve step=none result=as_shared candidates=0 sizes_equal="" gps_in_stream="" scheme=content authority=app.ferry.sharehelper.files path_shape=/share/*.bin
+2026-11-30 18:44:31.429 #536 s=cfc7 share.resolve step=none result=as_shared candidates=0 sizes_equal="" gps_in_stream="" scheme=content authority=app.ferry.sharehelper.files path_shape=/share/*.txt
+2026-11-30 18:44:31.718 #537 s=cfc7 share.resolve step=none result=as_shared candidates=0 sizes_equal="" gps_in_stream="" scheme=content authority=app.ferry.sharehelper.files path_shape=/share/*.bin
+2026-11-30 18:44:31.751 #538 s=cfc7 diag tag=send msg="prepared 3 item(s) from Uris; location choice for 0; location permission=true"
+2026-11-30 18:44:31.763 #539 s=cfc7 diag tag=send msg="service started with the read grant for 3 URI(s)"
+2026-11-30 18:44:31.809 #540 s=cfc7 diag tag=transfer msg="service: app.ferry.action.SEND_PICKS"
+2026-11-30 18:44:31.811 #541 s=cfc7 send.start batch=0204 files=3 bytes=31777280 pc=?
+2026-11-30 18:44:31.813 #542 s=cfc7 diag tag=engine msg="add 3 item(s)"
+2026-11-30 18:44:32.093 #543 s=cfc7 disc target=pc result=not_found ms=2852 retry=0
+2026-11-30 18:44:32.100 #544 s=cfc7 conn peer=pc result=not_found
+2026-11-30 18:44:32.101 #545 s=cfc7 diag tag=conn msg="locate: not found (0 answered the broadcast)"
+2026-11-30 18:44:32.157 #546 s=cfc7 diag tag=conn msg="locate: typed address 10.0.2.2:18765 does not answer"
+2026-11-30 18:44:32.248 #547 s=cfc7 diag tag=share msg="share activity destroyed"
+2026-11-30 18:44:34.821 #548 s=cfc7 disc target=pc result=not_found ms=2700 retry=0
+2026-11-30 18:44:34.823 #549 s=cfc7 conn peer=pc result=not_found
+2026-11-30 18:44:34.824 #550 s=cfc7 diag tag=conn msg="locate: not found (0 answered the broadcast)"
+2026-11-30 18:44:34.826 #551 s=cfc7 diag tag=engine msg="waiting for PC: no PC known yet"
+2026-11-30 18:44:34.828 #552 s=cfc7 send.wait batch=0204 reason=pc_not_found
+2026-11-30 18:44:34.869 #553 s=cfc7 diag tag=queue msg="copy step: 3 copied, 0 share again"
+2026-11-30 18:44:34.878 #554 s=cfc7 err.shown text="PC not found. Is Ferry open on the PC, and is this phone on the same Wi-Fi?" screen=home
+2026-11-30 18:44:40.433 #555 s=cfc7 diag tag=transfer msg="hand-over: wait_limit"
+2026-11-30 18:44:40.435 #556 s=cfc7 diag tag=engine msg=hand-over
+2026-11-30 18:44:40.445 #557 s=cfc7 send.item batch=0204 i=1 name=IMG_20250101_120000.jpg size=194975 result=not_sent_handed_over
+2026-11-30 18:44:40.446 #558 s=cfc7 send.item batch=0204 i=2 name=ferry-share-big.bin size=31457280 result=not_sent_handed_over
+2026-11-30 18:44:40.447 #559 s=cfc7 diag tag=engine msg="finished: Summary(saved=0, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=4, cancelled=0, stop=app.ferry.core.upload.StopReason$HandedOver@28e1743)"
+2026-11-30 18:44:40.450 #560 s=cfc7 send.item batch=0204 i=3 name=ferry-share-notes.txt size=20000 result=not_sent_handed_over
+2026-11-30 18:44:40.451 #561 s=cfc7 send.item batch=0204 i=4 name=ferry-share-small.bin size=300000 result=not_sent_handed_over
+2026-11-30 18:44:40.459 #562 s=cfc7 send.queued batch=0204 left=4
+2026-11-30 18:44:40.522 #563 s=cfc7 diag tag=queue msg="periodic check enqueued"
+2026-11-30 18:44:40.572 #564 s=cfc7 lock what=transfer held_ms=10177
+2026-11-30 18:44:40.589 #565 s=cfc7 diag tag=transfer msg="service stopped: Summary(saved=0, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=4, cancelled=0, stop=app.ferry.core.upload.StopReason$HandedOver@28e1743)"
+2026-11-30 18:44:40.595 #566 s=cfc7 svc.stop name=transfer reason=idle
+2026-11-30 18:44:40.605 #567 s=cfc7 notif name=queued posted=1
+2026-11-30 18:44:40.702 #568 s=cfc7 diag tag=conn msg="locate: typed address 10.0.2.2:18765 does not answer"
+2026-11-30 18:44:41.468 #569 s=cfc7 app.bg
+2026-11-30 18:44:41.524 #570 s=cfc7 app.stop reason=finish
+2026-11-30 18:44:42.801 #571 s=cfc7 screen name=home
+2026-11-30 18:44:42.817 #572 s=cfc7 app.fg
+2026-11-30 18:44:42.826 #573 s=cfc7 diag tag=queue msg="periodic check enqueued"
+2026-11-30 18:44:43.314 #574 s=cfc7 disc target=pc result=not_found ms=2618 retry=0
+2026-11-30 18:44:43.388 #575 s=cfc7 work.run found=no ms=2706
+2026-11-30 18:44:43.401 #576 s=cfc7 diag tag=queue msg="check: pc_not_found"
+2026-11-30 18:44:43.430 #577 s=cfc7 diag tag=conn msg="locate: typed address 10.0.2.2:18765 does not answer"
+2026-11-30 18:44:43.636 #578 s=cfc7 err.shown text="PC not found. Is Ferry open on the PC, and is this phone on the same Wi-Fi?" screen=home
+2026-11-30 18:44:45.581 #579 s=cfc7 app.bg
+2026-11-30 18:44:45.771 #580 s=cfc7 app.stop reason=finish
+2026-11-30 18:44:46.045 #581 s=cfc7 disc target=pc result=not_found ms=2715 retry=0
+2026-11-30 18:44:46.047 #582 s=cfc7 conn peer=pc result=not_found
+2026-11-30 18:44:46.048 #583 s=cfc7 diag tag=conn msg="locate: not found (0 answered the broadcast)"
+2026-11-30 18:44:50.167 #584 s=dbbf app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:44:50.175 #585 s=dbbf device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:44:50.192 #586 s=dbbf diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:44:50.196 #587 s=dbbf diag tag=queue msg="debug: run the resume check now"
+2026-11-30 18:44:50.814 #588 s=dbbf disc target=pc result=connected ms=557 retry=0
+2026-11-30 18:44:50.816 #589 s=dbbf conn peer=pc result=connected
+2026-11-30 18:44:50.818 #590 s=dbbf diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:44:50.820 #591 s=dbbf clock peer=pc offset_ms=-339
+2026-11-30 18:44:50.829 #592 s=dbbf work.run found=yes ms=588
+2026-11-30 18:44:50.839 #593 s=dbbf notif name=tap_to_send posted=1
+2026-11-30 18:44:52.515 #594 s=fd0d app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:44:52.523 #595 s=fd0d device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:44:52.543 #596 s=fd0d diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:44:52.728 #597 s=fd0d screen name=home
+2026-11-30 18:44:52.742 #598 s=fd0d notif name=tap_to_send tapped=1 action=resume
+2026-11-30 18:44:52.758 #599 s=fd0d screen name=transfer
+2026-11-30 18:44:53.074 #600 s=fd0d app.fg
+2026-11-30 18:44:53.109 #601 s=fd0d diag tag=queue msg="periodic check enqueued"
+2026-11-30 18:44:53.144 #602 s=fd0d svc.start name=transfer
+2026-11-30 18:44:53.164 #603 s=fd0d diag tag=transfer msg="service: app.ferry.action.RESUME"
+2026-11-30 18:44:53.175 #604 s=fd0d send.resume batch=6121 left=4 src=tap
+2026-11-30 18:44:53.194 #605 s=fd0d send.start batch=a864 files=4 bytes=31972255 pc=?
+2026-11-30 18:44:53.201 #606 s=fd0d diag tag=engine msg="add 4 item(s)"
+2026-11-30 18:44:53.686 #607 s=fd0d disc target=pc result=connected ms=610 retry=0
+2026-11-30 18:44:53.688 #608 s=fd0d conn peer=pc result=connected
+2026-11-30 18:44:53.699 #609 s=fd0d diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:44:53.702 #610 s=fd0d clock peer=pc offset_ms=-336
+2026-11-30 18:44:53.805 #611 s=fd0d disc target=pc result=connected ms=92 retry=0
+2026-11-30 18:44:53.808 #612 s=fd0d conn peer=pc result=connected
+2026-11-30 18:44:53.810 #613 s=fd0d diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:44:54.123 #614 s=fd0d send.item batch=a864 i=1 name=IMG_20250101_120000.jpg size=194975 result=saved
+2026-11-30 18:44:54.742 #615 s=fd0d send.item batch=a864 i=2 name=ferry-share-notes.txt size=20000 result=saved
+2026-11-30 18:44:55.275 #616 s=fd0d send.item batch=a864 i=3 name=ferry-share-small.bin size=300000 result=saved
+2026-11-30 18:44:59.480 #617 s=fd0d diag tag=engine msg="finished: Summary(saved=4, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=0, cancelled=0, stop=null)"
+2026-11-30 18:44:59.492 #618 s=fd0d diag tag=queue msg="queue deleted: send ended"
+2026-11-30 18:44:59.496 #619 s=fd0d send.item batch=a864 i=4 name=ferry-share-big.bin size=31457280 result=saved
+2026-11-30 18:44:59.498 #620 s=fd0d send.done batch=a864 sent=4 skipped=0 failed=0 ms=6303
+2026-11-30 18:45:00.315 #621 s=fd0d lock what=transfer held_ms=7112
+2026-11-30 18:45:00.319 #622 s=fd0d diag tag=transfer msg="service stopped: Summary(saved=4, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=0, cancelled=0, stop=null)"
+2026-11-30 18:45:00.321 #623 s=fd0d svc.stop name=transfer reason=idle
+2026-11-30 18:45:00.324 #624 s=fd0d notif name=results posted=1
+2026-11-30 18:45:01.928 #625 s=fd0d app.bg
+2026-11-30 18:45:01.982 #626 s=fd0d app.stop reason=finish
+2026-11-30 18:45:42.587 #686 s=1e3c app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:45:42.594 #687 s=1e3c device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:45:42.612 #688 s=1e3c diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:45:43.046 #689 s=1e3c screen name=home
+2026-11-30 18:45:43.080 #690 s=1e3c app.fg
+2026-11-30 18:45:43.124 #691 s=1e3c diag tag=cast msg="http server on port 8766"
+2026-11-30 18:45:43.140 #692 s=1e3c diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 18:45:43.711 #693 s=1e3c disc target=pc result=connected ms=628 retry=0
+2026-11-30 18:45:43.713 #694 s=1e3c conn peer=pc result=connected
+2026-11-30 18:45:43.715 #695 s=1e3c diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:45:43.718 #696 s=1e3c clock peer=pc offset_ms=-341
+2026-11-30 18:45:44.187 #697 s=1e3c diag tag=cast msg="typed TV address 127.0.0.1:1 does not answer"
+2026-11-30 18:45:44.310 #698 s=1e3c caps codec=avc max=none
+2026-11-30 18:45:44.311 #699 s=1e3c caps codec=hevc max=none main10=false
+2026-11-30 18:45:44.312 #700 s=1e3c caps codec=vp9 max=none
+2026-11-30 18:45:44.314 #701 s=1e3c diag tag=caps msg="software decoders only (37 decoders: c2.android.aac.decoder, OMX.google.aac.decoder, c2.android.amrnb.decoder, OMX.google.amrnb.decoder, c2.android.amrwb.decoder, OMX.google.amrwb.decoder, c2.android.flac.decoder, OMX.google.flac.decoder, c2.android.g711.alaw.decoder, OMX.google.g711.alaw.decoder, c2.android.g711.mlaw.decoder, OMX.google.g711.mlaw.decoder, c2.android.mp3.decoder, OMX.google.mp3.decoder, c2.android.opus.decoder, OMX.g)"
+2026-11-30 18:45:44.322 #702 s=1e3c diag tag=cast msg="typed TV address 127.0.0.1:8766 answers: remembered"
+2026-11-30 18:45:45.596 #703 s=1e3c tap id=tv screen=home
+2026-11-30 18:45:45.598 #704 s=1e3c screen name=controller
+2026-11-30 18:45:45.690 #705 s=1e3c poll.start what=controller interval=1000
+2026-11-30 18:45:45.693 #706 s=1e3c poll.stop what=controller
+2026-11-30 18:45:45.694 #707 s=1e3c poll.start what=controller interval=1000
+2026-11-30 18:45:48.917 #708 s=1e3c tap id=browse.videos screen=controller
+2026-11-30 18:45:48.923 #709 s=1e3c screen name=picker_castvideo
+2026-11-30 18:45:49.027 #710 s=1e3c poll.stop what=controller
+2026-11-30 18:45:49.078 #711 s=1e3c diag tag=picker msg="loaded 1 items, 1 albums in 44 ms (CastVideo)"
+2026-11-30 18:45:55.713 #712 s=1e3c tap id=cast screen=picker_castvideo
+2026-11-30 18:45:55.717 #713 s=1e3c diag tag=picker msg="send 1 picked item(s)"
+2026-11-30 18:45:55.718 #714 s=1e3c pick count=1 kind=castvideo
+2026-11-30 18:45:55.883 #715 s=1e3c diag tag=cast msg="play 1 item(s) on 127.0.0.1 (video)"
+2026-11-30 18:45:55.899 #716 s=1e3c back screen=picker_castvideo result=popped
+2026-11-30 18:45:55.901 #717 s=1e3c screen name=controller
+2026-11-30 18:45:55.913 #718 s=1e3c svc.start name=cast
+2026-11-30 18:45:55.947 #719 s=1e3c diag tag=cast msg="service: app.ferry.action.CAST_START"
+2026-11-30 18:45:55.952 #720 s=1e3c diag tag=cast msg="http server on port 8767"
+2026-11-30 18:45:55.958 #721 s=1e3c diag tag=cast msg="casting video ×1 to 127.0.0.1 at 127.0.0.1:8766, served from 127.0.0.1:8767"
+2026-11-30 18:45:55.966 #722 s=1e3c diag tag=cast msg="cast video ×1 from sdk_gphone64_x86_64 (127.0.0.1)"
+2026-11-30 18:45:55.970 #723 s=1e3c poll.start what=service interval=10000
+2026-11-30 18:45:56.064 #724 s=1e3c diag tag=cast msg="showing video ×1 from 'sdk_gphone64_x86_64' (127.0.0.1)"
+2026-11-30 18:45:56.381 #725 s=1e3c diag tag=player msg="open CAST_60s.mp4 at 0 s"
+2026-11-30 18:45:56.392 #726 s=1e3c play event=start pos=0
+2026-11-30 18:45:57.181 #727 s=1e3c poll.start what=service interval=1000
+2026-11-30 18:45:57.484 #728 s=1e3c play event=first_frame first_frame_ms=1103 codec=video/avc size=426x240 rotation=0 unapplied=0 view=504x284
+2026-11-30 18:46:03.707 #729 s=1e3c tap id=controller.toggle screen=controller
+2026-11-30 18:46:03.737 #730 s=1e3c ctl.tx id=730 action=toggle
+2026-11-30 18:46:03.772 #731 s=1e3c ctl.rx id=730 action=toggle result=applied
+2026-11-30 18:46:03.808 #732 s=1e3c ctl.ack id=730 ms=69 result=applied
+2026-11-30 18:46:04.752 #733 s=1e3c lock what=cast held_ms=7705
+2026-11-30 18:46:07.512 #734 s=1e3c tap id=controller.fwd10 screen=controller
+2026-11-30 18:46:07.514 #735 s=1e3c ctl.tx id=735 action=seek
+2026-11-30 18:46:07.540 #736 s=1e3c ctl.rx id=735 action=seek result=applied
+2026-11-30 18:46:07.611 #737 s=1e3c ctl.ack id=735 ms=96 result=applied
+2026-11-30 18:46:08.257 #738 s=1e3c tap id=controller.toggle screen=controller
+2026-11-30 18:46:08.258 #739 s=1e3c ctl.tx id=739 action=toggle
+2026-11-30 18:46:08.338 #740 s=1e3c ctl.rx id=739 action=toggle result=applied
+2026-11-30 18:46:08.370 #741 s=1e3c ctl.ack id=739 ms=110 result=applied
+2026-11-30 18:46:09.919 #742 s=1e3c screen name=home
+2026-11-30 18:46:11.015 #743 s=1e3c poll.start what=service interval=10000
+2026-11-30 18:46:14.379 #744 s=1e3c notif name=remote tapped=1 action=open
+2026-11-30 18:46:14.386 #745 s=1e3c screen name=controller
+2026-11-30 18:46:15.127 #746 s=1e3c poll.start what=service interval=1000
+2026-11-30 18:46:15.810 #747 s=1e3c tap id=controller.stop screen=controller
+2026-11-30 18:46:15.839 #748 s=1e3c diag tag=cast msg="service: app.ferry.action.CAST_STOP"
+2026-11-30 18:46:15.845 #749 s=1e3c poll.stop what=service
+2026-11-30 18:46:15.848 #750 s=1e3c ctl.tx id=750 action=stop
+2026-11-30 18:46:15.882 #751 s=1e3c ctl.rx id=750 action=stop result=applied
+2026-11-30 18:46:16.000 #752 s=1e3c diag tag=cast msg="cast ended: stopped from the phone"
+2026-11-30 18:46:16.034 #753 s=1e3c ctl.ack id=750 ms=185 result=applied
+2026-11-30 18:46:16.174 #754 s=1e3c diag tag=player msg="closed CAST_60s.mp4 at 23 s"
+2026-11-30 18:46:16.175 #755 s=1e3c play event=stop pos=23899 dropped=0
+2026-11-30 18:46:16.272 #756 s=1e3c lock what=cast held_ms=7369
+2026-11-30 18:46:16.280 #757 s=1e3c diag tag=cast msg="service stopped"
+2026-11-30 18:46:16.290 #758 s=1e3c svc.stop name=cast reason=stopped
+2026-11-30 18:46:16.416 #759 s=1e3c poll.start what=controller interval=1000
+2026-11-30 18:46:16.813 #760 s=1e3c screen name=home
+2026-11-30 18:46:16.971 #761 s=1e3c poll.stop what=controller
+2026-11-30 18:46:17.768 #762 s=1e3c tap id=tv screen=home
+2026-11-30 18:46:17.770 #763 s=1e3c screen name=controller
+2026-11-30 18:46:17.831 #764 s=1e3c poll.start what=controller interval=1000
+2026-11-30 18:46:17.838 #765 s=1e3c poll.stop what=controller
+2026-11-30 18:46:17.840 #766 s=1e3c poll.start what=controller interval=1000
+2026-11-30 18:46:17.886 #767 s=1e3c poll.start what=controller interval=1000
+2026-11-30 18:46:17.893 #768 s=1e3c poll.stop what=controller
+2026-11-30 18:46:19.405 #769 s=1e3c tap id=browse.photos screen=controller
+2026-11-30 18:46:19.408 #770 s=1e3c screen name=picker_castphotos
+2026-11-30 18:46:19.513 #771 s=1e3c poll.stop what=controller
+2026-11-30 18:46:19.570 #772 s=1e3c diag tag=picker msg="loaded 14 items, 4 albums in 40 ms (CastPhotos)"
+2026-11-30 18:46:21.580 #773 s=1e3c tap id=cast screen=picker_castphotos
+2026-11-30 18:46:21.603 #774 s=1e3c diag tag=picker msg="send 3 picked item(s)"
+2026-11-30 18:46:21.612 #775 s=1e3c pick count=3 kind=castphotos
+2026-11-30 18:46:21.713 #776 s=1e3c diag tag=cast msg="play 3 item(s) on 127.0.0.1 (photos)"
+2026-11-30 18:46:21.717 #777 s=1e3c back screen=picker_castphotos result=popped
+2026-11-30 18:46:21.719 #778 s=1e3c screen name=controller
+2026-11-30 18:46:21.722 #779 s=1e3c svc.start name=cast
+2026-11-30 18:46:21.730 #780 s=1e3c diag tag=cast msg="service: app.ferry.action.CAST_START"
+2026-11-30 18:46:21.737 #781 s=1e3c diag tag=cast msg="http server on port 8767"
+2026-11-30 18:46:21.753 #782 s=1e3c diag tag=cast msg="casting photos ×3 to 127.0.0.1 at 127.0.0.1:8766, served from 127.0.0.1:8767"
+2026-11-30 18:46:21.763 #783 s=1e3c diag tag=cast msg="cast photos ×3 from sdk_gphone64_x86_64 (127.0.0.1)"
+2026-11-30 18:46:21.767 #784 s=1e3c poll.start what=service interval=10000
+2026-11-30 18:46:21.858 #785 s=1e3c diag tag=cast msg="showing photos ×3 from 'sdk_gphone64_x86_64' (127.0.0.1)"
+2026-11-30 18:46:21.958 #786 s=1e3c diag tag=tv msg="viewer: 3 photos from 0, slideshow=true, 3 s"
+2026-11-30 18:46:22.797 #787 s=1e3c poll.start what=service interval=1000
+2026-11-30 18:46:25.014 #788 s=1e3c slide event=auto i=1 n=3
+2026-11-30 18:46:26.160 #789 s=1e3c tap id=controller.next screen=controller
+2026-11-30 18:46:26.162 #790 s=1e3c ctl.tx id=790 action=next
+2026-11-30 18:46:26.257 #791 s=1e3c ctl.rx id=790 action=next result=applied
+2026-11-30 18:46:26.264 #792 s=1e3c slide event=phone i=2 n=3
+2026-11-30 18:46:26.269 #793 s=1e3c ctl.ack id=790 ms=104 result=applied
+2026-11-30 18:46:26.742 #794 s=1e3c tap id=controller.interval_10 screen=controller
+2026-11-30 18:46:26.743 #795 s=1e3c ctl.tx id=795 action=interval
+2026-11-30 18:46:26.779 #796 s=1e3c ctl.rx id=795 action=interval result=applied
+2026-11-30 18:46:26.789 #797 s=1e3c ctl.ack id=795 ms=45 result=applied
+2026-11-30 18:46:27.239 #798 s=1e3c tap id=controller.toggle screen=controller
+2026-11-30 18:46:27.241 #799 s=1e3c ctl.tx id=799 action=toggle
+2026-11-30 18:46:27.316 #800 s=1e3c ctl.rx id=799 action=toggle result=applied
+2026-11-30 18:46:27.386 #801 s=1e3c ctl.ack id=799 ms=142 result=applied
+2026-11-30 18:46:27.621 #802 s=1e3c diag tag=cast msg="cast ended: Back on the TV (test)"
+2026-11-30 18:46:28.939 #803 s=1e3c diag tag=cast msg="the TV shows nothing any more: session over"
+2026-11-30 18:46:28.940 #804 s=1e3c poll.stop what=service
+2026-11-30 18:46:28.946 #805 s=1e3c diag tag=cast msg="service stopped"
+2026-11-30 18:46:28.947 #806 s=1e3c svc.stop name=cast reason=tv_stopped
+2026-11-30 18:46:29.036 #807 s=1e3c poll.start what=controller interval=1000
+2026-11-30 18:46:31.317 #808 s=1e3c diag tag=cast msg="receiver off"
+2026-11-30 18:46:31.323 #809 s=1e3c app.bg
+2026-11-30 18:46:31.364 #810 s=1e3c poll.stop what=controller
+2026-11-30 18:46:31.381 #811 s=1e3c app.stop reason=finish
+2026-11-30 18:46:38.324 #812 s=4175 app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:46:38.331 #813 s=4175 device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:46:38.348 #814 s=4175 diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:46:38.738 #815 s=4175 screen name=home
+2026-11-30 18:46:38.803 #816 s=4175 app.fg
+2026-11-30 18:46:38.836 #817 s=4175 diag tag=cast msg="http server on port 8766"
+2026-11-30 18:46:38.864 #818 s=4175 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 18:46:39.423 #819 s=4175 disc target=pc result=connected ms=617 retry=0
+2026-11-30 18:46:39.424 #820 s=4175 conn peer=pc result=connected
+2026-11-30 18:46:39.426 #821 s=4175 diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:46:39.432 #822 s=4175 clock peer=pc offset_ms=-361
+2026-11-30 18:46:39.815 #823 s=4175 svc.start name=cast
+2026-11-30 18:46:39.832 #824 s=4175 diag tag=cast msg="service: app.ferry.action.CAST_START"
+2026-11-30 18:46:39.837 #825 s=4175 diag tag=cast msg="http server on port 8767"
+2026-11-30 18:46:39.860 #826 s=4175 diag tag=cast msg="casting video ×1 to Loopback TV at 127.0.0.1:8766, served from 127.0.0.1:8767"
+2026-11-30 18:46:39.952 #827 s=4175 diag tag=cast msg="cast video ×1 from sdk_gphone64_x86_64 (127.0.0.1)"
+2026-11-30 18:46:39.955 #828 s=4175 diag tag=cast msg="showing video ×1 from 'sdk_gphone64_x86_64' (127.0.0.1)"
+2026-11-30 18:46:39.960 #829 s=4175 poll.start what=service interval=10000
+2026-11-30 18:46:40.383 #830 s=4175 diag tag=player msg="open CAST_60s.mp4 at 0 s"
+2026-11-30 18:46:40.385 #831 s=4175 play event=start pos=0
+2026-11-30 18:46:41.200 #832 s=4175 play event=first_frame first_frame_ms=818 codec=video/avc size=426x240 rotation=0 unapplied=0 view=504x284
+2026-11-30 18:46:50.386 #833 s=4175 caps codec=avc max=none
+2026-11-30 18:46:50.388 #834 s=4175 caps codec=hevc max=none main10=false
+2026-11-30 18:46:50.389 #835 s=4175 caps codec=vp9 max=none
+2026-11-30 18:46:50.391 #836 s=4175 diag tag=caps msg="software decoders only (37 decoders: c2.android.aac.decoder, OMX.google.aac.decoder, c2.android.amrnb.decoder, OMX.google.amrnb.decoder, c2.android.amrwb.decoder, OMX.google.amrwb.decoder, c2.android.flac.decoder, OMX.google.flac.decoder, c2.android.g711.alaw.decoder, OMX.google.g711.alaw.decoder, c2.android.g711.mlaw.decoder, OMX.google.g711.mlaw.decoder, c2.android.mp3.decoder, OMX.google.mp3.decoder, c2.android.opus.decoder, OMX.g)"
+2026-11-30 18:46:53.288 #837 s=4175 diag tag=cast msg="service: app.ferry.action.CAST_CONTROL"
+2026-11-30 18:46:53.291 #838 s=4175 notif name=cast tapped=1 action=toggle
+2026-11-30 18:46:53.303 #839 s=4175 ctl.tx id=839 action=toggle
+2026-11-30 18:46:53.705 #840 s=4175 ctl.rx id=839 action=toggle result=applied
+2026-11-30 18:46:53.795 #841 s=4175 ctl.ack id=839 ms=490 result=applied
+2026-11-30 18:47:00.572 #842 s=4175 lock what=cast held_ms=10175
+2026-11-30 18:47:00.654 #843 s=4175 diag tag=cast msg="service: app.ferry.action.CAST_CONTROL"
+2026-11-30 18:47:00.656 #844 s=4175 notif name=cast tapped=1 action=seek_10000
+2026-11-30 18:47:00.658 #845 s=4175 ctl.tx id=845 action=seek
+2026-11-30 18:47:00.665 #846 s=4175 ctl.rx id=845 action=seek result=applied
+2026-11-30 18:47:00.687 #847 s=4175 ctl.ack id=845 ms=28 result=applied
+2026-11-30 18:47:01.198 #848 s=4175 diag tag=cast msg="service: app.ferry.action.CAST_CONTROL"
+2026-11-30 18:47:01.204 #849 s=4175 notif name=cast tapped=1 action=toggle
+2026-11-30 18:47:01.209 #850 s=4175 ctl.tx id=850 action=toggle
+2026-11-30 18:47:01.226 #851 s=4175 ctl.rx id=850 action=toggle result=applied
+2026-11-30 18:47:01.230 #852 s=4175 ctl.ack id=850 ms=20 result=applied
+2026-11-30 18:47:10.780 #853 s=4175 diag tag=cast msg="service: app.ferry.action.CAST_STOP"
+2026-11-30 18:47:10.788 #854 s=4175 poll.stop what=service
+2026-11-30 18:47:10.798 #855 s=4175 ctl.tx id=855 action=stop
+2026-11-30 18:47:10.811 #856 s=4175 ctl.rx id=855 action=stop result=applied
+2026-11-30 18:47:10.815 #857 s=4175 diag tag=cast msg="cast ended: stopped from the phone"
+2026-11-30 18:47:10.818 #858 s=4175 ctl.ack id=855 ms=17 result=applied
+2026-11-30 18:47:10.866 #859 s=4175 diag tag=player msg="closed CAST_60s.mp4 at 31 s"
+2026-11-30 18:47:10.867 #860 s=4175 play event=stop pos=31728 dropped=1
+2026-11-30 18:47:10.955 #861 s=4175 lock what=cast held_ms=217
+2026-11-30 18:47:10.961 #862 s=4175 diag tag=cast msg="service stopped"
+2026-11-30 18:47:10.963 #863 s=4175 svc.stop name=cast reason=stopped
+2026-11-30 18:47:11.581 #864 s=4175 diag tag=cast msg="receiver off"
+2026-11-30 18:47:11.594 #865 s=4175 app.bg
+2026-11-30 18:47:11.815 #866 s=4175 app.stop reason=finish
+2026-11-30 18:47:13.895 #867 s=f34f app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:47:13.903 #868 s=f34f device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:47:13.921 #869 s=f34f diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:47:14.210 #870 s=f34f screen name=home
+2026-11-30 18:47:14.372 #871 s=f34f app.fg
+2026-11-30 18:47:14.422 #872 s=f34f diag tag=cast msg="http server on port 8766"
+2026-11-30 18:47:14.425 #873 s=f34f diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 18:47:14.972 #874 s=f34f disc target=pc result=connected ms=596 retry=0
+2026-11-30 18:47:14.973 #875 s=f34f conn peer=pc result=connected
+2026-11-30 18:47:14.974 #876 s=f34f diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:47:14.976 #877 s=f34f clock peer=pc offset_ms=-321
+2026-11-30 18:47:15.484 #878 s=f34f svc.start name=cast
+2026-11-30 18:47:15.498 #879 s=f34f diag tag=cast msg="service: app.ferry.action.CAST_START"
+2026-11-30 18:47:15.510 #880 s=f34f diag tag=cast msg="http server on port 8767"
+2026-11-30 18:47:15.615 #881 s=f34f diag tag=cast msg="casting photos ×3 to Loopback TV at 127.0.0.1:8766, served from 127.0.0.1:8767"
+2026-11-30 18:47:15.680 #882 s=f34f diag tag=cast msg="cast photos ×3 from sdk_gphone64_x86_64 (127.0.0.1)"
+2026-11-30 18:47:15.683 #883 s=f34f diag tag=cast msg="showing photos ×3 from 'sdk_gphone64_x86_64' (127.0.0.1)"
+2026-11-30 18:47:15.746 #884 s=f34f poll.start what=service interval=10000
+2026-11-30 18:47:15.841 #885 s=f34f diag tag=tv msg="viewer: 3 photos from 0, slideshow=true, 3 s"
+2026-11-30 18:47:18.882 #886 s=f34f slide event=auto i=1 n=3
+2026-11-30 18:47:21.905 #887 s=f34f slide event=auto i=2 n=3
+2026-11-30 18:47:24.939 #888 s=f34f slide event=auto i=0 n=3
+2026-11-30 18:47:25.892 #889 s=f34f caps codec=avc max=none
+2026-11-30 18:47:25.893 #890 s=f34f caps codec=hevc max=none main10=false
+2026-11-30 18:47:25.894 #891 s=f34f caps codec=vp9 max=none
+2026-11-30 18:47:25.895 #892 s=f34f diag tag=caps msg="software decoders only (37 decoders: c2.android.aac.decoder, OMX.google.aac.decoder, c2.android.amrnb.decoder, OMX.google.amrnb.decoder, c2.android.amrwb.decoder, OMX.google.amrwb.decoder, c2.android.flac.decoder, OMX.google.flac.decoder, c2.android.g711.alaw.decoder, OMX.google.g711.alaw.decoder, c2.android.g711.mlaw.decoder, OMX.google.g711.mlaw.decoder, c2.android.mp3.decoder, OMX.google.mp3.decoder, c2.android.opus.decoder, OMX.g)"
+2026-11-30 18:47:27.968 #893 s=f34f slide event=auto i=1 n=3
+2026-11-30 18:47:31.001 #894 s=f34f slide event=auto i=2 n=3
+2026-11-30 18:47:34.033 #895 s=f34f slide event=auto i=0 n=3
+2026-11-30 18:47:37.065 #896 s=f34f slide event=auto i=1 n=3
+2026-11-30 18:47:37.845 #897 s=f34f ctl.tx id=897 action=pause
+2026-11-30 18:47:37.864 #898 s=f34f ctl.rx id=897 action=pause result=applied
+2026-11-30 18:47:37.867 #899 s=f34f ctl.ack id=897 ms=19 result=applied
+2026-11-30 18:47:56.061 #900 s=f34f diag tag=cast msg="nothing played and nothing was sent for 5 s: stop"
+2026-11-30 18:47:56.064 #901 s=f34f ctl.tx id=901 action=stop
+2026-11-30 18:47:56.079 #902 s=f34f ctl.rx id=901 action=stop result=applied
+2026-11-30 18:47:56.080 #903 s=f34f diag tag=cast msg="cast ended: stopped from the phone"
+2026-11-30 18:47:56.087 #904 s=f34f ctl.ack id=901 ms=22 result=applied
+2026-11-30 18:47:56.088 #905 s=f34f poll.stop what=service
+2026-11-30 18:47:56.110 #906 s=f34f diag tag=cast msg="service stopped"
+2026-11-30 18:47:56.111 #907 s=f34f svc.stop name=cast reason=idle
+2026-11-30 18:47:56.613 #908 s=f34f app.bg
+2026-11-30 18:47:56.623 #909 s=f34f diag tag=cast msg="receiver off"
+2026-11-30 18:47:56.733 #910 s=f34f app.stop reason=finish
+2026-11-30 18:48:03.464 #911 s=2cf1 app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:48:03.471 #912 s=2cf1 device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:48:03.489 #913 s=2cf1 diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:48:03.900 #914 s=2cf1 screen name=home
+2026-11-30 18:48:04.176 #915 s=2cf1 app.fg
+2026-11-30 18:48:04.239 #916 s=2cf1 diag tag=cast msg="http server on port 8766"
+2026-11-30 18:48:04.256 #917 s=2cf1 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 18:48:04.775 #918 s=2cf1 disc target=pc result=connected ms=596 retry=0
+2026-11-30 18:48:04.777 #919 s=2cf1 conn peer=pc result=connected
+2026-11-30 18:48:04.778 #920 s=2cf1 diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:48:04.782 #921 s=2cf1 clock peer=pc offset_ms=-338
+2026-11-30 18:48:06.388 #922 s=2cf1 tap id=tv screen=home
+2026-11-30 18:48:06.390 #923 s=2cf1 screen name=controller
+2026-11-30 18:48:06.539 #924 s=2cf1 caps codec=avc max=none
+2026-11-30 18:48:06.543 #925 s=2cf1 caps codec=hevc max=none main10=false
+2026-11-30 18:48:06.545 #926 s=2cf1 caps codec=vp9 max=none
+2026-11-30 18:48:06.553 #927 s=2cf1 diag tag=caps msg="software decoders only (37 decoders: c2.android.aac.decoder, OMX.google.aac.decoder, c2.android.amrnb.decoder, OMX.google.amrnb.decoder, c2.android.amrwb.decoder, OMX.google.amrwb.decoder, c2.android.flac.decoder, OMX.google.flac.decoder, c2.android.g711.alaw.decoder, OMX.google.g711.alaw.decoder, c2.android.g711.mlaw.decoder, OMX.google.g711.mlaw.decoder, c2.android.mp3.decoder, OMX.google.mp3.decoder, c2.android.opus.decoder, OMX.g)"
+2026-11-30 18:48:06.567 #928 s=2cf1 diag tag=cast msg="remembered TV 127.0.0.1:8766 answers"
+2026-11-30 18:48:06.608 #929 s=2cf1 poll.start what=controller interval=1000
+2026-11-30 18:48:10.257 #930 s=2cf1 diag tag=cast msg="receiver off"
+2026-11-30 18:48:12.417 #931 s=2cf1 diag tag=cast msg="controller: TV not answering: app.ferry.core.net.FerryException$Unreachable: PC not reachable"
+2026-11-30 18:48:12.467 #932 s=2cf1 err.shown text="TV not found — is Ferry open on the TV?" screen=controller
+2026-11-30 18:48:13.975 #933 s=2cf1 diag tag=cast msg="http server on port 8766"
+2026-11-30 18:48:13.977 #934 s=2cf1 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 18:48:14.225 #935 s=2cf1 poll.stop what=controller
+2026-11-30 18:48:14.241 #936 s=2cf1 poll.start what=controller interval=1000
+2026-11-30 18:48:14.308 #937 s=2cf1 diag tag=cast msg="controller: TV answers again"
+2026-11-30 18:48:15.290 #938 s=2cf1 app.bg
+2026-11-30 18:48:15.389 #939 s=2cf1 poll.stop what=controller
+2026-11-30 18:48:15.450 #940 s=2cf1 diag tag=cast msg="receiver off"
+2026-11-30 18:48:15.470 #941 s=2cf1 app.stop reason=finish
+2026-11-30 18:48:16.143 #942 s=2cf1 screen name=home
+2026-11-30 18:48:16.194 #943 s=2cf1 app.fg
+2026-11-30 18:48:16.497 #944 s=2cf1 diag tag=cast msg="http server on port 8766"
+2026-11-30 18:48:16.502 #945 s=2cf1 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 18:48:16.890 #946 s=2cf1 disc target=pc result=connected ms=681 retry=0
+2026-11-30 18:48:16.891 #947 s=2cf1 conn peer=pc result=connected
+2026-11-30 18:48:16.892 #948 s=2cf1 diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:48:18.294 #949 s=2cf1 tap id=tv screen=home
+2026-11-30 18:48:18.296 #950 s=2cf1 screen name=controller
+2026-11-30 18:48:18.395 #951 s=2cf1 diag tag=cast msg="remembered TV 127.0.0.1:8766 answers"
+2026-11-30 18:48:18.443 #952 s=2cf1 poll.start what=controller interval=1000
+2026-11-30 18:48:21.864 #953 s=2cf1 svc.start name=cast
+2026-11-30 18:48:21.873 #954 s=2cf1 diag tag=cast msg="service: app.ferry.action.CAST_START"
+2026-11-30 18:48:21.877 #955 s=2cf1 diag tag=cast msg="http server on port 8767"
+2026-11-30 18:48:21.881 #956 s=2cf1 diag tag=cast msg="casting video ×1 to Loopback TV at 127.0.0.1:8766, served from 127.0.0.1:8767"
+2026-11-30 18:48:21.889 #957 s=2cf1 diag tag=cast msg="cast video ×1 from sdk_gphone64_x86_64 (127.0.0.1)"
+2026-11-30 18:48:21.892 #958 s=2cf1 poll.start what=service interval=1000
+2026-11-30 18:48:21.903 #959 s=2cf1 diag tag=cast msg="showing video ×1 from 'sdk_gphone64_x86_64' (127.0.0.1)"
+2026-11-30 18:48:21.920 #960 s=2cf1 poll.stop what=controller
+2026-11-30 18:48:22.207 #961 s=2cf1 diag tag=player msg="open CAST_60s.mp4 at 0 s"
+2026-11-30 18:48:22.208 #962 s=2cf1 play event=start pos=0
+2026-11-30 18:48:22.964 #963 s=2cf1 play event=first_frame first_frame_ms=758 codec=video/avc size=426x240 rotation=0 unapplied=0 view=504x284
+2026-11-30 18:48:28.928 #964 s=2cf1 ctl.tx id=964 action=seek_to
+2026-11-30 18:48:28.945 #965 s=2cf1 ctl.rx id=964 action=seek_to result=applied
+2026-11-30 18:48:29.029 #966 s=2cf1 ctl.ack id=964 ms=96 result=applied
+2026-11-30 18:48:29.745 #967 s=2cf1 tap id=controller.volume_up screen=controller
+2026-11-30 18:48:29.750 #968 s=2cf1 ctl.tx id=968 action=volume
+2026-11-30 18:48:29.844 #969 s=2cf1 volume action=up level=6 result=applied
+2026-11-30 18:48:29.847 #970 s=2cf1 ctl.rx id=968 action=volume result=applied
+2026-11-30 18:48:29.945 #971 s=2cf1 ctl.ack id=968 ms=194 result=applied
+2026-11-30 18:48:36.774 #972 s=2cf1 ctl.tx id=972 action=text
+2026-11-30 18:48:37.031 #973 s=2cf1 ctl.rx id=972 action=text result=applied
+2026-11-30 18:48:37.152 #974 s=2cf1 ctl.ack id=972 ms=372 result=applied
+2026-11-30 18:48:38.082 #975 s=2cf1 tap id=controller.text_done screen=controller
+2026-11-30 18:48:38.084 #976 s=2cf1 ctl.tx id=976 action=text
+2026-11-30 18:48:38.096 #977 s=2cf1 ctl.rx id=976 action=text result=applied
+2026-11-30 18:48:38.185 #978 s=2cf1 ctl.ack id=976 ms=99 result=applied
+2026-11-30 18:48:38.482 #979 s=2cf1 diag tag=cast msg="service: app.ferry.action.CAST_STOP"
+2026-11-30 18:48:38.492 #980 s=2cf1 poll.stop what=service
+2026-11-30 18:48:38.498 #981 s=2cf1 ctl.tx id=981 action=stop
+2026-11-30 18:48:38.555 #982 s=2cf1 diag tag=cast msg="cast ended: stopped from the phone"
+2026-11-30 18:48:38.564 #983 s=2cf1 ctl.rx id=981 action=stop result=applied
+2026-11-30 18:48:38.579 #984 s=2cf1 ctl.ack id=981 ms=81 result=applied
+2026-11-30 18:48:38.648 #985 s=2cf1 diag tag=player msg="closed CAST_60s.mp4 at 38 s"
+2026-11-30 18:48:38.649 #986 s=2cf1 play event=stop pos=38813 dropped=0
+2026-11-30 18:48:38.808 #987 s=2cf1 lock what=cast held_ms=15749
+2026-11-30 18:48:38.813 #988 s=2cf1 diag tag=cast msg="service stopped"
+2026-11-30 18:48:38.815 #989 s=2cf1 svc.stop name=cast reason=stopped
+2026-11-30 18:48:39.012 #990 s=2cf1 poll.start what=controller interval=1000
+2026-11-30 18:48:39.596 #991 s=2cf1 diag tag=cast msg="play 1 item(s) on Loopback TV (document)"
+2026-11-30 18:48:39.642 #992 s=2cf1 svc.start name=cast
+2026-11-30 18:48:39.657 #993 s=2cf1 diag tag=cast msg="service: app.ferry.action.CAST_START"
+2026-11-30 18:48:39.672 #994 s=2cf1 diag tag=cast msg="http server on port 8767"
+2026-11-30 18:48:39.678 #995 s=2cf1 diag tag=cast msg="casting document ×1 to Loopback TV at 127.0.0.1:8766, served from 127.0.0.1:8767"
+2026-11-30 18:48:39.698 #996 s=2cf1 diag tag=cast msg="cast document ×1 from sdk_gphone64_x86_64 (127.0.0.1)"
+2026-11-30 18:48:39.702 #997 s=2cf1 diag tag=cast msg="showing document ×1 from 'sdk_gphone64_x86_64' (127.0.0.1)"
+2026-11-30 18:48:39.712 #998 s=2cf1 poll.start what=service interval=1000
+2026-11-30 18:48:39.812 #999 s=2cf1 doc event=open_cast kind=pdf
+2026-11-30 18:48:39.912 #1000 s=2cf1 poll.stop what=controller
+2026-11-30 18:48:39.981 #1001 s=2cf1 diag tag=cast msg="service: app.ferry.action.CAST_STOP"
+2026-11-30 18:48:39.992 #1002 s=2cf1 poll.stop what=service
+2026-11-30 18:48:39.995 #1003 s=2cf1 ctl.tx id=1003 action=stop
+2026-11-30 18:48:40.042 #1004 s=2cf1 diag tag=cast msg="cast ended: stopped from the phone"
+2026-11-30 18:48:40.047 #1005 s=2cf1 ctl.rx id=1003 action=stop result=applied
+2026-11-30 18:48:40.111 #1006 s=2cf1 ctl.ack id=1003 ms=114 result=applied
+2026-11-30 18:48:40.233 #1007 s=2cf1 diag tag=cast msg="service stopped"
+2026-11-30 18:48:40.306 #1008 s=2cf1 svc.stop name=cast reason=stopped
+2026-11-30 18:48:40.580 #1009 s=2cf1 poll.start what=controller interval=1000
+2026-11-30 18:48:41.111 #1010 s=2cf1 diag tag=cast msg="receiver off"
+2026-11-30 18:48:41.219 #1011 s=2cf1 app.bg
+2026-11-30 18:48:41.573 #1012 s=2cf1 poll.stop what=controller
+2026-11-30 18:48:41.581 #1013 s=2cf1 app.stop reason=finish
+2026-11-30 18:48:42.513 #1014 s=2cf1 screen name=home
+2026-11-30 18:48:42.605 #1015 s=2cf1 doc event=ready kind=pdf pages=1
+2026-11-30 18:48:42.652 #1016 s=2cf1 app.fg
+2026-11-30 18:48:42.885 #1017 s=2cf1 diag tag=cast msg="http server on port 8766"
+2026-11-30 18:48:42.902 #1018 s=2cf1 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 18:48:42.971 #1019 s=2cf1 disc target=pc result=connected ms=201 retry=0
+2026-11-30 18:48:42.973 #1020 s=2cf1 conn peer=pc result=connected
+2026-11-30 18:48:42.988 #1021 s=2cf1 diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18766 (Ferry 2.1.0)"
+2026-11-30 18:48:44.589 #1022 s=2cf1 tap id=tv screen=home
+2026-11-30 18:48:44.591 #1023 s=2cf1 screen name=controller
+2026-11-30 18:48:44.708 #1024 s=2cf1 diag tag=cast msg="remembered TV 127.0.0.1:8766 answers"
+2026-11-30 18:48:44.754 #1025 s=2cf1 poll.start what=controller interval=1000
+2026-11-30 18:48:47.315 #1026 s=2cf1 tap id=browse.from_pc screen=controller
+2026-11-30 18:48:48.186 #1027 s=2cf1 tap id=browse.pc_item screen=controller
+2026-11-30 18:48:48.188 #1028 s=2cf1 ctl.tx id=1028 action=open
+2026-11-30 18:48:48.202 #1029 s=2cf1 ctl.rx id=1028 action=open result=applied
+2026-11-30 18:48:48.253 #1030 s=2cf1 ctl.ack id=1028 ms=64 result=applied
+2026-11-30 18:48:48.263 #1031 s=2cf1 poll.stop what=controller
+2026-11-30 18:48:48.270 #1032 s=2cf1 poll.start what=controller interval=1000
+2026-11-30 18:48:48.995 #1033 s=2cf1 tap id=controller.pad_ok screen=controller
+2026-11-30 18:48:48.997 #1034 s=2cf1 ctl.tx id=1034 action=key
+2026-11-30 18:48:49.004 #1035 s=2cf1 ctl.rx id=1034 action=key result=applied
+2026-11-30 18:48:49.006 #1036 s=2cf1 ctl.ack id=1034 ms=9 result=applied
+2026-11-30 18:48:49.008 #1037 s=2cf1 poll.stop what=controller
+2026-11-30 18:48:49.009 #1038 s=2cf1 poll.start what=controller interval=1000
+2026-11-30 18:48:49.152 #1039 s=2cf1 tap id=controller.pad_up screen=controller
+2026-11-30 18:48:49.153 #1040 s=2cf1 ctl.tx id=1040 action=key
+2026-11-30 18:48:49.173 #1041 s=2cf1 ctl.rx id=1040 action=key result=applied
+2026-11-30 18:48:49.176 #1042 s=2cf1 ctl.ack id=1040 ms=22 result=applied
+2026-11-30 18:48:49.178 #1043 s=2cf1 poll.stop what=controller
+2026-11-30 18:48:49.180 #1044 s=2cf1 poll.start what=controller interval=1000
+2026-11-30 18:48:49.404 #1045 s=2cf1 tap id=controller.pad_left screen=controller
+2026-11-30 18:48:49.406 #1046 s=2cf1 ctl.tx id=1046 action=key
+2026-11-30 18:48:49.414 #1047 s=2cf1 ctl.rx id=1046 action=key result=applied
+2026-11-30 18:48:49.418 #1048 s=2cf1 ctl.ack id=1046 ms=11 result=applied
+2026-11-30 18:48:49.420 #1049 s=2cf1 poll.stop what=controller
+2026-11-30 18:48:49.422 #1050 s=2cf1 poll.start what=controller interval=1000
+2026-11-30 18:48:49.501 #1051 s=2cf1 tap id=controller.pad_right screen=controller
+2026-11-30 18:48:49.503 #1052 s=2cf1 ctl.tx id=1052 action=key
+2026-11-30 18:48:49.510 #1053 s=2cf1 ctl.rx id=1052 action=key result=applied
+2026-11-30 18:48:49.513 #1054 s=2cf1 ctl.ack id=1052 ms=9 result=applied
+2026-11-30 18:48:49.514 #1055 s=2cf1 poll.stop what=controller
+2026-11-30 18:48:49.516 #1056 s=2cf1 poll.start what=controller interval=1000
+2026-11-30 18:48:49.746 #1057 s=2cf1 tap id=controller.tv_menu screen=controller
+2026-11-30 18:48:49.748 #1058 s=2cf1 ctl.tx id=1058 action=key
+2026-11-30 18:48:49.764 #1059 s=2cf1 ctl.rx id=1058 action=key result=applied
+2026-11-30 18:48:49.798 #1060 s=2cf1 ctl.ack id=1058 ms=44 result=applied
+2026-11-30 18:48:49.815 #1061 s=2cf1 poll.stop what=controller
+2026-11-30 18:48:49.820 #1062 s=2cf1 poll.start what=controller interval=1000
+2026-11-30 18:48:50.216 #1063 s=2cf1 diag tag=cast msg="receiver off"
+2026-11-30 18:48:50.255 #1064 s=2cf1 app.bg
+2026-11-30 18:48:50.301 #1065 s=2cf1 poll.stop what=controller
+2026-11-30 18:48:50.411 #1066 s=2cf1 app.stop reason=finish
+2026-11-30 18:48:52.559 #1067 s=435f app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:48:52.566 #1068 s=435f device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:48:52.581 #1069 s=435f diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:48:53.746 #1070 s=435f screen name=home
+2026-11-30 18:48:53.874 #1071 s=435f app.fg
+2026-11-30 18:48:54.073 #1072 s=435f diag tag=cast msg="http server on port 8766"
+2026-11-30 18:48:54.082 #1073 s=435f diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 18:48:54.638 #1074 s=435f disc target=pc result=connected ms=757 retry=0
+2026-11-30 18:48:54.642 #1075 s=435f conn peer=pc result=connected
+2026-11-30 18:48:54.647 #1076 s=435f diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:48:54.651 #1077 s=435f clock peer=pc offset_ms=-320
+2026-11-30 18:48:57.360 #1078 s=435f tap id=tv screen=home
+2026-11-30 18:48:57.362 #1079 s=435f screen name=controller
+2026-11-30 18:48:57.568 #1080 s=435f caps codec=avc max=none
+2026-11-30 18:48:57.570 #1081 s=435f caps codec=hevc max=none main10=false
+2026-11-30 18:48:57.571 #1082 s=435f caps codec=vp9 max=none
+2026-11-30 18:48:57.572 #1083 s=435f diag tag=caps msg="software decoders only (37 decoders: c2.android.aac.decoder, OMX.google.aac.decoder, c2.android.amrnb.decoder, OMX.google.amrnb.decoder, c2.android.amrwb.decoder, OMX.google.amrwb.decoder, c2.android.flac.decoder, OMX.google.flac.decoder, c2.android.g711.alaw.decoder, OMX.google.g711.alaw.decoder, c2.android.g711.mlaw.decoder, OMX.google.g711.mlaw.decoder, c2.android.mp3.decoder, OMX.google.mp3.decoder, c2.android.opus.decoder, OMX.g)"
+2026-11-30 18:48:57.584 #1084 s=435f diag tag=cast msg="remembered TV 127.0.0.1:8766 answers"
+2026-11-30 18:48:57.639 #1085 s=435f poll.start what=controller interval=1000
+2026-11-30 18:49:00.057 #1086 s=435f svc.start name=cast
+2026-11-30 18:49:00.095 #1087 s=435f diag tag=cast msg="service: app.ferry.action.CAST_START"
+2026-11-30 18:49:00.113 #1088 s=435f diag tag=cast msg="http server on port 8767"
+2026-11-30 18:49:00.128 #1089 s=435f diag tag=cast msg="casting video ×1 to Loopback TV at 127.0.0.1:8766, served from 127.0.0.1:8767"
+2026-11-30 18:49:00.153 #1090 s=435f diag tag=cast msg="cast video ×1 from sdk_gphone64_x86_64 (127.0.0.1)"
+2026-11-30 18:49:00.157 #1091 s=435f diag tag=cast msg="showing video ×1 from 'sdk_gphone64_x86_64' (127.0.0.1)"
+2026-11-30 18:49:00.160 #1092 s=435f poll.start what=service interval=1000
+2026-11-30 18:49:00.475 #1093 s=435f diag tag=player msg="open CAST_60s.mp4 at 0 s"
+2026-11-30 18:49:00.476 #1094 s=435f play event=start pos=0
+2026-11-30 18:49:00.623 #1095 s=435f poll.stop what=controller
+2026-11-30 18:49:01.139 #1096 s=435f play event=first_frame first_frame_ms=665 codec=video/avc size=426x240 rotation=0 unapplied=0 view=576x324
+2026-11-30 18:49:07.259 #1097 s=435f back screen=controller result=popped
+2026-11-30 18:49:07.264 #1098 s=435f screen name=home
+2026-11-30 18:49:07.598 #1099 s=435f poll.start what=service interval=10000
+2026-11-30 18:49:09.838 #1100 s=435f diag tag=cast msg="service: app.ferry.action.CAST_STOP"
+2026-11-30 18:49:09.841 #1101 s=435f poll.stop what=service
+2026-11-30 18:49:09.844 #1102 s=435f ctl.tx id=1102 action=stop
+2026-11-30 18:49:09.878 #1103 s=435f ctl.rx id=1102 action=stop result=applied
+2026-11-30 18:49:09.910 #1104 s=435f diag tag=cast msg="cast ended: stopped from the phone"
+2026-11-30 18:49:09.924 #1105 s=435f ctl.ack id=1102 ms=79 result=applied
+2026-11-30 18:49:10.086 #1106 s=435f diag tag=player msg="closed CAST_60s.mp4 at 8 s"
+2026-11-30 18:49:10.090 #1107 s=435f play event=stop pos=8035 dropped=0
+2026-11-30 18:49:10.463 #1108 s=435f lock what=cast held_ms=9193
+2026-11-30 18:49:10.479 #1109 s=435f diag tag=cast msg="service stopped"
+2026-11-30 18:49:10.485 #1110 s=435f svc.stop name=cast reason=stopped
+2026-11-30 18:49:10.879 #1111 s=435f diag tag=cast msg="receiver off"
+2026-11-30 18:49:10.936 #1112 s=435f app.bg
+2026-11-30 18:49:11.114 #1113 s=435f app.stop reason=finish
+2026-11-30 18:49:15.510 #1114 s=a0d0 app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:49:15.517 #1115 s=a0d0 device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:49:15.540 #1116 s=a0d0 diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:49:15.930 #1117 s=a0d0 screen name=home
+2026-11-30 18:49:15.934 #1118 s=a0d0 notif name=transfer tapped=1 action=open
+2026-11-30 18:49:15.935 #1119 s=a0d0 screen name=transfer
+2026-11-30 18:49:16.049 #1120 s=a0d0 app.fg
+2026-11-30 18:49:16.701 #1121 s=a0d0 disc target=pc result=connected ms=649 retry=0
+2026-11-30 18:49:16.702 #1122 s=a0d0 conn peer=pc result=connected
+2026-11-30 18:49:16.703 #1123 s=a0d0 diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:49:16.706 #1124 s=a0d0 clock peer=pc offset_ms=-254
+2026-11-30 18:49:17.128 #1125 s=a0d0 diag tag=send msg="prepared 2 item(s) from Picks; location choice for 0; location permission=true"
+2026-11-30 18:49:17.145 #1126 s=a0d0 svc.start name=transfer
+2026-11-30 18:49:17.155 #1127 s=a0d0 diag tag=transfer msg="service: app.ferry.action.SEND_PICKS"
+2026-11-30 18:49:17.163 #1128 s=a0d0 send.start batch=b37c files=2 bytes=451964 pc=runnervm0j63q
+2026-11-30 18:49:17.169 #1129 s=a0d0 diag tag=engine msg="add 2 item(s)"
+2026-11-30 18:49:18.289 #1130 s=a0d0 diag tag=engine msg="finished: Summary(saved=2, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=0, cancelled=0, stop=null)"
+2026-11-30 18:49:18.293 #1131 s=a0d0 diag tag=queue msg="queue deleted: send ended"
+2026-11-30 18:49:18.338 #1132 s=a0d0 send.item batch=b37c i=1 name=PICK_A3.jpg size=229582 result=saved
+2026-11-30 18:49:18.344 #1133 s=a0d0 send.item batch=b37c i=2 name=PICK_B2.jpg size=222382 result=saved
+2026-11-30 18:49:18.361 #1134 s=a0d0 send.done batch=b37c sent=2 skipped=0 failed=0 ms=1198
+2026-11-30 18:49:19.154 #1135 s=a0d0 lock what=transfer held_ms=1983
+2026-11-30 18:49:19.159 #1136 s=a0d0 diag tag=transfer msg="service stopped: Summary(saved=2, renamed=0, alreadyOnPc=0, savedWithoutLocation=0, failed=0, notSent=0, cancelled=0, stop=null)"
+2026-11-30 18:49:19.161 #1137 s=a0d0 svc.stop name=transfer reason=idle
+2026-11-30 18:49:19.164 #1138 s=a0d0 notif name=results posted=1
+2026-11-30 18:49:20.993 #1139 s=a0d0 notif name=transfer tapped=1 action=wrong
+2026-11-30 18:49:21.210 #1140 s=a0d0 dialog name=wrong shown=1
+2026-11-30 18:49:23.288 #1141 s=a0d0 tap id=wrong.skip screen=transfer
+2026-11-30 18:49:23.291 #1142 s=a0d0 dialog name=wrong choice=skip
+2026-11-30 18:49:23.293 #1143 s=a0d0 wrong screen=send_notification note=""
+2026-11-30 18:49:23.910 #1144 s=a0d0 tap id=transfer.done screen=transfer
+2026-11-30 18:49:23.912 #1145 s=a0d0 back screen=transfer result=done
+2026-11-30 18:49:23.913 #1146 s=a0d0 screen name=home
+2026-11-30 18:49:24.658 #1147 s=a0d0 app.bg
+2026-11-30 18:49:24.878 #1148 s=a0d0 app.stop reason=finish
+2026-11-30 18:49:31.446 #1149 s=2026 app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:49:31.453 #1150 s=2026 device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:49:31.470 #1151 s=2026 diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:49:31.864 #1152 s=2026 screen name=home
+2026-11-30 18:49:31.967 #1153 s=2026 app.fg
+2026-11-30 18:49:32.608 #1154 s=2026 disc target=pc result=connected ms=639 retry=0
+2026-11-30 18:49:32.610 #1155 s=2026 conn peer=pc result=connected
+2026-11-30 18:49:32.612 #1156 s=2026 diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:49:32.648 #1157 s=2026 clock peer=pc offset_ms=-382
+2026-11-30 18:49:34.443 #1158 s=2026 tap id=home.send_photos screen=home
+2026-11-30 18:49:34.446 #1159 s=2026 screen name=picker_send
+2026-11-30 18:49:34.521 #1160 s=2026 diag tag=picker msg="loaded 15 items, 5 albums in 10 ms (Send)"
+2026-11-30 18:49:36.592 #1161 s=2026 tap id=picker.preview screen=picker_send
+2026-11-30 18:49:36.601 #1162 s=2026 screen name=preview
+2026-11-30 18:49:36.903 #1163 s=2026 diag tag=preview msg="open video=true 426x240 60023 ms"
+2026-11-30 18:49:39.808 #1164 s=2026 back screen=preview result=popped
+2026-11-30 18:49:39.812 #1165 s=2026 screen name=picker_send
+2026-11-30 18:49:40.878 #1166 s=2026 tap id=picker.preview_long screen=picker_send
+2026-11-30 18:49:40.880 #1167 s=2026 screen name=preview
+2026-11-30 18:49:41.011 #1168 s=2026 diag tag=preview msg="open video=false 1920x1080 0 ms"
+2026-11-30 18:49:46.059 #1169 s=2026 tap id=preview.back screen=preview
+2026-11-30 18:49:46.069 #1170 s=2026 back screen=preview result=popped
+2026-11-30 18:49:46.077 #1171 s=2026 screen name=picker_send
+2026-11-30 18:49:47.160 #1172 s=2026 app.bg
+2026-11-30 18:49:48.127 #1173 s=2026 app.stop reason=finish
+2026-11-30 18:49:49.568 #1174 s=6817 app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:49:49.575 #1175 s=6817 device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:49:49.592 #1176 s=6817 diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:49:49.994 #1177 s=6817 screen name=home
+2026-11-30 18:49:50.163 #1178 s=6817 app.fg
+2026-11-30 18:49:50.840 #1179 s=6817 disc target=pc result=connected ms=660 retry=0
+2026-11-30 18:49:50.842 #1180 s=6817 conn peer=pc result=connected
+2026-11-30 18:49:50.844 #1181 s=6817 diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:49:50.849 #1182 s=6817 clock peer=pc offset_ms=-323
+2026-11-30 18:49:52.495 #1183 s=6817 screen name=settings
+2026-11-30 18:49:54.978 #1184 s=6817 tap id=settings.back screen=settings
+2026-11-30 18:49:54.980 #1185 s=6817 back screen=settings result=popped
+2026-11-30 18:49:54.981 #1186 s=6817 screen name=home
+2026-11-30 18:49:55.155 #1187 s=6817 screen name=settings
+2026-11-30 18:49:56.727 #1188 s=6817 back screen=settings result=popped
+2026-11-30 18:49:56.728 #1189 s=6817 screen name=home
+2026-11-30 18:49:57.739 #1190 s=6817 screen name=transfer
+2026-11-30 18:49:59.357 #1191 s=6817 tap id=transfer.back screen=transfer
+2026-11-30 18:49:59.364 #1192 s=6817 back screen=transfer result=popped
+2026-11-30 18:49:59.366 #1193 s=6817 screen name=home
+2026-11-30 18:49:59.525 #1194 s=6817 screen name=transfer
+2026-11-30 18:50:00.659 #1195 s=6817 back screen=transfer result=popped
+2026-11-30 18:50:00.662 #1196 s=6817 screen name=home
+2026-11-30 18:50:01.679 #1197 s=6817 screen name=from_pc
+2026-11-30 18:50:03.240 #1198 s=6817 tap id=from_pc.back screen=from_pc
+2026-11-30 18:50:03.242 #1199 s=6817 back screen=from_pc result=popped
+2026-11-30 18:50:03.243 #1200 s=6817 screen name=home
+2026-11-30 18:50:03.376 #1201 s=6817 screen name=from_pc
+2026-11-30 18:50:04.255 #1202 s=6817 back screen=from_pc result=popped
+2026-11-30 18:50:04.256 #1203 s=6817 screen name=home
+2026-11-30 18:50:05.476 #1204 s=6817 tap id=home.send_photos screen=home
+2026-11-30 18:50:05.483 #1205 s=6817 screen name=picker_send
+2026-11-30 18:50:05.549 #1206 s=6817 diag tag=picker msg="loaded 15 items, 5 albums in 11 ms (Send)"
+2026-11-30 18:50:06.568 #1207 s=6817 tap id=picker.albums screen=picker_send
+2026-11-30 18:50:07.463 #1208 s=6817 tap id=picker.album screen=picker_send
+2026-11-30 18:50:08.667 #1209 s=6817 tap id=picker_send.back screen=picker_send
+2026-11-30 18:50:09.346 #1210 s=6817 tap id=picker.album screen=picker_send
+2026-11-30 18:50:09.573 #1211 s=6817 tap id=picker.albums screen=picker_send
+2026-11-30 18:50:10.324 #1212 s=6817 tap id=picker.album screen=picker_send
+2026-11-30 18:50:11.610 #1213 s=6817 tap id=picker.album screen=picker_send
+2026-11-30 18:50:14.474 #1214 s=6817 tap id=picker.preview_long screen=picker_send
+2026-11-30 18:50:14.477 #1215 s=6817 screen name=preview
+2026-11-30 18:50:14.597 #1216 s=6817 diag tag=preview msg="open video=false 1920x1080 0 ms"
+2026-11-30 18:50:16.491 #1217 s=6817 tap id=preview.back screen=preview
+2026-11-30 18:50:16.493 #1218 s=6817 back screen=preview result=popped
+2026-11-30 18:50:16.494 #1219 s=6817 screen name=picker_send
+2026-11-30 18:50:17.820 #1220 s=6817 tap id=picker.preview_long screen=picker_send
+2026-11-30 18:50:17.822 #1221 s=6817 screen name=preview
+2026-11-30 18:50:17.898 #1222 s=6817 diag tag=preview msg="open video=false 1920x1080 0 ms"
+2026-11-30 18:50:18.978 #1223 s=6817 back screen=preview result=popped
+2026-11-30 18:50:18.980 #1224 s=6817 screen name=picker_send
+2026-11-30 18:50:20.865 #1225 s=6817 tap id=picker_send.back screen=picker_send
+2026-11-30 18:50:21.743 #1226 s=6817 tap id=picker_send.overflow screen=picker_send
+2026-11-30 18:50:23.244 #1227 s=6817 tap id=picker_send.wrong screen=picker_send
+2026-11-30 18:50:23.393 #1228 s=6817 dialog name=wrong shown=1
+2026-11-30 18:50:24.874 #1229 s=6817 tap id=wrong.skip screen=picker_send
+2026-11-30 18:50:24.880 #1230 s=6817 dialog name=wrong choice=skip
+2026-11-30 18:50:24.882 #1231 s=6817 wrong screen=picker_send note=""
+2026-11-30 18:50:26.124 #1232 s=6817 dialog name=discard_picks shown=1
+2026-11-30 18:50:27.332 #1233 s=6817 tap id=discard_picks.keep screen=picker_send
+2026-11-30 18:50:27.339 #1234 s=6817 dialog name=discard_picks choice=keep
+2026-11-30 18:50:28.820 #1235 s=6817 tap id=picker_send.back screen=picker_send
+2026-11-30 18:50:29.053 #1236 s=6817 dialog name=discard_picks shown=1
+2026-11-30 18:50:30.463 #1237 s=6817 tap id=discard_picks.discard screen=picker_send
+2026-11-30 18:50:30.467 #1238 s=6817 dialog name=discard_picks choice=discard
+2026-11-30 18:50:30.475 #1239 s=6817 back screen=picker_send result=discarded_picks
+2026-11-30 18:50:30.476 #1240 s=6817 screen name=home
+2026-11-30 18:50:31.807 #1241 s=6817 app.bg
+2026-11-30 18:50:31.885 #1242 s=6817 app.stop reason=finish
+2026-11-30 18:50:32.165 #1243 s=6817 screen name=home
+2026-11-30 18:50:32.195 #1244 s=6817 app.fg
+2026-11-30 18:50:32.556 #1245 s=6817 diag tag=cast msg="http server on port 8766"
+2026-11-30 18:50:32.597 #1246 s=6817 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 18:50:32.708 #1247 s=6817 disc target=pc result=connected ms=431 retry=0
+2026-11-30 18:50:32.710 #1248 s=6817 conn peer=pc result=connected
+2026-11-30 18:50:32.712 #1249 s=6817 diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:50:34.997 #1250 s=6817 tap id=tv screen=home
+2026-11-30 18:50:34.998 #1251 s=6817 screen name=controller
+2026-11-30 18:50:35.153 #1252 s=6817 caps codec=avc max=none
+2026-11-30 18:50:35.160 #1253 s=6817 caps codec=hevc max=none main10=false
+2026-11-30 18:50:35.161 #1254 s=6817 caps codec=vp9 max=none
+2026-11-30 18:50:35.164 #1255 s=6817 diag tag=caps msg="software decoders only (37 decoders: c2.android.aac.decoder, OMX.google.aac.decoder, c2.android.amrnb.decoder, OMX.google.amrnb.decoder, c2.android.amrwb.decoder, OMX.google.amrwb.decoder, c2.android.flac.decoder, OMX.google.flac.decoder, c2.android.g711.alaw.decoder, OMX.google.g711.alaw.decoder, c2.android.g711.mlaw.decoder, OMX.google.g711.mlaw.decoder, c2.android.mp3.decoder, OMX.google.mp3.decoder, c2.android.opus.decoder, OMX.g)"
+2026-11-30 18:50:35.174 #1256 s=6817 diag tag=cast msg="remembered TV 127.0.0.1:8766 answers"
+2026-11-30 18:50:35.201 #1257 s=6817 poll.start what=controller interval=1000
+2026-11-30 18:50:38.846 #1258 s=6817 tap id=controller.back screen=controller
+2026-11-30 18:50:38.848 #1259 s=6817 back screen=controller result=popped
+2026-11-30 18:50:38.850 #1260 s=6817 screen name=home
+2026-11-30 18:50:38.882 #1261 s=6817 poll.stop what=controller
+2026-11-30 18:50:45.007 #1262 s=6817 tap id=tv screen=home
+2026-11-30 18:50:45.009 #1263 s=6817 screen name=controller
+2026-11-30 18:50:45.066 #1264 s=6817 poll.start what=controller interval=1000
+2026-11-30 18:50:45.068 #1265 s=6817 poll.stop what=controller
+2026-11-30 18:50:45.069 #1266 s=6817 poll.start what=controller interval=1000
+2026-11-30 18:50:45.112 #1267 s=6817 poll.start what=controller interval=1000
+2026-11-30 18:50:45.137 #1268 s=6817 poll.stop what=controller
+2026-11-30 18:50:47.592 #1269 s=6817 back screen=controller result=popped
+2026-11-30 18:50:47.594 #1270 s=6817 screen name=home
+2026-11-30 18:50:47.629 #1271 s=6817 poll.stop what=controller
+2026-11-30 18:50:48.816 #1272 s=6817 diag tag=cast msg="receiver off"
+2026-11-30 18:50:48.911 #1273 s=6817 app.bg
+2026-11-30 18:50:48.972 #1274 s=6817 app.stop reason=finish
+2026-11-30 18:50:51.506 #1275 s=3194 app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:50:51.514 #1276 s=3194 device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:50:51.530 #1277 s=3194 diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:50:51.962 #1278 s=3194 screen name=home
+2026-11-30 18:50:52.038 #1279 s=3194 app.fg
+2026-11-30 18:50:52.719 #1280 s=3194 disc target=pc result=connected ms=606 retry=0
+2026-11-30 18:50:52.721 #1281 s=3194 conn peer=pc result=connected
+2026-11-30 18:50:52.723 #1282 s=3194 diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:50:52.726 #1283 s=3194 clock peer=pc offset_ms=-341
+2026-11-30 18:50:54.404 #1284 s=3194 tap id=home.send_photos screen=home
+2026-11-30 18:50:54.406 #1285 s=3194 screen name=picker_send
+2026-11-30 18:50:54.488 #1286 s=3194 diag tag=picker msg="loaded 15 items, 5 albums in 13 ms (Send)"
+2026-11-30 18:50:56.668 #1287 s=3194 dialog name=discard_picks shown=1
+2026-11-30 18:50:59.032 #1288 s=3194 tap id=discard_picks.keep screen=picker_send
+2026-11-30 18:50:59.036 #1289 s=3194 dialog name=discard_picks choice=keep
+2026-11-30 18:51:00.822 #1290 s=3194 tap id=picker_send.back screen=picker_send
+2026-11-30 18:51:01.042 #1291 s=3194 dialog name=discard_picks shown=1
+2026-11-30 18:51:02.432 #1292 s=3194 tap id=discard_picks.discard screen=picker_send
+2026-11-30 18:51:02.434 #1293 s=3194 dialog name=discard_picks choice=discard
+2026-11-30 18:51:02.437 #1294 s=3194 back screen=picker_send result=discarded_picks
+2026-11-30 18:51:02.438 #1295 s=3194 screen name=home
+2026-11-30 18:51:03.335 #1296 s=3194 tap id=home.send_photos screen=home
+2026-11-30 18:51:03.337 #1297 s=3194 screen name=picker_send
+2026-11-30 18:51:03.636 #1298 s=3194 back screen=picker_send result=popped
+2026-11-30 18:51:03.640 #1299 s=3194 screen name=home
+2026-11-30 18:51:05.014 #1300 s=3194 app.bg
+2026-11-30 18:51:05.358 #1301 s=3194 app.stop reason=finish
+2026-11-30 18:51:07.638 #1302 s=7188 app.start ver=2.1.166 api=34 tz=+00:00 exit=user layout=phone model="Google sdk_gphone64_x86_64"
+2026-11-30 18:51:07.646 #1303 s=7188 device_name name=sdk_gphone64_x86_64 src=system
+2026-11-30 18:51:07.663 #1304 s=7188 diag tag=net msg="network: wifi 10.0.2.16/24 (of 2)"
+2026-11-30 18:51:07.801 #1305 s=7188 screen name=home
+2026-11-30 18:51:07.930 #1306 s=7188 app.fg
+2026-11-30 18:51:08.943 #1307 s=7188 disc target=pc result=connected ms=1010 retry=0
+2026-11-30 18:51:08.944 #1308 s=7188 conn peer=pc result=connected
+2026-11-30 18:51:08.946 #1309 s=7188 diag tag=conn msg="locate: connected to runnervm0j63q at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 18:51:08.950 #1310 s=7188 clock peer=pc offset_ms=-343

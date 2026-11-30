@@ -1,0 +1,1216 @@
+2026-11-30 19:06:26.711 #1 s=1547 app.start ver=2.1.166 api=30 tz=+00:00 exit=unknown layout=tv model="Google AOSP TV on x86"
+2026-11-30 19:06:26.724 #2 s=1547 device_name name="AOSP TV on x86" src=system
+2026-11-30 19:06:27.122 #3 s=1547 screen name=tv_home
+2026-11-30 19:06:27.170 #4 s=1547 app.fg
+2026-11-30 19:06:27.193 #5 s=1547 diag tag=cast msg="http server on port 8766"
+2026-11-30 19:06:27.195 #6 s=1547 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:06:27.269 #7 s=1547 caps codec=avc max=none
+2026-11-30 19:06:27.270 #8 s=1547 caps codec=hevc max=none main10=false
+2026-11-30 19:06:27.271 #9 s=1547 caps codec=vp9 max=none
+2026-11-30 19:06:27.285 #10 s=1547 diag tag=caps msg="software decoders only (17 decoders: OMX.google.aac.decoder, OMX.google.amrnb.decoder, OMX.google.amrwb.decoder, OMX.google.flac.decoder, OMX.google.g711.alaw.decoder, OMX.google.g711.mlaw.decoder, OMX.google.gsm.decoder, OMX.google.mp3.decoder, OMX.google.opus.decoder, OMX.google.raw.decoder, OMX.google.vorbis.decoder, OMX.google.h264.decoder, OMX.google.h263.decoder, OMX.google.hevc.decoder, OMX.google.mpeg4.decoder, OMX.google.vp8)"
+2026-11-30 19:06:27.326 #11 s=1547 diag tag=conn msg="locate: typed address 10.0.2.2:18765 does not answer"
+2026-11-30 19:06:27.328 #12 s=1547 disc target=pc result=no_wifi ms=155 retry=0
+2026-11-30 19:06:27.328 #13 s=1547 conn peer=pc result=no_wifi
+2026-11-30 19:06:27.331 #14 s=1547 diag tag=conn msg="locate: NoWifi"
+2026-11-30 19:06:27.723 #15 s=1547 err.shown text="This TV is not on Wi-Fi. Connect it to your home Wi-Fi." screen=tv_home
+2026-11-30 19:06:27.748 #16 s=1547 diag tag=tv msg="window focus true"
+2026-11-30 19:06:37.188 #17 s=1547 diag tag=conn msg="locate: typed address 10.0.2.2:18765 does not answer"
+2026-11-30 19:06:37.189 #18 s=1547 disc target=pc result=no_wifi ms=5 retry=1
+2026-11-30 19:06:41.634 #19 s=1547 diag tag=net msg="network: wifi 10.0.2.16/24 (of 1)"
+2026-11-30 19:06:41.635 #20 s=1547 diag tag=conn msg="network changed → locate again"
+2026-11-30 19:06:41.637 #21 s=1547 diag tag=cast msg="discovery responder not started (UDP 8765): java.net.BindException: bind failed: EADDRINUSE (Address already in use)"
+2026-11-30 19:06:41.638 #22 s=1547 diag tag=cast msg="network changed: discovery responder not restarted"
+2026-11-30 19:06:41.756 #23 s=1547 disc target=pc result=connected ms=120 retry=0
+2026-11-30 19:06:41.756 #24 s=1547 conn peer=pc result=connected
+2026-11-30 19:06:41.757 #25 s=1547 diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:06:41.762 #26 s=1547 clock peer=pc offset_ms=961
+2026-11-30 19:06:41.803 #27 s=1547 diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:06:41.958 #28 s=1547 diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:06:44.376 #29 s=1547 key code=dpad_right src=remote
+2026-11-30 19:06:44.879 #30 s=1547 key code=dpad_down src=remote
+2026-11-30 19:06:45.198 #31 s=1547 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:06:45.557 #32 s=1547 key code=dpad_right src=remote
+2026-11-30 19:06:46.063 #33 s=1547 key code=dpad_right src=remote
+2026-11-30 19:06:46.580 #34 s=1547 key code=dpad_left src=remote
+2026-11-30 19:06:49.390 #35 s=1547 key code=dpad_down src=remote
+2026-11-30 19:06:49.893 #36 s=1547 key code=dpad_down src=remote
+2026-11-30 19:06:49.964 #37 s=1547 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:06:50.357 #38 s=1547 key code=dpad_down src=remote
+2026-11-30 19:06:50.837 #39 s=1547 key code=dpad_center src=remote
+2026-11-30 19:06:50.845 #40 s=1547 tap id=tv_home.other screen=tv_home
+2026-11-30 19:06:50.846 #41 s=1547 diag tag=tv msg="OK on other/0 old.avi"
+2026-11-30 19:06:53.290 #42 s=1547 key code=dpad_up src=remote
+2026-11-30 19:06:53.340 #43 s=1547 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:06:53.810 #44 s=1547 key code=dpad_up src=remote
+2026-11-30 19:06:54.306 #45 s=1547 key code=dpad_up src=remote
+2026-11-30 19:06:54.756 #46 s=1547 key code=dpad_up src=remote
+2026-11-30 19:06:55.203 #47 s=1547 key code=dpad_center src=remote
+2026-11-30 19:06:55.212 #48 s=1547 tap id=tv_home.video screen=tv_home
+2026-11-30 19:06:55.212 #49 s=1547 diag tag=tv msg="OK on videos/1 big.mp4"
+2026-11-30 19:06:55.213 #50 s=1547 screen name=tv_player
+2026-11-30 19:06:55.350 #51 s=1547 diag tag=player msg="open big.mp4 at 0 s"
+2026-11-30 19:06:55.351 #52 s=1547 play event=start pos=0
+2026-11-30 19:06:55.780 #53 s=1547 play event=first_frame first_frame_ms=429 codec=video/avc size=1280x720 rotation=0 unapplied=0 view=1920x1080
+2026-11-30 19:07:01.586 #54 s=1547 key code=dpad_up src=remote
+2026-11-30 19:07:07.160 #55 s=1547 key code=back src=remote
+2026-11-30 19:07:07.182 #56 s=1547 back screen=tv_player result=popped
+2026-11-30 19:07:07.183 #57 s=1547 screen name=tv_home
+2026-11-30 19:07:07.235 #58 s=1547 diag tag=player msg="closed big.mp4 at 11 s"
+2026-11-30 19:07:07.236 #59 s=1547 play event=stop pos=11331 dropped=0
+2026-11-30 19:07:07.284 #60 s=1547 diag tag=tv msg="focus placed on videos/1"
+2026-11-30 19:07:08.593 #61 s=1547 key code=dpad_up src=remote
+2026-11-30 19:07:09.452 #62 s=1547 diag tag=tv msg="window focus false"
+2026-11-30 19:07:09.604 #63 s=1547 app.bg
+2026-11-30 19:07:09.605 #64 s=1547 diag tag=cast msg="receiver off"
+2026-11-30 19:07:09.671 #65 s=1547 app.stop reason=finish
+2026-11-30 19:07:13.715 #66 s=2c72 app.start ver=2.1.166 api=30 tz=+00:00 exit=user layout=tv model="Google AOSP TV on x86"
+2026-11-30 19:07:13.719 #67 s=2c72 device_name name="AOSP TV on x86" src=system
+2026-11-30 19:07:13.731 #68 s=2c72 diag tag=net msg="network: wifi 10.0.2.16/24 (of 1)"
+2026-11-30 19:07:13.983 #69 s=2c72 screen name=tv_home
+2026-11-30 19:07:14.010 #70 s=2c72 app.fg
+2026-11-30 19:07:14.074 #71 s=2c72 caps codec=avc max=none
+2026-11-30 19:07:14.075 #72 s=2c72 caps codec=hevc max=none main10=false
+2026-11-30 19:07:14.078 #73 s=2c72 caps codec=vp9 max=none
+2026-11-30 19:07:14.123 #74 s=2c72 diag tag=caps msg="software decoders only (17 decoders: OMX.google.aac.decoder, OMX.google.amrnb.decoder, OMX.google.amrwb.decoder, OMX.google.flac.decoder, OMX.google.g711.alaw.decoder, OMX.google.g711.mlaw.decoder, OMX.google.gsm.decoder, OMX.google.mp3.decoder, OMX.google.opus.decoder, OMX.google.raw.decoder, OMX.google.vorbis.decoder, OMX.google.h264.decoder, OMX.google.h263.decoder, OMX.google.hevc.decoder, OMX.google.mpeg4.decoder, OMX.google.vp8)"
+2026-11-30 19:07:14.135 #75 s=2c72 diag tag=cast msg="http server on port 8766"
+2026-11-30 19:07:14.147 #76 s=2c72 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:07:14.174 #77 s=2c72 disc target=pc result=connected ms=163 retry=0
+2026-11-30 19:07:14.175 #78 s=2c72 conn peer=pc result=connected
+2026-11-30 19:07:14.175 #79 s=2c72 diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:07:14.176 #80 s=2c72 clock peer=pc offset_ms=979
+2026-11-30 19:07:14.211 #81 s=2c72 diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:07:14.755 #82 s=2c72 diag tag=tv msg="window focus true"
+2026-11-30 19:07:14.790 #83 s=2c72 diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:07:15.442 #84 s=2c72 key code=dpad_right src=remote
+2026-11-30 19:07:15.928 #85 s=2c72 key code=dpad_center src=remote
+2026-11-30 19:07:15.937 #86 s=2c72 tap id=tv_home.video screen=tv_home
+2026-11-30 19:07:15.938 #87 s=2c72 diag tag=tv msg="OK on videos/1 big.mp4"
+2026-11-30 19:07:15.938 #88 s=2c72 screen name=tv_player
+2026-11-30 19:07:16.094 #89 s=2c72 diag tag=player msg="open big.mp4 at 0 s"
+2026-11-30 19:07:16.094 #90 s=2c72 play event=start pos=0
+2026-11-30 19:07:16.493 #91 s=2c72 play event=first_frame first_frame_ms=399 codec=video/avc size=1280x720 rotation=0 unapplied=0 view=1920x1080
+2026-11-30 19:07:22.150 #92 s=2c72 key code=media_play_pause src=remote
+2026-11-30 19:08:54.191 #93 s=2c72 key code=dpad_center src=remote
+2026-11-30 19:09:29.516 #94 s=2c72 diag tag=player msg="load error #1 (retrying): HttpDataSourceException: java.net.ProtocolException: unexpected end of stream (cause java.net.ProtocolException: unexpected end of stream)"
+2026-11-30 19:09:54.363 #95 s=2c72 key code=media_fast_forward src=remote
+2026-11-30 19:10:00.023 #96 s=2c72 key code=media_rewind src=remote
+2026-11-30 19:10:05.704 #97 s=2c72 key code=dpad_right src=remote
+2026-11-30 19:10:11.344 #98 s=2c72 key code=dpad_left src=remote
+2026-11-30 19:10:19.250 #99 s=2c72 diag tag=tv msg="window focus false"
+2026-11-30 19:10:19.463 #100 s=2c72 diag tag=cast msg="receiver off"
+2026-11-30 19:10:19.477 #101 s=2c72 app.bg
+2026-11-30 19:10:19.637 #102 s=2c72 diag tag=player msg="closed big.mp4 at 88 s"
+2026-11-30 19:10:19.639 #103 s=2c72 play event=stop pos=88995 dropped=17
+2026-11-30 19:10:20.064 #104 s=2c72 app.stop reason=finish
+2026-11-30 19:10:21.462 #105 s=ec93 app.start ver=2.1.166 api=30 tz=+00:00 exit=user layout=tv model="Google AOSP TV on x86"
+2026-11-30 19:10:21.474 #106 s=ec93 device_name name="AOSP TV on x86" src=system
+2026-11-30 19:10:21.483 #107 s=ec93 diag tag=net msg="network: wifi 10.0.2.16/24 (of 1)"
+2026-11-30 19:10:21.647 #108 s=ec93 screen name=tv_home
+2026-11-30 19:10:21.681 #109 s=ec93 app.fg
+2026-11-30 19:10:21.696 #110 s=ec93 caps codec=avc max=none
+2026-11-30 19:10:21.717 #111 s=ec93 caps codec=hevc max=none main10=false
+2026-11-30 19:10:21.718 #112 s=ec93 caps codec=vp9 max=none
+2026-11-30 19:10:21.719 #113 s=ec93 diag tag=caps msg="software decoders only (17 decoders: OMX.google.aac.decoder, OMX.google.amrnb.decoder, OMX.google.amrwb.decoder, OMX.google.flac.decoder, OMX.google.g711.alaw.decoder, OMX.google.g711.mlaw.decoder, OMX.google.gsm.decoder, OMX.google.mp3.decoder, OMX.google.opus.decoder, OMX.google.raw.decoder, OMX.google.vorbis.decoder, OMX.google.h264.decoder, OMX.google.h263.decoder, OMX.google.hevc.decoder, OMX.google.mpeg4.decoder, OMX.google.vp8)"
+2026-11-30 19:10:21.756 #114 s=ec93 diag tag=cast msg="http server on port 8766"
+2026-11-30 19:10:21.777 #115 s=ec93 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:10:21.828 #116 s=ec93 disc target=pc result=connected ms=132 retry=0
+2026-11-30 19:10:21.828 #117 s=ec93 conn peer=pc result=connected
+2026-11-30 19:10:21.829 #118 s=ec93 diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:10:21.831 #119 s=ec93 clock peer=pc offset_ms=988
+2026-11-30 19:10:21.848 #120 s=ec93 diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:10:22.146 #121 s=ec93 diag tag=tv msg="window focus true"
+2026-11-30 19:10:22.352 #122 s=ec93 diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:10:22.977 #123 s=ec93 key code=dpad_right src=remote
+2026-11-30 19:10:23.458 #124 s=ec93 key code=dpad_center src=remote
+2026-11-30 19:10:23.463 #125 s=ec93 tap id=tv_home.video screen=tv_home
+2026-11-30 19:10:23.464 #126 s=ec93 diag tag=tv msg="OK on videos/1 big.mp4"
+2026-11-30 19:10:23.464 #127 s=ec93 screen name=tv_player
+2026-11-30 19:10:23.538 #128 s=ec93 diag tag=player msg="open big.mp4 at 0 s"
+2026-11-30 19:10:23.539 #129 s=ec93 play event=start pos=0
+2026-11-30 19:10:23.986 #130 s=ec93 play event=first_frame first_frame_ms=448 codec=video/avc size=1280x720 rotation=0 unapplied=0 view=1920x1080
+2026-11-30 19:10:29.724 #131 s=ec93 key code=dpad_right src=remote
+2026-11-30 19:10:30.342 #132 s=ec93 key code=dpad_right src=remote
+2026-11-30 19:10:36.036 #133 s=ec93 key code=dpad_right src=remote
+2026-11-30 19:10:36.663 #134 s=ec93 key code=dpad_right src=remote
+2026-11-30 19:10:42.331 #135 s=ec93 key code=back src=remote
+2026-11-30 19:10:42.350 #136 s=ec93 back screen=tv_player result=popped
+2026-11-30 19:10:42.351 #137 s=ec93 screen name=tv_home
+2026-11-30 19:10:42.400 #138 s=ec93 diag tag=player msg="closed big.mp4 at 56 s"
+2026-11-30 19:10:42.401 #139 s=ec93 play event=stop pos=56551 dropped=6
+2026-11-30 19:10:42.471 #140 s=ec93 diag tag=tv msg="focus placed on videos/1"
+2026-11-30 19:10:42.995 #141 s=ec93 key code=dpad_center src=remote
+2026-11-30 19:10:42.998 #142 s=ec93 tap id=tv_home.video screen=tv_home
+2026-11-30 19:10:42.998 #143 s=ec93 diag tag=tv msg="OK on videos/1 big.mp4"
+2026-11-30 19:10:42.999 #144 s=ec93 screen name=tv_player
+2026-11-30 19:10:43.051 #145 s=ec93 diag tag=player msg="open big.mp4 at 56 s"
+2026-11-30 19:10:43.051 #146 s=ec93 play event=start pos=56551
+2026-11-30 19:10:43.340 #147 s=ec93 diag tag=tv msg="window focus false"
+2026-11-30 19:10:44.306 #148 s=ec93 play event=first_frame first_frame_ms=1256 codec=video/avc size=1280x720 rotation=0 unapplied=0 view=1920x1080
+2026-11-30 19:10:45.663 #149 s=ec93 tap id=tv_player.resume screen=tv_player
+2026-11-30 19:10:45.665 #150 s=ec93 diag tag=player msg="resume from 56 s"
+2026-11-30 19:10:45.760 #151 s=ec93 diag tag=tv msg="window focus true"
+2026-11-30 19:10:51.310 #152 s=ec93 key code=back src=remote
+2026-11-30 19:10:51.314 #153 s=ec93 back screen=tv_player result=popped
+2026-11-30 19:10:51.315 #154 s=ec93 screen name=tv_home
+2026-11-30 19:10:51.389 #155 s=ec93 diag tag=player msg="closed big.mp4 at 62 s"
+2026-11-30 19:10:51.394 #156 s=ec93 play event=stop pos=62273 dropped=0
+2026-11-30 19:10:51.453 #157 s=ec93 diag tag=tv msg="focus placed on videos/1"
+2026-11-30 19:10:51.975 #158 s=ec93 key code=dpad_center src=remote
+2026-11-30 19:10:51.978 #159 s=ec93 tap id=tv_home.video screen=tv_home
+2026-11-30 19:10:51.979 #160 s=ec93 diag tag=tv msg="OK on videos/1 big.mp4"
+2026-11-30 19:10:51.979 #161 s=ec93 screen name=tv_player
+2026-11-30 19:10:52.024 #162 s=ec93 diag tag=player msg="open big.mp4 at 62 s"
+2026-11-30 19:10:52.025 #163 s=ec93 play event=start pos=62266
+2026-11-30 19:10:52.193 #164 s=ec93 diag tag=tv msg="window focus false"
+2026-11-30 19:10:52.663 #165 s=ec93 tap id=tv_player.start_over screen=tv_player
+2026-11-30 19:10:52.664 #166 s=ec93 diag tag=player msg="start over"
+2026-11-30 19:10:52.716 #167 s=ec93 diag tag=tv msg="window focus true"
+2026-11-30 19:10:52.900 #168 s=ec93 play event=first_frame first_frame_ms=876 codec=video/avc size=1280x720 rotation=0 unapplied=0 view=1920x1080
+2026-11-30 19:10:53.784 #169 s=ec93 diag tag=tv msg="window focus false"
+2026-11-30 19:10:54.318 #170 s=ec93 app.bg
+2026-11-30 19:10:54.374 #171 s=ec93 diag tag=cast msg="receiver off"
+2026-11-30 19:10:54.513 #172 s=ec93 diag tag=player msg="closed big.mp4 at 1 s"
+2026-11-30 19:10:54.544 #173 s=ec93 play event=stop pos=1558 dropped=0
+2026-11-30 19:10:54.579 #174 s=ec93 app.stop reason=finish
+2026-11-30 19:10:55.723 #175 s=6eea app.start ver=2.1.166 api=30 tz=+00:00 exit=user layout=tv model="Google AOSP TV on x86"
+2026-11-30 19:10:55.726 #176 s=6eea device_name name="AOSP TV on x86" src=system
+2026-11-30 19:10:55.733 #177 s=6eea diag tag=net msg="network: wifi 10.0.2.16/24 (of 1)"
+2026-11-30 19:10:55.904 #178 s=6eea screen name=tv_home
+2026-11-30 19:10:55.915 #179 s=6eea app.fg
+2026-11-30 19:10:55.927 #180 s=6eea caps codec=avc max=none
+2026-11-30 19:10:55.928 #181 s=6eea caps codec=hevc max=none main10=false
+2026-11-30 19:10:55.928 #182 s=6eea caps codec=vp9 max=none
+2026-11-30 19:10:55.928 #183 s=6eea diag tag=caps msg="software decoders only (17 decoders: OMX.google.aac.decoder, OMX.google.amrnb.decoder, OMX.google.amrwb.decoder, OMX.google.flac.decoder, OMX.google.g711.alaw.decoder, OMX.google.g711.mlaw.decoder, OMX.google.gsm.decoder, OMX.google.mp3.decoder, OMX.google.opus.decoder, OMX.google.raw.decoder, OMX.google.vorbis.decoder, OMX.google.h264.decoder, OMX.google.h263.decoder, OMX.google.hevc.decoder, OMX.google.mpeg4.decoder, OMX.google.vp8)"
+2026-11-30 19:10:55.943 #184 s=6eea disc target=pc result=connected ms=27 retry=0
+2026-11-30 19:10:55.943 #185 s=6eea conn peer=pc result=connected
+2026-11-30 19:10:55.944 #186 s=6eea diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:10:55.945 #187 s=6eea clock peer=pc offset_ms=989
+2026-11-30 19:10:56.072 #188 s=6eea diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:10:56.079 #189 s=6eea diag tag=cast msg="http server on port 8766"
+2026-11-30 19:10:56.080 #190 s=6eea diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:10:56.392 #191 s=6eea diag tag=tv msg="window focus true"
+2026-11-30 19:10:56.606 #192 s=6eea diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:10:57.225 #193 s=6eea key code=dpad_down src=remote
+2026-11-30 19:10:57.339 #194 s=6eea diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:10:57.819 #195 s=6eea key code=dpad_center src=remote
+2026-11-30 19:10:57.825 #196 s=6eea tap id=tv_home.slideshow screen=tv_home
+2026-11-30 19:10:57.825 #197 s=6eea diag tag=tv msg="OK on photos/0 ▶ Slideshow (6)"
+2026-11-30 19:10:57.826 #198 s=6eea screen name=tv_slideshow
+2026-11-30 19:10:57.853 #199 s=6eea diag tag=tv msg="viewer: 6 photos from 0, slideshow=true, 3 s"
+2026-11-30 19:10:57.885 #200 s=6eea diag tag=tv msg="can't show broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:10:59.939 #201 s=6eea slide event=skip i=1 n=6
+2026-11-30 19:11:02.959 #202 s=6eea slide event=auto i=2 n=6
+2026-11-30 19:11:05.978 #203 s=6eea slide event=auto i=3 n=6
+2026-11-30 19:11:08.991 #204 s=6eea slide event=auto i=4 n=6
+2026-11-30 19:11:12.020 #205 s=6eea slide event=auto i=5 n=6
+2026-11-30 19:11:15.042 #206 s=6eea slide event=auto i=0 n=6
+2026-11-30 19:11:17.060 #207 s=6eea slide event=skip i=1 n=6
+2026-11-30 19:11:17.156 #208 s=6eea key code=dpad_right src=remote
+2026-11-30 19:11:17.157 #209 s=6eea slide event=key i=2 n=6
+2026-11-30 19:11:17.959 #210 s=6eea key code=dpad_left src=remote
+2026-11-30 19:11:17.960 #211 s=6eea slide event=key i=1 n=6
+2026-11-30 19:11:18.042 #212 s=6eea key code=dpad_center src=remote
+2026-11-30 19:11:23.170 #213 s=6eea key code=dpad_center src=remote
+2026-11-30 19:11:26.192 #214 s=6eea slide event=auto i=2 n=6
+2026-11-30 19:11:26.307 #215 s=6eea key code=dpad_up src=remote
+2026-11-30 19:11:26.308 #216 s=6eea diag tag=tv msg="slideshow: 5 s per photo"
+2026-11-30 19:11:26.310 #217 s=6eea slide event=interval_5s
+2026-11-30 19:11:27.056 #218 s=6eea key code=dpad_up src=remote
+2026-11-30 19:11:27.057 #219 s=6eea diag tag=tv msg="slideshow: 10 s per photo"
+2026-11-30 19:11:27.057 #220 s=6eea slide event=interval_10s
+2026-11-30 19:11:27.191 #221 s=6eea key code=dpad_up src=remote
+2026-11-30 19:11:27.193 #222 s=6eea diag tag=tv msg="slideshow: 10 s per photo"
+2026-11-30 19:11:27.194 #223 s=6eea slide event=interval_10s
+2026-11-30 19:11:27.719 #224 s=6eea key code=dpad_down src=remote
+2026-11-30 19:11:27.724 #225 s=6eea diag tag=tv msg="slideshow: 5 s per photo"
+2026-11-30 19:11:27.724 #226 s=6eea slide event=interval_5s
+2026-11-30 19:11:27.776 #227 s=6eea key code=dpad_down src=remote
+2026-11-30 19:11:27.777 #228 s=6eea diag tag=tv msg="slideshow: 3 s per photo"
+2026-11-30 19:11:27.779 #229 s=6eea slide event=interval_3s
+2026-11-30 19:11:27.844 #230 s=6eea key code=back src=remote
+2026-11-30 19:11:27.846 #231 s=6eea back screen=tv_slideshow result=popped
+2026-11-30 19:11:27.846 #232 s=6eea screen name=tv_home
+2026-11-30 19:11:27.937 #233 s=6eea diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:11:27.964 #234 s=6eea diag tag=tv msg="focus placed on photos/0"
+2026-11-30 19:11:28.873 #235 s=6eea key code=dpad_right src=remote
+2026-11-30 19:11:29.420 #236 s=6eea key code=dpad_right src=remote
+2026-11-30 19:11:29.905 #237 s=6eea key code=dpad_center src=remote
+2026-11-30 19:11:29.911 #238 s=6eea tap id=tv_home.photo screen=tv_home
+2026-11-30 19:11:29.913 #239 s=6eea diag tag=tv msg="OK on photos/2 photo5.jpg"
+2026-11-30 19:11:29.914 #240 s=6eea screen name=tv_viewer
+2026-11-30 19:11:29.928 #241 s=6eea diag tag=tv msg="viewer: 6 photos from 1, slideshow=false, 3 s"
+2026-11-30 19:11:30.441 #242 s=6eea key code=dpad_up src=remote
+2026-11-30 19:11:35.772 #243 s=6eea key code=dpad_right src=remote
+2026-11-30 19:11:35.774 #244 s=6eea slide event=key i=2 n=6
+2026-11-30 19:11:35.818 #245 s=6eea key code=back src=remote
+2026-11-30 19:11:35.871 #246 s=6eea back screen=tv_viewer result=popped
+2026-11-30 19:11:35.871 #247 s=6eea screen name=tv_home
+2026-11-30 19:11:35.961 #248 s=6eea diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:11:35.989 #249 s=6eea diag tag=tv msg="focus placed on photos/2"
+2026-11-30 19:11:37.006 #250 s=6eea diag tag=tv msg="window focus false"
+2026-11-30 19:11:37.337 #251 s=6eea diag tag=cast msg="receiver off"
+2026-11-30 19:11:37.338 #252 s=6eea app.bg
+2026-11-30 19:11:37.362 #253 s=6eea app.stop reason=finish
+2026-11-30 19:11:37.502 #254 s=6eea screen name=tv_home
+2026-11-30 19:11:37.511 #255 s=6eea app.fg
+2026-11-30 19:11:37.554 #256 s=6eea diag tag=cast msg="http server on port 8766"
+2026-11-30 19:11:37.613 #257 s=6eea disc target=pc result=connected ms=99 retry=0
+2026-11-30 19:11:37.614 #258 s=6eea conn peer=pc result=connected
+2026-11-30 19:11:37.616 #259 s=6eea diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:11:37.661 #260 s=6eea diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:11:37.668 #261 s=6eea diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:11:37.848 #262 s=6eea diag tag=tv msg="window focus true"
+2026-11-30 19:11:37.931 #263 s=6eea diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:11:38.423 #264 s=6eea key code=dpad_down src=remote
+2026-11-30 19:11:38.454 #265 s=6eea diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:11:38.945 #266 s=6eea key code=dpad_center src=remote
+2026-11-30 19:11:38.948 #267 s=6eea tap id=tv_home.slideshow screen=tv_home
+2026-11-30 19:11:38.949 #268 s=6eea diag tag=tv msg="OK on photos/0 ▶ Slideshow (6)"
+2026-11-30 19:11:38.949 #269 s=6eea screen name=tv_slideshow
+2026-11-30 19:11:38.957 #270 s=6eea diag tag=tv msg="viewer: 6 photos from 0, slideshow=true, 3 s"
+2026-11-30 19:11:38.971 #271 s=6eea diag tag=tv msg="can't show broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:11:39.559 #272 s=6eea key code=menu src=remote
+2026-11-30 19:11:39.559 #273 s=6eea dialog name=tv_menu shown=1
+2026-11-30 19:11:39.560 #274 s=6eea diag tag=tv msg="menu on tv_slideshow: zoom, speed, shuffle, date, wrong"
+2026-11-30 19:11:39.609 #275 s=6eea key code=dpad_down src=remote
+2026-11-30 19:11:39.670 #276 s=6eea key code=dpad_down src=remote
+2026-11-30 19:11:39.700 #277 s=6eea key code=dpad_center src=remote
+2026-11-30 19:11:39.701 #278 s=6eea tap id=tv_menu.shuffle screen=tv_slideshow
+2026-11-30 19:11:39.701 #279 s=6eea dialog name=tv_menu choice=shuffle
+2026-11-30 19:11:39.701 #280 s=6eea slide event=shuffle_on_remote
+2026-11-30 19:11:39.742 #281 s=6eea key code=dpad_down src=remote
+2026-11-30 19:11:39.778 #282 s=6eea key code=dpad_center src=remote
+2026-11-30 19:11:39.779 #283 s=6eea tap id=tv_menu.date screen=tv_slideshow
+2026-11-30 19:11:39.779 #284 s=6eea dialog name=tv_menu choice=date
+2026-11-30 19:11:39.779 #285 s=6eea slide event=date_on_remote
+2026-11-30 19:11:39.844 #286 s=6eea key code=back src=remote
+2026-11-30 19:11:39.849 #287 s=6eea diag tag=tv msg="menu closed (back)"
+2026-11-30 19:11:39.850 #288 s=6eea dialog name=tv_menu choice=back
+2026-11-30 19:11:40.978 #289 s=6eea slide event=skip i=3 n=6
+2026-11-30 19:11:43.991 #290 s=6eea slide event=auto i=5 n=6
+2026-11-30 19:11:47.005 #291 s=6eea slide event=auto i=1 n=6
+2026-11-30 19:11:50.022 #292 s=6eea slide event=auto i=4 n=6
+2026-11-30 19:11:53.038 #293 s=6eea slide event=auto i=2 n=6
+2026-11-30 19:11:53.116 #294 s=6eea key code=back src=remote
+2026-11-30 19:11:53.136 #295 s=6eea back screen=tv_slideshow result=popped
+2026-11-30 19:11:53.137 #296 s=6eea screen name=tv_home
+2026-11-30 19:11:53.181 #297 s=6eea diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:11:53.228 #298 s=6eea diag tag=tv msg="focus placed on photos/0"
+2026-11-30 19:11:54.193 #299 s=6eea diag tag=tv msg="window focus false"
+2026-11-30 19:11:54.625 #300 s=6eea app.bg
+2026-11-30 19:11:54.640 #301 s=6eea diag tag=cast msg="receiver off"
+2026-11-30 19:11:54.659 #302 s=6eea app.stop reason=finish
+2026-11-30 19:11:55.771 #303 s=ed1b app.start ver=2.1.166 api=30 tz=+00:00 exit=user layout=tv model="Google AOSP TV on x86"
+2026-11-30 19:11:55.773 #304 s=ed1b device_name name="AOSP TV on x86" src=system
+2026-11-30 19:11:55.779 #305 s=ed1b diag tag=net msg="network: wifi 10.0.2.16/24 (of 1)"
+2026-11-30 19:11:55.957 #306 s=ed1b screen name=tv_home
+2026-11-30 19:11:55.978 #307 s=ed1b app.fg
+2026-11-30 19:11:56.135 #308 s=ed1b caps codec=avc max=none
+2026-11-30 19:11:56.141 #309 s=ed1b diag tag=cast msg="http server on port 8766"
+2026-11-30 19:11:56.146 #310 s=ed1b diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:11:56.162 #311 s=ed1b caps codec=hevc max=none main10=false
+2026-11-30 19:11:56.171 #312 s=ed1b caps codec=vp9 max=none
+2026-11-30 19:11:56.172 #313 s=ed1b diag tag=caps msg="software decoders only (17 decoders: OMX.google.aac.decoder, OMX.google.amrnb.decoder, OMX.google.amrwb.decoder, OMX.google.flac.decoder, OMX.google.g711.alaw.decoder, OMX.google.g711.mlaw.decoder, OMX.google.gsm.decoder, OMX.google.mp3.decoder, OMX.google.opus.decoder, OMX.google.raw.decoder, OMX.google.vorbis.decoder, OMX.google.h264.decoder, OMX.google.h263.decoder, OMX.google.hevc.decoder, OMX.google.mpeg4.decoder, OMX.google.vp8)"
+2026-11-30 19:11:56.205 #314 s=ed1b disc target=pc result=connected ms=226 retry=0
+2026-11-30 19:11:56.205 #315 s=ed1b conn peer=pc result=connected
+2026-11-30 19:11:56.206 #316 s=ed1b diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:11:56.210 #317 s=ed1b clock peer=pc offset_ms=980
+2026-11-30 19:11:56.228 #318 s=ed1b diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:11:56.455 #319 s=ed1b diag tag=tv msg="window focus true"
+2026-11-30 19:11:56.524 #320 s=ed1b diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:11:57.605 #321 s=ed1b key code=dpad_down src=remote
+2026-11-30 19:11:57.760 #322 s=ed1b diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:11:58.321 #323 s=ed1b key code=dpad_down src=remote
+2026-11-30 19:11:58.791 #324 s=ed1b key code=dpad_center src=remote
+2026-11-30 19:11:58.796 #325 s=ed1b tap id=tv_home.apk screen=tv_home
+2026-11-30 19:11:58.796 #326 s=ed1b diag tag=tv msg="OK on apps/0 Test.apk"
+2026-11-30 19:11:58.901 #327 s=ed1b diag tag=tv msg="install: downloading Test.apk (15767496 B, id 3)"
+2026-11-30 19:11:58.902 #328 s=ed1b diag tag=download msg="download tapped: Test.apk"
+2026-11-30 19:11:58.913 #329 s=ed1b diag tag=tv msg="window focus false"
+2026-11-30 19:11:58.915 #330 s=ed1b svc.start name=transfer
+2026-11-30 19:11:58.958 #331 s=ed1b diag tag=transfer msg="service: app.ferry.action.DOWNLOAD"
+2026-11-30 19:11:59.486 #332 s=ed1b diag tag=download msg="download Test.apk: saved as 3.apk"
+2026-11-30 19:11:59.515 #333 s=ed1b diag tag=tv msg="install: Test.apk downloaded, handing it to the installer"
+2026-11-30 19:11:59.518 #334 s=ed1b diag tag=install msg="not allowed to install apps yet: asking"
+2026-11-30 19:11:59.810 #335 s=ed1b diag tag=tv msg="window focus false"
+2026-11-30 19:11:59.926 #336 s=ed1b lock what=transfer held_ms=918
+2026-11-30 19:11:59.929 #337 s=ed1b diag tag=transfer msg="service stopped: null"
+2026-11-30 19:11:59.929 #338 s=ed1b svc.stop name=transfer reason=idle
+2026-11-30 19:12:04.898 #339 s=ed1b tap id=install_allow.open_settings screen=tv_home
+2026-11-30 19:12:04.900 #340 s=ed1b diag tag=install msg="unknown-sources screen opened=true"
+2026-11-30 19:12:04.910 #341 s=ed1b diag tag=install msg="back in Ferry: allowed=false"
+2026-11-30 19:12:04.945 #342 s=ed1b diag tag=tv msg="window focus true"
+2026-11-30 19:12:04.962 #343 s=ed1b diag tag=tv msg="window focus false"
+2026-11-30 19:12:05.371 #344 s=ed1b app.bg
+2026-11-30 19:12:05.426 #345 s=ed1b diag tag=cast msg="receiver off"
+2026-11-30 19:12:05.462 #346 s=ed1b app.stop reason=finish
+2026-11-30 19:12:06.677 #347 s=fb44 app.start ver=2.1.166 api=30 tz=+00:00 exit=user layout=tv model="Google AOSP TV on x86"
+2026-11-30 19:12:06.680 #348 s=fb44 device_name name="AOSP TV on x86" src=system
+2026-11-30 19:12:06.686 #349 s=fb44 diag tag=net msg="network: wifi 10.0.2.16/24 (of 1)"
+2026-11-30 19:12:06.839 #350 s=fb44 screen name=tv_home
+2026-11-30 19:12:06.857 #351 s=fb44 app.fg
+2026-11-30 19:12:06.881 #352 s=fb44 caps codec=avc max=none
+2026-11-30 19:12:06.932 #353 s=fb44 caps codec=hevc max=none main10=false
+2026-11-30 19:12:06.942 #354 s=fb44 caps codec=vp9 max=none
+2026-11-30 19:12:06.944 #355 s=fb44 diag tag=caps msg="software decoders only (17 decoders: OMX.google.aac.decoder, OMX.google.amrnb.decoder, OMX.google.amrwb.decoder, OMX.google.flac.decoder, OMX.google.g711.alaw.decoder, OMX.google.g711.mlaw.decoder, OMX.google.gsm.decoder, OMX.google.mp3.decoder, OMX.google.opus.decoder, OMX.google.raw.decoder, OMX.google.vorbis.decoder, OMX.google.h264.decoder, OMX.google.h263.decoder, OMX.google.hevc.decoder, OMX.google.mpeg4.decoder, OMX.google.vp8)"
+2026-11-30 19:12:06.972 #356 s=fb44 diag tag=cast msg="http server on port 8766"
+2026-11-30 19:12:06.973 #357 s=fb44 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:12:07.001 #358 s=fb44 disc target=pc result=connected ms=144 retry=0
+2026-11-30 19:12:07.001 #359 s=fb44 conn peer=pc result=connected
+2026-11-30 19:12:07.002 #360 s=fb44 diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:12:07.003 #361 s=fb44 clock peer=pc offset_ms=989
+2026-11-30 19:12:07.022 #362 s=fb44 diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:12:07.355 #363 s=fb44 diag tag=tv msg="window focus true"
+2026-11-30 19:12:07.464 #364 s=fb44 diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:12:08.394 #365 s=fb44 key code=dpad_down src=remote
+2026-11-30 19:12:08.457 #366 s=fb44 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:12:08.972 #367 s=fb44 key code=dpad_down src=remote
+2026-11-30 19:12:09.459 #368 s=fb44 key code=dpad_center src=remote
+2026-11-30 19:12:09.478 #369 s=fb44 tap id=tv_home.apk screen=tv_home
+2026-11-30 19:12:09.478 #370 s=fb44 diag tag=tv msg="OK on apps/0 Test.apk"
+2026-11-30 19:12:09.588 #371 s=fb44 diag tag=tv msg="install: downloading Test.apk (15767496 B, id 3)"
+2026-11-30 19:12:09.589 #372 s=fb44 diag tag=download msg="download tapped: Test.apk"
+2026-11-30 19:12:09.614 #373 s=fb44 diag tag=tv msg="window focus false"
+2026-11-30 19:12:09.693 #374 s=fb44 svc.start name=transfer
+2026-11-30 19:12:09.699 #375 s=fb44 diag tag=transfer msg="service: app.ferry.action.DOWNLOAD"
+2026-11-30 19:12:10.099 #376 s=fb44 diag tag=download msg="download Test.apk: saved as 3.apk"
+2026-11-30 19:12:10.151 #377 s=fb44 diag tag=tv msg="install: Test.apk downloaded, handing it to the installer"
+2026-11-30 19:12:10.155 #378 s=fb44 diag tag=install msg="installer for content://app.ferry.files/apk/3.apk"
+2026-11-30 19:12:10.303 #379 s=fb44 diag tag=tv msg="window focus true"
+2026-11-30 19:12:10.306 #380 s=fb44 diag tag=tv msg="installer returned: files/apk emptied (1)"
+2026-11-30 19:12:10.699 #381 s=fb44 lock what=transfer held_ms=999
+2026-11-30 19:12:10.702 #382 s=fb44 diag tag=transfer msg="service stopped: null"
+2026-11-30 19:12:10.703 #383 s=fb44 svc.stop name=transfer reason=idle
+2026-11-30 19:12:11.639 #384 s=fb44 diag tag=tv msg="window focus false"
+2026-11-30 19:12:11.996 #385 s=fb44 diag tag=cast msg="receiver off"
+2026-11-30 19:12:11.996 #386 s=fb44 app.bg
+2026-11-30 19:12:12.153 #387 s=fb44 app.stop reason=finish
+2026-11-30 19:12:13.318 #388 s=bc60 app.start ver=2.1.166 api=30 tz=+00:00 exit=user layout=tv model="Google AOSP TV on x86"
+2026-11-30 19:12:13.321 #389 s=bc60 device_name name="AOSP TV on x86" src=system
+2026-11-30 19:12:13.330 #390 s=bc60 diag tag=net msg="network: wifi 10.0.2.16/24 (of 1)"
+2026-11-30 19:12:13.544 #391 s=bc60 screen name=tv_home
+2026-11-30 19:12:13.557 #392 s=bc60 app.fg
+2026-11-30 19:12:13.664 #393 s=bc60 caps codec=avc max=none
+2026-11-30 19:12:13.665 #394 s=bc60 caps codec=hevc max=none main10=false
+2026-11-30 19:12:13.685 #395 s=bc60 diag tag=conn msg="locate: typed address 10.0.2.2:18799 does not answer"
+2026-11-30 19:12:13.687 #396 s=bc60 diag tag=cast msg="http server on port 8766"
+2026-11-30 19:12:13.688 #397 s=bc60 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:12:13.688 #398 s=bc60 caps codec=vp9 max=none
+2026-11-30 19:12:13.689 #399 s=bc60 diag tag=caps msg="software decoders only (17 decoders: OMX.google.aac.decoder, OMX.google.amrnb.decoder, OMX.google.amrwb.decoder, OMX.google.flac.decoder, OMX.google.g711.alaw.decoder, OMX.google.g711.mlaw.decoder, OMX.google.gsm.decoder, OMX.google.mp3.decoder, OMX.google.opus.decoder, OMX.google.raw.decoder, OMX.google.vorbis.decoder, OMX.google.h264.decoder, OMX.google.h263.decoder, OMX.google.hevc.decoder, OMX.google.mpeg4.decoder, OMX.google.vp8)"
+2026-11-30 19:12:14.011 #400 s=bc60 diag tag=tv msg="window focus true"
+2026-11-30 19:12:16.290 #401 s=bc60 disc target=pc result=not_found ms=2728 retry=0
+2026-11-30 19:12:16.291 #402 s=bc60 conn peer=pc result=not_found
+2026-11-30 19:12:16.291 #403 s=bc60 diag tag=conn msg="locate: not found (0 answered the broadcast)"
+2026-11-30 19:12:16.328 #404 s=bc60 err.shown text="PC not found. Is Ferry open on the PC, and is this TV on the same Wi-Fi?" screen=tv_home
+2026-11-30 19:12:18.411 #405 s=bc60 key code=dpad_center src=remote
+2026-11-30 19:12:18.422 #406 s=bc60 tap id=tv_pc_not_found.try_again screen=tv_home
+2026-11-30 19:12:18.449 #407 s=bc60 diag tag=conn msg="locate: typed address 10.0.2.2:18799 does not answer"
+2026-11-30 19:12:21.089 #408 s=bc60 disc target=pc result=not_found ms=2658 retry=0
+2026-11-30 19:12:21.090 #409 s=bc60 conn peer=pc result=not_found
+2026-11-30 19:12:21.091 #410 s=bc60 diag tag=conn msg="locate: not found (0 answered the broadcast)"
+2026-11-30 19:12:21.126 #411 s=bc60 err.shown text="PC not found. Is Ferry open on the PC, and is this TV on the same Wi-Fi?" screen=tv_home
+2026-11-30 19:12:21.654 #412 s=bc60 key code=dpad_right src=remote
+2026-11-30 19:12:22.476 #413 s=bc60 key code=dpad_center src=remote
+2026-11-30 19:12:22.481 #414 s=bc60 tap id=tv_pc_not_found.enter_address screen=tv_home
+2026-11-30 19:12:23.966 #415 s=bc60 key code=9 src=remote
+2026-11-30 19:12:28.631 #416 s=bc60 disc target=pc result=connected ms=7 retry=1
+2026-11-30 19:12:28.632 #417 s=bc60 conn peer=pc result=connected
+2026-11-30 19:12:28.633 #418 s=bc60 diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:12:28.633 #419 s=bc60 clock peer=pc offset_ms=991
+2026-11-30 19:12:28.642 #420 s=bc60 diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:12:28.878 #421 s=bc60 diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:12:29.085 #422 s=bc60 diag tag=tv msg="window focus false"
+2026-11-30 19:12:29.412 #423 s=bc60 diag tag=cast msg="receiver off"
+2026-11-30 19:12:29.413 #424 s=bc60 app.bg
+2026-11-30 19:12:29.448 #425 s=bc60 app.stop reason=finish
+2026-11-30 19:12:30.575 #426 s=062e app.start ver=2.1.166 api=30 tz=+00:00 exit=user layout=tv model="Google AOSP TV on x86"
+2026-11-30 19:12:30.587 #427 s=062e device_name name="AOSP TV on x86" src=system
+2026-11-30 19:12:30.591 #428 s=062e diag tag=net msg="network: wifi 10.0.2.16/24 (of 1)"
+2026-11-30 19:12:30.687 #429 s=062e screen name=tv_home
+2026-11-30 19:12:30.725 #430 s=062e app.fg
+2026-11-30 19:12:30.754 #431 s=062e diag tag=cast msg="http server on port 8766"
+2026-11-30 19:12:30.756 #432 s=062e diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:12:30.773 #433 s=062e caps codec=avc max=none
+2026-11-30 19:12:30.776 #434 s=062e caps codec=hevc max=none main10=false
+2026-11-30 19:12:30.776 #435 s=062e caps codec=vp9 max=none
+2026-11-30 19:12:30.777 #436 s=062e diag tag=caps msg="software decoders only (17 decoders: OMX.google.aac.decoder, OMX.google.amrnb.decoder, OMX.google.amrwb.decoder, OMX.google.flac.decoder, OMX.google.g711.alaw.decoder, OMX.google.g711.mlaw.decoder, OMX.google.gsm.decoder, OMX.google.mp3.decoder, OMX.google.opus.decoder, OMX.google.raw.decoder, OMX.google.vorbis.decoder, OMX.google.h264.decoder, OMX.google.h263.decoder, OMX.google.hevc.decoder, OMX.google.mpeg4.decoder, OMX.google.vp8)"
+2026-11-30 19:12:30.830 #437 s=062e disc target=pc result=connected ms=103 retry=0
+2026-11-30 19:12:30.831 #438 s=062e conn peer=pc result=connected
+2026-11-30 19:12:30.832 #439 s=062e diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:12:30.835 #440 s=062e clock peer=pc offset_ms=987
+2026-11-30 19:12:30.854 #441 s=062e diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:12:31.374 #442 s=062e diag tag=tv msg="window focus true"
+2026-11-30 19:12:31.383 #443 s=062e diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:12:34.070 #444 s=062e diag tag=cast msg="cast video ×1 from CI phone (127.0.0.1)"
+2026-11-30 19:12:34.072 #445 s=062e diag tag=cast msg="showing video ×1 from 'CI phone' (127.0.0.1)"
+2026-11-30 19:12:34.189 #446 s=062e diag tag=player msg="open big.mp4 at 0 s"
+2026-11-30 19:12:34.190 #447 s=062e play event=start pos=0
+2026-11-30 19:12:34.209 #448 s=062e screen name=tv_cast
+2026-11-30 19:12:34.608 #449 s=062e play event=first_frame first_frame_ms=419 codec=video/avc size=1280x720 rotation=0 unapplied=0 view=1920x1080
+2026-11-30 19:12:42.920 #450 s=062e key code=dpad_center src=remote
+2026-11-30 19:12:43.384 #451 s=062e ctl.rx id="" action=play result=applied
+2026-11-30 19:12:43.925 #452 s=062e ctl.rx id="" action=seek result=applied
+2026-11-30 19:12:44.558 #453 s=062e key code=back src=remote
+2026-11-30 19:12:44.560 #454 s=062e diag tag=cast msg="cast ended: Back on the TV"
+2026-11-30 19:12:44.618 #455 s=062e diag tag=player msg="closed big.mp4 at 39 s"
+2026-11-30 19:12:44.618 #456 s=062e play event=stop pos=39330 dropped=20
+2026-11-30 19:12:44.677 #457 s=062e diag tag=cast msg="cast photos ×3 from CI phone (127.0.0.1)"
+2026-11-30 19:12:44.678 #458 s=062e diag tag=cast msg="showing photos ×3 from 'CI phone' (127.0.0.1)"
+2026-11-30 19:12:44.722 #459 s=062e diag tag=tv msg="viewer: 3 photos from 0, slideshow=true, 3 s"
+2026-11-30 19:12:44.750 #460 s=062e screen name=tv_cast
+2026-11-30 19:12:47.752 #461 s=062e slide event=auto i=1 n=3
+2026-11-30 19:12:48.751 #462 s=062e ctl.rx id="" action=next result=applied
+2026-11-30 19:12:48.751 #463 s=062e slide event=phone i=2 n=3
+2026-11-30 19:12:48.864 #464 s=062e ctl.rx id="" action=interval result=applied
+2026-11-30 19:12:49.288 #465 s=062e ctl.rx id="" action=stop result=applied
+2026-11-30 19:12:49.288 #466 s=062e diag tag=cast msg="cast ended: stopped from the phone"
+2026-11-30 19:12:49.295 #467 s=062e diag tag=cast msg="cast photos ×1 from CI phone (127.0.0.1)"
+2026-11-30 19:12:49.295 #468 s=062e diag tag=cast msg="showing photos ×1 from 'CI phone' (127.0.0.1)"
+2026-11-30 19:12:49.311 #469 s=062e diag tag=tv msg="viewer: 1 photos from 0, slideshow=true, 5 s"
+2026-11-30 19:12:49.328 #470 s=062e diag tag=tv msg="can't show gone.jpg: java.net.ConnectException: Failed to connect to /127.0.0.1:9"
+2026-11-30 19:12:59.344 #471 s=062e diag tag=cast msg="the phone's file server has not answered for 10 s"
+2026-11-30 19:12:59.348 #472 s=062e diag tag=cast msg="cast ended: lost the phone"
+2026-11-30 19:12:59.442 #473 s=062e diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:12:59.614 #474 s=062e diag tag=tv msg="window focus false"
+2026-11-30 19:13:00.069 #475 s=062e diag tag=cast msg="receiver off"
+2026-11-30 19:13:00.070 #476 s=062e app.bg
+2026-11-30 19:13:00.136 #477 s=062e app.stop reason=finish
+2026-11-30 19:13:01.233 #478 s=e806 app.start ver=2.1.166 api=30 tz=+00:00 exit=user layout=tv model="Google AOSP TV on x86"
+2026-11-30 19:13:01.236 #479 s=e806 device_name name="AOSP TV on x86" src=system
+2026-11-30 19:13:01.243 #480 s=e806 diag tag=net msg="network: wifi 10.0.2.16/24 (of 1)"
+2026-11-30 19:13:01.466 #481 s=e806 screen name=tv_home
+2026-11-30 19:13:01.479 #482 s=e806 app.fg
+2026-11-30 19:13:01.592 #483 s=e806 diag tag=cast msg="http server on port 8766"
+2026-11-30 19:13:01.615 #484 s=e806 caps codec=avc max=none
+2026-11-30 19:13:01.633 #485 s=e806 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:13:01.657 #486 s=e806 caps codec=hevc max=none main10=false
+2026-11-30 19:13:01.660 #487 s=e806 caps codec=vp9 max=none
+2026-11-30 19:13:01.661 #488 s=e806 diag tag=caps msg="software decoders only (17 decoders: OMX.google.aac.decoder, OMX.google.amrnb.decoder, OMX.google.amrwb.decoder, OMX.google.flac.decoder, OMX.google.g711.alaw.decoder, OMX.google.g711.mlaw.decoder, OMX.google.gsm.decoder, OMX.google.mp3.decoder, OMX.google.opus.decoder, OMX.google.raw.decoder, OMX.google.vorbis.decoder, OMX.google.h264.decoder, OMX.google.h263.decoder, OMX.google.hevc.decoder, OMX.google.mpeg4.decoder, OMX.google.vp8)"
+2026-11-30 19:13:01.680 #489 s=e806 disc target=pc result=connected ms=191 retry=0
+2026-11-30 19:13:01.681 #490 s=e806 conn peer=pc result=connected
+2026-11-30 19:13:01.682 #491 s=e806 diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:13:01.683 #492 s=e806 clock peer=pc offset_ms=985
+2026-11-30 19:13:01.720 #493 s=e806 diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:13:01.985 #494 s=e806 diag tag=tv msg="window focus true"
+2026-11-30 19:13:02.111 #495 s=e806 diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:13:02.461 #496 s=e806 diag tag=tv msg="window focus false"
+2026-11-30 19:13:02.788 #497 s=e806 diag tag=cast msg="receiver off"
+2026-11-30 19:13:02.793 #498 s=e806 app.bg
+2026-11-30 19:13:02.937 #499 s=e806 app.stop reason=finish
+2026-11-30 19:13:03.100 #500 s=e806 screen name=tv_home
+2026-11-30 19:13:03.121 #501 s=e806 app.fg
+2026-11-30 19:13:03.125 #502 s=e806 diag tag=cast msg="http server on port 8766"
+2026-11-30 19:13:03.126 #503 s=e806 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:13:03.137 #504 s=e806 disc target=pc result=connected ms=15 retry=0
+2026-11-30 19:13:03.137 #505 s=e806 conn peer=pc result=connected
+2026-11-30 19:13:03.138 #506 s=e806 diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:13:03.200 #507 s=e806 diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:13:03.392 #508 s=e806 diag tag=tv msg="window focus true"
+2026-11-30 19:13:03.396 #509 s=e806 diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:13:04.044 #510 s=e806 key code=dpad_down src=remote
+2026-11-30 19:13:04.163 #511 s=e806 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:13:04.642 #512 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:05.175 #513 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:05.710 #514 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:06.193 #515 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:06.293 #516 s=e806 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:13:06.684 #517 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:07.176 #518 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:07.644 #519 s=e806 key code=dpad_left src=remote
+2026-11-30 19:13:08.924 #520 s=e806 key code=dpad_up src=remote
+2026-11-30 19:13:09.693 #521 s=e806 diag tag=tv msg="window focus false"
+2026-11-30 19:13:10.027 #522 s=e806 diag tag=cast msg="receiver off"
+2026-11-30 19:13:10.028 #523 s=e806 app.bg
+2026-11-30 19:13:10.039 #524 s=e806 app.stop reason=finish
+2026-11-30 19:13:10.197 #525 s=e806 screen name=tv_home
+2026-11-30 19:13:10.285 #526 s=e806 app.fg
+2026-11-30 19:13:10.290 #527 s=e806 diag tag=cast msg="http server on port 8766"
+2026-11-30 19:13:10.291 #528 s=e806 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:13:10.300 #529 s=e806 disc target=pc result=connected ms=12 retry=0
+2026-11-30 19:13:10.300 #530 s=e806 conn peer=pc result=connected
+2026-11-30 19:13:10.300 #531 s=e806 diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:13:10.318 #532 s=e806 diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:13:10.467 #533 s=e806 diag tag=tv msg="window focus true"
+2026-11-30 19:13:10.628 #534 s=e806 diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:13:11.079 #535 s=e806 key code=dpad_down src=remote
+2026-11-30 19:13:11.131 #536 s=e806 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:13:11.573 #537 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:12.056 #538 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:12.592 #539 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:13.076 #540 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:13.177 #541 s=e806 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:13:13.578 #542 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:14.044 #543 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:14.524 #544 s=e806 key code=dpad_left src=remote
+2026-11-30 19:13:15.799 #545 s=e806 key code=dpad_up src=phone
+2026-11-30 19:13:16.486 #546 s=e806 diag tag=tv msg="window focus false"
+2026-11-30 19:13:16.578 #547 s=e806 diag tag=cast msg="receiver off"
+2026-11-30 19:13:16.578 #548 s=e806 app.bg
+2026-11-30 19:13:16.587 #549 s=e806 app.stop reason=finish
+2026-11-30 19:13:16.815 #550 s=e806 screen name=tv_home
+2026-11-30 19:13:16.822 #551 s=e806 app.fg
+2026-11-30 19:13:16.828 #552 s=e806 diag tag=cast msg="http server on port 8766"
+2026-11-30 19:13:16.905 #553 s=e806 disc target=pc result=connected ms=82 retry=0
+2026-11-30 19:13:16.906 #554 s=e806 conn peer=pc result=connected
+2026-11-30 19:13:16.906 #555 s=e806 diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:13:16.921 #556 s=e806 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:13:16.937 #557 s=e806 diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:13:17.092 #558 s=e806 diag tag=tv msg="window focus true"
+2026-11-30 19:13:17.098 #559 s=e806 diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:13:17.491 #560 s=e806 key code=dpad_down src=remote
+2026-11-30 19:13:17.522 #561 s=e806 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:13:18.011 #562 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:18.508 #563 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:18.974 #564 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:19.460 #565 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:19.537 #566 s=e806 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:13:19.940 #567 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:20.428 #568 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:20.909 #569 s=e806 key code=dpad_left src=remote
+2026-11-30 19:13:22.174 #570 s=e806 key code=dpad_down src=remote
+2026-11-30 19:13:22.985 #571 s=e806 diag tag=tv msg="window focus false"
+2026-11-30 19:13:23.221 #572 s=e806 diag tag=cast msg="receiver off"
+2026-11-30 19:13:23.233 #573 s=e806 app.bg
+2026-11-30 19:13:23.255 #574 s=e806 app.stop reason=finish
+2026-11-30 19:13:23.445 #575 s=e806 screen name=tv_home
+2026-11-30 19:13:23.455 #576 s=e806 app.fg
+2026-11-30 19:13:23.467 #577 s=e806 disc target=pc result=connected ms=11 retry=0
+2026-11-30 19:13:23.467 #578 s=e806 conn peer=pc result=connected
+2026-11-30 19:13:23.469 #579 s=e806 diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:13:23.478 #580 s=e806 diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:13:23.502 #581 s=e806 diag tag=cast msg="http server on port 8766"
+2026-11-30 19:13:23.508 #582 s=e806 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:13:23.693 #583 s=e806 diag tag=tv msg="window focus true"
+2026-11-30 19:13:23.699 #584 s=e806 diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:13:24.037 #585 s=e806 key code=dpad_down src=remote
+2026-11-30 19:13:24.076 #586 s=e806 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:13:24.555 #587 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:25.040 #588 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:25.535 #589 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:26.043 #590 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:26.122 #591 s=e806 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:13:26.522 #592 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:27.005 #593 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:27.484 #594 s=e806 key code=dpad_left src=remote
+2026-11-30 19:13:28.750 #595 s=e806 key code=dpad_down src=phone
+2026-11-30 19:13:29.568 #596 s=e806 diag tag=tv msg="window focus false"
+2026-11-30 19:13:29.980 #597 s=e806 app.bg
+2026-11-30 19:13:29.994 #598 s=e806 diag tag=cast msg="receiver off"
+2026-11-30 19:13:30.017 #599 s=e806 app.stop reason=finish
+2026-11-30 19:13:30.098 #600 s=e806 screen name=tv_home
+2026-11-30 19:13:30.156 #601 s=e806 app.fg
+2026-11-30 19:13:30.188 #602 s=e806 diag tag=cast msg="http server on port 8766"
+2026-11-30 19:13:30.204 #603 s=e806 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:13:30.212 #604 s=e806 disc target=pc result=connected ms=46 retry=0
+2026-11-30 19:13:30.213 #605 s=e806 conn peer=pc result=connected
+2026-11-30 19:13:30.242 #606 s=e806 diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:13:30.287 #607 s=e806 diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:13:30.387 #608 s=e806 diag tag=tv msg="window focus true"
+2026-11-30 19:13:30.501 #609 s=e806 diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:13:30.840 #610 s=e806 key code=dpad_down src=remote
+2026-11-30 19:13:30.872 #611 s=e806 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:13:31.340 #612 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:31.855 #613 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:32.340 #614 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:32.826 #615 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:33.308 #616 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:33.775 #617 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:34.257 #618 s=e806 key code=dpad_left src=remote
+2026-11-30 19:13:35.545 #619 s=e806 key code=dpad_left src=remote
+2026-11-30 19:13:36.298 #620 s=e806 diag tag=tv msg="window focus false"
+2026-11-30 19:13:36.310 #621 s=e806 diag tag=cast msg="receiver off"
+2026-11-30 19:13:36.324 #622 s=e806 app.bg
+2026-11-30 19:13:36.367 #623 s=e806 app.stop reason=finish
+2026-11-30 19:13:36.525 #624 s=e806 screen name=tv_home
+2026-11-30 19:13:36.531 #625 s=e806 app.fg
+2026-11-30 19:13:36.538 #626 s=e806 disc target=pc result=connected ms=5 retry=0
+2026-11-30 19:13:36.538 #627 s=e806 conn peer=pc result=connected
+2026-11-30 19:13:36.538 #628 s=e806 diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:13:36.542 #629 s=e806 diag tag=cast msg="http server on port 8766"
+2026-11-30 19:13:36.542 #630 s=e806 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:13:36.546 #631 s=e806 diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:13:36.769 #632 s=e806 diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:13:36.926 #633 s=e806 diag tag=tv msg="window focus true"
+2026-11-30 19:13:37.310 #634 s=e806 key code=dpad_down src=remote
+2026-11-30 19:13:37.344 #635 s=e806 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:13:37.828 #636 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:38.309 #637 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:38.792 #638 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:39.270 #639 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:39.354 #640 s=e806 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:13:39.759 #641 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:40.219 #642 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:40.705 #643 s=e806 key code=dpad_left src=remote
+2026-11-30 19:13:41.965 #644 s=e806 key code=dpad_left src=phone
+2026-11-30 19:13:41.995 #645 s=e806 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:13:42.754 #646 s=e806 diag tag=tv msg="window focus false"
+2026-11-30 19:13:43.116 #647 s=e806 diag tag=cast msg="receiver off"
+2026-11-30 19:13:43.117 #648 s=e806 app.bg
+2026-11-30 19:13:43.133 #649 s=e806 app.stop reason=finish
+2026-11-30 19:13:43.212 #650 s=e806 screen name=tv_home
+2026-11-30 19:13:43.221 #651 s=e806 app.fg
+2026-11-30 19:13:43.223 #652 s=e806 diag tag=cast msg="http server on port 8766"
+2026-11-30 19:13:43.225 #653 s=e806 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:13:43.348 #654 s=e806 disc target=pc result=connected ms=127 retry=0
+2026-11-30 19:13:43.356 #655 s=e806 conn peer=pc result=connected
+2026-11-30 19:13:43.358 #656 s=e806 diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:13:43.368 #657 s=e806 diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:13:43.372 #658 s=e806 diag tag=tv msg="window focus true"
+2026-11-30 19:13:43.449 #659 s=e806 diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:13:43.839 #660 s=e806 key code=dpad_down src=remote
+2026-11-30 19:13:43.862 #661 s=e806 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:13:44.307 #662 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:44.810 #663 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:45.304 #664 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:45.793 #665 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:45.869 #666 s=e806 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:13:46.273 #667 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:46.740 #668 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:47.206 #669 s=e806 key code=dpad_left src=remote
+2026-11-30 19:13:48.472 #670 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:49.203 #671 s=e806 diag tag=tv msg="window focus false"
+2026-11-30 19:13:49.671 #672 s=e806 app.bg
+2026-11-30 19:13:49.677 #673 s=e806 diag tag=cast msg="receiver off"
+2026-11-30 19:13:49.684 #674 s=e806 app.stop reason=finish
+2026-11-30 19:13:49.838 #675 s=e806 screen name=tv_home
+2026-11-30 19:13:49.957 #676 s=e806 app.fg
+2026-11-30 19:13:49.994 #677 s=e806 diag tag=cast msg="http server on port 8766"
+2026-11-30 19:13:50.004 #678 s=e806 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:13:50.044 #679 s=e806 disc target=pc result=connected ms=81 retry=0
+2026-11-30 19:13:50.044 #680 s=e806 conn peer=pc result=connected
+2026-11-30 19:13:50.044 #681 s=e806 diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:13:50.054 #682 s=e806 diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:13:50.108 #683 s=e806 diag tag=tv msg="window focus true"
+2026-11-30 19:13:50.213 #684 s=e806 diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:13:50.573 #685 s=e806 key code=dpad_down src=remote
+2026-11-30 19:13:50.585 #686 s=e806 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:13:51.087 #687 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:51.571 #688 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:52.046 #689 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:52.528 #690 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:52.598 #691 s=e806 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:13:53.027 #692 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:53.491 #693 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:53.976 #694 s=e806 key code=dpad_left src=remote
+2026-11-30 19:13:55.232 #695 s=e806 key code=dpad_right src=phone
+2026-11-30 19:13:55.918 #696 s=e806 diag tag=tv msg="window focus false"
+2026-11-30 19:13:56.015 #697 s=e806 diag tag=cast msg="receiver off"
+2026-11-30 19:13:56.025 #698 s=e806 app.bg
+2026-11-30 19:13:56.058 #699 s=e806 app.stop reason=finish
+2026-11-30 19:13:56.244 #700 s=e806 screen name=tv_home
+2026-11-30 19:13:56.252 #701 s=e806 app.fg
+2026-11-30 19:13:56.272 #702 s=e806 diag tag=cast msg="http server on port 8766"
+2026-11-30 19:13:56.272 #703 s=e806 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:13:56.283 #704 s=e806 disc target=pc result=connected ms=29 retry=0
+2026-11-30 19:13:56.283 #705 s=e806 conn peer=pc result=connected
+2026-11-30 19:13:56.283 #706 s=e806 diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:13:56.322 #707 s=e806 diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:13:56.449 #708 s=e806 diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:13:56.633 #709 s=e806 diag tag=tv msg="window focus true"
+2026-11-30 19:13:57.075 #710 s=e806 key code=dpad_down src=remote
+2026-11-30 19:13:57.095 #711 s=e806 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:13:57.558 #712 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:58.035 #713 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:58.525 #714 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:59.007 #715 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:59.073 #716 s=e806 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:13:59.489 #717 s=e806 key code=dpad_right src=remote
+2026-11-30 19:13:59.973 #718 s=e806 key code=dpad_right src=remote
+2026-11-30 19:14:00.442 #719 s=e806 key code=dpad_left src=remote
+2026-11-30 19:14:01.725 #720 s=e806 key code=dpad_center src=remote
+2026-11-30 19:14:01.730 #721 s=e806 tap id=tv_home.photo screen=tv_home
+2026-11-30 19:14:01.731 #722 s=e806 diag tag=tv msg="OK on photos/5 photo2.jpg"
+2026-11-30 19:14:01.731 #723 s=e806 screen name=tv_viewer
+2026-11-30 19:14:01.748 #724 s=e806 diag tag=tv msg="viewer: 6 photos from 4, slideshow=false, 5 s"
+2026-11-30 19:14:02.536 #725 s=e806 diag tag=tv msg="window focus false"
+2026-11-30 19:14:02.937 #726 s=e806 diag tag=cast msg="receiver off"
+2026-11-30 19:14:02.938 #727 s=e806 app.bg
+2026-11-30 19:14:02.963 #728 s=e806 app.stop reason=finish
+2026-11-30 19:14:03.095 #729 s=e806 screen name=tv_home
+2026-11-30 19:14:03.131 #730 s=e806 app.fg
+2026-11-30 19:14:03.138 #731 s=e806 diag tag=cast msg="http server on port 8766"
+2026-11-30 19:14:03.140 #732 s=e806 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:14:03.151 #733 s=e806 disc target=pc result=connected ms=16 retry=0
+2026-11-30 19:14:03.151 #734 s=e806 conn peer=pc result=connected
+2026-11-30 19:14:03.151 #735 s=e806 diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:14:03.238 #736 s=e806 diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:14:03.407 #737 s=e806 diag tag=tv msg="window focus true"
+2026-11-30 19:14:03.427 #738 s=e806 diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:14:03.908 #739 s=e806 key code=dpad_down src=remote
+2026-11-30 19:14:03.931 #740 s=e806 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:14:04.392 #741 s=e806 key code=dpad_right src=remote
+2026-11-30 19:14:04.859 #742 s=e806 key code=dpad_right src=remote
+2026-11-30 19:14:05.342 #743 s=e806 key code=dpad_right src=remote
+2026-11-30 19:14:05.823 #744 s=e806 key code=dpad_right src=remote
+2026-11-30 19:14:05.900 #745 s=e806 diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:14:06.312 #746 s=e806 key code=dpad_right src=remote
+2026-11-30 19:14:06.778 #747 s=e806 key code=dpad_right src=remote
+2026-11-30 19:14:07.261 #748 s=e806 key code=dpad_left src=remote
+2026-11-30 19:14:08.514 #749 s=e806 key code=dpad_center src=phone
+2026-11-30 19:14:08.515 #750 s=e806 tap id=tv_home.photo screen=tv_home
+2026-11-30 19:14:08.516 #751 s=e806 diag tag=tv msg="OK on photos/5 photo2.jpg"
+2026-11-30 19:14:08.516 #752 s=e806 screen name=tv_viewer
+2026-11-30 19:14:08.523 #753 s=e806 diag tag=tv msg="viewer: 6 photos from 4, slideshow=false, 5 s"
+2026-11-30 19:14:09.293 #754 s=e806 diag tag=tv msg="window focus false"
+2026-11-30 19:14:09.316 #755 s=e806 app.bg
+2026-11-30 19:14:09.318 #756 s=e806 diag tag=cast msg="receiver off"
+2026-11-30 19:14:09.333 #757 s=e806 app.stop reason=finish
+2026-11-30 19:14:10.501 #758 s=197e app.start ver=2.1.166 api=30 tz=+00:00 exit=user layout=tv model="Google AOSP TV on x86"
+2026-11-30 19:14:10.504 #759 s=197e device_name name="AOSP TV on x86" src=system
+2026-11-30 19:14:10.509 #760 s=197e diag tag=net msg="network: wifi 10.0.2.16/24 (of 1)"
+2026-11-30 19:14:10.632 #761 s=197e screen name=tv_home
+2026-11-30 19:14:10.660 #762 s=197e app.fg
+2026-11-30 19:14:10.672 #763 s=197e caps codec=avc max=none
+2026-11-30 19:14:10.691 #764 s=197e caps codec=hevc max=none main10=false
+2026-11-30 19:14:10.735 #765 s=197e caps codec=vp9 max=none
+2026-11-30 19:14:10.749 #766 s=197e diag tag=cast msg="http server on port 8766"
+2026-11-30 19:14:10.750 #767 s=197e diag tag=caps msg="software decoders only (17 decoders: OMX.google.aac.decoder, OMX.google.amrnb.decoder, OMX.google.amrwb.decoder, OMX.google.flac.decoder, OMX.google.g711.alaw.decoder, OMX.google.g711.mlaw.decoder, OMX.google.gsm.decoder, OMX.google.mp3.decoder, OMX.google.opus.decoder, OMX.google.raw.decoder, OMX.google.vorbis.decoder, OMX.google.h264.decoder, OMX.google.h263.decoder, OMX.google.hevc.decoder, OMX.google.mpeg4.decoder, OMX.google.vp8)"
+2026-11-30 19:14:10.751 #768 s=197e diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:14:10.757 #769 s=197e disc target=pc result=connected ms=93 retry=0
+2026-11-30 19:14:10.758 #770 s=197e conn peer=pc result=connected
+2026-11-30 19:14:10.758 #771 s=197e diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:14:10.759 #772 s=197e clock peer=pc offset_ms=973
+2026-11-30 19:14:10.786 #773 s=197e diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:14:11.263 #774 s=197e diag tag=tv msg="window focus true"
+2026-11-30 19:14:11.286 #775 s=197e diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:14:11.520 #776 s=197e diag tag=tv msg="window focus false"
+2026-11-30 19:14:11.958 #777 s=197e diag tag=cast msg="receiver off"
+2026-11-30 19:14:11.959 #778 s=197e app.bg
+2026-11-30 19:14:11.969 #779 s=197e app.stop reason=finish
+2026-11-30 19:14:13.033 #780 s=0be1 app.start ver=2.1.166 api=30 tz=+00:00 exit=user layout=tv model="Google AOSP TV on x86"
+2026-11-30 19:14:13.036 #781 s=0be1 device_name name="AOSP TV on x86" src=system
+2026-11-30 19:14:13.041 #782 s=0be1 diag tag=net msg="network: wifi 10.0.2.16/24 (of 1)"
+2026-11-30 19:14:13.128 #783 s=0be1 screen name=tv_home
+2026-11-30 19:14:13.140 #784 s=0be1 app.fg
+2026-11-30 19:14:13.172 #785 s=0be1 diag tag=cast msg="http server on port 8766"
+2026-11-30 19:14:13.178 #786 s=0be1 diag tag=conn msg="locate: typed address 10.0.2.2:18799 does not answer"
+2026-11-30 19:14:13.223 #787 s=0be1 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:14:13.262 #788 s=0be1 caps codec=avc max=none
+2026-11-30 19:14:13.358 #789 s=0be1 caps codec=hevc max=none main10=false
+2026-11-30 19:14:13.359 #790 s=0be1 caps codec=vp9 max=none
+2026-11-30 19:14:13.366 #791 s=0be1 diag tag=caps msg="software decoders only (17 decoders: OMX.google.aac.decoder, OMX.google.amrnb.decoder, OMX.google.amrwb.decoder, OMX.google.flac.decoder, OMX.google.g711.alaw.decoder, OMX.google.g711.mlaw.decoder, OMX.google.gsm.decoder, OMX.google.mp3.decoder, OMX.google.opus.decoder, OMX.google.raw.decoder, OMX.google.vorbis.decoder, OMX.google.h264.decoder, OMX.google.h263.decoder, OMX.google.hevc.decoder, OMX.google.mpeg4.decoder, OMX.google.vp8)"
+2026-11-30 19:14:13.588 #792 s=0be1 diag tag=tv msg="window focus true"
+2026-11-30 19:14:15.782 #793 s=0be1 disc target=pc result=not_found ms=2641 retry=0
+2026-11-30 19:14:15.783 #794 s=0be1 conn peer=pc result=not_found
+2026-11-30 19:14:15.784 #795 s=0be1 diag tag=conn msg="locate: not found (0 answered the broadcast)"
+2026-11-30 19:14:15.828 #796 s=0be1 err.shown text="PC not found. Is Ferry open on the PC, and is this TV on the same Wi-Fi?" screen=tv_home
+2026-11-30 19:14:15.938 #797 s=0be1 ctl.rx id=1001 action=text result=ignored:no_text_field
+2026-11-30 19:14:15.950 #798 s=0be1 key code=dpad_right src=phone
+2026-11-30 19:14:15.956 #799 s=0be1 ctl.rx id=1002 action=key result=applied
+2026-11-30 19:14:15.964 #800 s=0be1 ctl.rx id=1003 action=key result=applied
+2026-11-30 19:14:15.989 #801 s=0be1 key code=dpad_center src=phone
+2026-11-30 19:14:15.991 #802 s=0be1 tap id=tv_pc_not_found.enter_address screen=tv_home
+2026-11-30 19:14:16.098 #803 s=0be1 ctl.rx id=1004 action=text result=applied
+2026-11-30 19:14:17.937 #804 s=0be1 ctl.rx id=1005 action=text result=applied
+2026-11-30 19:14:17.938 #805 s=0be1 diag tag=tv msg="manual address: 10.0.2.2:18765"
+2026-11-30 19:14:17.944 #806 s=0be1 disc target=pc result=connected ms=4 retry=0
+2026-11-30 19:14:17.945 #807 s=0be1 conn peer=pc result=connected
+2026-11-30 19:14:17.945 #808 s=0be1 diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:14:17.946 #809 s=0be1 clock peer=pc offset_ms=993
+2026-11-30 19:14:17.966 #810 s=0be1 diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:14:32.530 #869 s=17c4 diag tag=tv msg="window focus true"
+2026-11-30 19:14:32.617 #870 s=17c4 diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:14:33.324 #871 s=17c4 key code=dpad_center src=remote
+2026-11-30 19:14:33.329 #872 s=17c4 tap id=tv_home.video screen=tv_home
+2026-11-30 19:14:33.330 #873 s=17c4 diag tag=tv msg="OK on videos/0 portrait.mp4"
+2026-11-30 19:14:33.330 #874 s=17c4 screen name=tv_player
+2026-11-30 19:14:33.394 #875 s=17c4 diag tag=player msg="open portrait.mp4 at 0 s"
+2026-11-30 19:14:33.395 #876 s=17c4 play event=start pos=0
+2026-11-30 19:14:33.745 #877 s=17c4 play event=first_frame first_frame_ms=351 codec=video/avc size=640x360 rotation=270 unapplied=0 view=1920x1080
+2026-11-30 19:14:40.441 #878 s=17c4 key code=back src=remote
+2026-11-30 19:14:40.445 #879 s=17c4 back screen=tv_player result=popped
+2026-11-30 19:14:40.445 #880 s=17c4 screen name=tv_home
+2026-11-30 19:14:40.503 #881 s=17c4 diag tag=player msg="closed portrait.mp4 at 6 s"
+2026-11-30 19:14:40.504 #882 s=17c4 play event=stop pos=6858 dropped=0
+2026-11-30 19:14:40.596 #883 s=17c4 diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:14:40.743 #884 s=17c4 diag tag=tv msg="window focus false"
+2026-11-30 19:14:40.745 #885 s=17c4 app.bg
+2026-11-30 19:14:40.750 #886 s=17c4 diag tag=cast msg="receiver off"
+2026-11-30 19:14:40.786 #887 s=17c4 app.stop reason=finish
+2026-11-30 19:14:41.996 #888 s=a49f app.start ver=2.1.166 api=30 tz=+00:00 exit=user layout=tv model="Google AOSP TV on x86"
+2026-11-30 19:14:42.000 #889 s=a49f device_name name="AOSP TV on x86" src=system
+2026-11-30 19:14:42.007 #890 s=a49f diag tag=net msg="network: wifi 10.0.2.16/24 (of 1)"
+2026-11-30 19:14:42.120 #891 s=a49f screen name=tv_home
+2026-11-30 19:14:42.177 #892 s=a49f app.fg
+2026-11-30 19:14:42.363 #893 s=a49f diag tag=cast msg="http server on port 8766"
+2026-11-30 19:14:42.393 #894 s=a49f disc target=pc result=connected ms=188 retry=0
+2026-11-30 19:14:42.394 #895 s=a49f caps codec=avc max=none
+2026-11-30 19:14:42.394 #896 s=a49f caps codec=hevc max=none main10=false
+2026-11-30 19:14:42.402 #897 s=a49f conn peer=pc result=connected
+2026-11-30 19:14:42.403 #898 s=a49f diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:14:42.403 #899 s=a49f clock peer=pc offset_ms=938
+2026-11-30 19:14:42.413 #900 s=a49f diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:14:42.436 #901 s=a49f caps codec=vp9 max=none
+2026-11-30 19:14:42.446 #902 s=a49f diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:14:42.446 #903 s=a49f diag tag=caps msg="software decoders only (17 decoders: OMX.google.aac.decoder, OMX.google.amrnb.decoder, OMX.google.amrwb.decoder, OMX.google.flac.decoder, OMX.google.g711.alaw.decoder, OMX.google.g711.mlaw.decoder, OMX.google.gsm.decoder, OMX.google.mp3.decoder, OMX.google.opus.decoder, OMX.google.raw.decoder, OMX.google.vorbis.decoder, OMX.google.h264.decoder, OMX.google.h263.decoder, OMX.google.hevc.decoder, OMX.google.mpeg4.decoder, OMX.google.vp8)"
+2026-11-30 19:14:42.736 #904 s=a49f diag tag=tv msg="window focus true"
+2026-11-30 19:14:42.889 #905 s=a49f diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:14:43.594 #906 s=a49f key code=dpad_right src=remote
+2026-11-30 19:14:44.058 #907 s=a49f key code=dpad_center src=remote
+2026-11-30 19:14:44.063 #908 s=a49f tap id=tv_home.video screen=tv_home
+2026-11-30 19:14:44.063 #909 s=a49f diag tag=tv msg="OK on videos/1 big.mp4"
+2026-11-30 19:14:44.064 #910 s=a49f screen name=tv_player
+2026-11-30 19:14:44.127 #911 s=a49f diag tag=player msg="open big.mp4 at 0 s"
+2026-11-30 19:14:44.127 #912 s=a49f play event=start pos=0
+2026-11-30 19:14:44.522 #913 s=a49f play event=first_frame first_frame_ms=395 codec=video/avc size=1280x720 rotation=0 unapplied=0 view=1920x1080
+2026-11-30 19:14:50.282 #914 s=a49f key code=menu src=remote
+2026-11-30 19:14:50.288 #915 s=a49f dialog name=tv_menu shown=1
+2026-11-30 19:14:50.289 #916 s=a49f diag tag=tv msg="menu on tv_player: zoom, wrong"
+2026-11-30 19:14:50.355 #917 s=a49f key code=dpad_center src=remote
+2026-11-30 19:14:50.355 #918 s=a49f tap id=tv_menu.zoom screen=tv_player
+2026-11-30 19:14:50.356 #919 s=a49f diag tag=tv msg="menu closed (zoom)"
+2026-11-30 19:14:50.356 #920 s=a49f dialog name=tv_menu choice=zoom
+2026-11-30 19:14:50.356 #921 s=a49f diag tag=tv msg="tv_player: zoom mode on (remote)"
+2026-11-30 19:14:50.540 #922 s=a49f key code=media_fast_forward src=remote
+2026-11-30 19:14:50.541 #923 s=a49f zoom level=1.5 src=remote
+2026-11-30 19:14:55.289 #924 s=a49f key code=back src=remote
+2026-11-30 19:14:55.306 #925 s=a49f diag tag=tv msg="tv_player: zoom mode off at 1.5×"
+2026-11-30 19:14:56.399 #926 s=a49f key code=back src=remote
+2026-11-30 19:14:56.402 #927 s=a49f back screen=tv_player result=popped
+2026-11-30 19:14:56.402 #928 s=a49f screen name=tv_home
+2026-11-30 19:14:56.458 #929 s=a49f diag tag=player msg="closed big.mp4 at 19 s"
+2026-11-30 19:14:56.459 #930 s=a49f play event=stop pos=19216 dropped=193
+2026-11-30 19:14:56.550 #931 s=a49f diag tag=tv msg="focus placed on videos/1"
+2026-11-30 19:14:57.074 #932 s=a49f key code=dpad_down src=remote
+2026-11-30 19:14:57.262 #933 s=a49f diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:14:57.724 #934 s=a49f key code=dpad_right src=remote
+2026-11-30 19:14:58.243 #935 s=a49f key code=dpad_right src=remote
+2026-11-30 19:14:58.754 #936 s=a49f key code=dpad_right src=remote
+2026-11-30 19:14:58.857 #937 s=a49f diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:14:59.307 #938 s=a49f key code=dpad_right src=remote
+2026-11-30 19:14:59.784 #939 s=a49f key code=dpad_right src=remote
+2026-11-30 19:15:00.274 #940 s=a49f key code=dpad_center src=remote
+2026-11-30 19:15:00.278 #941 s=a49f tap id=tv_home.photo screen=tv_home
+2026-11-30 19:15:00.278 #942 s=a49f diag tag=tv msg="OK on photos/6 photo1.jpg"
+2026-11-30 19:15:00.279 #943 s=a49f screen name=tv_viewer
+2026-11-30 19:15:00.303 #944 s=a49f diag tag=tv msg="viewer: 6 photos from 5, slideshow=false, 5 s"
+2026-11-30 19:15:00.810 #945 s=a49f key code=menu src=remote
+2026-11-30 19:15:00.811 #946 s=a49f dialog name=tv_menu shown=1
+2026-11-30 19:15:00.811 #947 s=a49f diag tag=tv msg="menu on tv_viewer: zoom, speed, shuffle, date, wrong"
+2026-11-30 19:15:00.876 #948 s=a49f key code=dpad_center src=remote
+2026-11-30 19:15:00.877 #949 s=a49f tap id=tv_menu.zoom screen=tv_viewer
+2026-11-30 19:15:00.878 #950 s=a49f diag tag=tv msg="menu closed (zoom)"
+2026-11-30 19:15:00.878 #951 s=a49f dialog name=tv_menu choice=zoom
+2026-11-30 19:15:00.878 #952 s=a49f diag tag=tv msg="tv_viewer: zoom mode on (remote)"
+2026-11-30 19:15:00.958 #953 s=a49f key code=media_fast_forward src=remote
+2026-11-30 19:15:00.959 #954 s=a49f zoom level=1.5 src=remote
+2026-11-30 19:15:01.057 #955 s=a49f key code=media_fast_forward src=remote
+2026-11-30 19:15:01.058 #956 s=a49f zoom level=2 src=remote
+2026-11-30 19:15:01.187 #957 s=a49f key code=dpad_right src=remote
+2026-11-30 19:15:02.175 #958 s=a49f key code=back src=remote
+2026-11-30 19:15:02.178 #959 s=a49f diag tag=tv msg="tv_viewer: zoom mode off at 2×"
+2026-11-30 19:15:04.174 #960 s=a49f key code=dpad_right src=remote
+2026-11-30 19:15:04.175 #961 s=a49f zoom level=1 src=reset
+2026-11-30 19:15:04.176 #962 s=a49f slide event=key i=0 n=6
+2026-11-30 19:15:04.210 #963 s=a49f diag tag=tv msg="can't show broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:15:04.228 #964 s=a49f key code=back src=remote
+2026-11-30 19:15:04.230 #965 s=a49f back screen=tv_viewer result=popped
+2026-11-30 19:15:04.231 #966 s=a49f screen name=tv_home
+2026-11-30 19:15:04.304 #967 s=a49f diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:15:04.335 #968 s=a49f diag tag=tv msg="focus placed on photos/6"
+2026-11-30 19:15:05.402 #969 s=a49f diag tag=tv msg="window focus false"
+2026-11-30 19:15:05.705 #970 s=a49f app.bg
+2026-11-30 19:15:05.708 #971 s=a49f diag tag=cast msg="receiver off"
+2026-11-30 19:15:05.759 #972 s=a49f app.stop reason=finish
+2026-11-30 19:15:06.900 #973 s=e54e app.start ver=2.1.166 api=30 tz=+00:00 exit=user layout=tv model="Google AOSP TV on x86"
+2026-11-30 19:15:06.903 #974 s=e54e device_name name="AOSP TV on x86" src=system
+2026-11-30 19:15:06.908 #975 s=e54e diag tag=net msg="network: wifi 10.0.2.16/24 (of 1)"
+2026-11-30 19:15:06.994 #976 s=e54e screen name=tv_home
+2026-11-30 19:15:07.013 #977 s=e54e app.fg
+2026-11-30 19:15:07.110 #978 s=e54e diag tag=cast msg="http server on port 8766"
+2026-11-30 19:15:07.130 #979 s=e54e caps codec=avc max=none
+2026-11-30 19:15:07.136 #980 s=e54e caps codec=hevc max=none main10=false
+2026-11-30 19:15:07.136 #981 s=e54e caps codec=vp9 max=none
+2026-11-30 19:15:07.137 #982 s=e54e diag tag=caps msg="software decoders only (17 decoders: OMX.google.aac.decoder, OMX.google.amrnb.decoder, OMX.google.amrwb.decoder, OMX.google.flac.decoder, OMX.google.g711.alaw.decoder, OMX.google.g711.mlaw.decoder, OMX.google.gsm.decoder, OMX.google.mp3.decoder, OMX.google.opus.decoder, OMX.google.raw.decoder, OMX.google.vorbis.decoder, OMX.google.h264.decoder, OMX.google.h263.decoder, OMX.google.hevc.decoder, OMX.google.mpeg4.decoder, OMX.google.vp8)"
+2026-11-30 19:15:07.147 #983 s=e54e disc target=pc result=connected ms=133 retry=0
+2026-11-30 19:15:07.189 #984 s=e54e diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:15:07.190 #985 s=e54e conn peer=pc result=connected
+2026-11-30 19:15:07.190 #986 s=e54e diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:15:07.224 #987 s=e54e clock peer=pc offset_ms=913
+2026-11-30 19:15:07.238 #988 s=e54e diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:15:07.590 #989 s=e54e diag tag=tv msg="window focus true"
+2026-11-30 19:15:07.691 #990 s=e54e diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:15:08.444 #991 s=e54e key code=menu src=remote
+2026-11-30 19:15:08.445 #992 s=e54e dialog name=tv_menu shown=1
+2026-11-30 19:15:08.445 #993 s=e54e diag tag=tv msg="menu on tv_home: wrong"
+2026-11-30 19:15:08.486 #994 s=e54e key code=dpad_down src=remote
+2026-11-30 19:15:09.907 #995 s=e54e key code=dpad_center src=remote
+2026-11-30 19:15:09.908 #996 s=e54e tap id=tv_menu.wrong screen=tv_home
+2026-11-30 19:15:09.909 #997 s=e54e diag tag=tv msg="menu closed (wrong)"
+2026-11-30 19:15:09.909 #998 s=e54e dialog name=tv_menu choice=wrong
+2026-11-30 19:15:09.909 #999 s=e54e wrong screen=tv_home note=""
+2026-11-30 19:15:10.840 #1000 s=e54e key code=dpad_right src=remote
+2026-11-30 19:15:11.311 #1001 s=e54e key code=dpad_center src=remote
+2026-11-30 19:15:11.315 #1002 s=e54e tap id=tv_home.video screen=tv_home
+2026-11-30 19:15:11.316 #1003 s=e54e diag tag=tv msg="OK on videos/1 big.mp4"
+2026-11-30 19:15:11.316 #1004 s=e54e screen name=tv_player
+2026-11-30 19:15:11.379 #1005 s=e54e diag tag=player msg="open big.mp4 at 0 s"
+2026-11-30 19:15:11.380 #1006 s=e54e play event=start pos=0
+2026-11-30 19:15:11.754 #1007 s=e54e play event=first_frame first_frame_ms=375 codec=video/avc size=1280x720 rotation=0 unapplied=0 view=1920x1080
+2026-11-30 19:15:17.410 #1008 s=e54e key code=menu src=remote
+2026-11-30 19:15:17.414 #1009 s=e54e dialog name=tv_menu shown=1
+2026-11-30 19:15:17.415 #1010 s=e54e diag tag=tv msg="menu on tv_player: zoom, wrong"
+2026-11-30 19:15:20.390 #1011 s=e54e key code=dpad_down src=remote
+2026-11-30 19:15:20.505 #1012 s=e54e key code=dpad_center src=remote
+2026-11-30 19:15:20.506 #1013 s=e54e tap id=tv_menu.wrong screen=tv_player
+2026-11-30 19:15:20.506 #1014 s=e54e diag tag=tv msg="menu closed (wrong)"
+2026-11-30 19:15:20.506 #1015 s=e54e dialog name=tv_menu choice=wrong
+2026-11-30 19:15:20.507 #1016 s=e54e wrong screen=tv_player note=""
+2026-11-30 19:15:20.602 #1017 s=e54e key code=back src=remote
+2026-11-30 19:15:20.651 #1018 s=e54e back screen=tv_player result=popped
+2026-11-30 19:15:20.651 #1019 s=e54e screen name=tv_home
+2026-11-30 19:15:20.745 #1020 s=e54e diag tag=player msg="closed big.mp4 at 9 s"
+2026-11-30 19:15:20.746 #1021 s=e54e play event=stop pos=9016 dropped=0
+2026-11-30 19:15:20.836 #1022 s=e54e diag tag=tv msg="focus placed on videos/1"
+2026-11-30 19:15:21.356 #1023 s=e54e key code=dpad_down src=remote
+2026-11-30 19:15:21.527 #1024 s=e54e diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:15:22.144 #1025 s=e54e key code=dpad_right src=remote
+2026-11-30 19:15:22.624 #1026 s=e54e key code=dpad_right src=remote
+2026-11-30 19:15:23.107 #1027 s=e54e key code=dpad_right src=remote
+2026-11-30 19:15:23.203 #1028 s=e54e diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:15:23.589 #1029 s=e54e key code=dpad_right src=remote
+2026-11-30 19:15:24.074 #1030 s=e54e key code=dpad_right src=remote
+2026-11-30 19:15:24.543 #1031 s=e54e key code=dpad_center src=remote
+2026-11-30 19:15:24.546 #1032 s=e54e tap id=tv_home.photo screen=tv_home
+2026-11-30 19:15:24.546 #1033 s=e54e diag tag=tv msg="OK on photos/6 photo1.jpg"
+2026-11-30 19:15:24.547 #1034 s=e54e screen name=tv_viewer
+2026-11-30 19:15:24.571 #1035 s=e54e diag tag=tv msg="viewer: 6 photos from 5, slideshow=false, 5 s"
+2026-11-30 19:15:25.091 #1036 s=e54e key code=menu src=remote
+2026-11-30 19:15:25.092 #1037 s=e54e dialog name=tv_menu shown=1
+2026-11-30 19:15:25.093 #1038 s=e54e diag tag=tv msg="menu on tv_viewer: zoom, speed, shuffle, date, wrong"
+2026-11-30 19:15:25.143 #1039 s=e54e key code=dpad_down src=remote
+2026-11-30 19:15:25.177 #1040 s=e54e key code=dpad_center src=remote
+2026-11-30 19:15:25.178 #1041 s=e54e tap id=tv_menu.speed screen=tv_viewer
+2026-11-30 19:15:25.178 #1042 s=e54e dialog name=tv_menu choice=speed
+2026-11-30 19:15:25.179 #1043 s=e54e slide event=interval_10s
+2026-11-30 19:15:26.204 #1044 s=e54e key code=back src=remote
+2026-11-30 19:15:26.208 #1045 s=e54e diag tag=tv msg="menu closed (back)"
+2026-11-30 19:15:26.209 #1046 s=e54e dialog name=tv_menu choice=back
+2026-11-30 19:15:27.236 #1047 s=e54e key code=back src=remote
+2026-11-30 19:15:27.239 #1048 s=e54e back screen=tv_viewer result=popped
+2026-11-30 19:15:27.239 #1049 s=e54e screen name=tv_home
+2026-11-30 19:15:27.331 #1050 s=e54e diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:15:27.359 #1051 s=e54e diag tag=tv msg="focus placed on photos/6"
+2026-11-30 19:15:28.388 #1052 s=e54e diag tag=tv msg="window focus false"
+2026-11-30 19:15:28.672 #1053 s=e54e diag tag=cast msg="receiver off"
+2026-11-30 19:15:28.674 #1054 s=e54e app.bg
+2026-11-30 19:15:28.705 #1055 s=e54e app.stop reason=finish
+2026-11-30 19:15:29.869 #1056 s=0f7a app.start ver=2.1.166 api=30 tz=+00:00 exit=user layout=tv model="Google AOSP TV on x86"
+2026-11-30 19:15:29.872 #1057 s=0f7a device_name name="AOSP TV on x86" src=system
+2026-11-30 19:15:29.876 #1058 s=0f7a diag tag=net msg="network: wifi 10.0.2.16/24 (of 1)"
+2026-11-30 19:15:29.998 #1059 s=0f7a screen name=tv_home
+2026-11-30 19:15:30.021 #1060 s=0f7a app.fg
+2026-11-30 19:15:30.177 #1061 s=0f7a diag tag=cast msg="http server on port 8766"
+2026-11-30 19:15:30.179 #1062 s=0f7a diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:15:30.185 #1063 s=0f7a caps codec=avc max=none
+2026-11-30 19:15:30.226 #1064 s=0f7a caps codec=hevc max=none main10=false
+2026-11-30 19:15:30.226 #1065 s=0f7a caps codec=vp9 max=none
+2026-11-30 19:15:30.227 #1066 s=0f7a diag tag=caps msg="software decoders only (17 decoders: OMX.google.aac.decoder, OMX.google.amrnb.decoder, OMX.google.amrwb.decoder, OMX.google.flac.decoder, OMX.google.g711.alaw.decoder, OMX.google.g711.mlaw.decoder, OMX.google.gsm.decoder, OMX.google.mp3.decoder, OMX.google.opus.decoder, OMX.google.raw.decoder, OMX.google.vorbis.decoder, OMX.google.h264.decoder, OMX.google.h263.decoder, OMX.google.hevc.decoder, OMX.google.mpeg4.decoder, OMX.google.vp8)"
+2026-11-30 19:15:30.352 #1067 s=0f7a disc target=pc result=connected ms=330 retry=0
+2026-11-30 19:15:30.379 #1068 s=0f7a conn peer=pc result=connected
+2026-11-30 19:15:30.381 #1069 s=0f7a diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:15:30.384 #1070 s=0f7a clock peer=pc offset_ms=881
+2026-11-30 19:15:30.409 #1071 s=0f7a diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:15:30.678 #1072 s=0f7a diag tag=tv msg="window focus true"
+2026-11-30 19:15:30.780 #1073 s=0f7a diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:15:31.560 #1074 s=0f7a key code=menu src=remote
+2026-11-30 19:15:31.561 #1075 s=0f7a dialog name=tv_menu shown=1
+2026-11-30 19:15:31.562 #1076 s=0f7a diag tag=tv msg="menu on tv_home: wrong"
+2026-11-30 19:15:31.612 #1077 s=0f7a key code=back src=remote
+2026-11-30 19:15:31.630 #1078 s=0f7a diag tag=tv msg="menu closed (back)"
+2026-11-30 19:15:31.630 #1079 s=0f7a dialog name=tv_menu choice=back
+2026-11-30 19:15:33.174 #1080 s=0f7a key code=dpad_right src=remote
+2026-11-30 19:15:33.634 #1081 s=0f7a key code=dpad_center src=remote
+2026-11-30 19:15:33.645 #1082 s=0f7a tap id=tv_home.video screen=tv_home
+2026-11-30 19:15:33.646 #1083 s=0f7a diag tag=tv msg="OK on videos/1 big.mp4"
+2026-11-30 19:15:33.646 #1084 s=0f7a screen name=tv_player
+2026-11-30 19:15:33.712 #1085 s=0f7a diag tag=player msg="open big.mp4 at 0 s"
+2026-11-30 19:15:33.712 #1086 s=0f7a play event=start pos=0
+2026-11-30 19:15:34.101 #1087 s=0f7a play event=first_frame first_frame_ms=389 codec=video/avc size=1280x720 rotation=0 unapplied=0 view=1920x1080
+2026-11-30 19:15:39.808 #1088 s=0f7a key code=menu src=remote
+2026-11-30 19:15:39.811 #1089 s=0f7a dialog name=tv_menu shown=1
+2026-11-30 19:15:39.812 #1090 s=0f7a diag tag=tv msg="menu on tv_player: zoom, wrong"
+2026-11-30 19:15:39.922 #1091 s=0f7a key code=back src=remote
+2026-11-30 19:15:39.924 #1092 s=0f7a diag tag=tv msg="menu closed (back)"
+2026-11-30 19:15:39.925 #1093 s=0f7a dialog name=tv_menu choice=back
+2026-11-30 19:15:41.478 #1094 s=0f7a key code=menu src=remote
+2026-11-30 19:15:41.479 #1095 s=0f7a dialog name=tv_menu shown=1
+2026-11-30 19:15:41.483 #1096 s=0f7a diag tag=tv msg="menu on tv_player: zoom, wrong"
+2026-11-30 19:15:41.557 #1097 s=0f7a key code=dpad_center src=remote
+2026-11-30 19:15:41.558 #1098 s=0f7a tap id=tv_menu.zoom screen=tv_player
+2026-11-30 19:15:41.558 #1099 s=0f7a diag tag=tv msg="menu closed (zoom)"
+2026-11-30 19:15:41.559 #1100 s=0f7a dialog name=tv_menu choice=zoom
+2026-11-30 19:15:41.559 #1101 s=0f7a diag tag=tv msg="tv_player: zoom mode on (remote)"
+2026-11-30 19:15:41.777 #1102 s=0f7a key code=back src=remote
+2026-11-30 19:15:41.827 #1103 s=0f7a diag tag=tv msg="tv_player: zoom mode off at 1×"
+2026-11-30 19:15:43.402 #1104 s=0f7a key code=back src=remote
+2026-11-30 19:15:43.406 #1105 s=0f7a back screen=tv_player result=popped
+2026-11-30 19:15:43.406 #1106 s=0f7a screen name=tv_home
+2026-11-30 19:15:43.447 #1107 s=0f7a diag tag=player msg="closed big.mp4 at 9 s"
+2026-11-30 19:15:43.448 #1108 s=0f7a play event=stop pos=9225 dropped=0
+2026-11-30 19:15:43.521 #1109 s=0f7a diag tag=tv msg="focus placed on videos/1"
+2026-11-30 19:15:44.043 #1110 s=0f7a key code=dpad_down src=remote
+2026-11-30 19:15:44.108 #1111 s=0f7a diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:15:44.692 #1112 s=0f7a key code=dpad_right src=remote
+2026-11-30 19:15:45.161 #1113 s=0f7a key code=dpad_right src=remote
+2026-11-30 19:15:45.640 #1114 s=0f7a key code=dpad_right src=remote
+2026-11-30 19:15:45.743 #1115 s=0f7a diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:15:46.135 #1116 s=0f7a key code=dpad_right src=remote
+2026-11-30 19:15:46.627 #1117 s=0f7a key code=dpad_right src=remote
+2026-11-30 19:15:47.090 #1118 s=0f7a key code=dpad_center src=remote
+2026-11-30 19:15:47.094 #1119 s=0f7a tap id=tv_home.photo screen=tv_home
+2026-11-30 19:15:47.094 #1120 s=0f7a diag tag=tv msg="OK on photos/6 photo1.jpg"
+2026-11-30 19:15:47.095 #1121 s=0f7a screen name=tv_viewer
+2026-11-30 19:15:47.126 #1122 s=0f7a diag tag=tv msg="viewer: 6 photos from 5, slideshow=false, 5 s"
+2026-11-30 19:15:47.642 #1123 s=0f7a key code=menu src=remote
+2026-11-30 19:15:47.643 #1124 s=0f7a dialog name=tv_menu shown=1
+2026-11-30 19:15:47.643 #1125 s=0f7a diag tag=tv msg="menu on tv_viewer: zoom, speed, shuffle, date, wrong"
+2026-11-30 19:15:47.709 #1126 s=0f7a key code=back src=remote
+2026-11-30 19:15:47.712 #1127 s=0f7a diag tag=tv msg="menu closed (back)"
+2026-11-30 19:15:47.712 #1128 s=0f7a dialog name=tv_menu choice=back
+2026-11-30 19:15:49.239 #1129 s=0f7a key code=menu src=remote
+2026-11-30 19:15:49.245 #1130 s=0f7a dialog name=tv_menu shown=1
+2026-11-30 19:15:49.245 #1131 s=0f7a diag tag=tv msg="menu on tv_viewer: zoom, speed, shuffle, date, wrong"
+2026-11-30 19:15:49.305 #1132 s=0f7a key code=dpad_center src=remote
+2026-11-30 19:15:49.306 #1133 s=0f7a tap id=tv_menu.zoom screen=tv_viewer
+2026-11-30 19:15:49.306 #1134 s=0f7a diag tag=tv msg="menu closed (zoom)"
+2026-11-30 19:15:49.308 #1135 s=0f7a dialog name=tv_menu choice=zoom
+2026-11-30 19:15:49.308 #1136 s=0f7a diag tag=tv msg="tv_viewer: zoom mode on (remote)"
+2026-11-30 19:15:49.346 #1137 s=0f7a key code=back src=remote
+2026-11-30 19:15:49.361 #1138 s=0f7a diag tag=tv msg="tv_viewer: zoom mode off at 1×"
+2026-11-30 19:15:50.906 #1139 s=0f7a key code=back src=remote
+2026-11-30 19:15:50.910 #1140 s=0f7a back screen=tv_viewer result=popped
+2026-11-30 19:15:50.910 #1141 s=0f7a screen name=tv_home
+2026-11-30 19:15:50.991 #1142 s=0f7a diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:15:51.016 #1143 s=0f7a diag tag=tv msg="focus placed on photos/6"
+2026-11-30 19:15:51.939 #1144 s=0f7a key code=dpad_down src=remote
+2026-11-30 19:15:52.407 #1145 s=0f7a key code=dpad_down src=remote
+2026-11-30 19:15:52.471 #1146 s=0f7a diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:15:52.908 #1147 s=0f7a key code=dpad_center src=remote
+2026-11-30 19:15:52.911 #1148 s=0f7a tap id=tv_home.doc screen=tv_home
+2026-11-30 19:15:52.911 #1149 s=0f7a diag tag=tv msg="OK on documents/0 notes.txt"
+2026-11-30 19:15:52.912 #1150 s=0f7a screen name=tv_doc
+2026-11-30 19:15:52.923 #1151 s=0f7a doc event=open kind=text
+2026-11-30 19:15:52.945 #1152 s=0f7a doc event=ready kind=text pages=2
+2026-11-30 19:15:53.439 #1153 s=0f7a key code=menu src=remote
+2026-11-30 19:15:53.440 #1154 s=0f7a dialog name=tv_menu shown=1
+2026-11-30 19:15:53.443 #1155 s=0f7a diag tag=tv msg="menu on tv_doc: wrong"
+2026-11-30 19:15:53.469 #1156 s=0f7a key code=back src=remote
+2026-11-30 19:15:53.497 #1157 s=0f7a diag tag=tv msg="menu closed (back)"
+2026-11-30 19:15:53.498 #1158 s=0f7a dialog name=tv_menu choice=back
+2026-11-30 19:15:55.039 #1159 s=0f7a key code=back src=remote
+2026-11-30 19:15:55.046 #1160 s=0f7a back screen=tv_doc result=popped
+2026-11-30 19:15:55.047 #1161 s=0f7a screen name=tv_home
+2026-11-30 19:15:55.119 #1162 s=0f7a diag tag=tv msg="focus placed on documents/0"
+2026-11-30 19:15:55.211 #1163 s=0f7a diag tag=tv msg="thumbnail failed: broken.jpg: java.lang.IllegalStateException: BitmapFactory returned a null bitmap. Often this means BitmapFactory could not decode the image data read from the input source (e.g. network, disk, or memory) as it's not encoded as a valid image format."
+2026-11-30 19:15:56.192 #1164 s=0f7a diag tag=tv msg="window focus false"
+2026-11-30 19:15:56.403 #1165 s=0f7a app.bg
+2026-11-30 19:15:56.461 #1166 s=0f7a diag tag=cast msg="receiver off"
+2026-11-30 19:15:56.462 #1167 s=0f7a app.stop reason=finish
+2026-11-30 19:15:57.661 #1168 s=f73d app.start ver=2.1.166 api=30 tz=+00:00 exit=user layout=tv model="Google AOSP TV on x86"
+2026-11-30 19:15:57.664 #1169 s=f73d device_name name="AOSP TV on x86" src=system
+2026-11-30 19:15:57.670 #1170 s=f73d diag tag=net msg="network: wifi 10.0.2.16/24 (of 1)"
+2026-11-30 19:15:57.820 #1171 s=f73d screen name=tv_home
+2026-11-30 19:15:57.863 #1172 s=f73d app.fg
+2026-11-30 19:15:57.883 #1173 s=f73d caps codec=avc max=none
+2026-11-30 19:15:57.884 #1174 s=f73d caps codec=hevc max=none main10=false
+2026-11-30 19:15:57.885 #1175 s=f73d caps codec=vp9 max=none
+2026-11-30 19:15:57.893 #1176 s=f73d diag tag=caps msg="software decoders only (17 decoders: OMX.google.aac.decoder, OMX.google.amrnb.decoder, OMX.google.amrwb.decoder, OMX.google.flac.decoder, OMX.google.g711.alaw.decoder, OMX.google.g711.mlaw.decoder, OMX.google.gsm.decoder, OMX.google.mp3.decoder, OMX.google.opus.decoder, OMX.google.raw.decoder, OMX.google.vorbis.decoder, OMX.google.h264.decoder, OMX.google.h263.decoder, OMX.google.hevc.decoder, OMX.google.mpeg4.decoder, OMX.google.vp8)"
+2026-11-30 19:15:57.981 #1177 s=f73d diag tag=cast msg="http server on port 8766"
+2026-11-30 19:15:57.988 #1178 s=f73d disc target=pc result=connected ms=122 retry=0
+2026-11-30 19:15:57.988 #1179 s=f73d conn peer=pc result=connected
+2026-11-30 19:15:57.989 #1180 s=f73d diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:15:57.990 #1181 s=f73d clock peer=pc offset_ms=985
+2026-11-30 19:15:58.012 #1182 s=f73d diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:15:58.089 #1183 s=f73d diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"
+2026-11-30 19:15:58.368 #1184 s=f73d diag tag=tv msg="window focus true"
+2026-11-30 19:15:58.404 #1185 s=f73d diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:15:59.207 #1186 s=f73d key code=dpad_right src=remote
+2026-11-30 19:15:59.671 #1187 s=f73d key code=dpad_center src=remote
+2026-11-30 19:15:59.680 #1188 s=f73d tap id=tv_home.video screen=tv_home
+2026-11-30 19:15:59.680 #1189 s=f73d diag tag=tv msg="OK on videos/1 big.mp4"
+2026-11-30 19:15:59.681 #1190 s=f73d screen name=tv_player
+2026-11-30 19:15:59.752 #1191 s=f73d diag tag=player msg="open big.mp4 at 0 s"
+2026-11-30 19:15:59.752 #1192 s=f73d play event=start pos=0
+2026-11-30 19:16:00.064 #1193 s=f73d play event=first_frame first_frame_ms=312 codec=video/avc size=1280x720 rotation=0 unapplied=0 view=1920x1080
+2026-11-30 19:16:05.912 #1194 s=f73d key code=dpad_up src=remote
+2026-11-30 19:16:11.583 #1195 s=f73d key code=back src=remote
+2026-11-30 19:16:11.611 #1196 s=f73d back screen=tv_player result=popped
+2026-11-30 19:16:11.612 #1197 s=f73d screen name=tv_home
+2026-11-30 19:16:11.662 #1198 s=f73d diag tag=player msg="closed big.mp4 at 11 s"
+2026-11-30 19:16:11.662 #1199 s=f73d play event=stop pos=11578 dropped=0
+2026-11-30 19:16:11.772 #1200 s=f73d diag tag=tv msg="focus placed on videos/1"
+2026-11-30 19:16:11.867 #1201 s=f73d diag tag=cast msg="receiver off"
+2026-11-30 19:16:11.884 #1202 s=f73d app.bg
+2026-11-30 19:16:11.888 #1203 s=f73d diag tag=tv msg="window focus false"
+2026-11-30 19:16:11.972 #1204 s=f73d app.stop reason=finish
+2026-11-30 19:16:28.193 #1285 s=9b62 diag tag=tv msg="window focus true"
+2026-11-30 19:16:28.318 #1286 s=9b62 diag tag=tv msg="focus placed on videos/0"
+2026-11-30 19:16:29.058 #1287 s=9b62 key code=dpad_down src=remote
+2026-11-30 19:16:29.526 #1288 s=9b62 key code=dpad_right src=remote
+2026-11-30 19:16:30.892 #1289 s=9b62 key code=dpad_center src=remote
+2026-11-30 19:16:30.896 #1290 s=9b62 tap id=tv_home.doc screen=tv_home
+2026-11-30 19:16:30.897 #1291 s=9b62 diag tag=tv msg="OK on documents/1 notes-long.txt"
+2026-11-30 19:16:30.897 #1292 s=9b62 screen name=tv_doc
+2026-11-30 19:16:30.919 #1293 s=9b62 doc event=open kind=text
+2026-11-30 19:16:30.941 #1294 s=9b62 doc event=ready kind=text pages=401
+2026-11-30 19:16:32.938 #1295 s=9b62 key code=dpad_down src=remote
+2026-11-30 19:16:33.073 #1296 s=9b62 key code=menu src=remote
+2026-11-30 19:16:33.074 #1297 s=9b62 dialog name=tv_menu shown=1
+2026-11-30 19:16:33.074 #1298 s=9b62 diag tag=tv msg="menu on tv_doc: wrong"
+2026-11-30 19:16:33.124 #1299 s=9b62 key code=back src=remote
+2026-11-30 19:16:33.126 #1300 s=9b62 diag tag=tv msg="menu closed (back)"
+2026-11-30 19:16:33.127 #1301 s=9b62 dialog name=tv_menu choice=back
+2026-11-30 19:16:34.151 #1302 s=9b62 key code=back src=remote
+2026-11-30 19:16:34.153 #1303 s=9b62 back screen=tv_doc result=popped
+2026-11-30 19:16:34.154 #1304 s=9b62 screen name=tv_home
+2026-11-30 19:16:34.250 #1305 s=9b62 diag tag=tv msg="focus placed on documents/1"
+2026-11-30 19:16:35.218 #1306 s=9b62 diag tag=tv msg="window focus false"
+2026-11-30 19:16:35.611 #1307 s=9b62 diag tag=cast msg="receiver off"
+2026-11-30 19:16:35.613 #1308 s=9b62 app.bg
+2026-11-30 19:16:35.636 #1309 s=9b62 app.stop reason=finish
+2026-11-30 19:16:36.741 #1310 s=d55c app.start ver=2.1.166 api=30 tz=+00:00 exit=user layout=tv model="Google AOSP TV on x86"
+2026-11-30 19:16:36.745 #1311 s=d55c device_name name="AOSP TV on x86" src=system
+2026-11-30 19:16:36.750 #1312 s=d55c diag tag=net msg="network: wifi 10.0.2.16/24 (of 1)"
+2026-11-30 19:16:36.836 #1313 s=d55c screen name=tv_home
+2026-11-30 19:16:36.943 #1314 s=d55c app.fg
+2026-11-30 19:16:36.961 #1315 s=d55c caps codec=avc max=none
+2026-11-30 19:16:36.964 #1316 s=d55c caps codec=hevc max=none main10=false
+2026-11-30 19:16:36.966 #1317 s=d55c caps codec=vp9 max=none
+2026-11-30 19:16:36.967 #1318 s=d55c diag tag=caps msg="software decoders only (17 decoders: OMX.google.aac.decoder, OMX.google.amrnb.decoder, OMX.google.amrwb.decoder, OMX.google.flac.decoder, OMX.google.g711.alaw.decoder, OMX.google.g711.mlaw.decoder, OMX.google.gsm.decoder, OMX.google.mp3.decoder, OMX.google.opus.decoder, OMX.google.raw.decoder, OMX.google.vorbis.decoder, OMX.google.h264.decoder, OMX.google.h263.decoder, OMX.google.hevc.decoder, OMX.google.mpeg4.decoder, OMX.google.vp8)"
+2026-11-30 19:16:36.998 #1319 s=d55c diag tag=cast msg="http server on port 8766"
+2026-11-30 19:16:37.009 #1320 s=d55c diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:16:37.106 #1321 s=d55c diag tag=conn msg="locate: typed address 10.0.2.2:18799 does not answer"
+2026-11-30 19:16:37.304 #1322 s=d55c diag tag=tv msg="window focus true"
+2026-11-30 19:16:39.713 #1323 s=d55c disc target=pc result=not_found ms=2758 retry=0
+2026-11-30 19:16:39.714 #1324 s=d55c conn peer=pc result=not_found
+2026-11-30 19:16:39.715 #1325 s=d55c diag tag=conn msg="locate: not found (0 answered the broadcast)"
+2026-11-30 19:16:39.780 #1326 s=d55c err.shown text="PC not found. Is Ferry open on the PC, and is this TV on the same Wi-Fi?" screen=tv_home
+2026-11-30 19:16:41.233 #1327 s=d55c diag tag=cast msg="cast photos ×1 from test phone (127.0.0.1)"
+2026-11-30 19:16:41.234 #1328 s=d55c diag tag=cast msg="showing photos ×1 from 'test phone' (127.0.0.1)"
+2026-11-30 19:16:41.292 #1329 s=d55c diag tag=tv msg="viewer: 1 photos from 0, slideshow=true, 5 s"
+2026-11-30 19:16:41.310 #1330 s=d55c key code=back src=remote
+2026-11-30 19:16:41.312 #1331 s=d55c screen name=tv_cast
+2026-11-30 19:16:41.328 #1332 s=d55c diag tag=cast msg="cast ended: Back on the TV"
+2026-11-30 19:16:41.380 #1333 s=d55c err.shown text="PC not found. Is Ferry open on the PC, and is this TV on the same Wi-Fi?" screen=tv_cast
+2026-11-30 19:16:41.890 #1334 s=d55c key code=dpad_up src=remote
+2026-11-30 19:16:41.947 #1335 s=d55c diag tag=tv msg="window focus false"
+2026-11-30 19:16:42.328 #1336 s=d55c diag tag=cast msg="receiver off"
+2026-11-30 19:16:42.340 #1337 s=d55c app.bg
+2026-11-30 19:16:42.396 #1338 s=d55c app.stop reason=finish
+2026-11-30 19:16:43.470 #1339 s=47a4 app.start ver=2.1.166 api=30 tz=+00:00 exit=user layout=tv model="Google AOSP TV on x86"
+2026-11-30 19:16:43.473 #1340 s=47a4 device_name name="AOSP TV on x86" src=system
+2026-11-30 19:16:43.480 #1341 s=47a4 diag tag=net msg="network: wifi 10.0.2.16/24 (of 1)"
+2026-11-30 19:16:43.650 #1342 s=47a4 screen name=tv_home
+2026-11-30 19:16:43.671 #1343 s=47a4 app.fg
+2026-11-30 19:16:43.729 #1344 s=47a4 diag tag=cast msg="http server on port 8766"
+2026-11-30 19:16:43.733 #1345 s=47a4 diag tag=cast msg="receiver on: tcp 8766, udp 8765"
+2026-11-30 19:16:43.770 #1346 s=47a4 disc target=pc result=connected ms=95 retry=0
+2026-11-30 19:16:43.771 #1347 s=47a4 conn peer=pc result=connected
+2026-11-30 19:16:43.786 #1348 s=47a4 diag tag=conn msg="locate: connected to ip-10-0-133-18 at 10.0.2.2:18765 (Ferry 2.1.0)"
+2026-11-30 19:16:43.787 #1349 s=47a4 clock peer=pc offset_ms=962
+2026-11-30 19:16:43.788 #1350 s=47a4 caps codec=avc max=none
+2026-11-30 19:16:43.789 #1351 s=47a4 caps codec=hevc max=none main10=false
+2026-11-30 19:16:43.789 #1352 s=47a4 caps codec=vp9 max=none
+2026-11-30 19:16:43.790 #1353 s=47a4 diag tag=caps msg="software decoders only (17 decoders: OMX.google.aac.decoder, OMX.google.amrnb.decoder, OMX.google.amrwb.decoder, OMX.google.flac.decoder, OMX.google.g711.alaw.decoder, OMX.google.g711.mlaw.decoder, OMX.google.gsm.decoder, OMX.google.mp3.decoder, OMX.google.opus.decoder, OMX.google.raw.decoder, OMX.google.vorbis.decoder, OMX.google.h264.decoder, OMX.google.h263.decoder, OMX.google.hevc.decoder, OMX.google.mpeg4.decoder, OMX.google.vp8)"
+2026-11-30 19:16:43.816 #1354 s=47a4 diag tag=conn msg="update available: 9.9.9 (2000000000 > 20166)"

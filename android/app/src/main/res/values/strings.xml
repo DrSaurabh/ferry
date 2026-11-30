@@ -138,7 +138,7 @@
 
     <!-- TV (design §5) -->
     <string name="tv_not_found">No TV found. On the TV, open Ferry and leave it on its home screen. Then tap Find again.</string>
-    <string name="tv_ready">Ready for your phone. On the phone, open Ferry → Play on TV.</string>
+    <string name="tv_ready">On the phone, open Ferry and tap TV.</string>
     <string name="tv_this_tv">This TV: %1$s · address %2$s</string>
     <string name="tv_pc_not_found">Can\'t find your PC</string>
     <!-- Ph16: the label of the PC-address field as the phone sees it (TV state v2 text_field). -->

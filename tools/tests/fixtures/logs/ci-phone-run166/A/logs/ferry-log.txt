@@ -1,0 +1,198 @@
+2026-11-30 18:38:22.811	-	-	EVENT	-	-	-	-	-	Ferry 2.1.0 started (port 18765, Python 3.13.18)	-
+2026-11-30 18:39:02.477	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:39:02.677	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	725	10	log 9 lines	-
+2026-11-30 18:39:08.639	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	961	1	log 14 lines	-
+2026-11-30 18:39:10.089	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:39:15.232	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	587	2	log 9 lines	-
+2026-11-30 18:39:22.406	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:39:22.420	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	1054	1	log 13 lines	-
+2026-11-30 18:39:26.115	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	42	4	log 1 line	-
+2026-11-30 18:39:26.540	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	58	4	log 1 line	-
+2026-11-30 18:39:32.064	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	786	1	log 9 lines	-
+2026-11-30 18:39:32.130	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:39:47.390	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	1074	1	log 14 lines	-
+2026-11-30 18:39:58.457	127.0.0.1	CI probe ’📱	POST	/api/v1/check-batch	-	200	96	0	checked 1 file	-
+2026-11-30 18:39:58.685	127.0.0.1	CI probe ’📱	EVENT	-	-	-	-	-	saved probe-engine-sdk34-1796063998144.bin · 1.0 MB in 0.16 s · 6.7 MB/s · taken ? · GPS ? · from CI probe ’📱	-
+2026-11-30 18:39:58.685	127.0.0.1	CI probe ’📱	POST	/api/v1/upload?name=probe-engine-sdk34-1796063998144.bin&size&mtime	-	200	1048576	156	saved probe-engine-sdk34-1796063998144.bin	-
+2026-11-30 18:39:59.849	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:39:59.970	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	786	71	log 10 lines	-
+2026-11-30 18:40:04.362	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	42	2	log 1 line	-
+2026-11-30 18:40:24.358	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:40:24.545	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	786	1	log 10 lines	-
+2026-11-30 18:40:29.524	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	328	1	log 5 lines	-
+2026-11-30 18:41:06.301	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:41:06.473	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	873	5	log 11 lines	-
+2026-11-30 18:41:06.619	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	460	1	log 5 lines	-
+2026-11-30 18:41:06.678	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/check-batch	-	200	82	0	checked 1 file	-
+2026-11-30 18:41:07.374	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	saved IMG_20250101_120000.jpg · 195.0 KB in 0.07 s · taken 2025-01-01 12:00:00 · GPS yes (phone: yes) · original · from sdk_gphone64_x86_64	-
+2026-11-30 18:41:07.374	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	batch f803: 1 file · 1 saved · 0 already on PC · 195.0 KB in 0.70 s	-
+2026-11-30 18:41:07.374	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/upload?name=IMG_20250101_120000.jpg&size&mtime	-	200	194975	67	saved IMG_20250101_120000.jpg	-
+2026-11-30 18:41:07.822	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	469	1	log 4 lines	-
+2026-11-30 18:41:11.057	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	batch 052b: 1 file · 0 saved · 1 already on PC · 0 B in 0.00 s	-
+2026-11-30 18:41:11.057	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/check-batch	-	200	82	0	checked 1 file	-
+2026-11-30 18:41:11.590	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	1329	1	log 13 lines	-
+2026-11-30 18:41:14.142	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	already on PC IMG_20250101_120000.jpg · from sdk_gphone64_x86_64	-
+2026-11-30 18:41:14.142	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	batch 052b: 1 file · 0 saved · 1 already on PC · 0 B in 0.00 s	-
+2026-11-30 18:41:14.143	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/upload?name=IMG_20250101_120000.jpg&size&mtime	-	200	194975	37	skipped IMG_20250101_120000.jpg	-
+2026-11-30 18:41:14.640	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	1028	1	log 10 lines	-
+2026-11-30 18:41:26.460	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:41:26.648	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	1280	3	log 15 lines	-
+2026-11-30 18:41:27.328	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	763	1	log 7 lines	-
+2026-11-30 18:41:27.583	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/check-batch	-	200	82	5	checked 1 file	-
+2026-11-30 18:41:27.995	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	saved IMG_20250103_140000.jpg · 195.0 KB in 0.07 s · taken 2025-01-01 12:00:00 · GPS yes (phone: yes) · original · from sdk_gphone64_x86_64	-
+2026-11-30 18:41:27.995	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	batch 7f5d: 1 file · 1 saved · 0 already on PC · 195.0 KB in 0.42 s	-
+2026-11-30 18:41:27.995	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/upload?name=IMG_20250103_140000.jpg&size&mtime	-	200	194975	75	saved IMG_20250103_140000.jpg	-
+2026-11-30 18:41:28.030	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	43	1	log 1 line	-
+2026-11-30 18:41:28.586	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	942	1	log 9 lines	-
+2026-11-30 18:41:38.406	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	737	1	log 9 lines	-
+2026-11-30 18:41:38.424	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:41:50.631	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/check-batch	-	200	188	1	checked 3 files	-
+2026-11-30 18:41:51.188	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	saved PICK_A1.jpg · 226.8 KB in 0.05 s · taken ? · GPS no (phone: no) · original · from sdk_gphone64_x86_64	-
+2026-11-30 18:41:51.189	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/upload?name=PICK_A1.jpg&size&mtime	-	200	226847	50	saved PICK_A1.jpg	-
+2026-11-30 18:41:51.193	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	saved PICK_A2.jpg · 215.8 KB in 0.05 s · taken ? · GPS no (phone: no) · original · from sdk_gphone64_x86_64	-
+2026-11-30 18:41:51.193	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/upload?name=PICK_A2.jpg&size&mtime	-	200	215769	48	saved PICK_A2.jpg	-
+2026-11-30 18:41:51.685	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	saved PICK_B1.jpg · 195.7 KB in 0.03 s · taken ? · GPS no (phone: no) · original · from sdk_gphone64_x86_64	-
+2026-11-30 18:41:51.685	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	batch ec8a: 3 files · 3 saved · 0 already on PC · 638.3 KB in 1.06 s · 0.6 MB/s	-
+2026-11-30 18:41:51.685	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/upload?name=PICK_B1.jpg&size&mtime	-	200	195654	28	saved PICK_B1.jpg	-
+2026-11-30 18:41:52.189	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	1971	1	log 23 lines	-
+2026-11-30 18:41:54.575	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	494	1	log 6 lines	-
+2026-11-30 18:41:58.641	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:41:58.719	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	1367	1	log 11 lines	-
+2026-11-30 18:41:59.176	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	460	3	log 5 lines	-
+2026-11-30 18:41:59.268	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	batch e996: 1 file · 0 saved · 1 already on PC · 0 B in 0.00 s	-
+2026-11-30 18:41:59.269	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/check-batch	-	200	70	0	checked 1 file	-
+2026-11-30 18:41:59.776	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	464	1	log 4 lines	-
+2026-11-30 18:42:00.387	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	392	1	log 4 lines	-
+2026-11-30 18:42:01.546	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	43	2	log 1 line	-
+2026-11-30 18:42:07.487	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:42:07.667	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	1096	1	log 11 lines	-
+2026-11-30 18:42:08.808	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	892	3	log 7 lines	-
+2026-11-30 18:42:09.060	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	115	1	log 2 lines	-
+2026-11-30 18:42:09.109	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/check-batch	-	200	151	0	checked 3 files	-
+2026-11-30 18:42:09.414	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	82	2	log 1 line	-
+2026-11-30 18:42:09.518	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	saved ferry-share-notes.txt · 20.0 KB in 0.03 s · taken ? · GPS ? · from sdk_gphone64_x86_64	-
+2026-11-30 18:42:09.518	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/upload?name=ferry-share-notes.txt&size	-	200	20000	31	saved ferry-share-notes.txt	-
+2026-11-30 18:42:10.748	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	saved ferry-share-small.bin · 300.0 KB in 0.58 s · 0.5 MB/s · taken ? · GPS ? · from sdk_gphone64_x86_64	-
+2026-11-30 18:42:10.749	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/upload?name=ferry-share-small.bin&size	-	200	300000	580	saved ferry-share-small.bin	-
+2026-11-30 18:42:14.358	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	saved ferry-share-big.bin · 31.5 MB in 4.91 s · 6.4 MB/s · taken ? · GPS ? · from sdk_gphone64_x86_64	-
+2026-11-30 18:42:14.358	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	batch 1731: 3 files · 3 saved · 0 already on PC · 31.8 MB in 5.25 s · 6.1 MB/s	-
+2026-11-30 18:42:14.358	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/upload?name=ferry-share-big.bin&size	-	200	31457280	4912	saved ferry-share-big.bin	-
+2026-11-30 18:42:14.409	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	692	1	log 6 lines	-
+2026-11-30 18:42:15.479	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	392	4	log 4 lines	-
+2026-11-30 18:42:18.010	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:42:20.693	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	545	1	log 8 lines	-
+2026-11-30 18:42:21.312	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	59	1	log 1 line	-
+2026-11-30 18:42:30.736	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:42:30.800	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	932	1	log 11 lines	-
+2026-11-30 18:42:31.398	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	463	1	log 5 lines	-
+2026-11-30 18:42:31.461	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/check-batch	-	200	81	0	checked 1 file	-
+2026-11-30 18:42:44.497	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	43	1	log 1 line	-
+2026-11-30 18:43:09.014	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	saved SCREENOFF_280MB.jpg · 293.8 MB in 37 s · 7.9 MB/s · taken ? · GPS no (phone: no) · original · from sdk_gphone64_x86_64	-
+2026-11-30 18:43:09.014	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	batch 2484: 1 file · 1 saved · 0 already on PC · 293.8 MB in 38 s · 7.8 MB/s	-
+2026-11-30 18:43:09.014	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/upload?name=SCREENOFF_280MB.jpg&size&mtime	-	200	293828127	37223	saved SCREENOFF_280MB.jpg	-
+2026-11-30 18:43:09.058	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	469	1	log 4 lines	-
+2026-11-30 18:43:09.900	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	393	1	log 4 lines	-
+2026-11-30 18:43:10.674	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	59	2	log 1 line	-
+2026-11-30 18:43:11.941	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:43:14.729	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	604	1	log 9 lines	-
+2026-11-30 18:43:22.634	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:43:22.734	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	873	1	log 11 lines	-
+2026-11-30 18:43:23.110	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	463	1	log 5 lines	-
+2026-11-30 18:43:23.177	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/check-batch	-	200	75	0	checked 1 file	-
+2026-11-30 18:43:39.824	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	batch acc6: 1 file · 0 saved · 0 already on PC · 1 failed · 0 B in 17 s	-
+2026-11-30 18:43:39.824	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/upload?name=BIG_300MB.jpg&size&mtime	-	-	110489691	16169	stopped BIG_300MB.jpg	cancelled or connection lost
+2026-11-30 18:43:40.255	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	1315	147	log 13 lines	-
+2026-11-30 18:44:17.692	-	-	EVENT	-	-	-	-	-	Ferry 2.1.0 started (port 18765, Python 3.13.18)	-
+2026-11-30 18:44:19.320	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:44:19.425	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	10217	8	log 107 lines	-
+2026-11-30 18:44:19.499	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	170	1	log 2 lines	-
+2026-11-30 18:44:19.510	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/check-batch	-	200	222	0	checked 4 files	-
+2026-11-30 18:44:20.073	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	saved IMG_20250101_120000.jpg · 195.0 KB in 0.04 s · taken 2025-01-01 12:00:00 · GPS yes (phone: yes) · original · from sdk_gphone64_x86_64	-
+2026-11-30 18:44:20.074	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/upload?name=IMG_20250101_120000.jpg&size&mtime	-	200	194975	39	saved IMG_20250101_120000.jpg	-
+2026-11-30 18:44:20.581	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	saved ferry-share-notes.txt · 20.0 KB in 0.01 s · taken ? · GPS ? · from sdk_gphone64_x86_64	-
+2026-11-30 18:44:20.582	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/upload?name=ferry-share-notes.txt&size	-	200	20000	13	saved ferry-share-notes.txt	-
+2026-11-30 18:44:21.157	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	saved ferry-share-small.bin · 300.0 KB in 0.07 s · 4.4 MB/s · taken ? · GPS ? · from sdk_gphone64_x86_64	-
+2026-11-30 18:44:21.158	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/upload?name=ferry-share-small.bin&size	-	200	300000	69	saved ferry-share-small.bin	-
+2026-11-30 18:44:24.209	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	saved ferry-share-big.bin · 31.5 MB in 4.18 s · 7.5 MB/s · taken ? · GPS ? · from sdk_gphone64_x86_64	-
+2026-11-30 18:44:24.209	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	batch bd13: 4 files · 4 saved · 0 already on PC · 32.0 MB in 4.70 s · 6.8 MB/s	-
+2026-11-30 18:44:24.210	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/upload?name=ferry-share-big.bin&size	-	200	31457280	4185	saved ferry-share-big.bin	-
+2026-11-30 18:44:24.267	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	807	1	log 7 lines	-
+2026-11-30 18:44:24.832	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	392	1	log 4 lines	-
+2026-11-30 18:44:49.388	-	-	EVENT	-	-	-	-	-	Ferry 2.1.0 started (port 18765, Python 3.13.18)	-
+2026-11-30 18:44:51.002	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:44:51.052	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	7410	1	log 76 lines	-
+2026-11-30 18:44:53.956	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:44:54.004	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	8754	8	log 17 lines	-
+2026-11-30 18:44:54.030	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/check-batch	-	200	222	1	checked 4 files	-
+2026-11-30 18:44:54.035	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:44:54.149	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	saved IMG_20250101_120000.jpg · 195.0 KB in 0.08 s · taken 2025-01-01 12:00:00 · GPS yes (phone: yes) · original · from sdk_gphone64_x86_64	-
+2026-11-30 18:44:54.152	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/upload?name=IMG_20250101_120000.jpg&size&mtime	-	200	194975	85	saved IMG_20250101_120000.jpg	-
+2026-11-30 18:44:54.200	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	271	2	log 3 lines	-
+2026-11-30 18:44:54.310	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	saved ferry-share-notes.txt · 20.0 KB in 0.01 s · taken ? · GPS ? · from sdk_gphone64_x86_64	-
+2026-11-30 18:44:54.310	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/upload?name=ferry-share-notes.txt&size	-	200	20000	11	saved ferry-share-notes.txt	-
+2026-11-30 18:44:54.569	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	115	4	log 1 line	-
+2026-11-30 18:44:55.260	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	saved ferry-share-small.bin · 300.0 KB in 0.31 s · 1.0 MB/s · taken ? · GPS ? · from sdk_gphone64_x86_64	-
+2026-11-30 18:44:55.260	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/upload?name=ferry-share-small.bin&size	-	200	300000	313	saved ferry-share-small.bin	-
+2026-11-30 18:44:55.718	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	225	1	log 2 lines	-
+2026-11-30 18:44:59.637	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	saved ferry-share-big.bin · 31.5 MB in 5.57 s · 5.7 MB/s · taken ? · GPS ? · from sdk_gphone64_x86_64	-
+2026-11-30 18:44:59.637	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	batch 6121: 4 files · 4 saved · 0 already on PC · 32.0 MB in 5.61 s · 5.7 MB/s	-
+2026-11-30 18:44:59.637	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/upload?name=ferry-share-big.bin&size	-	200	31457280	5566	saved ferry-share-big.bin	-
+2026-11-30 18:44:59.822	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	467	1	log 4 lines	-
+2026-11-30 18:45:02.322	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	494	1	log 6 lines	-
+2026-11-30 18:45:43.913	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:45:43.975	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	908	1	log 11 lines	-
+2026-11-30 18:45:44.425	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	101	3	log 1 line	-
+2026-11-30 18:45:44.966	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	797	1	log 5 lines	-
+2026-11-30 18:46:32.076	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	8249	14	log 109 lines	-
+2026-11-30 18:46:39.622	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:46:39.907	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	9157	3	log 11 lines	-
+2026-11-30 18:46:40.533	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	661	1	log 7 lines	-
+2026-11-30 18:46:41.494	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	142	1	log 2 lines	-
+2026-11-30 18:46:42.469	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	143	1	log 1 line	-
+2026-11-30 18:47:15.167	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:47:15.211	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	3805	1	log 45 lines	-
+2026-11-30 18:47:15.776	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	149	1	log 2 lines	-
+2026-11-30 18:47:16.431	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	614	1	log 6 lines	-
+2026-11-30 18:47:57.203	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	2106	1	log 25 lines	-
+2026-11-30 18:48:04.973	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:48:05.120	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	908	3	log 11 lines	-
+2026-11-30 18:48:16.055	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	1934	1	log 20 lines	-
+2026-11-30 18:48:17.047	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	265	3	log 4 lines	-
+2026-11-30 18:48:17.203	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:48:17.417	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	272	3	log 3 lines	-
+2026-11-30 18:48:42.033	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	4978	1	log 63 lines	-
+2026-11-30 18:48:43.151	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	462	5	log 7 lines	-
+2026-11-30 18:48:43.307	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	275	1	log 3 lines	-
+2026-11-30 18:48:54.846	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:48:55.828	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	4143	1	log 56 lines	-
+2026-11-30 18:49:11.662	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	3209	3	log 36 lines	-
+2026-11-30 18:49:16.901	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:49:16.950	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	4093	1	log 11 lines	-
+2026-11-30 18:49:17.821	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	465	4	log 5 lines	-
+2026-11-30 18:49:17.864	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/check-batch	-	200	129	0	checked 2 files	-
+2026-11-30 18:49:18.431	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	saved PICK_A3.jpg · 229.6 KB in 0.05 s · taken ? · GPS no (phone: no) · original · from sdk_gphone64_x86_64	-
+2026-11-30 18:49:18.433	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/upload?name=PICK_A3.jpg&size&mtime	-	200	229582	57	saved PICK_A3.jpg	-
+2026-11-30 18:49:18.442	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	saved PICK_B2.jpg · 222.4 KB in 0.05 s · taken ? · GPS no (phone: no) · original · from sdk_gphone64_x86_64	-
+2026-11-30 18:49:18.442	127.0.0.1	sdk_gphone64_x86_64	EVENT	-	-	-	-	-	batch 9ba0: 2 files · 2 saved · 0 already on PC · 452.0 KB in 0.58 s · 0.8 MB/s	-
+2026-11-30 18:49:18.442	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/upload?name=PICK_B2.jpg&size&mtime	-	200	222382	47	saved PICK_B2.jpg	-
+2026-11-30 18:49:18.773	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	565	4	log 5 lines	-
+2026-11-30 18:49:19.371	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	396	2	log 4 lines	-
+2026-11-30 18:49:32.836	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:49:32.917	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	1406	1	log 19 lines	-
+2026-11-30 18:49:51.035	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:49:51.138	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	1883	3	log 25 lines	-
+2026-11-30 18:50:32.328	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	4196	2	log 60 lines	-
+2026-11-30 18:50:32.874	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	269	2	log 4 lines	-
+2026-11-30 18:50:32.930	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:50:33.390	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	275	1	log 3 lines	-
+2026-11-30 18:50:53.251	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:50:53.261	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	2845	2	log 34 lines	-
+2026-11-30 18:51:06.106	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	1282	3	log 18 lines	-
+2026-11-30 18:51:09.139	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:51:09.525	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	2031	5	log 9 lines	-
+2026-11-30 18:51:14.152	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:51:50.795	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	914	0	log 11 lines	-
+2026-11-30 18:51:50.796	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	1	-	-
+2026-11-30 18:52:07.308	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	1464	2	log 21 lines	-
+2026-11-30 18:52:08.511	127.0.0.1	sdk_gphone64_x86_64	GET	/api/v1/app	-	404	48	0	-	-
+2026-11-30 18:52:11.985	127.0.0.1	sdk_gphone64_x86_64	POST	/api/v1/logs	-	200	1008	3	log 14 lines	-
