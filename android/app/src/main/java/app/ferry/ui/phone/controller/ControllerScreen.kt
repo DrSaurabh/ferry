@@ -166,7 +166,7 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
             AckNote.OldTv -> Text(stringResource(R.string.ctl_old_tv), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("ctl-note"))
             AckNote.None -> {}
         }
-        if (tv == null && !finding) {
+        if (tv == null && !finding && castVm.findsDone > 0) { // not before the first look (no false "not found")
             NoTvCard(castVm, found)
         } else if (view.status == StatusKind.NotFound) {
             val msg = stringResource(R.string.ctl_not_found)

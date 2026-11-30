@@ -68,6 +68,15 @@ class ControllerTest {
         SendHelpers.waitUntil("controller connected", 15_000) { vm.state.value?.api == 2 }
     }
 
+    /** Browse opens by itself on an idle TV (after the first fresh answer): wait for it, then close it with Back. */
+    private fun closeBrowse(sc: ActivityScenario<MainActivity>) {
+        SendHelpers.waitText(str(R.string.browse_from_phone), 15_000)
+        SendHelpers.settle()
+        d.pressBack()
+        SendHelpers.waitUntil("Browse closed", 5_000) { !d.hasObject(By.text(str(R.string.browse_from_phone))) }
+        PhoneNav.waitScreen(sc, Screen.Controller, "Back closes Browse first")
+    }
+
     private fun prefs(pc: String = Probe.pc) {
         LaunchHelpers.cleanPrefs(welcomeDone = true)
         AppGraph.prefs.manual = HostPort.parse(pc)
@@ -128,9 +137,7 @@ class ControllerTest {
         prefs()
         CastHelpers.launchLoopback().use { sc ->
             openController(sc)
-            d.pressBack() // Browse closes; the controller stays
-            SendHelpers.waitUntil("Browse closed", 5_000) { !d.hasObject(By.text(str(R.string.browse_from_phone))) }
-            PhoneNav.waitScreen(sc, Screen.Controller, "Back closes Browse first")
+            closeBrowse(sc)
             CastHelpers.startCast(sc, CastRequest.VIDEO, listOf("CAST_60s.mp4"))
             SendHelpers.waitUntil("controller shows the video card", 15_000) { d.hasObject(By.desc(str(R.string.ctl_seek))) }
             SendHelpers.settle()
@@ -198,7 +205,7 @@ class ControllerTest {
         prefs()
         CastHelpers.launchLoopback().use { sc ->
             openController(sc)
-            d.pressBack() // close Browse
+            closeBrowse(sc)
             val vm = ctrlVm(sc)
             CastReceiverHost.stopForTest()
             SendHelpers.waitUntil("receiver off", 10_000) { !CastReceiverHost.listening }

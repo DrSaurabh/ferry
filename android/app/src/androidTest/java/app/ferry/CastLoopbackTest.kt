@@ -106,7 +106,7 @@ class CastLoopbackTest {
             SendHelpers.tap(str(R.string.cast_videos))
             SendHelpers.waitUntil("video picker", 10_000) { screen(sc) == Screen.Picker(PickerMode.CastVideo) }
             SendHelpers.clickDesc("CAST_60s.mp4")
-            SendHelpers.tap(str(R.string.picker_play))
+            SendHelpers.tap(str(R.string.picker_play), 20_000)
             SendHelpers.waitUntil("controller on screen", 15_000) { screen(sc) == Screen.Controller }
             SendHelpers.waitUntil("TV plays the video (kind video, playing)", 10_000) { tv.kind == "video" && tv.playing }
             record("started")
