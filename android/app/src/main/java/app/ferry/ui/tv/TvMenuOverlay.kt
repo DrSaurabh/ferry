@@ -239,20 +239,21 @@ object TvMenu {
     private fun AboutPanel() {
         val ctx = androidx.compose.ui.platform.LocalContext.current
         val text = remember { app.ferry.ui.common.About.text(ctx) }
-        val notices = remember { app.ferry.ui.common.About.notices(ctx) }
+        // TV (B193): blank lines dropped and a small style, so the whole text fits one 1080p screen (no scrolling).
+        val notices = remember { app.ferry.ui.common.About.notices(ctx).lines().filter { it.isNotBlank() }.joinToString("\n") }
         DisposableEffect(Unit) {
             aboutText = text
             onDispose { aboutText = null }
         }
-        Box(Modifier.fillMaxSize().background(Color(0xF0101114)).testTag("tv-about")) {
+        Box(Modifier.fillMaxSize().background(Color(0xFF101114)).testTag("tv-about")) {
             Column(
-                Modifier.align(Alignment.Center).padding(horizontal = 96.dp, vertical = 40.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                Modifier.align(Alignment.TopStart).padding(horizontal = 64.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(stringResource(R.string.about_title), style = MaterialTheme.typography.headlineMedium, color = Color.White)
+                Text(stringResource(R.string.about_title), style = MaterialTheme.typography.headlineSmall, color = Color.White)
                 Text(text, style = MaterialTheme.typography.titleMedium, color = Color.White)
                 Text(stringResource(R.string.about_notices), style = MaterialTheme.typography.titleSmall, color = Color(0xFFB0B0B0))
-                Text(notices, style = MaterialTheme.typography.bodySmall, color = Color(0xFFDDDDDD))
+                Text(notices, style = MaterialTheme.typography.labelSmall, color = Color(0xFFDDDDDD))
                 Text(stringResource(R.string.tv_about_back), style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB0B0B0))
             }
         }
