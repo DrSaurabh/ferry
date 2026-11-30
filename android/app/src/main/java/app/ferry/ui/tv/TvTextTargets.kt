@@ -22,6 +22,13 @@ object TvTextTargets {
 
     fun current(): Target? = targets.lastOrNull()
 
+    /** Tests only (Ph18 `ControllerTest`): a text field "shown" without a TV screen (the phone's debug loopback). */
+    @androidx.annotation.VisibleForTesting
+    fun addForTest(t: Target) { targets += t }
+
+    @androidx.annotation.VisibleForTesting
+    fun removeForTest(t: Target) { targets -= t }
+
     /** For the state (`text_field`), or null. */
     fun info(): TextFieldInfo? = current()?.let { TextFieldInfo(it.label, runCatching { it.value() }.getOrDefault("")) }
 

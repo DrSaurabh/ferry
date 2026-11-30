@@ -151,19 +151,20 @@ fun HomeScreen(nav: Navigator, vm: HomeViewModel = viewModel()) {
                 }
             }
             cast?.takeIf { it.phase != CastPhase.Ended }?.let { c ->
-                // A cast is running (Ph9): back to its Remote
-                Card(Modifier.fillMaxWidth().clickable(onClick = onClickLogged("home.cast_card") { nav.push(Screen.Remote) }).testTag("home-cast")) {
+                // A cast is running (Ph9): back to the controller [PS17]
+                Card(Modifier.fillMaxWidth().clickable(onClick = onClickLogged("home.cast_card") { nav.push(Screen.Controller) }).testTag("home-cast")) {
                     Text(stringResource(R.string.cast_now, c.tvName), Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium)
                 }
             }
             // After the phone stopped a send: "Your phone stopped the send" (U9, M23).
             if (transfer == null) StopCardView("home")
-            for (label in listOf(R.string.btn_send_photos, R.string.btn_send_files, R.string.btn_from_pc, R.string.btn_play_tv)) {
+            // Ph18 (M21, M25-C3): one TV button, always visible (replaces Play on TV and the Remote).
+            for (label in listOf(R.string.btn_send_photos, R.string.btn_send_files, R.string.btn_from_pc, R.string.btn_tv)) {
                 val tapId = when (label) {
                     R.string.btn_send_files -> "home.send_files"
                     R.string.btn_send_photos -> "home.send_photos"
                     R.string.btn_from_pc -> "home.from_pc"
-                    else -> "home.play_tv"
+                    else -> "tv" // catalogue intent O5: tap id=tv → screen name=controller
                 }
                 Button(
                     onClick = onClickLogged(tapId) {
@@ -172,7 +173,7 @@ fun HomeScreen(nav: Navigator, vm: HomeViewModel = viewModel()) {
                             // The picker itself shows a banner with Fix when media access was refused (U2).
                             R.string.btn_send_photos -> nav.push(Screen.Picker(PickerMode.Send))
                             R.string.btn_from_pc -> nav.push(Screen.FromPc)
-                            else -> nav.push(Screen.PlayOnTv) // Ph9
+                            else -> nav.push(Screen.Controller)
                         }
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),

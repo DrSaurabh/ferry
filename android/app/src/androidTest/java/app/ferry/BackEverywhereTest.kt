@@ -19,7 +19,7 @@ import org.junit.runner.RunWith
  * phone screen. Visits Settings, Transfer and From PC (each left once with the top Back and once with the system
  * Back → Home), the picker (album → album list with both Backs, the Albums tab inside an album → list, picks kept),
  * checks ⋮ on each screen and writes one "Something's wrong" marker from the picker; leaving the picker with picks
- * asks first; Back on Home leaves Ferry. Ph14: Preview (long-press) with both Backs. Ph18 adds Controller/Browse. Needs the PICK_ photos
+ * asks first; Back on Home leaves Ferry. Ph14: Preview (long-press) with both Backs. Ph18: Controller/Browse (second test). Needs the PICK_ photos
  * (`push_pick_photos`) and media access (granted by the earlier classes). Checks are on app state (B57).
  */
 @RunWith(AndroidJUnit4::class)
@@ -123,6 +123,33 @@ class BackEverywhereTest {
             d.pressBack()
             SendHelpers.waitUntil("Ferry left after Back on Home", 10_000) { sc.state != Lifecycle.State.RESUMED }
             Probe.record("back_on_home", sc.state)
+        }
+    }
+
+    /**
+     * Ph18 [PO9]: the controller (loopback TV, idle → Browse opens at once): system Back closes Browse first and keeps
+     * the controller; then the top Back / the system Back land on Home; ⋮ is on the controller.
+     */
+    @Test
+    fun controllerAndBrowse() {
+        LaunchHelpers.cleanPrefs(welcomeDone = true)
+        AppGraph.prefs.lastTv = CastHelpers.loopback
+        AppGraph.prefs.lastTvName = "Loopback TV"
+        CastHelpers.launchLoopback().use { sc ->
+            for (how in listOf("top", "system")) {
+                PhoneNav.waitScreen(sc, Screen.Home)
+                SendHelpers.tap(ctx.getString(R.string.btn_tv))
+                PhoneNav.waitScreen(sc, Screen.Controller)
+                SendHelpers.waitText(ctx.getString(R.string.browse_from_phone), 15_000)
+                d.pressBack()
+                SendHelpers.waitUntil("Browse closed ($how)", 5_000) { !d.hasObject(By.text(ctx.getString(R.string.browse_from_phone))) }
+                assertEquals("Back closes Browse first", Screen.Controller, PhoneNav.screen(sc))
+                PhoneNav.waitOverflow("controller")
+                if (how == "top") PhoneNav.tapTopBack { PhoneNav.screen(sc) == Screen.Home } else d.pressBack()
+                PhoneNav.waitScreen(sc, Screen.Home, "$how Back from the controller → Home")
+                Probe.record("back_ok", "$how controller → home")
+            }
+            assertTrue("the phone's Back is never sent to the TV", app.ferry.ui.tv.CastSinkImpl.received.none { it.startsWith("control key") })
         }
     }
 }

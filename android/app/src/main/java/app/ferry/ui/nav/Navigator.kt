@@ -3,7 +3,7 @@ package app.ferry.ui.nav
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.snapshots.SnapshotStateList
 
-/** The app's screens (later phases add Picker, Transfer, FromPc, PlayOnTv, Remote, TV player…). */
+/** The app's screens (Picker, Transfer, FromPc, Controller, TV player…). */
 sealed interface Screen {
     object Welcome : Screen
     object Home : Screen
@@ -11,10 +11,8 @@ sealed interface Screen {
     object Transfer : Screen
     object FromPc : Screen
     data class Picker(val mode: app.ferry.media.PickerMode) : Screen
-    /** Phone → TV (Ph9): choose the TV, then Videos / Photo slideshow. */
-    object PlayOnTv : Screen
-    /** Phone → TV (Ph9): the remote control of the cast that is running. */
-    object Remote : Screen
+    /** The phone controller (Ph18, design §2, M21): the one TV screen (Browse, remote pad, what the TV shows). */
+    object Controller : Screen
     /** Phone preview of one picker item before sending (Ph14, P12). */
     data class Preview(val item: app.ferry.media.MediaItem) : Screen
     object TvHome : Screen
@@ -43,8 +41,7 @@ val Screen.logName: String
         Screen.Transfer -> "transfer"
         Screen.FromPc -> "from_pc"
         is Screen.Picker -> "picker_" + mode.name.lowercase(java.util.Locale.US)
-        Screen.PlayOnTv -> "play_on_tv"
-        Screen.Remote -> "remote"
+        Screen.Controller -> "controller"
         is Screen.Preview -> "preview"
         Screen.TvHome -> "tv_home"
         is Screen.TvPlayer -> "tv_player"
@@ -97,6 +94,15 @@ class Navigator(
             return
         }
         while (stack.size > i + 1) pop("done")
+    }
+
+    /** Back down to [s] if it is on the stack (popping what is above it), else [s] on top. */
+    fun popTo(s: Screen) {
+        if (s !in stack) {
+            push(s)
+            return
+        }
+        while (current != s && pop()) Unit
     }
 
     fun replaceAll(s: Screen) {

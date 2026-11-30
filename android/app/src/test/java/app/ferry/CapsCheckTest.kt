@@ -31,4 +31,14 @@ class CapsCheckTest {
         assertEquals(2560 to 1440, CapsCheck.parse("2560x1440"))
         assertNull(CapsCheck.parse(""))
     }
+
+    /** Ph18 [PO12]: the preview / Play on TV warning "4K — too large for this TV" by the codec's own maximum. */
+    @Test fun previewWarning() {
+        val tv = app.ferry.core.model.CapsInfo(avcMax = "1920x1080", hevcMax = "3840x2160")
+        assertEquals(true, app.ferry.cast.CapsVerdict.tooLarge(3840, 2160, 0, "video/avc", tv))
+        assertEquals(false, app.ferry.cast.CapsVerdict.tooLarge(3840, 2160, 0, "video/hevc", tv))
+        assertEquals(false, app.ferry.cast.CapsVerdict.tooLarge(1920, 1080, 90, "video/avc", tv))
+        assertEquals("no caps for the codec: no warning", false, app.ferry.cast.CapsVerdict.tooLarge(3840, 2160, 0, "video/x-vnd.on2.vp9", tv))
+        assertEquals("unknown TV: no warning", false, app.ferry.cast.CapsVerdict.tooLarge(3840, 2160, 0, "video/avc", null))
+    }
 }

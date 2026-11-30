@@ -161,38 +161,94 @@ class CastViewModel : ViewModel() {
         chosen.value = t
     }
 
+    /** U7 (Ph18): the picked videos the last TV can't decode; the screen asks "Play anyway" before the cast. */
+    val tooLarge = MutableStateFlow<List<String>>(emptyList())
+    private var pendingAnyway: (() -> Unit)? = null
+
+    fun playAnyway() {
+        tooLarge.value = emptyList()
+        pendingAnyway?.invoke()
+        pendingAnyway = null
+    }
+
+    fun cancelTooLarge() {
+        tooLarge.value = emptyList()
+        pendingAnyway = null
+    }
+
     /**
      * The picker's "Play on TV" (from the visible screen [A6]): MediaStore names/types/sizes off the main thread, then
-     * `CastService`; [onStarted] opens the Remote.
+     * `CastService`; [onStarted] opens the controller. Videos the last TV can't decode (its `caps`, U7) first show
+     * "4K — too large for this TV" with Play anyway ([tooLarge]).
      */
-    fun start(ctx: Context, mode: PickerMode, picks: List<MediaPick>, onStarted: () -> Unit) {
+    fun start(ctx: Context, mode: PickerMode, picks: List<MediaPick>, anyway: Boolean = false, onStarted: () -> Unit) {
         val tv = chosen.value ?: return
         if (preparing.value || picks.isEmpty()) return
         val app = ctx.applicationContext
         viewModelScope.launch {
             preparing.value = true
             val files = try {
-                withContext(Dispatchers.IO) { CastFiles.build(app.contentResolver, picks) }
+                withContext(Dispatchers.IO) {
+                    if (!anyway && mode == PickerMode.CastVideo) {
+                        val big = picks.filter { p ->
+                            val uri = android.content.ContentUris.withAppendedId(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI, p.id)
+                            val v = app.ferry.media.VideoProbe.read(app, uri)
+                            v != null && app.ferry.cast.CapsVerdict.tooLarge(v.width, v.height, v.rotation, v.mime, AppGraph.lastTvCaps)
+                        }
+                        if (big.isNotEmpty()) {
+                            AppGraph.log("cast", "${big.size} video(s) too large for ${tv.name}: asking")
+                            pendingAnyway = { start(ctx, mode, picks, anyway = true, onStarted = onStarted) }
+                            tooLarge.value = big.map { it.id.toString() }
+                            return@withContext emptyList<app.ferry.core.cast.CastFile>()
+                        }
+                    }
+                    CastFiles.build(app.contentResolver, picks)
+                }
             } finally {
                 preparing.value = false
             }
+            if (tooLarge.value.isNotEmpty()) return@launch
             if (files.isEmpty()) {
                 Toast.makeText(app, R.string.cast_nothing, Toast.LENGTH_LONG).show()
                 return@launch
             }
             val kind = if (mode == PickerMode.CastVideo) CastRequest.VIDEO else CastRequest.PHOTOS
             val interval = AppGraph.prefs.slideshowSeconds.coerceIn(1, 60) * 1000L
-            val id = AppGraph.casting.handOver(CastPlan(tv.hp, tv.name, kind, files, interval))
-            AppGraph.log("cast", "play ${files.size} item(s) on ${tv.name} ($kind)")
-            try {
-                CastService.start(ctx, id)
-            } catch (e: Exception) { // e.g. Ferry left the screen while preparing (no service start from the background)
-                AppGraph.log("cast", "cast service not started: $e")
-                AppGraph.casting.update(id) { it.copy(phase = CastPhase.Ended, problem = CastProblem.CantServe) }
+            begin(ctx, CastPlan(tv.hp, tv.name, kind, files, interval), onStarted)
+        }
+    }
+
+    /** Browse "A document (PDF or text)" (CP140, PO7, E7): one `ACTION_OPEN_DOCUMENT` result cast as `kind:document`. */
+    fun startDocument(ctx: Context, uri: android.net.Uri, onStarted: () -> Unit) {
+        val tv = chosen.value ?: return
+        if (preparing.value) return
+        val app = ctx.applicationContext
+        viewModelScope.launch {
+            preparing.value = true
+            val f = try {
+                withContext(Dispatchers.IO) { CastFiles.document(app.contentResolver, uri) }
+            } finally {
+                preparing.value = false
+            }
+            if (f == null) {
+                Toast.makeText(app, R.string.cast_nothing, Toast.LENGTH_LONG).show()
                 return@launch
             }
-            onStarted()
+            begin(ctx, CastPlan(tv.hp, tv.name, CastRequest.DOCUMENT, listOf(f), 0), onStarted)
         }
+    }
+
+    private fun begin(ctx: Context, plan: CastPlan, onStarted: () -> Unit) {
+        val id = AppGraph.casting.handOver(plan)
+        AppGraph.log("cast", "play ${plan.files.size} item(s) on ${plan.tvName} (${plan.kind})")
+        try {
+            CastService.start(ctx, id)
+        } catch (e: Exception) { // e.g. Ferry left the screen while preparing (no service start from the background)
+            AppGraph.log("cast", "cast service not started: $e")
+            AppGraph.casting.update(id) { it.copy(phase = CastPhase.Ended, problem = CastProblem.CantServe) }
+            return
+        }
+        onStarted()
     }
 
     fun control(action: String, deltaMs: Long? = null, intervalMs: Long? = null) =

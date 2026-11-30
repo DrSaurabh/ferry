@@ -167,6 +167,7 @@ class CastService : Service() {
         poller.run(onState = { v2 ->
             val now = SystemClock.elapsedRealtime()
             reach.ok(now)
+            AppGraph.lastTvCaps = v2.caps // U7 on the phone (preview warning, Play anyway)
             val st = v2.toCast()
             if (st.kind != CastState.IDLE) c.update(id) { it.copy(tvState = st, tvV2 = v2) } // the controller keeps the last item shown
             if (watch.onState(st)) {

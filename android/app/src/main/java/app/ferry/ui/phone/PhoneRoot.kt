@@ -30,7 +30,7 @@ import app.ferry.ui.tv.TvCastScreen
 @Composable
 fun PhoneRoot(nav: Navigator) {
     val ctx = LocalContext.current
-    val castVm: CastViewModel = viewModel() // shared by Play on TV, the cast pickers and the Remote
+    val castVm: CastViewModel = viewModel() // shared by the controller, Browse and the cast pickers
     Surface(Modifier.fillMaxSize().testTag("phone-root"), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize()) {
             when (val s = nav.current) {
@@ -38,20 +38,19 @@ fun PhoneRoot(nav: Navigator) {
                 Screen.Settings -> SettingsScreen(nav)
                 Screen.Transfer -> TransferScreen(nav)
                 Screen.FromPc -> FromPcScreen(nav)
-                Screen.PlayOnTv -> PlayOnTvScreen(nav, castVm)
-                Screen.Remote -> RemoteScreen(nav, castVm)
+                Screen.Controller -> app.ferry.ui.phone.controller.ControllerScreen(nav, castVm)
                 is Screen.Preview -> PreviewScreen(nav, s.item)
                 is Screen.Picker -> PickerScreen(
                     nav, s.mode,
                     onCast = if (s.mode == PickerMode.Send) null else { picks ->
                         castVm.start(ctx, s.mode, picks) {
-                            nav.pop() // the picker
-                            nav.show(Screen.Remote)
+                            nav.popTo(Screen.Controller) // the picker → the controller (Browse opened it)
                         }
                     },
                 )
                 else -> HomeScreen(nav)
             }
+            app.ferry.ui.phone.controller.TooLargeDialog(castVm) // U7, over the picker
             if (AppGraph.castReceiverOn) LoopbackTv()
         }
     }

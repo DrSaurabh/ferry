@@ -67,6 +67,16 @@ fun PreviewScreen(nav: Navigator, item: MediaItem) {
     val ctx = LocalContext.current
     val uri = remember(item.id) { ContentUris.withAppendedId(MediaRepo.collection(item.isVideo), item.id) }
     var line by remember { mutableStateOf("") }
+    var tooLarge by remember { mutableStateOf(false) }
+    // U7 (Ph18 [PO12]): when the last TV's caps are known, a video it can't decode says so here.
+    LaunchedEffect(item.id) {
+        val caps = AppGraph.lastTvCaps
+        if (item.isVideo && caps != null) {
+            tooLarge = withContext(Dispatchers.IO) {
+                app.ferry.media.VideoProbe.read(ctx, uri)?.let { v -> app.ferry.cast.CapsVerdict.tooLarge(v.width, v.height, v.rotation, v.mime, caps) } == true
+            }
+        }
+    }
     LaunchedEffect(item.id) {
         line = withContext(Dispatchers.IO) {
             var w = 0
@@ -90,6 +100,8 @@ fun PreviewScreen(nav: Navigator, item: MediaItem) {
             Column {
                 PhoneTopBar(item.name, showBack = nav.stack.size > 1)
                 if (line.isNotEmpty()) Text(line, Modifier.testTag("preview-line"), style = MaterialTheme.typography.bodyMedium)
+                if (tooLarge) Text(androidx.compose.ui.res.stringResource(app.ferry.R.string.cast_too_large), Modifier.testTag("preview-too-large"),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             }
         }
         Box(Modifier.fillMaxWidth().weight(1f)) {

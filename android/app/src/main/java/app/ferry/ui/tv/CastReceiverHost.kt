@@ -41,6 +41,7 @@ class CastReceiverHost(activity: Activity) : DefaultLifecycleObserver {
     private var networkWatch: Job? = null
 
     override fun onStart(owner: LifecycleOwner) {
+        current = this
         CastSinkImpl.activity = ref
         worker.execute { startAll() }
         // Audit O9: the discovery socket is bound to the Wi-Fi network it was opened on. After the TV's Wi-Fi
@@ -128,6 +129,19 @@ class CastReceiverHost(activity: Activity) : DefaultLifecycleObserver {
         /** True while the TCP receiver is up (tests). */
         @Volatile var listening = false
             private set
+
+        @Volatile private var current: CastReceiverHost? = null
+
+        /** Tests only (Ph18 `ControllerTest`, R10): the TV's receiver goes away / comes back while Ferry stays on screen. */
+        @androidx.annotation.VisibleForTesting
+        fun stopForTest() {
+            current?.let { h -> worker.execute { h.stopAll() } }
+        }
+
+        @androidx.annotation.VisibleForTesting
+        fun startForTest() {
+            current?.let { h -> worker.execute { if (!h.running) h.startAll() } }
+        }
 
         /** Responder restarts after a network change (log / tests). */
         @Volatile var restarts = 0

@@ -48,6 +48,7 @@ object TvRemoteBridge {
 
     fun key(key: String): ControlResult {
         val a = foreground() ?: return ControlResult.ignored(ControlResult.NOT_FOREGROUND)
+        if (!AppGraph.isTv) return ControlResult.APPLIED // debug loopback on a phone (B184): the phone's own screens are not the TV's
         when (key) {
             "back" -> main.post { a.onBackPressedDispatcher.onBackPressed() }
             "home" -> main.post { home(a, "home from the phone") }
@@ -87,6 +88,7 @@ object TvRemoteBridge {
             CastRequest.DOCUMENT -> Screen.TvDoc(items[start].name, items[start].url, Screen.TvDoc.kindOf(items[start].name))
             else -> return ControlResult.ignored(ControlResult.NO_PLAYER)
         }
+        if (!AppGraph.isTv) return ControlResult.APPLIED // debug loopback on a phone (B184)
         main.post {
             CastSinkImpl.stop("open from the phone")
             val nav = a.nav ?: return@post

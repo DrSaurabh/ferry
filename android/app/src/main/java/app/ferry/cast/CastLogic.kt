@@ -124,3 +124,18 @@ object CapsCheck {
         return long <= maxOf(cap.first, cap.second) && short <= minOf(cap.first, cap.second)
     }
 }
+
+/** U7 on the phone (M7, Ph18 [PO12]): "4K — too large for this TV" for a video against the last TV's caps. */
+object CapsVerdict {
+    /** The caps maximum for a codec mime ("video/avc", "video/hevc", "video/x-vnd.on2.vp9"), or null. */
+    fun maxFor(mime: String?, caps: app.ferry.core.model.CapsInfo?): String? = when (mime?.lowercase()) {
+        "video/avc" -> caps?.avcMax
+        "video/hevc" -> caps?.hevcMax
+        "video/x-vnd.on2.vp9" -> caps?.vp9Max
+        else -> null
+    }
+
+    /** true = known too large for that TV (warn, "Play anyway"); false = fits or unknown (no warning). */
+    fun tooLarge(width: Int, height: Int, rotation: Int, mime: String?, caps: app.ferry.core.model.CapsInfo?): Boolean =
+        CapsCheck.fits(width, height, rotation, maxFor(mime, caps)) == false
+}

@@ -26,8 +26,8 @@ import org.junit.runner.RunWith
  * the wording review. Home: PC not found / not on Wi-Fi / older Ferry on the PC (shown with
  * `ConnectionManager.showForTest`) and the interrupted-transfer card; Settings with "Still stopping?" open; Play on TV
  * with no TV (real: broadcasts don't reach the host from the emulator) and with several TVs (list set in the
- * ViewModel); the Remote while starting and after each way a cast can end (`Casting.showForTest`, no cast running).
- * The real screens with real data (picker, transfer, summary, From PC, Remote playing/paused, notifications) are shot
+ * ViewModel); the controller while a cast starts and after each way a cast can end (`Casting.showForTest`, no cast running).
+ * The real screens with real data (picker, transfer, summary, From PC, the controller playing/paused, notifications) are shot
  * by the classes that test them. Every check is on app state; the text on screen is only photographed (B57, B82).
  */
 @RunWith(AndroidJUnit4::class)
@@ -109,16 +109,15 @@ class PhoneScreenshotTour {
             SendHelpers.tap(ctx.getString(R.string.wrong_skip))
             SendHelpers.waitUntil("wrong marker logged", 5_000) { AppGraph.events.snapshot().any { it.contains(" wrong screen=home") } }
 
-            // ---- Play on TV: no TV answers (real), then several TVs (list set in the ViewModel).
+            // ---- The controller (Ph18, M21/M25-C3: Home's TV button): no TV answers (real), then several TVs.
             var vm: CastViewModel? = null
             sc.onActivity { vm = ViewModelProvider(it)[CastViewModel::class.java] }
             val cast = checkNotNull(vm)
-            val finds = cast.findsDone
-            go(sc, Screen.PlayOnTv)
-            SendHelpers.waitUntil("find finished", 30_000) { cast.findsDone > finds && !cast.finding.value }
+            go(sc, Screen.Controller)
+            SendHelpers.waitUntil("find finished", 30_000) { cast.findsDone > 0 && !cast.finding.value }
             Probe.record("tour_tvs_found", cast.found.value)
             assertTrue("no TV on the emulator's network", cast.found.value.isEmpty() && cast.chosen.value == null)
-            shot("play-on-tv-no-tv")
+            shot("controller-no-tv")
             Probe.instrumentation.runOnMainSync {
                 cast.found.value = listOf(
                     TvChoice(HostPort("192.168.1.20", 8766), "Living room Fire TV"),
@@ -126,23 +125,23 @@ class PhoneScreenshotTour {
                 )
                 cast.chosen.value = null
             }
-            shot("play-on-tv-several-tvs")
+            shot("controller-several-tvs")
             Probe.instrumentation.runOnMainSync { cast.found.value = emptyList() }
 
-            // ---- The Remote: starting, then every way a cast ends.
+            // ---- The controller with a phone cast: starting, then every way a cast ends.
             val tv = HostPort("192.168.1.20", 8766)
             val video = CastState(kind = "video", count = 1, title = "VID_20250101_120000.mp4", playing = true,
                 positionMs = 83_000, durationMs = 245_000)
             val starting = CastSession(901, tv, "Living room Fire TV", CastRequest.VIDEO, 1, CastPhase.Starting)
             Probe.instrumentation.runOnMainSync { AppGraph.casting.showForTest(starting) }
-            go(sc, Screen.Remote)
-            shot("remote-starting")
+            go(sc, Screen.Controller)
+            shot("controller-starting")
             val endings = listOf<Pair<String, CastProblem?>>(
-                "remote-ended-stop" to null,
-                "remote-ended-cant-serve" to CastProblem.CantServe,
-                "remote-ended-cant-reach-tv" to CastProblem.CantReachTv,
-                "remote-ended-tv-refused" to CastProblem.TvRefused,
-                "remote-ended-lost-tv" to CastProblem.LostTv,
+                "controller-ended-stop" to null,
+                "controller-ended-cant-serve" to CastProblem.CantServe,
+                "controller-ended-cant-reach-tv" to CastProblem.CantReachTv,
+                "controller-ended-tv-refused" to CastProblem.TvRefused,
+                "controller-ended-lost-tv" to CastProblem.LostTv,
             )
             for ((name, problem) in endings) {
                 val ended = starting.copy(phase = CastPhase.Ended, tvState = video, problem = problem)

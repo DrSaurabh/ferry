@@ -116,4 +116,26 @@ object CastFiles {
             null
         }
     }
+
+    /**
+     * Ph18 (CP140, E7, PO7): one document from `ACTION_OPEN_DOCUMENT` (PDF or text) for a cast `kind:document`: name and
+     * size from `OpenableColumns` (not MediaStore), bytes through the same content range source. null if unreadable.
+     */
+    fun document(cr: ContentResolver, uri: android.net.Uri): CastFile? = try {
+        var name = "document"
+        var size = -1L
+        cr.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE), null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+                c.getString(0)?.let { name = it }
+                if (!c.isNull(1)) size = c.getLong(1)
+            }
+        }
+        cr.openFileDescriptor(uri, "r")?.use { if (it.statSize >= 0) size = it.statSize }
+        val mime = cr.getType(uri)?.takeIf { it.contains('/') }
+            ?: if (name.endsWith(".pdf", ignoreCase = true)) "application/pdf" else "text/plain"
+        if (size < 0) null else CastFile(name, mime, ContentRangeSource(cr, uri, size, "$size-doc"))
+    } catch (e: Exception) {
+        AppGraph.log("cast", "can't offer the document $uri: $e")
+        null
+    }
 }

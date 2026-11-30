@@ -1,0 +1,455 @@
+package app.ferry.ui.phone.controller
+
+import android.os.SystemClock
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.ferry.AppGraph
+import app.ferry.R
+import app.ferry.cast.CastPhase
+import app.ferry.cast.CastStateMapper
+import app.ferry.core.model.ControlRequest
+import app.ferry.core.model.TvStateV2
+import app.ferry.net.RetrySchedule
+import app.ferry.player.ResumeRule
+import app.ferry.ui.common.LogError
+import app.ferry.ui.common.PhoneTopBar
+import app.ferry.ui.common.onClickLogged
+import app.ferry.ui.nav.Navigator
+import app.ferry.ui.phone.CastViewModel
+import app.ferry.ui.phone.TvAddressEntry
+import app.ferry.ui.phone.TvChoice
+import kotlinx.coroutines.delay
+
+/**
+ * The phone controller (design §2; M20, M21, M24, M25-C3/C5/C10; R1–R11): status line, touch pad, TV Back /
+ * Ferry home / TV Menu, a context card for what the TV shows (video, slideshow, document; zoom; the TV's text field),
+ * volume, Browse. The TV comes from [CastViewModel] (remembered TV first, broadcast, typed address); while a phone
+ * cast runs, the TV is that cast's and its state comes from `CastService`'s poller (one poller, M25-C9). The phone's
+ * Back leaves this screen and is never sent to the TV. The screen never scrolls (M20); the pad takes what is left.
+ */
+@Composable
+fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewModel = viewModel()) {
+    val ctx = LocalContext.current
+    val session by castVm.session.collectAsState()
+    val chosen by castVm.chosen.collectAsState()
+    val finding by castVm.finding.collectAsState()
+    val found by castVm.found.collectAsState()
+    val own by vm.state.collectAsState()
+    val lost by vm.lost.collectAsState()
+    val note by vm.note.collectAsState()
+    val casting = session?.phase.let { it == CastPhase.Starting || it == CastPhase.Playing }
+    val tv: TvChoice? = session?.takeIf { casting }?.let { TvChoice(it.tv, it.tvName) } ?: chosen
+    val st: TvStateV2? = if (casting) session?.tvV2 ?: own else own
+
+    BackHandler { nav.pop() }
+    DisposableEffect(Unit) {
+        AppGraph.casting.remoteVisible.incrementAndGet() // the cast service polls every second while this shows
+        vm.setVisible(true)
+        onDispose {
+            AppGraph.casting.remoteVisible.decrementAndGet()
+            vm.setVisible(false)
+        }
+    }
+    LaunchedEffect(Unit) { if (castVm.chosen.value == null && !casting) castVm.find() }
+    LaunchedEffect(tv?.hp) { tv?.let { vm.use(it.hp) } }
+    LaunchedEffect(casting) { if (!casting) vm.reconnect() } // the cast ended: this screen polls again
+    // R10: back on screen → ask the TV at once (the remembered one; a broadcast when there is none).
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (tv != null) vm.reconnect() else if (!castVm.finding.value) castVm.find()
+    }
+    // M19: no TV found → look again quietly (10 s for a minute, then 60 s).
+    val retry = remember { RetrySchedule(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1_000)
+            val now = SystemClock.elapsedRealtime()
+            if (castVm.finding.value || castVm.chosen.value != null || castVm.found.value.isNotEmpty()) retry.reset(now)
+            else if (retry.due(now)) castVm.retryQuietly(retry.fired(now))
+        }
+    }
+
+    val view = ControllerStateMap.map(st, lost = lost && !casting)
+    var browse by rememberSaveable { mutableStateOf(false) }
+    var browseShownOnce by rememberSaveable { mutableStateOf(false) }
+    // M21: the TV is idle on its home screen → Browse opens at once (once per visit).
+    LaunchedEffect(view.idle) {
+        if (view.idle && !browseShownOnce) {
+            browseShownOnce = true
+            browse = true
+        }
+    }
+    val send: (ControlRequest) -> Unit = { vm.send(it) }
+
+    Column(
+        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 16.dp, vertical = 8.dp)
+            .testTag("controller"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        PhoneTopBar(stringResource(R.string.controller_title), showBack = true)
+        StatusLine(tv?.name, view, st, finding && tv == null)
+        // How the phone's cast seen on this screen ended (2.0 Remote's line): "Stopped on the TV.", "Lost connection…".
+        var seenCast by remember { mutableStateOf<Int?>(null) }
+        if (casting) seenCast = session?.id
+        session?.takeIf { it.id == seenCast && it.phase == CastPhase.Ended }?.let { ended ->
+            val why = when (ended.problem) {
+                null -> R.string.cast_ended
+                app.ferry.cast.CastProblem.CantServe -> R.string.cast_cant_serve
+                app.ferry.cast.CastProblem.CantReachTv -> R.string.cast_cant_reach_tv
+                app.ferry.cast.CastProblem.TvRefused -> R.string.cast_tv_refused
+                app.ferry.cast.CastProblem.StoppedOnTv -> R.string.cast_stopped_on_tv
+                app.ferry.cast.CastProblem.LostTv -> R.string.cast_lost_tv
+            }
+            Text(stringResource(why), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("remote-ended"))
+        }
+        if (session?.phase == CastPhase.Starting) Text(stringResource(R.string.cast_starting, session?.tvName ?: ""), modifier = Modifier.testTag("ctl-starting"))
+        when (note) {
+            AckNote.NotForeground -> Text(stringResource(R.string.ctl_not_foreground), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("ctl-note"))
+            AckNote.OldTv -> Text(stringResource(R.string.ctl_old_tv), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("ctl-note"))
+            AckNote.None -> {}
+        }
+        if (tv == null && !finding) {
+            NoTvCard(castVm, found)
+        } else if (view.status == StatusKind.NotFound) {
+            val msg = stringResource(R.string.ctl_not_found)
+            LogError(msg)
+            Card(Modifier.fillMaxWidth().testTag("ctl-not-found")) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(msg, style = MaterialTheme.typography.bodyLarge)
+                    OutlinedButton(onClick = onClickLogged("controller.try_again") { vm.reconnect() }) { Text(stringResource(R.string.try_again)) }
+                }
+            }
+        } else if (view.status == StatusKind.OldTv) {
+            val msg = stringResource(R.string.ctl_old_tv)
+            LogError(msg)
+            Text(msg, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("ctl-old-tv"))
+        }
+        if (view.cardOnTop && st != null) ContextCard(view, st, casting, send) { castVm.stop(ctx) }
+        if (view.pad) {
+            TouchPad(
+                zoomLevel = st?.zoom?.level ?: 1.0,
+                description = stringResource(R.string.ctl_pad),
+                modifier = Modifier.fillMaxWidth().weight(1f).heightIn(min = 96.dp),
+                onKey = { send(ControlRequest(ControlRequest.KEY, key = it)) },
+                onPan = { dx, dy -> send(ControlRequest(ControlRequest.ZOOM, panDx = dx, panDy = dy)) },
+                onZoom = { send(ControlRequest(ControlRequest.ZOOM, zoom = it)) },
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TvKeyButton("controller.tv_back", R.string.ctl_tv_back, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.KEY, key = "back")) }
+                TvKeyButton("controller.ferry_home", R.string.ctl_ferry_home, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.KEY, key = "home")) }
+                TvKeyButton("controller.tv_menu", R.string.ctl_tv_menu, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.KEY, key = "menu")) }
+            }
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
+        if (!view.cardOnTop && st != null && view.card != CardKind.None) ContextCard(view, st, casting, send) { castVm.stop(ctx) }
+        if (view.zoomRow && view.card != CardKind.Doc) ZoomRow(send)
+        view.textField?.let { TextFieldRow(it, send) }
+        if (!view.cardOnTop && view.volume && st?.volume != null) VolumeRow(st, send)
+        Button(
+            onClick = onClickLogged("controller.browse") { browse = true },
+            enabled = tv != null,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("ctl-browse"),
+        ) { Text(stringResource(R.string.ctl_browse), style = MaterialTheme.typography.titleMedium) }
+    }
+    if (browse && tv != null) {
+        BrowseSheet(nav, castVm, tv, onOpen = { send(it) }, onDismiss = { browse = false })
+    }
+}
+
+/** "Living room TV · Playing video.mp4", "Slideshow 3/41", "Ferry home". */
+@Composable
+private fun StatusLine(tvName: String?, view: ControllerView, st: TvStateV2?, finding: Boolean) {
+    val text = when {
+        finding -> stringResource(R.string.cast_finding)
+        view.status == StatusKind.Connecting -> stringResource(R.string.ctl_connecting)
+        view.status == StatusKind.Home -> stringResource(R.string.ctl_status_home)
+        view.status == StatusKind.Video && st != null ->
+            stringResource(if (st.playing) R.string.ctl_status_playing else R.string.ctl_status_paused, st.title ?: "")
+        view.status == StatusKind.Photos && st != null ->
+            stringResource(if (st.playing) R.string.ctl_status_slideshow else R.string.ctl_status_photo, st.index + 1, st.count)
+        view.status == StatusKind.Doc && st != null -> st.page?.let { stringResource(R.string.ctl_status_doc, st.title ?: "", it.n, it.of) }
+            ?: stringResource(R.string.ctl_status_doc_plain, st.title ?: "")
+        view.status == StatusKind.Other -> stringResource(R.string.ctl_status_other)
+        else -> ""
+    }
+    Column {
+        if (tvName != null) Text(tvName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("ctl-tv"))
+        if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("ctl-status"))
+    }
+}
+
+/** No TV yet: "TV not found — is Ferry open on the TV?", Try again, several TVs to choose from, or a typed address. */
+@Composable
+private fun NoTvCard(castVm: CastViewModel, found: List<TvChoice>) {
+    Card(Modifier.fillMaxWidth().testTag("ctl-no-tv")) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (found.size > 1) {
+                Text(stringResource(R.string.cast_choose_tv), style = MaterialTheme.typography.titleMedium)
+                for (t in found) {
+                    OutlinedButton(onClick = onClickLogged("controller.choose_tv") { castVm.choose(t) }, Modifier.fillMaxWidth()) { Text("${t.name} (${t.hp.host})") }
+                }
+            } else {
+                val msg = stringResource(R.string.ctl_not_found)
+                LogError(msg)
+                Text(msg, style = MaterialTheme.typography.bodyLarge)
+                OutlinedButton(onClick = onClickLogged("controller.find_again") { castVm.find() }) { Text(stringResource(R.string.try_again)) }
+                TvAddressEntry(castVm)
+            }
+        }
+    }
+}
+
+/** "TV Back", "Ferry home", "TV Menu": TV-side keys carry a small TV icon (M20). */
+@Composable
+private fun TvKeyButton(id: String, label: Int, modifier: Modifier, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClickLogged(id, onClick), modifier = modifier.heightIn(min = 48.dp), contentPadding = ButtonDefaults.TextButtonContentPadding) {
+        Icon(painterResource(R.drawable.ic_stat_cast), contentDescription = null, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(stringResource(label), maxLines = 1, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** What the TV shows (design §2 context card): video, slideshow or document; volume in its header (M20). */
+@Composable
+private fun ContextCard(view: ControllerView, st: TvStateV2, casting: Boolean, send: (ControlRequest) -> Unit, stopCast: () -> Unit) {
+    Card(Modifier.fillMaxWidth().testTag("ctl-card")) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (view.volume && st.volume != null) VolumeRow(st, send)
+            when (view.card) {
+                CardKind.Video -> VideoCard(st, send)
+                CardKind.Photos -> PhotosCard(st, send)
+                CardKind.Doc -> DocCard(st, send)
+                CardKind.None -> {}
+            }
+            if (view.card == CardKind.Video || view.card == CardKind.Photos) {
+                val ctx = LocalContext.current
+                Button(
+                    onClick = onClickLogged("controller.stop") { if (casting) stopCast() else send(ControlRequest(ControlRequest.STOP)) },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics { contentDescription = ctx.getString(R.string.remote_stop) },
+                ) {
+                    Icon(painterResource(R.drawable.ic_stop), contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.remote_stop))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VideoCard(st: TvStateV2, send: (ControlRequest) -> Unit) {
+    Text(st.title ?: "", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("remote-item"))
+    // The slider follows the TV; while the finger is on it only the local thumb moves; release → seek_to.
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    val dur = st.durationMs.coerceAtLeast(1)
+    val pos = dragging ?: (st.positionMs.toFloat() / dur).coerceIn(0f, 1f)
+    val seekDesc = stringResource(R.string.ctl_seek)
+    Slider(
+        value = pos,
+        onValueChange = { dragging = it },
+        onValueChangeFinished = {
+            dragging?.let { send(ControlRequest(ControlRequest.SEEK_TO, positionMs = (it * dur).toLong())) }
+            dragging = null
+        },
+        enabled = st.durationMs > 0,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = seekDesc }.testTag("ctl-slider"),
+    )
+    val shownPos = dragging?.let { (it * dur).toLong() } ?: st.positionMs
+    Text(
+        if (st.durationMs > 0) ResumeRule.clock(shownPos) + " / " + ResumeRule.clock(st.durationMs) else ResumeRule.clock(shownPos),
+        style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("remote-progress"),
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        IconBtn("controller.back10", R.drawable.ic_replay10, R.string.remote_back10, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.SEEK, deltaMs = -10_000)) }
+        IconBtn("controller.prev", R.drawable.ic_prev, R.string.remote_prev, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.PREV)) }
+        IconBtn("controller.toggle", if (st.playing) R.drawable.ic_pause else R.drawable.ic_play, R.string.remote_toggle, Modifier.weight(1f)) {
+            send(ControlRequest(ControlRequest.TOGGLE))
+        }
+        IconBtn("controller.next", R.drawable.ic_next, R.string.remote_next, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.NEXT)) }
+        IconBtn("controller.fwd10", R.drawable.ic_forward10, R.string.remote_fwd10, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.SEEK, deltaMs = 10_000)) }
+    }
+}
+
+@Composable
+private fun PhotosCard(st: TvStateV2, send: (ControlRequest) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        IconBtn("controller.prev", R.drawable.ic_prev, R.string.remote_prev, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.PREV)) }
+        IconBtn("controller.toggle", if (st.playing) R.drawable.ic_pause else R.drawable.ic_play, R.string.remote_toggle, Modifier.weight(1f)) {
+            send(ControlRequest(ControlRequest.TOGGLE))
+        }
+        IconBtn("controller.next", R.drawable.ic_next, R.string.remote_next, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.NEXT)) }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        val now = CastStateMapper.intervalChoice(st.intervalMs)
+        for (sec in CastStateMapper.INTERVALS_S) {
+            val label = stringResource(R.string.remote_interval_s, sec)
+            FilterChip(
+                selected = sec == now,
+                onClick = onClickLogged("controller.interval_$sec") { send(ControlRequest(ControlRequest.INTERVAL, intervalMs = sec * 1000L)) },
+                label = { Text(label) },
+                modifier = Modifier.semantics { contentDescription = label },
+            )
+        }
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.ctl_shuffle), Modifier.weight(1f))
+        Switch(st.shuffle, onCheckedChange = { on -> app.ferry.ui.common.TapLog.tap("controller.shuffle"); send(ControlRequest(ControlRequest.SHUFFLE, on = on)) }, modifier = Modifier.testTag("ctl-shuffle"))
+        Spacer(Modifier.width(16.dp))
+        Text(stringResource(R.string.ctl_date), Modifier.weight(1f))
+        Switch(st.dateLine, onCheckedChange = { on -> app.ferry.ui.common.TapLog.tap("controller.date_line"); send(ControlRequest(ControlRequest.DATE_LINE, on = on)) }, modifier = Modifier.testTag("ctl-date"))
+    }
+}
+
+@Composable
+private fun DocCard(st: TvStateV2, send: (ControlRequest) -> Unit) {
+    Text(st.title ?: "", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconBtn("controller.page_prev", R.drawable.ic_prev, R.string.ctl_page_prev, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.KEY, key = "left")) }
+        Text(st.page?.let { "${it.n} / ${it.of}" } ?: "", style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("ctl-page"))
+        IconBtn("controller.page_next", R.drawable.ic_next, R.string.ctl_page_next, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.KEY, key = "right")) }
+    }
+    if (st.zoom.zoomable) ZoomRow(send)
+}
+
+/** − · Fit · + for any zoomable screen (design §2, R8). */
+@Composable
+private fun ZoomRow(send: (ControlRequest) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextBtn("controller.zoom_out", "−", R.string.ctl_zoom_out, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.ZOOM, zoom = "out")) }
+        TextBtn("controller.zoom_fit", null, R.string.ctl_zoom_fit, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.ZOOM, zoom = "fit")) }
+        TextBtn("controller.zoom_in", "+", R.string.ctl_zoom_in, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.ZOOM, zoom = "in")) }
+    }
+}
+
+/** Volume: − level + and mute (hidden when the TV's volume is fixed, M13). */
+@Composable
+private fun VolumeRow(st: TvStateV2, send: (ControlRequest) -> Unit) {
+    val v = st.volume ?: return
+    Row(Modifier.fillMaxWidth().testTag("ctl-volume"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.ctl_volume), style = MaterialTheme.typography.labelLarge)
+        TextBtn("controller.volume_down", "−", R.string.ctl_vol_down, Modifier) { send(ControlRequest(ControlRequest.VOLUME, volume = "down")) }
+        Text(if (v.muted) "—" else "${v.level}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("ctl-volume-level"))
+        TextBtn("controller.volume_up", "+", R.string.ctl_vol_up, Modifier) { send(ControlRequest(ControlRequest.VOLUME, volume = "up")) }
+        TextButton(onClick = onClickLogged("controller.mute") { send(ControlRequest(ControlRequest.VOLUME, volume = if (v.muted) "unmute" else "mute")) }) {
+            Text(stringResource(if (v.muted) R.string.ctl_unmute else R.string.ctl_mute))
+        }
+    }
+}
+
+/** The TV's focused text field (design §2): typing sends `text` (debounced 300 ms [PO16e]); Done sends it with submit. */
+@Composable
+private fun TextFieldRow(field: Pair<String, String>, send: (ControlRequest) -> Unit) {
+    var text by remember(field.first) { mutableStateOf(field.second) }
+    var sent by remember(field.first) { mutableStateOf(field.second) }
+    LaunchedEffect(text) {
+        delay(300)
+        if (text != sent) {
+            sent = text
+            send(ControlRequest(ControlRequest.TEXT, text = text, submit = false))
+        }
+    }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { text = it.take(ControlRequest.MAX_TEXT) },
+        label = { Text(field.first) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = {
+            app.ferry.ui.common.TapLog.tap("controller.text_done")
+            sent = text
+            send(ControlRequest(ControlRequest.TEXT, text = text, submit = true))
+        }),
+        modifier = Modifier.fillMaxWidth().testTag("ctl-text"),
+    )
+}
+
+@Composable
+private fun IconBtn(id: String, icon: Int, desc: Int, modifier: Modifier, onClick: () -> Unit) {
+    val d = stringResource(desc)
+    Button(onClick = onClickLogged(id, onClick), modifier = modifier.heightIn(min = 48.dp).semantics { contentDescription = d },
+        contentPadding = ButtonDefaults.TextButtonContentPadding) {
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(26.dp))
+    }
+}
+
+@Composable
+private fun TextBtn(id: String, symbol: String?, desc: Int, modifier: Modifier, onClick: () -> Unit) {
+    val d = stringResource(desc)
+    OutlinedButton(onClick = onClickLogged(id, onClick), modifier = modifier.heightIn(min = 44.dp).semantics { contentDescription = d },
+        contentPadding = ButtonDefaults.TextButtonContentPadding) {
+        Text(symbol ?: d, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** U7: "4K — too large for this TV" before a cast of such videos, with Play anyway (allowed); shown over the picker. */
+@Composable
+fun TooLargeDialog(castVm: CastViewModel) {
+    val big by castVm.tooLarge.collectAsState()
+    if (big.isEmpty()) return
+    app.ferry.ui.common.LogDialog("too_large")
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { castVm.cancelTooLarge() },
+        title = { Text(stringResource(R.string.cast_too_large)) },
+        text = { Text(stringResource(R.string.cast_too_large_text)) },
+        confirmButton = {
+            TextButton(onClick = onClickLogged("too_large.play_anyway") { app.ferry.ui.common.logDialog("too_large", "play_anyway"); castVm.playAnyway() }) {
+                Text(stringResource(R.string.cast_play_anyway))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onClickLogged("too_large.cancel") { app.ferry.ui.common.logDialog("too_large", "cancel"); castVm.cancelTooLarge() }) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
+}

@@ -69,10 +69,21 @@ object CastSinkImpl : CastSink {
     }
 
     override fun onControl(c: ControlRequest): ControlResult {
-        note("control ${c.action}")
+        note(describe(c))
         val r = route(c)
         AppGraph.event("ctl.rx", "id" to c.id, "action" to c.action, "result" to r.logText)
         return r
+    }
+
+    /** "control pause"; v2 actions with their value ("control key up", "control open photos ×1 start=0", …). */
+    private fun describe(c: ControlRequest): String = "control ${c.action}" + when (c.action) {
+        ControlRequest.KEY -> " ${c.key}"
+        ControlRequest.SEEK_TO -> " ${c.positionMs}"
+        ControlRequest.ZOOM -> " " + (c.zoom ?: "pan")
+        ControlRequest.VOLUME -> " ${c.volume}"
+        ControlRequest.TEXT -> " ${c.text}" + if (c.submit == true) " submit" else ""
+        ControlRequest.OPEN -> " ${c.kind} ×${c.items?.size ?: 0} start=${c.start ?: 0}"
+        else -> ""
     }
 
     private fun route(c: ControlRequest): ControlResult {

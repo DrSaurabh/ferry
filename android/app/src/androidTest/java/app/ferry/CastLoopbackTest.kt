@@ -28,8 +28,11 @@ import org.junit.runner.RunWith
  * Phone suite class 9 (plan §4.14) [P9] [T5] [B27]: the TV's receiver runs in this same app (debug extra
  * `CAST_RECEIVER`, on 127.0.0.1:8766), so the whole cast path runs on one emulator with no PC: Play on TV finds the
  * remembered TV → Videos → the picker (one video) → the phone's file server + CastService → the "TV" plays it; the
- * Remote's Pause / +10 s / Play reach the TV; the notification opens the Remote [A24]; Stop ends both sides. Then
- * 3 photos → the slideshow advances, Next and the interval reach the TV, and Back on the TV ends the phone's session.
+ * controller's Pause / +10 s / Play reach the TV; the notification opens the controller [A24]; Stop ends both sides.
+ * Then 3 photos → the slideshow advances, Next and the interval reach the TV, and Back on the TV ends the phone's
+ * session. Ph18 (adapted, M25-C3, R11, PS17): Home's one **TV** button opens the controller; the TV is idle, so Browse
+ * opens at once and its "From this phone" Videos / Photo slideshow lead to the same picker; the Remote's waits and
+ * taps are the controller's (same descriptions, same TV-side checks).
  *
  * The "TV" state is read from the receiver ([CastSinkImpl.snapshot], what `GET /api/v1/state` answers) and the phone's
  * view of it from [app.ferry.cast.Casting.session]; taps go through UiAutomator (no Compose test rule while state
@@ -92,20 +95,19 @@ class CastLoopbackTest {
             assertEquals(loopback, vm.chosen.value!!.hp)
             assertEquals("remembered at once", loopback, AppGraph.prefs.lastTv)
             assertEquals(null, vm.addressProblem)
-            finds = vm.findsDone
-            SendHelpers.tap(str(R.string.btn_play_tv))
-            SendHelpers.waitUntil("remembered TV chosen", 15_000) { vm.findsDone > finds && vm.chosen.value != null }
+            SendHelpers.tap(str(R.string.btn_tv))
+            SendHelpers.waitUntil("controller with the remembered TV", 15_000) { screen(sc) == Screen.Controller && vm.chosen.value != null }
             assertEquals(loopback, vm.chosen.value!!.hp)
-            SendHelpers.waitText(str(R.string.cast_videos))
+            SendHelpers.waitText(str(R.string.cast_videos)) // the TV is idle: Browse is open (M21)
             SendHelpers.settle()
-            Shots.take("play-on-tv")
+            Shots.take("controller-browse")
 
             // ---- Videos → picker (videos only, one) → Play on TV → Remote.
             SendHelpers.tap(str(R.string.cast_videos))
             SendHelpers.waitUntil("video picker", 10_000) { screen(sc) == Screen.Picker(PickerMode.CastVideo) }
             SendHelpers.clickDesc("CAST_60s.mp4")
             SendHelpers.tap(str(R.string.picker_play))
-            SendHelpers.waitUntil("Remote on screen", 15_000) { screen(sc) == Screen.Remote }
+            SendHelpers.waitUntil("controller on screen", 15_000) { screen(sc) == Screen.Controller }
             SendHelpers.waitUntil("TV plays the video (kind video, playing)", 10_000) { tv.kind == "video" && tv.playing }
             record("started")
             assertEquals("CAST_60s.mp4", tv.title)
@@ -114,7 +116,7 @@ class CastLoopbackTest {
             assertTrue("the service runs in the foreground (mediaPlayback)",
                 SendHelpers.shell("dumpsys activity services app.ferry/.service.CastService").contains("isForeground=true"))
             SendHelpers.settle()
-            Shots.take("remote-video")
+            Shots.take("controller-video")
 
             // ---- Pause from the phone.
             tapDesc(str(R.string.remote_toggle))
@@ -124,7 +126,7 @@ class CastLoopbackTest {
             assertTrue("position stays while paused: $pausedAt → ${tv.positionMs}", kotlin.math.abs(tv.positionMs - pausedAt) < 700)
             SendHelpers.waitUntil("the phone shows Paused", 5_000) { phone?.tvState?.playing == false }
             SendHelpers.settle()
-            Shots.take("remote-video-paused")
+            Shots.take("controller-video-paused")
             record("paused")
 
             // ---- +10 s, then Play.
@@ -136,7 +138,7 @@ class CastLoopbackTest {
             SendHelpers.waitUntil("advances after Play", 10_000) { tv.positionMs > resumedAt + 1_000 }
             record("seeked_and_playing")
 
-            // ---- The casting notification opens the Remote [A24].
+            // ---- The casting notification opens the controller [A24, PS17].
             sc.onActivity { it.nav!!.replaceAll(Screen.Home) }
             SendHelpers.waitUntil("Home again", 5_000) { screen(sc) == Screen.Home }
             val d = SendHelpers.device
@@ -147,7 +149,7 @@ class CastLoopbackTest {
             SendHelpers.settle()
             Shots.take("cast-notification")
             n.click()
-            SendHelpers.waitUntil("notification tap → Remote", 10_000) { screen(sc) == Screen.Remote }
+            SendHelpers.waitUntil("notification tap → controller", 10_000) { screen(sc) == Screen.Controller }
 
             // ---- Stop: the TV goes idle, the session ends, the service stops.
             tapDesc(str(R.string.remote_stop))
@@ -163,14 +165,13 @@ class CastLoopbackTest {
 
             // ---- Photos ×3 → slideshow (3 s from the phone's setting) advances; Next and 10 s reach the TV.
             sc.onActivity { it.nav!!.replaceAll(Screen.Home) }
-            finds = vm.findsDone
-            SendHelpers.tap(str(R.string.btn_play_tv))
-            SendHelpers.waitUntil("TV chosen again", 15_000) { vm.findsDone > finds && vm.chosen.value != null }
-            SendHelpers.tap(str(R.string.cast_photos))
+            SendHelpers.tap(str(R.string.btn_tv))
+            SendHelpers.waitUntil("controller again", 15_000) { screen(sc) == Screen.Controller && vm.chosen.value != null }
+            SendHelpers.tap(str(R.string.cast_photos)) // Browse is open again (the TV is idle)
             SendHelpers.waitUntil("photo picker", 10_000) { screen(sc) == Screen.Picker(PickerMode.CastPhotos) }
             for (name in listOf("CAST_1.jpg", "CAST_2.jpg", "CAST_3.jpg")) SendHelpers.clickDesc(name)
             SendHelpers.tap(str(R.string.picker_play))
-            SendHelpers.waitUntil("Remote on screen", 15_000) { screen(sc) == Screen.Remote }
+            SendHelpers.waitUntil("controller on screen", 15_000) { screen(sc) == Screen.Controller }
             SendHelpers.waitUntil("TV shows the slideshow", 10_000) { tv.kind == "photos" && tv.count == 3 && tv.playing }
             assertEquals(3_000L, tv.intervalMs)
             val first = tv.index
@@ -178,7 +179,7 @@ class CastLoopbackTest {
             record("slideshow_advanced")
             SendHelpers.waitUntil("the phone sees the slideshow", 5_000) { phone?.tvState?.kind == "photos" }
             SendHelpers.settle()
-            Shots.take("remote-photos")
+            Shots.take("controller-photos")
             val before = tv.index
             tapDesc(str(R.string.remote_next))
             SendHelpers.waitUntil("Next → next photo", 3_000) { tv.index == (before + 1) % 3 }
@@ -194,7 +195,7 @@ class CastLoopbackTest {
             assertEquals(CastProblem.StoppedOnTv, phone?.problem)
             SendHelpers.waitText(str(R.string.cast_stopped_on_tv), 5_000)
             SendHelpers.settle()
-            Shots.take("remote-stopped-on-tv")
+            Shots.take("controller-stopped-on-tv")
             assertFalse("no cast left on the TV", CastSinkImpl.show.value != null)
             Probe.record("cast_received", CastSinkImpl.received.toList())
         }

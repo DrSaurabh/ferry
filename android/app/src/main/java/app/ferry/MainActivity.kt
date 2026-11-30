@@ -153,7 +153,7 @@ class MainActivity : ComponentActivity() {
                 nav?.show(Screen.Transfer)
             }
             OPEN_FROM_PC -> nav?.show(Screen.FromPc)
-            OPEN_REMOTE -> nav?.show(Screen.Remote)
+            OPEN_REMOTE -> nav?.show(Screen.Controller) // 2.0 name kept as an alias: the cast notification opens the controller [PS17]
         }
     }
 
