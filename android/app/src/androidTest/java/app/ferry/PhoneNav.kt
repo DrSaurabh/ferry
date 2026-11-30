@@ -64,13 +64,21 @@ object PhoneNav {
         SendHelpers.tapUntil("⋮", By.desc(more), UiSelector().description(more)) { SendHelpers.device.hasObject(By.text(item)) }
     }
 
-    /** Swipes a scrolling screen (Settings) up until a node with [text] is on screen (Ph19: Settings › About). */
+    /**
+     * Swipes a scrolling screen (Settings) until a node with [text] is on screen (Ph19: Settings › About). B194: after
+     * the first 6 swipes up it also swipes back down (a fling may have overshot, or the list was already at the end),
+     * and every check waits for the UI to settle.
+     */
     fun scrollToText(text: String) {
         val d = SendHelpers.device
-        repeat(8) {
-            if (d.hasObject(By.text(text))) return
-            d.swipe(d.displayWidth / 2, d.displayHeight * 3 / 4, d.displayWidth / 2, d.displayHeight / 4, 20)
-            Thread.sleep(400)
+        val x = d.displayWidth / 2
+        repeat(14) { i ->
+            d.waitForIdle()
+            if (d.wait(androidx.test.uiautomator.Until.hasObject(By.text(text)), 700) == true) return
+            val up = i < 6 || i % 2 == 0
+            if (up) d.swipe(x, d.displayHeight * 7 / 10, x, d.displayHeight * 3 / 10, 40)
+            else d.swipe(x, d.displayHeight * 3 / 10, x, d.displayHeight * 7 / 10, 40)
+            Thread.sleep(500)
         }
         check(d.hasObject(By.text(text))) { "'$text' not found after scrolling" }
     }
