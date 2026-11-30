@@ -46,7 +46,7 @@ class PdfViewerTest {
             // Zoom re-renders the page (M3).
             t.key(KeyEvent.KEYCODE_MENU)
             SendHelpers.waitUntil("menu open", 5_000) { TvMenu.open.value != null }
-            assertEquals(listOf("zoom", "wrong"), TvMenu.openItems)
+            assertEquals(listOf("zoom", "wrong", "about"), TvMenu.openItems)
             t.key(KeyEvent.KEYCODE_DPAD_CENTER)
             SendHelpers.waitUntil("zoom mode", 5_000) { TvZoomEvidence.mode }
             val renders = TvDocState.renders

@@ -375,7 +375,14 @@
     <string name="tv_menu_date_value">Date · %1$s</string>
     <string name="tv_on">On</string>
     <string name="tv_off">Off</string>
-    <string name="tv_zoom_mode_badge">Zoom %1$s — arrows move, ⏪/⏩ zoom, OK fit, Back done</string>
+    <string name="tv_zoom_mode_badge">Zoom %1$s — arrows move, Rewind / Fast-forward zoom, OK fit, Back done</string>
     <string name="tv_zoom_badge">Zoom %1$s · ☰ to change</string>
     <string name="tv_too_large">This video is 4K/8K — too large for this TV stick</string>
+    <!-- Ph19 (A2, M25-C8): About — one string + res/raw/notices.txt; the version is BuildConfig.VERSION_NAME. -->
+    <string name="about_title">About</string>
+    <string name="settings_about">About Ferry</string>
+    <string name="about_text">Ferry %1$s · © 2026 Saurabh Sawhney · MIT Licence · Built with Claude (Anthropic)</string>
+    <string name="about_notices">Third-party notices</string>
+    <string name="tv_menu_about">About</string>
+    <string name="tv_about_back">Press Back to close</string>
 </resources>

@@ -203,6 +203,7 @@ fun SettingsScreen(nav: Navigator, vm: SettingsViewModel = viewModel()) {
         HorizontalDivider()
         LoggingSettings()
         TextButton(onClick = onClickLogged("settings.share_log") { shareLog(ctx) }) { Text(stringResource(R.string.settings_share_log)) }
+        TextButton(onClick = onClickLogged("settings.about") { nav.push(app.ferry.ui.nav.Screen.About) }) { Text(stringResource(R.string.settings_about)) }
         Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall)
     }
 }

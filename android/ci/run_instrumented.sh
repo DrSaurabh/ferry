@@ -495,6 +495,17 @@ print_logs() {
 }
 print_logs
 
+# 2.1 Ph19 (CP134 [PS9, PO4]): the log review report (tools/review_logs.py, G1–G11 + facts) over every PC's logs
+# folder of this suite, printed into the job log. It never fails the suite.
+echo "----- review_logs report ($suite) -----"
+set -- "$TMP"/*/data/logs
+if [ -e "$1" ] && [ -f "$ROOT/tools/review_logs.py" ]; then
+  timeout 120 python3 "$ROOT/tools/review_logs.py" "$@" 2>&1 || echo "review_logs.py failed (exit $?)"
+else
+  echo "no PC logs folders (or no tools/review_logs.py)"
+fi
+echo "----- end of review_logs report ($suite) -----"
+
 echo "----- probe results ($suite) -----"
 cat "$OUT/probe-results.txt" 2>/dev/null
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then

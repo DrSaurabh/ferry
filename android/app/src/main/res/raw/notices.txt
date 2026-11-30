@@ -1,0 +1,20 @@
+Ferry is built with these open-source parts. Thank you to their authors.
+
+AndroidX (Core, Activity, Lifecycle, Compose, Material 3, Media, WorkManager)
+  © The Android Open Source Project — Apache License 2.0
+
+Media3 (ExoPlayer, UI, OkHttp data source)
+  © The Android Open Source Project — Apache License 2.0
+
+OkHttp — © Square, Inc. — Apache License 2.0
+
+Coil — © Coil Contributors — Apache License 2.0
+
+Kotlin, kotlinx.coroutines, kotlinx.serialization
+  © JetBrains s.r.o. and contributors — Apache License 2.0
+
+QR Code generator library (in Ferry for the PC)
+  © Project Nayuki — MIT License
+
+Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+MIT License: https://opensource.org/licenses/MIT

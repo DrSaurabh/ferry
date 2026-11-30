@@ -8,6 +8,8 @@ sealed interface Screen {
     object Welcome : Screen
     object Home : Screen
     object Settings : Screen
+    /** Settings › About (Ph19, A2, CP145). */
+    object About : Screen
     object Transfer : Screen
     object FromPc : Screen
     data class Picker(val mode: app.ferry.media.PickerMode) : Screen
@@ -38,6 +40,7 @@ val Screen.logName: String
         Screen.Welcome -> "welcome"
         Screen.Home -> "home"
         Screen.Settings -> "settings"
+        Screen.About -> "about"
         Screen.Transfer -> "transfer"
         Screen.FromPc -> "from_pc"
         is Screen.Picker -> "picker_" + mode.name.lowercase(java.util.Locale.US)

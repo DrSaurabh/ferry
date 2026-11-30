@@ -14,7 +14,7 @@ import org.junit.runner.RunWith
 
 /**
  * TV suite (Ph17b, T8): PC-D's `notes-long.txt` (400 UTF-8 lines with accents and kanji) → shown from line 1 at
- * 28 sp; Down scrolls by a screen; the Menu has only Something's wrong; Back → Home.
+ * 28 sp; Down scrolls by a screen; the Menu has Something's wrong and About; Back → Home.
  */
 @RunWith(AndroidJUnit4::class)
 class TxtViewerTest {
@@ -33,7 +33,7 @@ class TxtViewerTest {
             Probe.record("txt_scroll", "first visible line after one Down: ${TvDocState.firstLine}")
             t.key(KeyEvent.KEYCODE_MENU)
             SendHelpers.waitUntil("menu open", 5_000) { TvMenu.open.value != null }
-            assertEquals(listOf("wrong"), TvMenu.openItems)
+            assertEquals(listOf("wrong", "about"), TvMenu.openItems)
             TvHelpers.pressRemote("back")
             SendHelpers.waitUntil("menu closed", 5_000) { TvMenu.open.value == null }
             assertTrue(t.screen() is Screen.TvDoc)

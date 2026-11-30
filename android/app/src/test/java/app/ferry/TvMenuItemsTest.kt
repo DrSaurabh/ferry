@@ -6,25 +6,26 @@ import app.ferry.ui.tv.TvMenuKind
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Ph17a (M22 minus About, which Ph19 adds — CP145 [E5]): the TV Menu's items per screen, Zoom first. */
+/** Ph17a, Ph19 (M22 exactly, About included since Ph19 — CP145 [E5]): the TV Menu's items per screen, Zoom first. */
 class TvMenuItemsTest {
     private fun ids(k: TvMenuKind) = TvMenuItems.forScreen(k).map { it.id }
 
     @Test fun itemsPerScreen() {
-        assertEquals(listOf("zoom", "wrong"), ids(TvMenuKind.VIDEO))
-        assertEquals(listOf("zoom", "speed", "shuffle", "date", "wrong"), ids(TvMenuKind.PHOTOS))
-        assertEquals(listOf("zoom", "wrong"), ids(TvMenuKind.PDF))
-        assertEquals(listOf("wrong"), ids(TvMenuKind.TEXT))
-        assertEquals(listOf("wrong"), ids(TvMenuKind.HOME))
-        assertEquals(listOf("wrong"), ids(TvMenuKind.CAST))
-        assertEquals(listOf("wrong"), ids(TvMenuKind.PC_NOT_FOUND))
+        assertEquals(listOf("zoom", "wrong", "about"), ids(TvMenuKind.VIDEO))
+        assertEquals(listOf("zoom", "speed", "shuffle", "date", "wrong", "about"), ids(TvMenuKind.PHOTOS))
+        assertEquals(listOf("zoom", "wrong", "about"), ids(TvMenuKind.PDF))
+        assertEquals(listOf("wrong", "about"), ids(TvMenuKind.TEXT))
+        assertEquals(listOf("wrong", "about"), ids(TvMenuKind.HOME))
+        assertEquals(listOf("wrong", "about"), ids(TvMenuKind.CAST))
+        assertEquals(listOf("wrong", "about"), ids(TvMenuKind.PC_NOT_FOUND))
     }
 
     @Test fun zoomIsFirstWhereverItIs() {
         for (k in TvMenuKind.values()) {
             val items = TvMenuItems.forScreen(k)
             if (TvMenuItem.ZOOM in items) assertEquals(TvMenuItem.ZOOM, items.first())
-            assertEquals(TvMenuItem.WRONG, items.last())
+            assertEquals(TvMenuItem.ABOUT, items.last()) // M22: … Something's wrong, About
+            assertEquals(TvMenuItem.WRONG, items[items.size - 2])
         }
     }
 

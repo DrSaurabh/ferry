@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
 
 /**
  * Phone suite, Ph13 (B1, U1, L4; design §5.1, H69, CP138): the top Back and the system Back do the same thing on every
- * phone screen. Visits Settings, Transfer and From PC (each left once with the top Back and once with the system
+ * phone screen. Visits Settings (and Settings › About, Ph19), Transfer and From PC (each left once with the top Back and once with the system
  * Back → Home), the picker (album → album list with both Backs, the Albums tab inside an album → list, picks kept),
  * checks ⋮ on each screen and writes one "Something's wrong" marker from the picker; leaving the picker with picks
  * asks first; Back on Home leaves Ferry. Ph14: Preview (long-press) with both Backs. Ph18: Controller/Browse (second test). Needs the PICK_ photos
@@ -48,6 +48,20 @@ class BackEverywhereTest {
                     Probe.record("back_ok", "$how ${s.logName} → home")
                 }
             }
+
+            // ---- Ph19 [PO9]: Settings › About; top Back and system Back both return to Settings, then Home.
+            sc.onActivity { it.nav!!.push(Screen.Settings) }
+            PhoneNav.waitScreen(sc, Screen.Settings)
+            for (how in listOf("top", "system")) {
+                PhoneNav.openAbout(sc)
+                SendHelpers.settle()
+                PhoneNav.waitOverflow("about")
+                if (how == "top") PhoneNav.tapTopBack { PhoneNav.screen(sc) == Screen.Settings } else d.pressBack()
+                PhoneNav.waitScreen(sc, Screen.Settings, "$how Back from about → settings")
+                Probe.record("back_ok", "$how about → settings")
+            }
+            d.pressBack()
+            PhoneNav.waitScreen(sc, Screen.Home, "Back from settings → Home")
 
             // ---- The picker: album → album list (both Backs), Albums tab in an album → list; picks survive.
             val picker = Screen.Picker(PickerMode.Send)

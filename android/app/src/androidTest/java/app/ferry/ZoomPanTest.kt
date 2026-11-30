@@ -44,7 +44,7 @@ class ZoomPanTest {
             SendHelpers.waitUntil("player state zoomable", 5_000) { TvStates.hub.snapshot().zoom.zoomable }
             t.key(KeyEvent.KEYCODE_MENU)
             SendHelpers.waitUntil("menu open", 5_000) { TvMenu.open.value != null }
-            assertEquals(listOf("zoom", "wrong"), TvMenu.openItems)
+            assertEquals(listOf("zoom", "wrong", "about"), TvMenu.openItems)
             assertEquals("Zoom is focused first", 0, TvMenu.selected.value)
             t.key(KeyEvent.KEYCODE_DPAD_CENTER)
             SendHelpers.waitUntil("zoom mode", 5_000) { TvZoomEvidence.mode && TvMenu.open.value == null }

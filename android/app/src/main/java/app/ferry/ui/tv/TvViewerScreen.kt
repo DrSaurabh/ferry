@@ -224,7 +224,7 @@ fun TvViewerScreen(
             }
             TvMenuItem.SHUFFLE -> setShuffle(!shuffle, "remote")
             TvMenuItem.DATE -> setDateLine(!dateLine, "remote")
-            TvMenuItem.WRONG -> {}
+            TvMenuItem.WRONG, TvMenuItem.ABOUT -> {}
         }
     }
     TvKeys.Handle { e ->

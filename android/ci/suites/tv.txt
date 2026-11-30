@@ -17,6 +17,8 @@ app.ferry.TvControlV2Test | |
 app.ferry.PortraitVideoTest | |
 app.ferry.ZoomPanTest | |
 app.ferry.MenuOverlayTest | |
+# Ph19 (A2, CP145): Menu › About on the TV home.
+app.ferry.TvAboutTest | |
 app.ferry.TvBackLevelsTest | |
 app.ferry.NoSettingsButtonTest | |
 # Ph17b: TV viewing II — documents (PC-D), the TV without a PC; TvSlideshowTest gains shuffle / date line.

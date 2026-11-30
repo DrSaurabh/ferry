@@ -371,9 +371,29 @@ jobs:
         with: { python-version: "3.13" }
       - run: pip install pytest
       - name: PC tests (Linux)
-        run: python -m pytest -q pc/tests
+        run: |
+          python -m pytest -q pc/tests
+          python -m pytest -q tools/tests
       - uses: actions/download-artifact@v4
         with: { name: ferry-apk, path: pc/app }
+      # Ph19 (CP123, §4.8 [PS18]): the guide's screenshots come from this run's tours; a missing artifact never
+      # fails the job (the zip is -UNVERIFIED then anyway and the guide is built with --allow-missing).
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: screenshots-phone, path: shots/phone }
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: screenshots-tv, path: shots/tv }
+      - name: Build Ferry-Guide.html
+        env:
+          PHONE: ${{ needs.emulator-phone.result }}
+          TV: ${{ needs.emulator-tv.result }}
+          API25: ${{ needs.emulator-api25.result }}
+        run: |
+          mkdir -p shots
+          ALLOW=""
+          if [ "$PHONE" != success ] || [ "$TV" != success ] || [ "$API25" != success ]; then ALLOW="--allow-missing"; fi
+          python tools/build_guide.py docs/guide/guide.md --shots shots --out pc/Ferry-Guide.html $ALLOW
       - name: Build Ferry-<version>.zip
         id: zip
         env:
@@ -381,7 +401,7 @@ jobs:
           TV: ${{ needs.emulator-tv.result }}
           API25: ${{ needs.emulator-api25.result }}
         run: |
-          python pc/tools/package.py --app-dir pc/app --out dist
+          python pc/tools/package.py --app-dir pc/app --out dist --guide pc/Ferry-Guide.html
           ZIP=$(ls dist/Ferry-*.zip)
           VER=${ZIP#dist/Ferry-}; VER=${VER%.zip}
           if [ "$PHONE" = success ] && [ "$TV" = success ] && [ "$API25" = success ]; then

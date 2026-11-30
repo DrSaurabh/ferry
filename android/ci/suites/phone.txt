@@ -47,6 +47,8 @@ app.ferry.ControllerLayoutTest | |
 # Ph14 (U3, L4, P11): Done title/button, the send notification's text and "Something's wrong"; preview (P12).
 app.ferry.TransferDoneTest | |
 app.ferry.PreviewTest | push_cast_media |
+# Ph19 (A2, M25-C8): Settings › About (text, version 2.1.x, notices).
+app.ferry.AboutTest | |
 app.ferry.BackEverywhereTest | |
 app.ferry.PickerDiscardTest | |
 # Ph10: screenshot tour (states the other classes do not reach; dialogs drawn on their own).

@@ -64,5 +64,24 @@ object PhoneNav {
         SendHelpers.tapUntil("⋮", By.desc(more), UiSelector().description(more)) { SendHelpers.device.hasObject(By.text(item)) }
     }
 
+    /** Swipes a scrolling screen (Settings) up until a node with [text] is on screen (Ph19: Settings › About). */
+    fun scrollToText(text: String) {
+        val d = SendHelpers.device
+        repeat(8) {
+            if (d.hasObject(By.text(text))) return
+            d.swipe(d.displayWidth / 2, d.displayHeight * 3 / 4, d.displayWidth / 2, d.displayHeight / 4, 20)
+            Thread.sleep(400)
+        }
+        check(d.hasObject(By.text(text))) { "'$text' not found after scrolling" }
+    }
+
+    /** Settings › About (Ph19): Settings must be showing; taps "About Ferry" until the About screen shows. */
+    fun openAbout(sc: ActivityScenario<MainActivity>) {
+        val label = ctx.getString(R.string.settings_about)
+        scrollToText(label)
+        SendHelpers.tapUntil("About Ferry", By.text(label), UiSelector().text(label)) { screen(sc) == Screen.About }
+        waitScreen(sc, Screen.About)
+    }
+
     fun discardText(n: Int): String = ctx.resources.getQuantityString(R.plurals.discard_picks, n, n)
 }

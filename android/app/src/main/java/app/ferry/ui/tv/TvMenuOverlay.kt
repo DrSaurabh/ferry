@@ -35,8 +35,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** The TV Menu's items (design §3 [H68], M22); About comes with the About screen (Ph19, CP145 [E5]). */
-enum class TvMenuItem(val id: String) { ZOOM("zoom"), SPEED("speed"), SHUFFLE("shuffle"), DATE("date"), WRONG("wrong") }
+/** The TV Menu's items (design §3 [H68], M22); About arrived with the About panel (Ph19, CP145 [E5]). */
+enum class TvMenuItem(val id: String) { ZOOM("zoom"), SPEED("speed"), SHUFFLE("shuffle"), DATE("date"), WRONG("wrong"), ABOUT("about") }
 
 /** Which screen the Menu is opened on (M22's groups). */
 enum class TvMenuKind { VIDEO, PHOTOS, PDF, TEXT, HOME, CAST, PC_NOT_FOUND }
@@ -44,10 +44,10 @@ enum class TvMenuKind { VIDEO, PHOTOS, PDF, TEXT, HOME, CAST, PC_NOT_FOUND }
 /** M22's items per screen, Zoom first (it gets the focus). Pure (`TvMenuItemsTest`). */
 object TvMenuItems {
     fun forScreen(kind: TvMenuKind): List<TvMenuItem> = when (kind) {
-        TvMenuKind.VIDEO -> listOf(TvMenuItem.ZOOM, TvMenuItem.WRONG)
-        TvMenuKind.PHOTOS -> listOf(TvMenuItem.ZOOM, TvMenuItem.SPEED, TvMenuItem.SHUFFLE, TvMenuItem.DATE, TvMenuItem.WRONG)
-        TvMenuKind.PDF -> listOf(TvMenuItem.ZOOM, TvMenuItem.WRONG)
-        TvMenuKind.TEXT, TvMenuKind.HOME, TvMenuKind.CAST, TvMenuKind.PC_NOT_FOUND -> listOf(TvMenuItem.WRONG)
+        TvMenuKind.VIDEO -> listOf(TvMenuItem.ZOOM, TvMenuItem.WRONG, TvMenuItem.ABOUT)
+        TvMenuKind.PHOTOS -> listOf(TvMenuItem.ZOOM, TvMenuItem.SPEED, TvMenuItem.SHUFFLE, TvMenuItem.DATE, TvMenuItem.WRONG, TvMenuItem.ABOUT)
+        TvMenuKind.PDF -> listOf(TvMenuItem.ZOOM, TvMenuItem.WRONG, TvMenuItem.ABOUT)
+        TvMenuKind.TEXT, TvMenuKind.HOME, TvMenuKind.CAST, TvMenuKind.PC_NOT_FOUND -> listOf(TvMenuItem.WRONG, TvMenuItem.ABOUT)
     }
 
     /** Up / Down in the menu: no wrap-around. */
@@ -81,6 +81,8 @@ object TvMenu {
     val selected = MutableStateFlow(0)
     /** "Noted" after Something's wrong (shown 2 s). */
     val noted = MutableStateFlow(0)
+    /** Menu › About (Ph19, A2): the About panel is on show; Back (or Menu) closes it, other keys do nothing. */
+    val about = MutableStateFlow(false)
 
     /** Tests: the items of the open menu (ids), else empty. */
     val openItems: List<String> get() = open.value?.items?.map { it.id }.orEmpty()
@@ -123,6 +125,10 @@ object TvMenu {
         if (code == KeyEvent.KEYCODE_BACK) return false
         val down = e.action == KeyEvent.ACTION_DOWN
         val first = down && e.repeatCount == 0
+        if (about.value) { // the About panel takes every key but Back; Menu closes it too
+            if (code == KeyEvent.KEYCODE_MENU && first) closeAbout("menu_key")
+            return true
+        }
         val o = open.value
         if (code == KeyEvent.KEYCODE_MENU) {
             if (first) {
@@ -151,11 +157,22 @@ object TvMenu {
                 close(item.id)
                 r.onPick(item)
             }
+            TvMenuItem.ABOUT -> {
+                close(item.id)
+                about.value = true
+                AppGraph.event("dialog", "name" to "tv_about", "shown" to 1)
+            }
             else -> {
                 app.ferry.ui.common.logDialog("tv_menu", item.id)
                 r.onPick(item) // speed / shuffle / date: the menu stays open showing the new value
             }
         }
+    }
+
+    fun closeAbout(why: String) {
+        if (!about.value) return
+        about.value = false
+        app.ferry.ui.common.logDialog("tv_about", why)
     }
 
     /** Drawn by `TvRoot` on top of every screen. */
@@ -164,6 +181,11 @@ object TvMenu {
         val o by open.collectAsState()
         val sel by selected.collectAsState()
         val n by noted.collectAsState()
+        val aboutOn by about.collectAsState()
+        if (aboutOn) {
+            BackHandler { closeAbout("back") }
+            AboutPanel()
+        }
         // Composed only while open: a callback added at opening is the newest, so it comes before the screen's own
         // BackHandler even when that screen was composed after this overlay (player, viewer).
         if (o != null) BackHandler { close("back") }
@@ -212,11 +234,39 @@ object TvMenu {
         }
     }
 
+    /** Menu › About (A2): the About line with the running version + the third-party notices; Back closes it. */
+    @Composable
+    private fun AboutPanel() {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val text = remember { app.ferry.ui.common.About.text(ctx) }
+        val notices = remember { app.ferry.ui.common.About.notices(ctx) }
+        DisposableEffect(Unit) {
+            aboutText = text
+            onDispose { aboutText = null }
+        }
+        Box(Modifier.fillMaxSize().background(Color(0xF0101114)).testTag("tv-about")) {
+            Column(
+                Modifier.align(Alignment.Center).padding(horizontal = 96.dp, vertical = 40.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(stringResource(R.string.about_title), style = MaterialTheme.typography.headlineMedium, color = Color.White)
+                Text(text, style = MaterialTheme.typography.titleMedium, color = Color.White)
+                Text(stringResource(R.string.about_notices), style = MaterialTheme.typography.titleSmall, color = Color(0xFFB0B0B0))
+                Text(notices, style = MaterialTheme.typography.bodySmall, color = Color(0xFFDDDDDD))
+                Text(stringResource(R.string.tv_about_back), style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB0B0B0))
+            }
+        }
+    }
+
+    /** Tests: the About line on show (null = the panel is closed). */
+    @Volatile var aboutText: String? = null
+
     private fun defaultLabel(item: TvMenuItem): Int = when (item) {
         TvMenuItem.ZOOM -> R.string.tv_menu_zoom
         TvMenuItem.SPEED -> R.string.tv_menu_speed
         TvMenuItem.SHUFFLE -> R.string.tv_menu_shuffle
         TvMenuItem.DATE -> R.string.tv_menu_date
         TvMenuItem.WRONG -> R.string.wrong_menu
+        TvMenuItem.ABOUT -> R.string.tv_menu_about
     }
 }

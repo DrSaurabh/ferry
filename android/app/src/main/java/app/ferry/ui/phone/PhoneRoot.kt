@@ -36,6 +36,7 @@ fun PhoneRoot(nav: Navigator) {
             when (val s = nav.current) {
                 Screen.Welcome -> WelcomeScreen(onDone = { nav.replaceAll(Screen.Home) })
                 Screen.Settings -> SettingsScreen(nav)
+                Screen.About -> AboutScreen(nav)
                 Screen.Transfer -> TransferScreen(nav)
                 Screen.FromPc -> FromPcScreen(nav)
                 Screen.Controller -> app.ferry.ui.phone.controller.ControllerScreen(nav, castVm)
