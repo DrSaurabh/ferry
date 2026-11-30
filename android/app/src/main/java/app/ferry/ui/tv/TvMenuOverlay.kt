@@ -250,11 +250,16 @@ object TvMenu {
                 Modifier.align(Alignment.TopStart).padding(horizontal = 64.dp, vertical = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(stringResource(R.string.about_title), style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.about_title), style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                    Text(
+                        "   " + stringResource(R.string.tv_about_back),
+                        style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB0B0B0),
+                    )
+                }
                 Text(text, style = MaterialTheme.typography.titleMedium, color = Color.White)
                 Text(stringResource(R.string.about_notices), style = MaterialTheme.typography.titleSmall, color = Color(0xFFB0B0B0))
                 Text(notices, style = MaterialTheme.typography.labelSmall, color = Color(0xFFDDDDDD))
-                Text(stringResource(R.string.tv_about_back), style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB0B0B0))
             }
         }
     }
