@@ -40,6 +40,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -121,8 +126,12 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
     var browse by rememberSaveable { mutableStateOf(false) }
     var browseShownOnce by rememberSaveable { mutableStateOf(false) }
     // M21: the TV is idle on its home screen → Browse opens at once (once per visit).
-    LaunchedEffect(view.idle) {
-        if (view.idle && !browseShownOnce) {
+    // Only on a fresh answer of this visit (a remembered idle state from before a cast must not open it) and never
+    // while a phone cast starts or runs (back from the picker).
+    val enteredAt = remember { SystemClock.elapsedRealtime() }
+    val fresh = own != null && vm.lastOkAt >= enteredAt
+    LaunchedEffect(view.idle, fresh, casting) {
+        if (view.idle && fresh && !casting && !browseShownOnce) {
             browseShownOnce = true
             browse = true
         }
@@ -251,10 +260,11 @@ private fun NoTvCard(castVm: CastViewModel, found: List<TvChoice>) {
 /** "TV Back", "Ferry home", "TV Menu": TV-side keys carry a small TV icon (M20). */
 @Composable
 private fun TvKeyButton(id: String, label: Int, modifier: Modifier, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClickLogged(id, onClick), modifier = modifier.heightIn(min = 48.dp), contentPadding = ButtonDefaults.TextButtonContentPadding) {
-        Icon(painterResource(R.drawable.ic_stat_cast), contentDescription = null, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(4.dp))
-        Text(stringResource(label), maxLines = 1, style = MaterialTheme.typography.labelLarge)
+    OutlinedButton(onClick = onClickLogged(id, onClick), modifier = modifier.heightIn(min = 48.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 6.dp)) {
+        Icon(painterResource(R.drawable.ic_stat_cast), contentDescription = null, modifier = Modifier.size(14.dp))
+        Spacer(Modifier.width(3.dp))
+        Text(stringResource(label), maxLines = 1, style = MaterialTheme.typography.labelMedium)
     }
 }
 
@@ -409,7 +419,17 @@ private fun TextFieldRow(field: Pair<String, String>, send: (ControlRequest) -> 
             sent = text
             send(ControlRequest(ControlRequest.TEXT, text = text, submit = true))
         }),
-        modifier = Modifier.fillMaxWidth().testTag("ctl-text"),
+        // A hardware Enter (or the test's) does what Done does.
+        modifier = Modifier.fillMaxWidth().testTag("ctl-text").onPreviewKeyEvent { e ->
+            if (e.key == Key.Enter && e.type == KeyEventType.KeyUp) {
+                app.ferry.ui.common.TapLog.tap("controller.text_done")
+                sent = text
+                send(ControlRequest(ControlRequest.TEXT, text = text, submit = true))
+                true
+            } else {
+                e.key == Key.Enter
+            }
+        },
     )
 }
 

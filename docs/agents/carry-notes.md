@@ -178,3 +178,14 @@
   `TvViewerState.dateShown`), `CROSSFADE_MS = 300`. The phone's `shuffle` / `date_line` actions act now.
 - PC-D (port 18770) serves portrait.mp4, report.pdf, three-pages.pdf, notes-long.txt, broken.pdf;
   `DocHelpers.launchOnPcD/open` (in `PdfViewerTest.kt`) walk to a Documents card.
+
+## From Ph18 (for Ph19)
+- Phone TV screen is `Screen.Controller` (`ui/phone/controller/`); `Screen.Remote`/`PlayOnTv` are gone (B183).
+  Browse = `ModalBottomSheet` (tabs "From this phone" / "From PC"); it opens by itself when the TV is idle.
+- Loopback tests: `CastHelpers` (launch with `CAST_RECEIVER`, start a cast without the picker, read the cast
+  notification), `CastSinkImpl.received` carries v2 values (`control key up`, `control open photos ×1 start=0`).
+  In the loopback `key`/`open` don't act on the phone's screens (B184).
+- Controller shots for the guide: `controller-idle-browse`, `controller-video-playing`, `controller-text-field`,
+  `controller-tv-not-found` (ControllerTest), `controller-360x800-video` (ControllerLayoutTest), `controller-video`,
+  `controller-photos`, `controller-browse` (CastLoopbackTest), `cast-notification-media` (CastNotificationTest).
+- `EventCatalogueTest.PENDING` is empty since Ph18.

@@ -69,6 +69,17 @@ private fun BoxScope.LoopbackTv() {
         Modifier.align(Alignment.TopEnd).padding(top = 48.dp, end = 8.dp).size(192.dp, 108.dp).background(Color.Black)
             .testTag("loopback-tv"),
     ) {
-        key(s.id) { TvCastScreen(s) }
+        // B187: the "TV" screens' BackHandlers get a dispatcher of their own, so the phone's Back stays the phone's
+        // (on a real TV the remote's Back reaches them through the activity as before).
+        val lc = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+        val tvBack = androidx.compose.runtime.remember(lc) {
+            object : androidx.activity.OnBackPressedDispatcherOwner {
+                override val onBackPressedDispatcher = androidx.activity.OnBackPressedDispatcher()
+                override val lifecycle: androidx.lifecycle.Lifecycle = lc
+            }
+        }
+        androidx.compose.runtime.CompositionLocalProvider(androidx.activity.compose.LocalOnBackPressedDispatcherOwner provides tvBack) {
+            key(s.id) { TvCastScreen(s) }
+        }
     }
 }
