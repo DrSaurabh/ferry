@@ -117,7 +117,11 @@ fun TvViewerScreen(
     var dateLine by remember(s) { mutableStateOf(false) }
     val order = remember(s) { SlideshowOrder(n) } // Ph17b (T10): shuffled rounds without repeats
     fun setShuffle(on: Boolean, src: String) {
-        if (on && !shuffle) order.newRound(index)
+        if (on && !shuffle) {
+            order.newRound(index)
+            TvViewerState.shuffleFrom = index
+            TvViewerState.shuffleAtMs = SystemClock.uptimeMillis()
+        }
         shuffle = on
         TvViewerState.shuffle = on
         AppGraph.detailed("slide", "event" to if (on) "shuffle_on_$src" else "shuffle_off_$src")
@@ -390,6 +394,9 @@ object TvViewerState {
     @Volatile var shuffle = false
     @Volatile var dateLine = false
     @Volatile var dateShown: String? = null
+    /** Tests (B178): the photo on screen and the time when shuffle was switched on (its first round starts there). */
+    @Volatile var shuffleFrom = -1
+    @Volatile var shuffleAtMs = 0L
     @Volatile var index = -1
     @Volatile var name: String? = null
     @Volatile var overlayVisible = false

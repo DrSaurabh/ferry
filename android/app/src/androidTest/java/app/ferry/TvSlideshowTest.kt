@@ -182,13 +182,13 @@ class TvSlideshowTest {
             SendHelpers.settle()
             Shots.take("tv-slideshow-date-line")
 
-            // One full round from the photo on screen: the next 5 photos are the other 5, none twice.
-            val startIndex = TvViewerState.index
-            val movesBefore = TvViewerState.moves.size
-            SendHelpers.waitUntil("5 shuffled moves (${TvViewerState.moves})", 40_000) {
-                TvViewerState.moves.drop(movesBefore).count { it.how == "auto" || it.how == "skip" } >= 5
-            }
-            val round = TvViewerState.moves.drop(movesBefore).filter { it.how == "auto" || it.how == "skip" }.take(5).map { it.index }
+            // One full round from the photo on screen when shuffle was switched on: the next 5 photos are the other 5,
+            // none twice (B178; a window not aligned to that start may span two rounds).
+            val startIndex = TvViewerState.shuffleFrom
+            val at = TvViewerState.shuffleAtMs
+            fun shuffled() = TvViewerState.moves.filter { it.atMs >= at && (it.how == "auto" || it.how == "skip") }
+            SendHelpers.waitUntil("5 shuffled moves (${TvViewerState.moves})", 40_000) { shuffled().size >= 5 }
+            val round = shuffled().take(5).map { it.index }
             Probe.record("shuffle_round", "start=$startIndex then $round")
             assertEquals("every photo once before any repeats: start=$startIndex round=$round", 6, (listOf(startIndex) + round).toSet().size)
             TvHelpers.pressRemote("back")

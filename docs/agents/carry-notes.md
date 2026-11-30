@@ -164,3 +164,17 @@
   symbols did in Ph9); consider words or icons.
 - `check_device_log` right after a class can race the background log ship (seen with `wrong`); assert in the app's own
   log instead, or ship explicitly first.
+
+## From Ph17b (for Ph18 and later)
+- Documents: `Screen.TvDoc(name, url, kind)` (`Screen.TvDoc.kindOf(name)`: `.pdf` → pdf, else text) opens
+  `ui/tv/doc/TvDocScreen`; a cast `kind:document` (one item) shows it with Back = end the cast, and
+  `open kind:document` pushes it (B165 lifted). State: `screen=doc|cast_doc`, `kind=document`, `page {n, of}`,
+  `zoom` for PDFs. The doc screen accepts `zoom` (PDF), `next`/`prev` (PDF page; text scrolls a screen).
+  Evidence for tests: `TvDocState` (pages, page, badge, renders, renderedScale, message, lines, firstLine).
+- TV home rows: Videos, Photos, Apps, **Documents** (pdf/text), Other (B176). OK on an Other card: toast with the H96
+  line + `TvViewModel.otherMessage`. No PC: header "Ready for your phone" (`tv_ready_title`) + one card holding the
+  2.0 "PC not found" content (`tv-pc-card`); `pcNotFoundFocus` names unchanged.
+- Slideshow: `SlideshowOrder` (shuffle rounds, B178), date line from `TvPhoto.dateMs` (outbox mtime, B177;
+  `TvViewerState.dateShown`), `CROSSFADE_MS = 300`. The phone's `shuffle` / `date_line` actions act now.
+- PC-D (port 18770) serves portrait.mp4, report.pdf, three-pages.pdf, notes-long.txt, broken.pdf;
+  `DocHelpers.launchOnPcD/open` (in `PdfViewerTest.kt`) walk to a Documents card.
