@@ -210,7 +210,7 @@ def read_inputs(paths):
 
     for p in paths:
         if os.path.isdir(p):
-            top = os.path.basename(os.path.abspath(p))
+            top = [x for x in os.path.abspath(p).split(os.sep) if x]   # CI: …/<PC>/data/logs → PC name <PC>
             for dirpath, dirnames, filenames in os.walk(p):
                 dirnames.sort()
                 for fn in sorted(filenames):
@@ -220,7 +220,7 @@ def read_inputs(paths):
                         read_zip(full, take)
                         continue
                     with open(full, "rb") as fh:
-                        take([top] + rel, fh.read())
+                        take(top + rel, fh.read())
         elif p.lower().endswith(".zip"):
             read_zip(p, take)
         elif os.path.isfile(p):

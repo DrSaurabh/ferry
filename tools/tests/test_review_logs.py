@@ -354,3 +354,13 @@ def test_command_line(tmp_path):
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     assert r.returncode == 0, r.stderr
     assert "FERRY LOG REVIEW" in out.read_text(encoding="utf-8")
+
+
+def test_pc_names_from_ci_folders(tmp_path):
+    """CI passes …/<PC>/data/logs for every PC: each PC keeps its own name."""
+    for pc in ("A", "B"):
+        d = tmp_path / pc / "data" / "logs"
+        d.mkdir(parents=True)
+        (d / "ferry-log.txt").write_text(pc_row(1, "saved %s.jpg · 1.0 MB in 0.1 s" % pc) + "\n", encoding="utf-8")
+    report, _ = rl.review([str(tmp_path / "A" / "data" / "logs"), str(tmp_path / "B" / "data" / "logs")])
+    assert "PC A " in report and "PC B " in report
