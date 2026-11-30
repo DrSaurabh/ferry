@@ -61,9 +61,7 @@ class EventCatalogueTest {
 
     companion object {
         /** Catalogued events of later phases (plan §3); emptied phase by phase, empty by Ph19. */
-        val PENDING = setOf(
-            "ctl.tx", "ctl.ack", "poll.start", "poll.stop", // Ph18
-        )
+        val PENDING = emptySet<String>() // Ph18 emits the last ones (ctl.tx, ctl.ack, poll.start, poll.stop)
 
         /** Written outside `EventLog.event` (LogReader's `gap`, M8). */
         val NOT_VIA_EVENT = setOf("gap")

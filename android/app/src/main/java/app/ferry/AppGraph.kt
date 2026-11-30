@@ -80,6 +80,9 @@ object AppGraph {
     /** Debug only (Ph15, plan §4.10): `app.ferry.debug.WAIT_LIMIT_MS` from MainActivity's intent; 0 = product 10 min. */
     @Volatile var debugWaitLimitMs = 0L
 
+    /** Debug only (Ph18, plan §4.10): `app.ferry.debug.CAST_IDLE_MS`, the cast idle limit; 0 = product 10 min. */
+    @Volatile var debugCastIdleMs = 0L
+
     /** Ph15 (M1, M5): `files/send-queue.json` + `files/pending/` copies. */
     lateinit var sendQueue: SendQueueStore
         private set

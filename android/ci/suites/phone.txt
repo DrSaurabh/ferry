@@ -36,6 +36,9 @@ app.ferry.FromPcDownloadTest | clear_downloads |
 app.ferry.UpdateBannerTest | |
 # Ph9: casting through the loopback (the TV's receiver in this app, debug CAST_RECEIVER) [P9] [T5].
 app.ferry.CastLoopbackTest | push_cast_media |
+# Ph18 (R9, M17, M25-C1/C4): the cast notification's 5 actions (MediaStyle) and the idle stop (debug CAST_IDLE_MS).
+app.ferry.CastNotificationTest | push_cast_media |
+app.ferry.CastIdleTest | |
 # Ph13: Back is the same everywhere (B1, U1, L4) and leaving the picker with picks asks (H59); PICK_ photos from above.
 # Ph14 (U3, L4, P11): Done title/button, the send notification's text and "Something's wrong"; preview (P12).
 app.ferry.TransferDoneTest | |

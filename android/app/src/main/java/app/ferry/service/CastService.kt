@@ -16,6 +16,11 @@ import app.ferry.cast.CastPhase
 import app.ferry.cast.CastPlan
 import app.ferry.cast.CastProblem
 import app.ferry.cast.CastWatch
+import app.ferry.cast.IdleRule
+import app.ferry.cast.PollOwner
+import app.ferry.cast.TvPollRule
+import app.ferry.cast.TvPoller
+import app.ferry.cast.toCast
 import app.ferry.cast.Reachability
 import app.ferry.core.cast.CastClient
 import app.ferry.core.cast.CastFileServer
@@ -34,12 +39,12 @@ import java.io.IOException
 /**
  * Phone → TV casting (design §3.4, §6; plan §4.4): foreground service of type `mediaPlayback` [H14] (no daily limit,
  * unlike `dataSync` [A6]). For one session it runs the [CastFileServer] (TCP 8767, or one of the next 9 ports) over the
- * picked MediaStore files, tells the TV what to play with the phone's address as the TV sees it, then asks the TV for
- * its state (every second while the Remote is visible, else every 3 s) for the Remote and the notification.
- * Started only from a visible screen or a notification action [A6]; locks as for transfers [A7] (the phone's screen
- * may be off while casting).
+ * picked MediaStore files, tells the TV what to play with the phone's address as the TV sees it, then owns the one TV
+ * poller (2.1 M17/M25-C9: every second while the controller is visible, else every 10 s) for the controller and the
+ * notification. Started only from a visible screen or a notification action [A6]; wake/Wi-Fi locks only while a cast
+ * video plays (M17). Ph18: ends by itself after 10 min with nothing playing and nothing sent (`stop` first, M25-C4).
  *
- * Ends when: Stop (Remote or notification: `stop` to the TV, server closed); the TV shows nothing any more (Back on the
+ * Ends when: idle (above); Stop (controller or notification: `stop` to the TV, server closed); the TV shows nothing any more (Back on the
  * TV); the TV has not answered for 30 s; a new cast replaces it (one session at a time).
  */
 class CastService : Service() {
@@ -50,6 +55,8 @@ class CastService : Service() {
     @Volatile private var sessionId = 0
     private var stopping = false
     private var lastStartId = 0
+    /** `svc.stop reason=`: stopped (Stop), idle (M25-C4), tv_stopped, lost_tv, error. */
+    @Volatile private var stopReason = "stopped"
     private val c get() = AppGraph.casting
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -78,7 +85,13 @@ class CastService : Service() {
             }
             ACTION_CONTROL -> {
                 val a = intent.getStringExtra(EXTRA_ACTION)
-                if (a != null && c.active) c.controlAsync(ControlRequest(a)) else if (!c.active) finish()
+                val delta = intent.getLongExtra(EXTRA_DELTA_MS, 0L).takeIf { it != 0L }
+                if (a != null && c.active) {
+                    AppGraph.event("notif", "name" to "cast", "tapped" to 1, "action" to (a + (delta?.let { "_$it" } ?: "")))
+                    c.controlAsync(ControlRequest(a, deltaMs = delta))
+                } else if (!c.active) {
+                    finish()
+                }
             }
             ACTION_STOP -> stopCast()
             else -> if (!c.active) finish()
@@ -99,7 +112,7 @@ class CastService : Service() {
         job?.cancel()
         closeServer()
         sessionId = id
-        locks.acquire(c.scope)
+        stopReason = "stopped"
         job = c.scope.launch {
             val srv = CastFileServer(plan.files, log = { AppGraph.log("cast", it) })
             val port = try {
@@ -136,41 +149,58 @@ class CastService : Service() {
         }
     }
 
-    /** Asks the TV for its state until the session ends (design §6: the Remote polls every second while visible). */
+    /**
+     * The session's poller (M17, M25-C9: this service owns the polling while a phone cast runs; 1 s while the
+     * controller is visible, else 10 s): feeds the session, the notification, the wake/Wi-Fi locks (only while a
+     * cast video plays) and the idle rule (not playing and no command for 10 min → `stop` first, then the end, M25-C4).
+     */
     private suspend fun follow(id: Int, client: CastClient) {
         val watch = CastWatch()
         val reach = Reachability(SystemClock.elapsedRealtime(), LOST_TV_MS)
+        val idle = IdleRule(SystemClock.elapsedRealtime(), AppGraph.debugCastIdleMs.takeIf { it > 0 } ?: IdleRule.LIMIT_MS)
         var shown: Any? = null
-        while (true) {
-            delay(if (c.remoteVisible.get() > 0) 1_000 else 3_000)
-            val st = try {
-                client.state()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: IOException) {
-                if (reach.failed(SystemClock.elapsedRealtime())) {
-                    AppGraph.log("cast", "the TV has not answered for ${LOST_TV_MS / 1000} s: $e")
-                    end(id, CastProblem.LostTv)
-                    return
-                }
-                continue
-            }
-            reach.ok(SystemClock.elapsedRealtime())
-            if (st.kind != CastState.IDLE) c.update(id) { it.copy(tvState = st) } // the Remote keeps the last item shown
+        val poller = TvPoller(
+            PollOwner.Service,
+            { TvPollRule.intervalMs(castRunning = true, controllerVisible = c.remoteVisible.get() > 0) },
+            { client.stateV2() },
+        ) { name, kv -> AppGraph.detailed(name, *kv) }
+        poller.run(onState = { v2 ->
+            val now = SystemClock.elapsedRealtime()
+            reach.ok(now)
+            val st = v2.toCast()
+            if (st.kind != CastState.IDLE) c.update(id) { it.copy(tvState = st, tvV2 = v2) } // the controller keeps the last item shown
             if (watch.onState(st)) {
                 AppGraph.log("cast", "the TV shows nothing any more: session over")
-                end(id, CastProblem.StoppedOnTv)
-                return
+                end(id, CastProblem.StoppedOnTv, "tv_stopped")
+                return@run false
             }
-            val now = Triple(st.title, st.playing, st.index)
-            if (now != shown) {
-                shown = now
+            if (IdleRule.wantLocks(st.kind, st.playing)) locks.acquire(c.scope) else locks.release()
+            idle.onState(st.playing, now)
+            if (c.lastCommandAt > 0) idle.onCommand(c.lastCommandAt)
+            if (idle.idle(now)) {
+                AppGraph.log("cast", "nothing played and nothing was sent for ${idle.limitMs / 1000} s: stop")
+                withTimeoutOrNull(3_000) { c.control(ControlRequest(ControlRequest.STOP)) } // the TV goes back home first
+                end(id, null, "idle")
+                return@run false
+            }
+            val now2 = Triple(st.title, st.playing, st.index)
+            if (now2 != shown) {
+                shown = now2
                 refreshNotification()
             }
-        }
+            true
+        }, onFailure = { e ->
+            if (reach.failed(SystemClock.elapsedRealtime())) {
+                AppGraph.log("cast", "the TV has not answered for ${LOST_TV_MS / 1000} s: $e")
+                end(id, CastProblem.LostTv, "lost_tv")
+                false
+            } else {
+                true
+            }
+        })
     }
 
-    /** Stop on the Remote or the notification: `stop` to the TV (at most 3 s), then the session ends. */
+    /** Stop on the controller or the notification: `stop` to the TV (at most 3 s), then the session ends. */
     private fun stopCast() {
         val id = sessionId
         if (!c.active) {
@@ -180,12 +210,13 @@ class CastService : Service() {
         job?.cancel()
         c.scope.launch {
             withTimeoutOrNull(3_000) { c.control(ControlRequest(ControlRequest.STOP)) }
-            end(id, null)
+            end(id, null, "stopped")
         }
     }
 
     /** Session [id] is over: published, then the service stops (unless a newer session took over). */
-    private fun end(id: Int, problem: CastProblem?) {
+    private fun end(id: Int, problem: CastProblem?, reason: String = "error") {
+        stopReason = reason
         c.update(id) { it.copy(phase = CastPhase.Ended, problem = problem) }
         main.post { if (sessionId == id) finish() }
     }
@@ -201,7 +232,7 @@ class CastService : Service() {
         locks.release()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         AppGraph.log("cast", "service stopped")
-        AppGraph.event("svc.stop", "name" to "cast", "reason" to "idle")
+        AppGraph.event("svc.stop", "name" to "cast", "reason" to stopReason)
     }
 
     private fun refreshNotification() {
@@ -231,6 +262,7 @@ class CastService : Service() {
         const val ACTION_STOP = "app.ferry.action.CAST_STOP"
         const val EXTRA_SESSION = "app.ferry.extra.CAST_SESSION"
         const val EXTRA_ACTION = "app.ferry.extra.CAST_ACTION"
+        const val EXTRA_DELTA_MS = "app.ferry.extra.CAST_DELTA_MS"
         private const val LOST_TV_MS = 30_000L
 
         /** From a visible screen (Remote's Stop) [A6]. */

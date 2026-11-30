@@ -84,6 +84,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-datasource-okhttp:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1") // TV player's PlayerView (Ph8b, plan §0.3)
+    implementation("androidx.media:media:1.7.0") // Ph18: cast notification MediaStyle, declared explicitly (CP115, CP143)
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation(libs.androidx.work.runtime.ktx) // Ph15: waiting sends resume in the background (CP105)
     implementation("io.coil-kt:coil-compose:2.7.0") // picker thumbnails (Ph6), TV thumbnails (Ph8a)

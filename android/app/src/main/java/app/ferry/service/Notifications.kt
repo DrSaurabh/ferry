@@ -185,8 +185,9 @@ object Notifications {
     }
 
     /**
-     * The casting notification (design §6, plan §4.4): "Playing on <TV>", the item and Paused / its position, actions
-     * Pause/Play, Next, Stop; a tap opens the Remote [A24].
+     * The casting notification (design §6, M17, M25-C1, CP115): "Playing on <TV>", the item and Paused / its position;
+     * `MediaStyle` without a media session, public on the lock screen. Video: ⏯, −10 s, +10 s, ⏭, ■ (compact ⏯ ⏭ ■);
+     * slideshow: ⏮, ⏯, ⏭, ■ (B180). A tap opens the controller [A24, PS17].
      */
     fun cast(ctx: Context, s: CastSession?): Notification {
         val b = NotificationCompat.Builder(ctx, FerryApp.CH_CASTING)
@@ -194,12 +195,16 @@ object Notifications {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
             .setContentIntent(openScreen(ctx, MainActivity.OPEN_REMOTE, 5))
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         val tv = s?.tvName ?: ctx.getString(R.string.your_tv)
+        val style = androidx.media.app.NotificationCompat.MediaStyle()
         if (s == null || s.phase != CastPhase.Playing) {
             b.setContentTitle(ctx.getString(R.string.cast_starting, tv))
+            b.addAction(R.drawable.ic_stop, ctx.getString(R.string.remote_stop), castAction(ctx, ControlRequest.STOP, 8))
+            style.setShowActionsInCompactView(0)
         } else {
             b.setContentTitle(ctx.getString(R.string.cast_playing_on, tv))
             val st = s.tvState
@@ -209,10 +214,28 @@ object Notifications {
                 b.setContentText(parts.joinToString(" · "))
             }
             val playing = st?.playing != false
-            b.addAction(0, ctx.getString(if (playing) R.string.remote_pause else R.string.remote_play), castAction(ctx, ControlRequest.TOGGLE, 6))
-            if (s.count > 1) b.addAction(0, ctx.getString(R.string.remote_next), castAction(ctx, ControlRequest.NEXT, 7))
+            val toggle = NotificationCompat.Action(
+                if (playing) R.drawable.ic_pause else R.drawable.ic_play,
+                ctx.getString(if (playing) R.string.remote_pause else R.string.remote_play), castAction(ctx, ControlRequest.TOGGLE, 6),
+            )
+            val next = NotificationCompat.Action(R.drawable.ic_next, ctx.getString(R.string.remote_next), castAction(ctx, ControlRequest.NEXT, 7))
+            val stop = NotificationCompat.Action(R.drawable.ic_stop, ctx.getString(R.string.remote_stop), castAction(ctx, ControlRequest.STOP, 8))
+            if (s.kind == app.ferry.core.model.CastRequest.VIDEO) {
+                b.addAction(toggle)
+                b.addAction(R.drawable.ic_replay10, ctx.getString(R.string.notif_back10), castAction(ctx, ControlRequest.SEEK, 12, -10_000))
+                b.addAction(R.drawable.ic_forward10, ctx.getString(R.string.notif_fwd10), castAction(ctx, ControlRequest.SEEK, 13, 10_000))
+                b.addAction(next)
+                b.addAction(stop)
+                style.setShowActionsInCompactView(0, 3, 4)
+            } else {
+                b.addAction(R.drawable.ic_prev, ctx.getString(R.string.remote_prev), castAction(ctx, ControlRequest.PREV, 14))
+                b.addAction(toggle)
+                b.addAction(next)
+                b.addAction(stop)
+                style.setShowActionsInCompactView(1, 2, 3)
+            }
         }
-        b.addAction(0, ctx.getString(R.string.remote_stop), castAction(ctx, ControlRequest.STOP, 8))
+        b.setStyle(style)
         return b.build()
     }
 
@@ -223,11 +246,11 @@ object Notifications {
         }
     }
 
-    /** Pause / Next / Stop on the casting notification → CastService (getForegroundService on 26+, getService on 25). */
-    private fun castAction(ctx: Context, action: String, code: Int): PendingIntent {
+    /** The casting notification's actions → CastService (getForegroundService on 26+, getService on 25). */
+    private fun castAction(ctx: Context, action: String, code: Int, deltaMs: Long = 0L): PendingIntent {
         val i = Intent(ctx, CastService::class.java).setAction(
             if (action == ControlRequest.STOP) CastService.ACTION_STOP else CastService.ACTION_CONTROL,
-        ).putExtra(CastService.EXTRA_ACTION, action)
+        ).putExtra(CastService.EXTRA_ACTION, action).putExtra(CastService.EXTRA_DELTA_MS, deltaMs)
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         return if (Build.VERSION.SDK_INT >= 26) PendingIntent.getForegroundService(ctx, code, i, flags)
         else PendingIntent.getService(ctx, code, i, flags)

@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
             AppGraph.network.anyNetworkOverride = true
         }
         if (BuildConfig.DEBUG) intent?.getLongExtra(EXTRA_WAIT_LIMIT_MS, 0L)?.takeIf { it > 0 }?.let { AppGraph.debugWaitLimitMs = it }
+        if (BuildConfig.DEBUG) intent?.getLongExtra(EXTRA_CAST_IDLE_MS, 0L)?.takeIf { it > 0 }?.let { AppGraph.debugCastIdleMs = it }
         val override = if (BuildConfig.DEBUG) intent?.getStringExtra(DeviceMode.EXTRA_UI) else null
         val tv = DeviceMode.isTv(this, override)
         AppGraph.isTv = tv
@@ -232,6 +233,8 @@ class MainActivity : ComponentActivity() {
         const val OPEN_TRANSFER = "transfer"
         /** Debug only (plan §4.10): the 10-min foreground wait in ms (staged CI job: 5000). */
         const val EXTRA_WAIT_LIMIT_MS = "app.ferry.debug.WAIT_LIMIT_MS"
+        /** Debug only (plan §4.10, Ph18): the cast idle limit in ms (`CastIdleTest`: 5000). */
+        const val EXTRA_CAST_IDLE_MS = "app.ferry.debug.CAST_IDLE_MS"
         const val OPEN_FROM_PC = "fromPc"
         const val OPEN_REMOTE = "remote"
     }
