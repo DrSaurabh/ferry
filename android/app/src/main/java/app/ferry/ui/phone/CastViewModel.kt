@@ -237,7 +237,7 @@ class CastViewModel : ViewModel() {
                 Toast.makeText(app, R.string.cast_nothing, Toast.LENGTH_LONG).show()
                 return@launch
             }
-            begin(ctx, CastPlan(tv.hp, tv.name, CastRequest.DOCUMENT, listOf(f), 0), onStarted)
+            begin(ctx, CastPlan(tv.hp, tv.name, CastRequest.DOCUMENT, listOf(f), 5_000) /* the TV wants interval_ms > 0 on every cast */, onStarted)
         }
     }
 

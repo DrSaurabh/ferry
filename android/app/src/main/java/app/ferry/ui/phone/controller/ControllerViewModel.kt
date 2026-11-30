@@ -36,6 +36,9 @@ class ControllerViewModel : ViewModel() {
     private var poll: Job? = null
     @Volatile private var visible = false
 
+    /** Browse already opened by itself on this visit of the controller (M21: once per visit). */
+    var browseAutoShown = false
+
     /** The time the last successful state answer arrived (tests: reconnect time). */
     @Volatile var lastOkAt = 0L
         private set

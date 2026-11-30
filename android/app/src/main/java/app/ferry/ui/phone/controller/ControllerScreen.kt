@@ -102,6 +102,8 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
         onDispose {
             AppGraph.casting.remoteVisible.decrementAndGet()
             vm.setVisible(false)
+            // Browse opens by itself once per visit: the picker opened from Browse comes back to the same visit.
+            if (nav.current !is app.ferry.ui.nav.Screen.Picker) vm.browseAutoShown = false
         }
     }
     LaunchedEffect(Unit) { if (castVm.chosen.value == null && !casting) castVm.find() }
@@ -124,15 +126,14 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
 
     val view = ControllerStateMap.map(st, lost = lost && !casting)
     var browse by rememberSaveable { mutableStateOf(false) }
-    var browseShownOnce by rememberSaveable { mutableStateOf(false) }
     // M21: the TV is idle on its home screen → Browse opens at once (once per visit).
     // Only on a fresh answer of this visit (a remembered idle state from before a cast must not open it) and never
     // while a phone cast starts or runs (back from the picker).
     val enteredAt = remember { SystemClock.elapsedRealtime() }
     val fresh = own != null && vm.lastOkAt >= enteredAt
     LaunchedEffect(view.idle, fresh, casting) {
-        if (view.idle && fresh && !casting && !browseShownOnce) {
-            browseShownOnce = true
+        if (view.idle && fresh && !casting && !vm.browseAutoShown) {
+            vm.browseAutoShown = true
             browse = true
         }
     }
