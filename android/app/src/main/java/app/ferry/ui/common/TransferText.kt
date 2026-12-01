@@ -51,6 +51,13 @@ object TransferText {
 
     /** U3: "Done — N sent to <PC>" counts saved files; "· M already on the PC" only when M > 0. */
     fun doneCounts(s: Summary): Pair<Int, Int> = s.saved to s.alreadyOnPc
+
+    /**
+     * A7 (CO8, V5): "Done" only when nothing is left over: no failed / not-sent file and no stop other than the
+     * user's Cancel. Otherwise the title says "Not all sent" (disk full, older PC, time limit, failures).
+     */
+    fun allDone(s: Summary): Boolean =
+        s.failed + s.notSent == 0 && (s.stop == null || s.stop == app.ferry.core.upload.StopReason.Cancelled)
 }
 
 /** All transfer wording (plan §4.12) for the Transfer screen, Home's card and the notifications. */
@@ -80,10 +87,14 @@ class TransferWords(private val r: Resources) {
             .joinToString(" · ")
     }
 
-    /** U3: "Done — 4 sent to Saurabhs-PC · 3 already on the PC" (screen title and notification). */
+    /**
+     * U3: "Done — 4 sent to Saurabhs-PC · 3 already on the PC" (screen title and notification); A7 (CO8): "Not all
+     * sent — 4 sent to Saurabhs-PC, 2 not sent" when files are left over.
+     */
     fun summary(s: Summary, pcName: String): String {
         val (n, already) = TransferText.doneCounts(s)
-        val title = r.getQuantityString(R.plurals.done_title, n, n, pcName)
+        val title = if (TransferText.allDone(s)) r.getQuantityString(R.plurals.done_title, n, n, pcName)
+        else r.getString(R.string.not_all_title, n, pcName, s.failed + s.notSent)
         return if (already > 0) title + " " + r.getString(R.string.done_already, already) else title
     }
 

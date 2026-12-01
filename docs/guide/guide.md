@@ -23,7 +23,7 @@ When setup is done, Ferry finds the PC by itself and shows its name at the top.
 
 ![Home, connected to the PC](shot:tour-home-connected.png)
 
-On a vivo phone, also lock Ferry in Recents (pull its card down or tap the lock) and set Settings > Battery > Background power consumption > Ferry > **Allow**, so big sends keep going with the screen off.
+If the phone ever stops a send when the screen goes off, Ferry says so and shows the steps for your phone (also in Ferry's Settings > **Still stopping?**).
 
 ## Install on the Fire TV
 
@@ -132,7 +132,7 @@ Phone: Settings > **About Ferry**. TV: Menu key > **About**. Both show the versi
 
 **"TV not found"** on the phone: open Ferry on the TV and leave it on its home screen, then tap Try again.
 
-**A send stopped when the screen went off**: do the battery step of setup again (Settings > Battery in Ferry) and, on vivo, the Recents lock.
+**A send stopped when the screen went off**: do the battery step of setup again (Settings > Battery in Ferry) and follow the steps Ferry shows (Settings > **Still stopping?**).
 
 **The TV can't play a video** ("This video is 4K/8K — too large for this TV stick" or "can't play this format"): convert it on the PC (for example with HandBrake, "Fast 1080p30") or watch it on the PC.
 

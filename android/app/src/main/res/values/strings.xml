@@ -64,7 +64,6 @@
     <string name="transfer_card_open">Show transfer</string>
 
     <!-- Battery (P10) [A8]; the vivo steps stay in ONE string -->
-    <string name="vivo_steps">1. Open Recents and lock Ferry (pull the Ferry card down or tap the lock).\n2. Settings → Battery → Background power consumption → Ferry → Allow.</string>
     <string name="battery_ok">Android battery setting: OK</string>
     <string name="battery_fix">Android battery setting: needs a change → Fix</string>
 
@@ -82,6 +81,7 @@
         <item quantity="one">Done — %1$d sent to %2$s</item>
         <item quantity="other">Done — %1$d sent to %2$s</item>
     </plurals>
+    <string name="not_all_title">Not all sent — %1$d sent to %2$s, %3$d not sent</string>
     <string name="done_already">· %1$d already on the PC</string>
     <string name="done">Done</string>
     <string name="preview_title">Preview</string>

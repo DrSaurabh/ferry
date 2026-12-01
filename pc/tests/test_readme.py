@@ -56,19 +56,12 @@ def test_mentions_what_the_user_needs():
     assert "once more" in text
 
 
-def test_vivo_steps_match_the_app():
-    """The README's vivo steps are the app's one string (A8), so a later correction changes both."""
-    strings = os.path.join(ROOT, "..", "android", "app", "src", "main", "res", "values", "strings.xml")
-    if not os.path.exists(strings):  # the user's zip has no android/ folder
-        return
-    with open(strings, encoding="utf-8") as f:
-        m = re.search(r'<string name="vivo_steps">(.*?)</string>', f.read())
-    app = m.group(1).replace("\u2192", ">").replace("\\n", " ")  # the app's string has a line break
+def test_vivo_steps_point_to_the_app():
+    """A7 (CO3, U9/F1): the README no longer repeats the old "lock in Recents" steps; it points to the steps the
+    app shows (stop card, Settings > Still stopping?), so there is one place to correct."""
     text = " ".join(readme().split())
-    for step in re.split(r"\s*\d\.\s+", app):
-        step = step.strip()
-        if step:
-            assert " ".join(step.split()) in text, step
+    assert "pull the Ferry card down" not in text and "Open Recents" not in text
+    assert 'Settings > "Still stopping?"' in text
 
 
 def test_points_to_the_guide_and_2_1_essentials():

@@ -62,9 +62,9 @@ WAY B: FROM THE PC WITH ADB (only if way A doesn't work)
 ====================================================================================
 4. VIVO BATTERY SETTINGS (once, important)
 ====================================================================================
-vivo phones stop apps in the background to save battery. Do these two steps once:
-1. Open Recents and lock Ferry (pull the Ferry card down or tap the lock).
-2. Settings > Battery > Background power consumption > Ferry > Allow.
+vivo phones stop apps in the background to save battery. If that stops a send, Ferry
+shows the steps on the phone (also under Ferry > Settings > "Still stopping?"), among
+them: Settings > Battery > Background power consumption > Ferry > Allow.
 
 ====================================================================================
 5. EVERYDAY USE

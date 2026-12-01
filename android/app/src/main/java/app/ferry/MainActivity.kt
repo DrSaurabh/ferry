@@ -80,6 +80,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        if (!tv) {
+            // A7 (CS11, V4): a send waiting for the PC goes as soon as Ferry is open and finds the PC (not only at the
+            // next 15-min check); the screen is visible, so the foreground start is allowed.
+            lifecycleScope.launch {
+                repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    AppGraph.connection.state.collect { c ->
+                        if (c is app.ferry.net.ConnectionState.Connected) resumeWaitingSend()
+                    }
+                }
+            }
+        }
         if (tv) {
             // Decoder caps (M7): computed once and logged at start, off the main thread.
             AppGraph.scope.launch(kotlinx.coroutines.Dispatchers.IO) { TvCaps.info() }
@@ -166,6 +177,20 @@ class MainActivity : ComponentActivity() {
             )
         } catch (e: Exception) {
             AppGraph.log("queue", "resume from the notification not started: $e")
+        }
+    }
+
+    /** CS11: the saved queue goes now (`send.resume src=app`) when it has files and nothing is sending. */
+    private fun resumeWaitingSend() {
+        if (AppGraph.transfers.busy) return
+        val q = AppGraph.sendQueue.queue.value ?: AppGraph.sendQueue.read() ?: return
+        if (q.sendable.isEmpty()) return
+        try {
+            ContextCompat.startForegroundService(
+                this, Intent(this, TransferService::class.java).setAction(TransferService.ACTION_RESUME).putExtra(TransferService.EXTRA_SRC, "app"),
+            )
+        } catch (e: Exception) {
+            AppGraph.log("queue", "resume on open not started: $e")
         }
     }
 

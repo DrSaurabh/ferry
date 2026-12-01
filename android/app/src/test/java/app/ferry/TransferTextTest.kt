@@ -3,6 +3,7 @@ package app.ferry
 import app.ferry.core.upload.ItemMeta
 import app.ferry.core.upload.ItemRow
 import app.ferry.core.upload.ItemStatus
+import app.ferry.core.upload.StopReason
 import app.ferry.core.upload.Summary
 import app.ferry.ui.common.TransferText
 import app.ferry.ui.common.TransferText.Saved
@@ -38,6 +39,17 @@ class TransferTextTest {
 
     @Test fun doneCounts() { // U3
         assertEquals(4 to 3, TransferText.doneCounts(Summary(4, 1, 3, 0, 0, 0, 0, null)))
+    }
+
+    @Test fun doneOnlyWhenNothingIsLeftOver() { // A7 (CO8)
+        assertTrue(TransferText.allDone(Summary(4, 0, 3, 0, 0, 0, 0, null)))
+        assertTrue("the user's own Cancel", TransferText.allDone(Summary(2, 0, 0, 0, 0, 0, 3, StopReason.Cancelled)))
+        assertFalse("PC disk full", TransferText.allDone(Summary(0, 0, 0, 0, 0, 40, 0, StopReason.DiskFull(2L shl 30))))
+        assertFalse("older PC", TransferText.allDone(Summary(0, 0, 0, 0, 0, 5, 0, StopReason.OldPc)))
+        assertFalse("time limit", TransferText.allDone(Summary(3, 0, 0, 0, 0, 2, 0, StopReason.TimeLimit)))
+        assertFalse("PC not found", TransferText.allDone(Summary(0, 0, 0, 0, 0, 2, 0, StopReason.PcNotFound)))
+        assertFalse("failed files", TransferText.allDone(Summary(3, 0, 0, 0, 2, 0, 0, null)))
+        assertTrue(strings.contains("Not all sent — %1\$d sent to %2\$s, %3\$d not sent"))
     }
 
     @Test fun wordingIsTheDesignText() {

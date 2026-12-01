@@ -16,7 +16,10 @@ object StopCardRule {
     fun decide(interrupted: Int, exit: String?, manufacturer: String): StopCard = when {
         interrupted <= 0 -> StopCard.None
         exit in ownFault -> StopCard.Plain
-        manufacturer.trim().equals("vivo", ignoreCase = true) -> StopCard.Vivo
+        isVivo(manufacturer) -> StopCard.Vivo
         else -> StopCard.Generic
     }
+
+    /** A7 (CO3): Settings › Still stopping? shows the vivo steps only on vivo phones. */
+    fun isVivo(manufacturer: String): Boolean = manufacturer.trim().equals("vivo", ignoreCase = true)
 }

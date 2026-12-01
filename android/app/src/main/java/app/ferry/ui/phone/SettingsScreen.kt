@@ -190,7 +190,14 @@ fun SettingsScreen(nav: Navigator, vm: SettingsViewModel = viewModel()) {
             TextButton(onClick = onClickLogged("settings.battery_fix") { Battery.request(ctx) }) { Text(stringResource(R.string.battery_fix)) }
         }
         TextButton(onClick = onClickLogged("settings.still_stopping") { showSteps = !showSteps }) { Text(stringResource(R.string.settings_still_stopping)) }
-        if (showSteps) Text(stringResource(R.string.vivo_steps), style = MaterialTheme.typography.bodyMedium)
+        // A7 (CO3, U9/F1): the same steps as the stop card: vivo's (≡ → Lock) on vivo, the battery steps elsewhere.
+        if (showSteps) {
+            val vivo = app.ferry.service.StopCardRule.isVivo(android.os.Build.MANUFACTURER ?: "")
+            Text(
+                stringResource(if (vivo) R.string.stop_card_vivo_steps else R.string.stop_card_generic_steps),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
 
         HorizontalDivider()
         Text(stringResource(R.string.settings_slideshow), style = MaterialTheme.typography.titleMedium)
