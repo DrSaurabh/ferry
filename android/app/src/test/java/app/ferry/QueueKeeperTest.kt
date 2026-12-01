@@ -172,6 +172,15 @@ class QueueKeeperTest {
         assertEquals("no queue file: every copy is a leftover", 1, store().sweepOrphans())
     }
 
+    @Test fun unreadableQueueFileKeepsEveryCopy() { // A7fix2 check N1
+        val s = store()
+        copyItem(4)
+        s.file.parentFile!!.mkdirs()
+        s.file.writeText("{ not a queue")
+        assertEquals("unknown which copies are needed: none deleted", 0, store().sweepOrphans())
+        assertTrue(copyFile(4).exists())
+    }
+
     @Test fun twoCopyStepsNeverShareAPath() { // CS9
         val files = HashMap<String, String>()
         val fs = object : CopyFs {

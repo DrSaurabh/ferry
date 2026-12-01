@@ -122,10 +122,18 @@ class SendQueueStore(
     /**
      * A7 re-check R1: copies no queue row names any more (kept for a Retry that never came, or left by a process that
      * died) are deleted. Call only when no send runs in this process (app start). Returns how many went.
+     * A7fix2 check N1: a queue file that exists but cannot be read (I/O error or bad schema) means we do not know
+     * which copies are needed, so nothing is deleted this time.
      */
     @Synchronized
     fun sweepOrphans(): Int {
-        val named = read()?.items?.mapNotNull { it.copyPath }?.toSet() ?: emptySet()
+        val existed = file.exists()
+        val q = read()
+        if (q == null && existed) {
+            log("pending: sweep skipped (queue file unreadable)")
+            return 0
+        }
+        val named = q?.items?.mapNotNull { it.copyPath }?.toSet() ?: emptySet()
         var n = 0
         pendingDir.listFiles()?.forEach { if ("$PENDING/${it.name}" !in named && it.delete()) n++ }
         if (n > 0) log("pending: $n leftover copies deleted")
