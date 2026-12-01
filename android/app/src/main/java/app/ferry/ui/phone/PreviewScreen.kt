@@ -114,7 +114,10 @@ fun PreviewScreen(nav: Navigator, item: MediaItem) {
 private fun PreviewVideo(uri: android.net.Uri) {
     val ctx = LocalContext.current
     val player = remember {
-        ExoPlayer.Builder(ctx).setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000).build().apply {
+        ExoPlayer.Builder(ctx).setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000)
+            // A7 (CO21): a call or another app's sound pauses the preview (audio focus).
+            .setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, true)
+            .build().apply {
             setMediaItem(ExoItem.fromUri(uri))
             prepare()
             playWhenReady = true
@@ -131,6 +134,8 @@ private fun PreviewVideo(uri: android.net.Uri) {
             player.release()
         }
     }
+    // A7 (CO21, V8): Home, another app or the screen lock pauses the preview (no sound from "nowhere").
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { player.pause() }
     AndroidView(
         factory = { c ->
             (LayoutInflater.from(c).inflate(R.layout.phone_preview_player, null, false) as PlayerView).apply {

@@ -137,7 +137,27 @@ fun HomeScreen(nav: Navigator, vm: HomeViewModel = viewModel()) {
             if (q != null && q.sendable.isNotEmpty() && transfer?.phase?.ended != false) {
                 var exempt by remember { mutableStateOf(true) }
                 LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { exempt = app.ferry.ui.common.Battery.isIgnoringOptimizations(ctx) }
-                WaitingBanner(q.pc.name, exempt, onCancel = { app.ferry.media.SendCoordinator.cancel(ctx) }, onFix = { app.ferry.ui.common.Battery.request(ctx) })
+                // A7 (CO18, V6): Cancel deletes the waiting files' copies: ask first, as the Transfer screen does.
+                var confirm by remember { mutableStateOf(false) }
+                WaitingBanner(q.pc.name, exempt, onCancel = { confirm = true }, onFix = { app.ferry.ui.common.Battery.request(ctx) })
+                if (confirm) {
+                    app.ferry.ui.common.LogDialog("cancel_confirm")
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { confirm = false },
+                        title = { Text(stringResource(R.string.cancel_confirm_title)) },
+                        text = { Text(stringResource(R.string.cancel_confirm_text)) },
+                        confirmButton = {
+                            TextButton(onClick = onClickLogged("cancel_confirm.yes") {
+                                app.ferry.ui.common.logDialog("cancel_confirm", "yes"); confirm = false; app.ferry.media.SendCoordinator.cancel(ctx)
+                            }, Modifier.testTag("cancel-confirm")) { Text(stringResource(R.string.cancel_confirm_yes)) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = onClickLogged("cancel_confirm.no") { app.ferry.ui.common.logDialog("cancel_confirm", "no"); confirm = false }) {
+                                Text(stringResource(R.string.cancel_confirm_no))
+                            }
+                        },
+                    )
+                }
             }
             transfer?.let { t ->
                 // Ongoing (or last) transfer card → Transfer screen (design §4.1)

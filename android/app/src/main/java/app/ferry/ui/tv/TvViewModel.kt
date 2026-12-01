@@ -61,6 +61,7 @@ class TvViewModel : ViewModel() {
             val list = c.api.outbox()
             if (list != _outbox.value) _outbox.value = list // unchanged list → no recomposition
             AppGraph.outbox.value = list
+            AppGraph.shipper.afterPcCall() // A7 (CO11, L3): a TV left on for hours ships at most every 10 min
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {

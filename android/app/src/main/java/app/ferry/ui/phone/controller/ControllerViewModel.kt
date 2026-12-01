@@ -71,7 +71,10 @@ class ControllerViewModel : ViewModel() {
             ) { name, kv -> AppGraph.detailed(name, *kv) }.run(onState = { st ->
                 fails = 0
                 lastOkAt = SystemClock.elapsedRealtime()
-                if (lost.value) AppGraph.log("cast", "controller: TV answers again")
+                if (lost.value) {
+                    AppGraph.log("cast", "controller: TV answers again")
+                    AppGraph.event("conn", "peer" to "tv", "result" to "found") // A7 (CO22, R10)
+                }
                 lost.value = false
                 state.value = st
                 AppGraph.lastTvCaps = st.caps
@@ -80,6 +83,7 @@ class ControllerViewModel : ViewModel() {
                 fails++
                 if (fails >= LOST_AFTER && !lost.value) {
                     AppGraph.log("cast", "controller: TV not answering: $e")
+                    AppGraph.event("conn", "peer" to "tv", "result" to "lost") // A7 (CO22, R10)
                     lost.value = true
                 }
                 true

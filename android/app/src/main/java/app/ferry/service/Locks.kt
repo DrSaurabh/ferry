@@ -69,3 +69,13 @@ class TransferLocks(ctx: Context, private val tag: String) {
         const val RENEW_MS = 210 * 60_000L
     }
 }
+
+/**
+ * A7 (CO7, P14): the transfer locks only while bytes can move: uploads that are checking/sending, or downloads. A
+ * send that waits for the PC holds none (the foreground service keeps the process; the 10-min hand-over uses the
+ * wall clock, and the background check takes over after it).
+ */
+object TransferLockRule {
+    fun wantLocks(uploading: Boolean, phase: app.ferry.core.upload.Phase?, downloading: Boolean): Boolean =
+        downloading || (uploading && phase != app.ferry.core.upload.Phase.WaitingForPc)
+}

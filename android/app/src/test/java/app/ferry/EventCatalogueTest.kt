@@ -39,7 +39,7 @@ class EventCatalogueTest {
         assertTrue(outcomes.isNotEmpty())
         outcomes.forEach { assertEquals("outcomes row $it", 5, it.size) }
         val signals = table("signals")
-        assertEquals(11, signals.size)
+        assertEquals(12, signals.size) // A7 (CO1): G12
         signals.forEach { assertEquals("signals row $it", 3, it.size) }
     }
 

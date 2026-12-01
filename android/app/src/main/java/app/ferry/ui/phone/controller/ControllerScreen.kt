@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.ferry.AppGraph
 import app.ferry.R
@@ -96,12 +97,24 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
     val st: TvStateV2? = if (casting) session?.tvV2 ?: own else own
 
     BackHandler { nav.pop() }
-    DisposableEffect(Unit) {
-        AppGraph.casting.remoteVisible.incrementAndGet() // the cast service polls every second while this shows
-        vm.setVisible(true)
+    // The cast service polls every second while this shows. A7 (CO20, M17): "shows" = the activity is started, not
+    // only composed, so a phone locked on the controller falls back to the 10 s poll.
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        var shown = false
+        fun show(v: Boolean) {
+            if (v == shown) return
+            shown = v
+            if (v) AppGraph.casting.remoteVisible.incrementAndGet() else AppGraph.casting.remoteVisible.decrementAndGet()
+            vm.setVisible(v)
+        }
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == Lifecycle.Event.ON_START) show(true) else if (e == Lifecycle.Event.ON_STOP) show(false)
+        }
+        owner.lifecycle.addObserver(obs) // replays ON_START when already started
         onDispose {
-            AppGraph.casting.remoteVisible.decrementAndGet()
-            vm.setVisible(false)
+            owner.lifecycle.removeObserver(obs)
+            show(false)
             // Browse opens by itself once per visit: the picker opened from Browse comes back to the same visit.
             if (nav.current !is app.ferry.ui.nav.Screen.Picker) vm.browseAutoShown = false
         }
@@ -115,12 +128,14 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
     }
     // M19: no TV found → look again quietly (10 s for a minute, then 60 s).
     val retry = remember { RetrySchedule(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(Unit) {
-        while (true) {
+    LaunchedEffect(owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) { // A7 (CO20): no quiet search while Ferry is not on screen
+          while (true) {
             delay(1_000)
             val now = SystemClock.elapsedRealtime()
             if (castVm.finding.value || castVm.chosen.value != null || castVm.found.value.isNotEmpty()) retry.reset(now)
             else if (retry.due(now)) castVm.retryQuietly(retry.fired(now))
+          }
         }
     }
 

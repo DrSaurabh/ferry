@@ -20,6 +20,7 @@ class FerryApp : Application() {
     override fun onCreate() {
         super.onCreate()
         AppGraph.init(this)
+        logCrashes()
         if (Build.VERSION.SDK_INT >= 26) {
             val nm = getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(NotificationChannel(CH_TRANSFERS, getString(R.string.channel_transfers), NotificationManager.IMPORTANCE_LOW))
@@ -48,6 +49,26 @@ class FerryApp : Application() {
             override fun onActivitySaveInstanceState(a: Activity, b: Bundle) = Unit
             override fun onActivityDestroyed(a: Activity) = Unit
         })
+    }
+
+    /**
+     * A7 (CO2, V11): a crash writes `app.crash` (exception, message, first frames) to the event log before Android's
+     * own handler ends the process, so the PC gets the cause (the Fire TV's Android 9 has no exit reasons).
+     */
+    private fun logCrashes() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, e ->
+            try {
+                AppGraph.event(
+                    "app.crash", "thread" to thread.name, "ex" to e.javaClass.name,
+                    "msg" to (e.message ?: "").take(200),
+                    "at" to e.stackTrace.take(5).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" },
+                )
+                AppGraph.events.saveState()
+            } catch (_: Throwable) {
+            }
+            previous?.uncaughtException(thread, e)
+        }
     }
 
     companion object {

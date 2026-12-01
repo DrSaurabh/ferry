@@ -92,7 +92,11 @@ class PlayerHost(ctx: Context, val url: String, val title: String) {
                 playbackError = error
                 message.value = errorLine(error)
                 AppGraph.log("player", "error ${error.errorCodeName}: ${error.message} (cause ${error.cause}) → ${message.value}")
-                AppGraph.event("play", "event" to "error", "pos" to player.currentPosition, "error" to error.errorCodeName)
+                // A7 (CO6): which video and which format failed.
+                AppGraph.event(
+                    "play", "event" to "error", "pos" to player.currentPosition, "error" to error.errorCodeName,
+                    "name" to title, "codec" to (player.videoFormat?.sampleMimeType ?: player.audioFormat?.sampleMimeType),
+                )
                 AppGraph.event("err.shown", "text" to message.value, "screen" to "tv_player")
             }
 
@@ -113,9 +117,11 @@ class PlayerHost(ctx: Context, val url: String, val title: String) {
                     audio != null -> res.getString(R.string.cant_play_sound, audio)
                     else -> null
                 } ?: return
+                val fresh = trackLine != line
                 trackLine = line
                 message.value = line
                 AppGraph.log("player", "tracks: $line")
+                if (fresh) AppGraph.event("err.shown", "text" to line, "screen" to "tv_player") // A7 (CO6): an error the user saw
                 if (video == null || frameShown) main.postDelayed({ clearTrackLine(line, "shown for ${SOUND_NOTE_MS / 1000} s") }, SOUND_NOTE_MS)
             }
 
@@ -169,7 +175,7 @@ class PlayerHost(ctx: Context, val url: String, val title: String) {
         player.prepare()
         preparedAt = System.currentTimeMillis()
         AppGraph.log("player", "open $title at ${startMs / 1000} s")
-        AppGraph.event("play", "event" to "start", "pos" to startMs)
+        AppGraph.event("play", "event" to "start", "pos" to startMs, "name" to title) // A7 (CO6)
     }
 
     /** OK / Play-Pause. */

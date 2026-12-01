@@ -151,6 +151,7 @@ object TvMenu {
             TvMenuItem.WRONG -> {
                 close(item.id)
                 AppGraph.event("wrong", "screen" to r.screen, "note" to "")
+                AppGraph.shipper.afterMarker() // A7 (CO11)
                 noted.value++
             }
             TvMenuItem.ZOOM -> {

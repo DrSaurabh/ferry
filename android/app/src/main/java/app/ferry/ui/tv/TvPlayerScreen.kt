@@ -114,6 +114,11 @@ fun TvPlayerScreen(s: Screen.TvPlayer, publish: Boolean = true, menu: TvMenuKind
             host.release()
         }
     }
+    // A7 (CO21, V8): Home on the remote stops the picture; the video must not play on behind the launcher.
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+        host.player.pause()
+        savePosition()
+    }
     LaunchedEffect(host) {
         while (true) {
             delay(5_000)

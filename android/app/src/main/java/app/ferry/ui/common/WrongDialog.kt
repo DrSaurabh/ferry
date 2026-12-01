@@ -31,6 +31,7 @@ fun WrongDialog(screen: String, onDone: () -> Unit) {
         val n = if (withNote) note.trim().take(500) else ""
         logDialog("wrong", if (withNote && n.isNotEmpty()) "note" else "skip")
         AppGraph.event("wrong", "screen" to screen, "note" to n)
+        AppGraph.shipper.afterMarker() // A7 (CO11)
         onDone()
     }
     AlertDialog(
