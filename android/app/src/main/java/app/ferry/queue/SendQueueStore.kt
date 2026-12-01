@@ -119,6 +119,19 @@ class SendQueueStore(
         _queue.value = null
     }
 
+    /**
+     * A7 re-check R1: copies no queue row names any more (kept for a Retry that never came, or left by a process that
+     * died) are deleted. Call only when no send runs in this process (app start). Returns how many went.
+     */
+    @Synchronized
+    fun sweepOrphans(): Int {
+        val named = read()?.items?.mapNotNull { it.copyPath }?.toSet() ?: emptySet()
+        var n = 0
+        pendingDir.listFiles()?.forEach { if ("$PENDING/${it.name}" !in named && it.delete()) n++ }
+        if (n > 0) log("pending: $n leftover copies deleted")
+        return n
+    }
+
     fun deleteCopy(item: QueueItem) {
         val p = item.copyPath ?: return
         File(dir, p).delete()

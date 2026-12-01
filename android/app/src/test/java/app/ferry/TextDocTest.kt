@@ -18,4 +18,11 @@ class TextDocTest {
         assertEquals("o��k", t.lines.single())
         assertTrue(TextDoc.decode("tab\there".toByteArray()).lines.single() == "tab    here")
     }
+
+    @Test fun anEmojiIsNeverCutInHalf() { // re-check R3
+        val line = "a".repeat(1_999) + "\uD83D\uDE00" + "b"
+        val t = TextDoc.decode(line.toByteArray())
+        assertEquals(listOf(1_999, 3), t.lines.map { it.length })
+        assertEquals("\uD83D\uDE00b", t.lines[1])
+    }
 }

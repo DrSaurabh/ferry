@@ -2,6 +2,7 @@ package app.ferry
 
 import app.ferry.core.queue.QueueItem
 import app.ferry.core.queue.QueuePc
+import app.ferry.core.queue.SendQueue
 import app.ferry.core.upload.EngineState
 import app.ferry.core.upload.FailReason
 import app.ferry.core.upload.ItemRow
@@ -142,6 +143,33 @@ class QueueKeeperTest {
         k.onState(state(Phase.Queued, 1L to saved))
         assertFalse(File(tmp.root, SendQueueStore.NAME).exists())
         assertFalse(k.save())
+    }
+
+    @Test fun rowThatFailsAgainBeforeARunningStateIsSeenLeavesTheQueue() { // re-check R2
+        val s = store()
+        val k = keeper(s)
+        k.newRun("b")
+        k.added(listOf(copyItem(1), copyItem(2)))
+        k.onState(state(Phase.Sending, 1L to failed, 2L to ItemStatus.Waiting))
+        k.rearm(listOf(1L), mapOf(1L to failed))
+        k.onState(state(Phase.Sending, 1L to failed, 2L to ItemStatus.Waiting)) // the old state: ignored
+        assertEquals(listOf(2L, 1L), s.read()!!.items.map { it.id })
+        val again = ItemStatus.Failed(FailReason.ConnectionKeptDropping) // a new end, the running state was skipped
+        k.onState(state(Phase.Sending, 1L to again, 2L to ItemStatus.Waiting))
+        assertEquals(listOf(2L), s.read()!!.items.map { it.id })
+    }
+
+    @Test fun leftoverCopiesAreSweptAtStart() { // re-check R1
+        val s = store()
+        val named = copyItem(1)
+        copyItem(2) // a copy kept for a Retry that never came
+        assertTrue(s.write(SendQueue(createdMs = 1, batch = "b", pc = QueuePc(name = "PC"), items = listOf(named))))
+        assertEquals(1, store().sweepOrphans())
+        assertTrue(copyFile(1).exists())
+        assertFalse(copyFile(2).exists())
+        s.delete("done")
+        copyItem(3)
+        assertEquals("no queue file: every copy is a leftover", 1, store().sweepOrphans())
     }
 
     @Test fun twoCopyStepsNeverShareAPath() { // CS9

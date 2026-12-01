@@ -149,18 +149,18 @@ class Transfers(
         synchronized(this) {
             val e = engine ?: return
             val wanted = ids.toHashSet()
-            val rows = rowsNow(e).filter { it.id in wanted && it.status is ItemStatus.AlreadyOnPc }.map { it.id }
+            val rows = rowsNow(e).filter { it.id in wanted && it.status is ItemStatus.AlreadyOnPc }
             e.sendAnyway(ids)
-            keeper?.rearm(rows)
+            keeper?.rearm(rows.map { it.id }, rows.associate { it.id to it.status })
         }
     }
 
     fun retry() {
         synchronized(this) {
             val e = engine ?: return
-            val rows = rowsNow(e).filter { it.status is ItemStatus.Failed || it.status is ItemStatus.NotSent }.map { it.id }
+            val rows = rowsNow(e).filter { it.status is ItemStatus.Failed || it.status is ItemStatus.NotSent }
             e.retry()
-            keeper?.rearm(rows)
+            keeper?.rearm(rows.map { it.id }, rows.associate { it.id to it.status })
         }
     }
 

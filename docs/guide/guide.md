@@ -44,7 +44,7 @@ If the phone ever stops a send when the screen goes off, Ferry says so and shows
 
 You can also share from the Gallery or any app: Share > **Ferry**. Ferry sends the original file, with the date and place it was taken.
 
-**When the PC is off**, the send waits. Ferry checks about every 15 minutes and sends by itself when the PC is back (with the battery setting from setup). The home screen shows the waiting send with a Cancel button.
+**When the PC is off**, the send waits. Ferry checks about every 15 minutes and sends by itself once the PC is back (with the battery setting from setup); opening Ferry while the PC is on sends it at once. The home screen shows the waiting send with a Cancel button.
 
 ![Waiting for the PC](shot:transfer-waiting.png) ![The waiting send on Home](shot:waiting-home-waiting-banner.png)
 

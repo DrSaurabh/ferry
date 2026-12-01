@@ -199,6 +199,12 @@ object AppGraph {
             prefs.checksStopped = false
             Notifications.cancelQueued(app)
         }, { log("queue", it) })
+        // A7 re-check R1: at process start no send runs yet: leftover copies of earlier runs go.
+        try {
+            sendQueue.sweepOrphans()
+        } catch (e: Exception) {
+            log("queue", "pending sweep: $e")
+        }
         val keeper = QueueKeeper(
             store = sendQueue,
             copier = { PendingCopier(AndroidCopyFs(app), { log("queue", it) }) },

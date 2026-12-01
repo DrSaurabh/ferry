@@ -25,7 +25,7 @@ class QueueKeeper(
     /** A7 (CS1): every row of this run, so Retry / Send anyway can put ended rows back ([rearm]). */
     private val all = LinkedHashMap<Long, QueueItem>()
     /** Rows put back by [rearm]: an older state that still shows them ended is ignored until they run again. */
-    private val rearmed = HashSet<Long>()
+    private val rearmed = HashMap<Long, app.ferry.core.upload.ItemStatus?>()
     /** A7 (CO14): after a finished run, the copies Retry / Send anyway still need (deleted at the next run). */
     private var kept: List<QueueItem> = emptyList()
     private var batch = ""
@@ -59,12 +59,12 @@ class QueueKeeper(
      * then saves them) and their copies are no longer "kept" leftovers.
      */
     @Synchronized
-    fun rearm(ids: Collection<Long>) {
+    fun rearm(ids: Collection<Long>, before: Map<Long, ItemStatus> = emptyMap()) {
         var any = false
         for (id in ids) {
             val q = all[id] ?: continue
             if (items.put(id, q) == null) any = true
-            rearmed += id
+            rearmed[id] = before[id]
         }
         if (!any) return
         kept = kept.filter { it.id !in ids }
@@ -78,9 +78,12 @@ class QueueKeeper(
         for (r in s.items) {
             val q = items[r.id] ?: continue
             val ended = isEnded(r.status)
-            if (r.id in rearmed) { // a state from before Retry / Send anyway still shows the old end
-                if (!ended) rearmed -= r.id
-                continue
+            if (r.id in rearmed) {
+                // A state from before Retry / Send anyway still shows the old end (the same status object). A new
+                // end object means the row ran again and ended again between two states (R2): handle it normally.
+                val old = rearmed[r.id]
+                if (!ended || (old != null && r.status !== old)) rearmed -= r.id
+                if (!ended || r.status === old || old == null) continue
             }
             if (!ended) continue
             items.remove(r.id)

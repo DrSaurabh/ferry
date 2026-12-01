@@ -71,3 +71,19 @@ def test_points_to_the_guide_and_2_1_essentials():
                  "LICENSE", "Saurabh Sawhney", "MIT Licence", "Built with", "Claude (Anthropic)", "Something's wrong"):
         assert must in text, must
     assert len(text.splitlines()) < 160, "README.txt is the short version (the guide has the details)"
+
+
+def test_guide_and_readme_point_to_the_app_steps_by_their_button_name():
+    """A7 re-check R4: the guide and README name the Settings button whose text the app really shows, so the
+    pointer can't drift from the app (the steps themselves live only in the app, B212)."""
+    strings = os.path.join(ROOT, "..", "android", "app", "src", "main", "res", "values", "strings.xml")
+    guide = os.path.join(ROOT, "..", "docs", "guide", "guide.md")
+    if not (os.path.exists(strings) and os.path.exists(guide)):  # the user's zip has neither
+        return
+    with open(strings, encoding="utf-8") as f:
+        button = re.search(r'<string name="settings_still_stopping">(.*?)</string>', f.read()).group(1)
+    with open(guide, encoding="utf-8") as f:
+        text = f.read()
+    assert "**%s**" % button in text
+    assert "pull its card down" not in text and "Recents lock" not in text
+    assert '"%s"' % button in readme()

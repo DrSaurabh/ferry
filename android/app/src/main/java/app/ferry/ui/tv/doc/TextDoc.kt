@@ -38,8 +38,19 @@ object TextDoc {
      *  out one huge paragraph. */
     const val MAX_LINE = 2_000
 
-    private fun piece(line: String): List<String> =
-        if (line.length <= MAX_LINE) listOf(line) else line.chunked(MAX_LINE)
+    private fun piece(line: String): List<String> {
+        if (line.length <= MAX_LINE) return listOf(line)
+        val out = ArrayList<String>()
+        var i = 0
+        while (i < line.length) {
+            var end = minOf(i + MAX_LINE, line.length)
+            // R3: never cut between the two halves of an emoji (surrogate pair).
+            if (end < line.length && Character.isLowSurrogate(line[end]) && end - 1 > i) end--
+            out += line.substring(i, end)
+            i = end
+        }
+        return out
+    }
 
     /** A7 (CS3): control characters (binary data read as text) become U+FFFD instead of invisible boxes. */
     private fun clean(line: String): String =

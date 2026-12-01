@@ -74,7 +74,8 @@ them: Settings > Battery > Background power consumption > Ferry > Allow.
   From PC                Files from the "Ferry outbox"; saved in Download/Ferry.
   TV                     The phone becomes the TV's remote: Browse what to play
                          (from the phone or the PC), arrows, OK, zoom, volume.
-If the PC is off, sends wait and go by themselves when the PC is back.
+If the PC is off, sends wait; Ferry checks about every 15 minutes and sends them once
+the PC is back (opening Ferry sends them at once).
 On the TV: videos, photos (slideshow), PDF and text files from the outbox. The Menu
 key shows Zoom, Something's wrong and About.
 
