@@ -142,4 +142,4 @@ These happen rarely, so no automatic test on a real device covers them. If one g
 
 - **First TV install** with Downloader and the `/tv` address (see Install on the Fire TV).
 - **First update install** on the phone and on the TV (allowing installs once; on Fire OS 8 Ferry restarts and you press OK once more).
-- **Permission setup** on the phone: the four setup steps, especially the battery step on vivo ("Don't restrict" if vivo shows its own page).
+- **Permission setup** on the phone (a new install; a phone updated from Ferry 2.0 keeps its earlier answers): the four setup steps, especially the battery step on vivo ("Don't restrict" if vivo shows its own page).
