@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicInteger
 enum class CastPhase { Starting, Playing, Ended }
 
 /** Why a cast ended other than by the phone's Stop (shown on the Remote). */
-enum class CastProblem { CantServe, CantReachTv, TvRefused, StoppedOnTv, LostTv }
+enum class CastProblem { CantServe, CantReachTv, TvRefused, StoppedOnTv, LostTv, OldTv }
 
 /** One Play on TV session (design §6), as the Remote and the notification show it. */
 data class CastSession(

@@ -94,7 +94,8 @@ object CastSinkImpl : CastSink {
                     main.post { stop("stopped from the phone") }
                     ControlResult.APPLIED
                 }
-                ControlBus.accepts(ControlRequest.TOGGLE) -> TvRemoteBridge.stopScreen() // an outbox player / viewer
+                // an outbox player / viewer, or (A7, CS5) an outbox document
+                ControlBus.accepts(ControlRequest.TOGGLE) || app.ferry.ui.tv.doc.TvDocState.isOpen -> TvRemoteBridge.stopScreen()
                 else -> ControlResult.APPLIED // nothing showing: as 2.0 (200)
             }
             ControlRequest.KEY -> TvRemoteBridge.key(c.key!!)

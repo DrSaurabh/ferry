@@ -172,6 +172,7 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
                 app.ferry.cast.CastProblem.TvRefused -> R.string.cast_tv_refused
                 app.ferry.cast.CastProblem.StoppedOnTv -> R.string.cast_stopped_on_tv
                 app.ferry.cast.CastProblem.LostTv -> R.string.cast_lost_tv
+                app.ferry.cast.CastProblem.OldTv -> R.string.ctl_old_tv // A7 (CS8)
             }
             Text(stringResource(why), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("remote-ended"))
         }

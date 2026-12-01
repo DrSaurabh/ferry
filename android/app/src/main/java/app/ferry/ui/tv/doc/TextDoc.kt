@@ -31,8 +31,19 @@ object TextDoc {
             String(bytes, StandardCharsets.ISO_8859_1) to "ISO-8859-1"
         }
         val body = text.first.removePrefix("﻿").replace("\r\n", "\n").replace('\r', '\n').replace("\t", "    ")
-        return Text(body.split('\n'), truncated, text.second)
+        return Text(body.split('\n').flatMap { piece(clean(it)) }, truncated, text.second)
     }
+
+    /** A7 (CS3): a very long line (minified data, a file without line breaks) is shown in pieces, so the TV never lays
+     *  out one huge paragraph. */
+    const val MAX_LINE = 2_000
+
+    private fun piece(line: String): List<String> =
+        if (line.length <= MAX_LINE) listOf(line) else line.chunked(MAX_LINE)
+
+    /** A7 (CS3): control characters (binary data read as text) become U+FFFD instead of invisible boxes. */
+    private fun clean(line: String): String =
+        if (line.none { it < ' ' }) line else buildString(line.length) { for (c in line) append(if (c < ' ') '\uFFFD' else c) }
 
     /** Where the last complete UTF-8 character ends when the bytes were cut at the size limit. */
     private fun utf8Cut(b: ByteArray, truncated: Boolean): Int {

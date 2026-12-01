@@ -133,7 +133,8 @@ class CastService : Service() {
                 throw e
             } catch (e: FerryException.Http) {
                 AppGraph.log("cast", "the TV refused the cast: $e")
-                end(id, CastProblem.TvRefused)
+                // A7 (CS8): a 2.0 TV answers 400 to a document cast (2.1 only): say the TV needs updating.
+                end(id, if (e.code == 400 && plan.kind == app.ferry.core.model.CastRequest.DOCUMENT) CastProblem.OldTv else CastProblem.TvRefused)
                 return@launch
             } catch (e: IOException) {
                 AppGraph.log("cast", "can't reach the TV: $e")
