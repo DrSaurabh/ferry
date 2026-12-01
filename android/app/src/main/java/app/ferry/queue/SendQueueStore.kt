@@ -96,16 +96,27 @@ class SendQueueStore(
         write(q.copy(items = q.items.filter { it.ref != item.ref }))
     }
 
-    /** Send done / cancelled / finished in the foreground: file, copies and the periodic check go [PO2]. */
+    /**
+     * Send done / cancelled / finished in the foreground: file, copies and the periodic check go [PO2]. A7 (CO14):
+     * [keep] = copies (paths relative to `files/`) that rows offering Retry / Send anyway still need.
+     */
     @Synchronized
-    fun delete(why: String) {
+    fun delete(why: String, keep: Set<String> = emptySet()) {
         val had = file.exists()
         file.delete()
         tmp.delete()
-        pendingDir.listFiles()?.forEach { it.delete() }
+        pendingDir.listFiles()?.forEach { if ("$PENDING/${it.name}" !in keep) it.delete() }
         _queue.value = null
-        if (had) log("queue deleted: $why")
+        if (had) log("queue deleted: $why" + if (keep.isEmpty()) "" else " (${keep.size} copies kept for Retry)")
         checks.cancel()
+    }
+
+    /** A7 (CS10): only the file goes (nothing left to send); copies and the periodic check are left to [delete]. */
+    @Synchronized
+    fun clearFile(why: String) {
+        if (file.delete()) log("queue file removed: $why")
+        tmp.delete()
+        _queue.value = null
     }
 
     fun deleteCopy(item: QueueItem) {

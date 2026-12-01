@@ -144,8 +144,27 @@ class Transfers(
         return true
     }
 
-    fun sendAnyway(ids: Collection<Long>) { synchronized(this) { engine?.sendAnyway(ids) } }
-    fun retry() { synchronized(this) { engine?.retry() } }
+    /** A7 (CS1): the rows the engine re-queues are put back into the send queue too (a hand-over then keeps them). */
+    fun sendAnyway(ids: Collection<Long>) {
+        synchronized(this) {
+            val e = engine ?: return
+            val wanted = ids.toHashSet()
+            val rows = rowsNow(e).filter { it.id in wanted && it.status is ItemStatus.AlreadyOnPc }.map { it.id }
+            e.sendAnyway(ids)
+            keeper?.rearm(rows)
+        }
+    }
+
+    fun retry() {
+        synchronized(this) {
+            val e = engine ?: return
+            val rows = rowsNow(e).filter { it.status is ItemStatus.Failed || it.status is ItemStatus.NotSent }.map { it.id }
+            e.retry()
+            keeper?.rearm(rows)
+        }
+    }
+
+    private fun rowsNow(e: UploadEngine) = e.state.value.items
     fun cancel() { synchronized(this) { engine?.cancel() } }
     fun stopForTimeLimit() { synchronized(this) { engine?.stopForTimeLimit() } }
 

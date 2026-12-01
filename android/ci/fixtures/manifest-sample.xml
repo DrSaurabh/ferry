@@ -28,6 +28,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:banner="@drawable/banner"
         android:usesCleartextTraffic="true"
+        android:allowBackup="false"
         android:theme="@style/Theme.Ferry">
 
         <activity

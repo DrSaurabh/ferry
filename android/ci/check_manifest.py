@@ -190,6 +190,8 @@ def check(manifest):
         need(app.get(a) is not None, "application android:%s missing" % a)
     need(as_bool(app.get("usesCleartextTraffic")) is True,
          "application android:usesCleartextTraffic must be true [A1]")
+    need(as_bool(app.get("allowBackup")) is False,
+         "application android:allowBackup must be false (queue, copies and logs stay at home) [A7 CS4]")
     need(not manifest.all("uses-library"), "no <uses-library> allowed")
 
     acts = app.kids("activity")

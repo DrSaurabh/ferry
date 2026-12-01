@@ -21,6 +21,9 @@ interface CopyFs {
     fun write(path: String, src: InputStream)
 
     fun delete(path: String)
+
+    /** A7 (CS9): a copy never overwrites another one. */
+    fun exists(path: String): Boolean = false
 }
 
 /**
@@ -39,7 +42,7 @@ class PendingCopier(private val fs: CopyFs, private val log: (String) -> Unit = 
                 log("copy: not enough space for $remaining bytes still to copy")
             }
             if (full) return@mapIndexed it.copy(state = QueueItem.SHARE_AGAIN)
-            val path = "${SendQueueStore.PENDING}/$batch-$i-${safe(it.name)}"
+            val path = freePath("${SendQueueStore.PENDING}/$batch-$i", safe(it.name))
             try {
                 fs.open(it).use { s -> fs.write(path, s) }
                 remaining -= it.size
@@ -51,6 +54,14 @@ class PendingCopier(private val fs: CopyFs, private val log: (String) -> Unit = 
                 it.copy(state = QueueItem.SHARE_AGAIN)
             }
         }
+    }
+
+    /** CS9: a merged queue can repeat batch + index + name; then `-2`, `-3`, … is added. */
+    private fun freePath(stem: String, name: String): String {
+        var path = "$stem-$name"
+        var n = 2
+        while (fs.exists(path)) path = "$stem-${n++}-$name"
+        return path
     }
 
     private fun needsCopy(it: QueueItem) = it.state == QueueItem.TODO && it.ref.startsWith(QueueItem.URI)

@@ -24,6 +24,8 @@ class AndroidCopyFs(private val ctx: Context) : CopyFs {
         f.outputStream().use { src.copyTo(it, 256 * 1024) }
     }
 
+    override fun exists(path: String): Boolean = File(dir, path).exists()
+
     override fun delete(path: String) {
         File(dir, path).delete()
     }

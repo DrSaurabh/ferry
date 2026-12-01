@@ -180,6 +180,7 @@ def _mutated(old, new, count=1):
 def test_manifest_each_rule_can_fail():
     cases = [
         ('android:usesCleartextTraffic="true"', 'android:usesCleartextTraffic="false"', "usesCleartextTraffic"),
+        ('android:allowBackup="false"', 'android:allowBackup="true"', "allowBackup"),
         ('<uses-permission android:name="android.permission.INTERNET" />', "", "INTERNET"),
         ('<uses-permission android:name="android.permission.INTERNET" />',
          '<uses-permission android:name="android.permission.INTERNET" />'
@@ -252,6 +253,7 @@ def test_manifest_real_xmltree_rules_can_fail():
         text = f.read()
     cases = [
         ("usesCleartextTraffic(0x010104ec)=true", "usesCleartextTraffic(0x010104ec)=false", "usesCleartextTraffic"),
+        ("allowBackup(0x01010280)=false", "allowBackup(0x01010280)=true", "allowBackup"),
         ("foregroundServiceType(0x01010599)=0x00000001", "foregroundServiceType(0x01010599)=0x00000002", "TransferService"),
         ("configChanges(0x0101001f)=0x000007a0", "configChanges(0x0101001f)=0x00000080", "configChanges"),
         ("launchMode(0x0101001d)=2", "launchMode(0x0101001d)=1", "singleTask"),

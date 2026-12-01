@@ -62,6 +62,7 @@ N: android=http://schemas.android.com/apk/res/android (line=3)
         A: http://schemas.android.com/apk/res/android:banner(0x010103f2)=@0x7f040000
         A: http://schemas.android.com/apk/res/android:extractNativeLibs(0x010104ea)=false
         A: http://schemas.android.com/apk/res/android:usesCleartextTraffic(0x010104ec)=true
+        A: http://schemas.android.com/apk/res/android:allowBackup(0x01010280)=false
         A: http://schemas.android.com/apk/res/android:roundIcon(0x0101052c)=@0x7f080001
         A: http://schemas.android.com/apk/res/android:appComponentFactory(0x0101057a)="androidx.core.app.CoreComponentFactory" (Raw: "androidx.core.app.CoreComponentFactory")
           E: activity (line=55)
