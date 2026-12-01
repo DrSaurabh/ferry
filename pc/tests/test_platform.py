@@ -210,7 +210,7 @@ def test_message_catalogue_present():
     for msg in ("is already running in another window", "has reserved port", "is used by another program",
                 "No network connection found", "Can't use", "PC disk is full", "cancelled or connection lost",
                 "That file is no longer in the outbox.", "Windows treats this network as Public",
-                "Phone can't connect? Check", "Your PC's address changed", "Ferry hit an unexpected error",
+                "Your PC's address changed", "Ferry hit an unexpected error",
                 "folders aren't sent", "syncs to OneDrive",
                 "Automatic discovery is off", "First time? Scan to install the Ferry app",
                 "The app is being copied, try again in a moment", "no app bundled", "Can't rotate ferry-log.txt"):

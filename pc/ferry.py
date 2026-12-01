@@ -121,8 +121,6 @@ BATCH_IDLE_S = 60.0
 EXIF_PROBE_BYTES = 128 << 10
 JPEG_EXT = {".jpg", ".jpeg"}
 KEY_POLL_S = 0.1
-CONNECT_TIP = ("Phone can't connect? Check: (1) phone and PC on the same Wi-Fi, not a guest network",
-               "  (2) Windows Firewall allowed Python on Private networks  (3) README.txt > Troubleshooting")
 
 
 def data_path(name: str) -> str:
@@ -1406,7 +1404,6 @@ class TransferTracker:
         self.clients: set = set()
         self.any_client = False
         self.played: set = set()
-        self.tip_shown = False
         if is_win:
             threading.Thread(target=self._awake_loop, name="ferry-awake", daemon=True).start()
 
@@ -1446,15 +1443,6 @@ class TransferTracker:
                 return False
             self.played.add(key)
             return True
-
-    def failed_attempt(self) -> None:
-        """2.1 (U6, H75): the troubleshooting tip only after a device's request failed or broke off; once."""
-        with self.lock:
-            if self.tip_shown:
-                return
-            self.tip_shown = True
-        for line in CONNECT_TIP:
-            self.note(line)
 
 
 # =============================================================================================
@@ -1732,11 +1720,19 @@ class BatchSummary:
     def _done(self, b) -> int:
         return len(b["items"]) + b["already"]
 
-    def checked(self, batch: Tuple[str, int, int], device: str, ip: str, already: int) -> None:
+    def checked(self, batch: Tuple[str, int, int], device: str, ip: str, already: int,
+                answers: Optional[Dict[str, bool]] = None) -> None:
+        """already = duplicates in this check-batch request. A7 (CS6): with [answers] (name → duplicate) the count
+        is kept per name across the phone's 500-file chunks; a re-check (Retry) of a name replaces its answer."""
         key = (device, batch[0])
         with self.lock:
             b = self._get(key, batch[2], ip)
-            b["already"] = already
+            if answers is None:
+                b["already"] = already
+            else:
+                names = b.setdefault("names", {})
+                names.update(answers)
+                b["already"] = sum(1 for d in names.values() if d)
             b["last"] = self.clock()
             full = self._done(b) >= b["n"]
             if not full:
@@ -1816,6 +1812,10 @@ def is_first_phone(ip: str, headers, ua: str) -> bool:
 # 2.1 logs zip (L7) and console keys (U6, M12)
 # =============================================================================================
 
+ZIPS_KEPT = 5
+RX_LOGS_ZIP = re.compile(r"^ferry-logs-\d{8}-\d{6}\.zip$")
+
+
 def zip_logs(logs_dir: str, now: Optional[float] = None) -> str:
     """logs/ferry-logs-YYYYMMDD-HHMMSS.zip of everything in logs/ except older zips; returns its path."""
     name = "ferry-logs-%s.zip" % time.strftime("%Y%m%d-%H%M%S", time.localtime(time.time() if now is None else now))
@@ -1843,6 +1843,10 @@ def zip_logs(logs_dir: str, now: Optional[float] = None) -> str:
     except BaseException:
         unlink_quiet(tmp)
         raise
+    # A7 (CS2): only the newest few zips stay (each is a copy of the whole folder).
+    old = sorted(f for f in os.listdir(logs_dir) if RX_LOGS_ZIP.match(f))
+    for f in old[:-ZIPS_KEPT]:
+        unlink_quiet(os.path.join(logs_dir, f))
     return path
 
 
@@ -2136,8 +2140,10 @@ class DeviceLogStore:
     a file being written). Thread-safe; disk errors become OSError for the handler."""
 
     def __init__(self, logs_dir: str, is_win: bool = IS_WIN, max_bytes: int = DEVICE_LOG_MAX,
-                 total_cap: int = LOGS_TOTAL_CAP, protected: Tuple[str, ...] = (LOG_NAME,)):
+                 total_cap: int = LOGS_TOTAL_CAP, protected: Tuple[str, ...] = (LOG_NAME,),
+                 note: Optional[Callable[[str], None]] = None):
         self.dir = logs_dir
+        self.note = note
         self.is_win = is_win
         self.max_bytes, self.total_cap = max_bytes, total_cap
         self.protected = protected
@@ -2211,6 +2217,8 @@ class DeviceLogStore:
                     st = os.stat(p)
                 except OSError:
                     continue
+                if n.lower().endswith((".zip", ".zip.tmp")):
+                    continue        # A7 (CS2): zips are copies made with Z (zip_logs keeps a few); not in the cap
                 files.append((p, n, st.st_size, st.st_mtime))
         total = sum(f[2] for f in files)
         if total <= self.total_cap:
@@ -2229,7 +2237,10 @@ class DeviceLogStore:
                 os.remove(p)
                 total -= size
             except OSError:
-                pass
+                continue
+            if self.note is not None:
+                self.note("logs: removed %s (logs folder over %d MB)" % (
+                    os.path.relpath(p, self.dir), self.total_cap // (1 << 20)))
 
 
 # =============================================================================================
@@ -2591,7 +2602,7 @@ class FerryHandler(BaseHTTPRequestHandler):
         except (ConnectionError, socket.timeout, TimeoutError) as e:
             self.close_connection = True
             self._error = self._error or ("connection lost: %s" % type(e).__name__)
-            self.app.tracker.failed_attempt()
+            # A7 (CO4): no "can't connect?" tip here: this device did connect (cancel, Wi-Fi blip); U6 "or never".
         except Exception as e:
             self.app.console.note("error  %s: %s: %s" % (path, type(e).__name__, e))
             self._error = "%s: %s" % (type(e).__name__, e)
@@ -2843,7 +2854,8 @@ class FerryHandler(BaseHTTPRequestHandler):
         dups = sum(1 for r in res["results"] if r["duplicate"])
         batch = parse_batch(self.headers.get(BATCH_HEADER))
         if batch is not None:
-            self.app.batches.checked(batch, self.device, self.client_address[0], dups)
+            self.app.batches.checked(batch, self.device, self.client_address[0], dups,
+                                     {it[0]: bool(r["duplicate"]) for it, r in zip(items, res["results"])})
         self.activity("from " + self.device, "checked", "%d file%s" % (len(items), "" if len(items) == 1 else "s"),
                       "%d already on PC" % dups)
         self.send_json(200, res)
@@ -2886,7 +2898,6 @@ class FerryHandler(BaseHTTPRequestHandler):
             self.activity(who, "stopped", sanitize_name(name), "cancelled or connection lost")
             self.close_connection = True
             batch_done("failed")
-            app.tracker.failed_attempt()
             return
         except DiskFull as e:
             self.activity(who, "FAILED", sanitize_name(name), "PC disk is full")
@@ -3138,6 +3149,7 @@ code{background:#1e293b}.warn{background:#451a03;color:#fde68a}}
 <h2>On Fire TV</h2>
 <p>In the Downloader app, enter <code>{{HOST}}/tv</code></p>
 <p class="small">(the full address is <code>http://{{HOST}}/app/{{APK}}</code>)</p>
+<p><a href="/guide">Ferry guide (with pictures)</a></p>
 </main>
 <footer><p>{{ABOUT}}</p><p>{{NOTICES}}</p></footer>
 </body>
@@ -3186,7 +3198,7 @@ def build_banner(cfg: Config, url: Optional[str], qr_lines: List[str], outbox_co
     lines.append("  Inbox:  %s     Outbox: %s (%d file%s)" % (
         cfg.inbox_label, cfg.outbox_label, outbox_count, "" if outbox_count == 1 else "s"))
     lines.append("  " + app_line)
-    lines.append("  Keep this window open. Ctrl+C to stop.   Help: README.txt" +
+    lines.append("  Keep this window open. Ctrl+C to stop.   Help: Ferry-Guide.html" +
                  ("   Z = zip logs for Claude" if keys else ""))
     lines.append(RULE)
     return lines
@@ -3306,7 +3318,7 @@ def make_app(cfg: Config, console: Console, primary: Optional[str], is_win: bool
                         url_base=lambda: app.primary_url or "http://<PC address>:%d" % cfg.port)
     app.tracker = TransferTracker(console.note, is_win)
     app.bundle = AppBundle(app_dir or APP_DIR)
-    app.devlogs = DeviceLogStore(logs_dir or os.path.join(DATA_DIR, LOGS_DIR_NAME), is_win)
+    app.devlogs = DeviceLogStore(logs_dir or os.path.join(DATA_DIR, LOGS_DIR_NAME), is_win, note=console.note)
     app.logs_dir = logs_dir or os.path.join(DATA_DIR, LOGS_DIR_NAME)
     return app
 

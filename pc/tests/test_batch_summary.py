@@ -83,3 +83,23 @@ def test_through_http(srv):
     ev = [l.split("\t")[9] for l in srv.log_lines() if l.split("\t")[3] == "EVENT"]
     lines = [e for e in ev if e.startswith("batch 9abc:")]
     assert len(lines) == 1 and lines[0].startswith("batch 9abc: 3 files · 2 saved · 1 already on PC · 5 B in ")
+
+
+def test_check_batch_chunks_add_up():
+    """A7 (CS6): the phone checks big sends in chunks of 500; "already on PC" adds up over the chunks."""
+    got, _ev, emit = collect()
+    b = ferry.BatchSummary(emit, idle_s=30)
+    chunk1 = {"a%d.jpg" % i: i < 300 for i in range(500)}
+    chunk2 = {"b%d.jpg" % i: i < 100 for i in range(500)}
+    b.checked(("cc33", 0, 1000), "p", "ip", 300, chunk1)
+    b.checked(("cc33", 0, 1000), "p", "ip", 100, chunk2)
+    b.checked(("cc33", 0, 1000), "p", "ip", 100, chunk2)        # a Retry re-checks chunk 2: not counted twice
+    assert got == []
+    i = 0
+    for name, dup in list(chunk1.items()) + list(chunk2.items()):
+        if not dup:
+            i += 1
+            b.completed(("cc33", i, 1000), "p", "ip", "saved", 1)
+    assert len(got) == 1
+    assert "1000 files · 600 saved · 400 already on PC" in got[0][0] and "not heard" not in got[0][0]
+    b.close()

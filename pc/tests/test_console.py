@@ -160,8 +160,9 @@ def test_app_banner_lines():
     assert "being copied" in ferry.app_banner_line("copying", None)
 
 
-def test_no_connect_tip_at_start_tip_after_aborted_upload(srv):
-    """2.1 (U6, H75): no "Phone can't connect?" at start; the tip comes once after a request broke off."""
+def test_no_connect_tip_at_start_or_after_aborted_upload(srv):
+    """2.1 (U6, H75) + A7 (CO4): no "Phone can't connect?" at start, and none after a request broke off (that
+    device did connect: a cancel or a Wi-Fi blip, not a firewall)."""
     import socket as _s
     import time as _t
     assert not hasattr(srv.app.tracker, "start_watchdog")
@@ -172,7 +173,9 @@ def test_no_connect_tip_at_start_tip_after_aborted_upload(srv):
         c.sendall(b"POST /api/v1/upload?name=x.jpg&size=1000 HTTP/1.0\r\nContent-Length: 1000\r\n\r\n" + b"x" * 10)
         c.close()
     deadline = _t.time() + 5
-    while "Phone can't connect?" not in srv.out.getvalue() and _t.time() < deadline:
+    while "cancelled or connection lost" not in srv.out.getvalue() and _t.time() < deadline:
         _t.sleep(0.05)
+    _t.sleep(0.2)
     text = srv.log()
-    assert text.count("Phone can't connect? Check") == 1 and "README.txt > Troubleshooting" in text
+    assert "cancelled or connection lost" in text
+    assert "Phone can't connect?" not in text

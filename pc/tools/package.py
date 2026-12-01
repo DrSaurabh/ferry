@@ -20,8 +20,8 @@ import ferry  # noqa: E402
 
 FIXED = (2026, 11, 14, 12, 0, 0)
 USER_FILES = ["Ferry.bat", "Ferry self-test.bat", "ferry.sh", "ferry.py", "qrcodegen.py", "ferry-icon.svg",
-              "README.txt", "DEVICE-CHECKLIST.txt", "LICENSE.txt", "LICENSE-qrcodegen.txt"]
-CRLF = {"README.txt", "DEVICE-CHECKLIST.txt", "LICENSE.txt", "LICENSE-qrcodegen.txt", "Ferry.bat", "Ferry self-test.bat",
+              "README.txt", "LICENSE.txt", "LICENSE-qrcodegen.txt"]
+CRLF = {"README.txt", "LICENSE.txt", "LICENSE-qrcodegen.txt", "Ferry.bat", "Ferry self-test.bat",
         "LICENSE"}
 REPO_LICENSE = os.path.join(os.path.dirname(ROOT), "LICENSE")
 EXEC = {"ferry.sh", "ferry.py"}
@@ -45,6 +45,14 @@ def read(name, path=None):
     return data
 
 
+def stamp(src, version_name):
+    """A7 (CO5): the zipped ferry.py carries the same version number as the app (2.1.<run>), so the PC window,
+    the /info answer, the logs and the phone/TV About all show one number."""
+    old = ('VERSION = "%s"' % ferry.VERSION).encode()
+    assert src.count(old) == 1, "VERSION line not found in ferry.py"
+    return src.replace(old, ('VERSION = "%s"' % version_name).encode(), 1)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description="Build the user zip Ferry-<version>.zip")
     p.add_argument("--app-dir", default=os.path.join(ROOT, "app"), help="folder with Ferry.apk + Ferry.apk.json")
@@ -61,7 +69,8 @@ def main(argv=None):
         return 1
     os.makedirs(a.out, exist_ok=True)
     out = os.path.join(a.out, "Ferry-%s.zip" % meta["version_name"])
-    entries = [("Ferry/" + n, read(n), n in EXEC) for n in USER_FILES]
+    entries = [("Ferry/" + n, stamp(read(n), meta["version_name"]) if n == "ferry.py" else read(n), n in EXEC)
+               for n in USER_FILES]
     lic = REPO_LICENSE if os.path.isfile(REPO_LICENSE) else os.path.join(ROOT, "LICENSE.txt")  # same text (A1)
     entries.append(("Ferry/LICENSE", read("LICENSE", lic), False))
     if a.guide:

@@ -1,5 +1,6 @@
 """2.1 (L7, M12): Z zips the logs folder; zips never include zips."""
 import io
+import os
 import time
 import zipfile
 
@@ -31,3 +32,16 @@ def test_zip_to_console(tmp_path):
     p = ferry.zip_logs_to_console(c, str(tmp_path / "logs"))
     c.stop()
     assert p and "Logs for Claude: " + p in out.getvalue()
+
+
+def test_only_the_newest_zips_stay(tmp_path):
+    """A7 (CS2): each Z makes a copy of the whole folder; only the newest ZIPS_KEPT stay."""
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    (logs / "ferry-log.txt").write_bytes(b"pc line\n")
+    (logs / "my-notes.zip").write_bytes(b"not ours")
+    now = time.mktime((2026, 11, 24, 9, 0, 0, 0, 0, -1))
+    paths = [ferry.zip_logs(str(logs), now + i) for i in range(ferry.ZIPS_KEPT + 2)]
+    left = sorted(p.name for p in logs.iterdir() if p.name.startswith("ferry-logs-"))
+    assert left == sorted(os.path.basename(p) for p in paths[-ferry.ZIPS_KEPT:])
+    assert (logs / "my-notes.zip").is_file()

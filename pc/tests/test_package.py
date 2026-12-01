@@ -29,8 +29,10 @@ def test_zip_contents(tmp_path):
         meta = json.loads(zf.read("Ferry/app/Ferry.apk.json"))
         assert meta["version_name"] == "2.0.99" and meta["sha256"] == hashlib.sha256(APK).hexdigest()
         for n in ("Ferry.bat", "Ferry self-test.bat", "ferry.sh", "ferry.py", "qrcodegen.py", "ferry-icon.svg",
-                  "README.txt", "DEVICE-CHECKLIST.txt", "LICENSE.txt", "LICENSE-qrcodegen.txt"):
+                  "README.txt", "LICENSE.txt", "LICENSE-qrcodegen.txt"):
             assert "Ferry/" + n in names, n
+        assert "Ferry/DEVICE-CHECKLIST.txt" not in names                     # A7 (CO13): 2.0 manual checklist gone
+        assert b'VERSION = "2.0.99"' in zf.read("Ferry/ferry.py")            # A7 (CO5): one version number
         assert not any(n.endswith("-src.zip") or "/tools/" in n or "/tests/" in n for n in names)
         for n in ("Ferry/README.txt", "Ferry/Ferry.bat"):
             d = zf.read(n)

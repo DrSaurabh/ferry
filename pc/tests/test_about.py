@@ -21,3 +21,4 @@ def test_page_footer(srv):
     assert r.status == 200
     assert "<footer><p>Ferry 2.1.0 · © 2026 Saurabh Sawhney · MIT Licence · Built with Claude (Anthropic)</p>" in text
     assert "Nayuki QR code generator (MIT)" in text
+    assert '<a href="/guide">Ferry guide (with pictures)</a>' in text          # A7 (CO9)

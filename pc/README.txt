@@ -11,7 +11,6 @@ What is in this folder:
   app\Ferry.apk          the Ferry app for your phone and Fire TV
   Ferry-Guide.html       the guide with pictures
   Ferry self-test.bat    checks this PC if something doesn't work
-  DEVICE-CHECKLIST.txt   a list of things to try on your phone, TV and PC
   LICENSE                Ferry's licence (MIT)
 
 ====================================================================================
