@@ -75,7 +75,7 @@ def test_catalogue_is_read_from_the_docs_file():
     assert "send.start" in cat.events and "wrong" in cat.events
     ids = [o.id for o in cat.outcomes]
     assert ids[:3] == ["O1", "O2", "O3"]
-    assert list(cat.signals) == ["G%d" % i for i in range(1, 12)]
+    assert list(cat.signals) == ["G%d" % i for i in range(1, 13)]
     assert cat.g9_ids == {"O3", "O4"}
     o4 = [o for o in cat.outcomes if o.id == "O4"][0]
     assert o4.outcomes[0].event == "ctl.rx" and o4.outcomes[0].kind == "tv" and o4.key == "id"
@@ -196,11 +196,11 @@ def test_g3_screen_back_and_forth(tmp_path):
 def test_g4_same_dialog_or_error_twice_in_a_row(tmp_path):
     dev = Dev().at(10, 'err.shown text="PC not found" screen=home').at(20, 'err.shown text="PC not found" screen=home')
     _, sigs = run(tmp_path, {"vivo (a3f9)": dev})
-    assert rules(sigs) == ["G4"]
+    assert rules(sigs) == ["G12", "G4"]          # A7 (CO1): G12 lists the error once per session
     dev2 = (Dev().at(10, 'err.shown text="PC not found" screen=home').at(20, 'err.shown text="TV not found" screen=controller')
             .at(30, "dialog name=discard_picks shown=1").at(31, "dialog name=discard_picks choice=keep"))
     _, sigs = run(tmp_path / "b", {"vivo (a3f9)": dev2})
-    assert sigs == []
+    assert rules(sigs) == ["G12", "G12"]
 
 
 def test_g5_back_that_discarded_picks(tmp_path):
@@ -231,7 +231,7 @@ def test_g6_user_exit_and_finished_send_do_not_fire(tmp_path):
     b = (Dev().at(10, "send.start batch=k4 files=1 bytes=5 pc=PC").at(11, "send.done batch=k4 sent=1 skipped=0 failed=0 ms=900")
          .restart(60, "2c3d", "low_memory"))
     _, sigs = run(tmp_path / "b", {"vivo (a3f9)": b})
-    assert sigs == []
+    assert rules(sigs) == ["G12"]                # A7 (CO1): the low-memory end is still listed, not as G6
 
 
 def test_g6_tv_without_exit_reason_killed_while_playing(tmp_path):
@@ -343,7 +343,7 @@ def test_facts_to_check_section_from_fixture():
 def test_real_ci_logs_run_without_error():
     for name in ("ci-phone-run166", "ci-tv-run166"):
         report, sigs = rl.review([os.path.join(FIX, name)])
-        assert "DAILY SUMMARY" in report and "SIGNALS (G1–G11)" in report and "FACTS TO CHECK" in report
+        assert "DAILY SUMMARY" in report and "SIGNALS (G1–G12)" in report and "FACTS TO CHECK" in report
         assert "events not in the catalogue" not in report
         assert not [s for s in sigs if s.rule in ("G6", "G8", "G9")], [s.what for s in sigs if s.rule in ("G6", "G8", "G9")]
 
@@ -364,3 +364,66 @@ def test_pc_names_from_ci_folders(tmp_path):
         (d / "ferry-log.txt").write_text(pc_row(1, "saved %s.jpg · 1.0 MB in 0.1 s" % pc) + "\n", encoding="utf-8")
     report, _ = rl.review([str(tmp_path / "A" / "data" / "logs"), str(tmp_path / "B" / "data" / "logs")])
     assert "PC A " in report and "PC B " in report
+
+
+# ------------------------------------------------------------------ A7 (CO1, CO15, CS7)
+def test_g12_failures_are_listed_by_name(tmp_path):
+    """CO1: failed files, a TV play error, a crash and a PC GPS warning are signals, not only counts."""
+    phone = (Dev().at(10, "send.start batch=f1 files=3 bytes=300 pc=PC")
+             .at(11, "send.item batch=f1 i=1 name=a.jpg size=100 result=saved")
+             .at(12, "send.item batch=f1 i=2 name=b.jpg size=100 result=failed_connectionkeptdropping")
+             .at(13, "send.item batch=f1 i=3 name=c.jpg size=100 result=not_sent_disk_full")
+             .at(14, "send.done batch=f1 sent=1 skipped=0 failed=2 ms=4000")
+             .at(20, "app.crash thread=main ex=java.lang.IllegalStateException msg=boom at=a.b.C.d:12")
+             .restart(30, "2c3d", "crash"))
+    tv = Dev(layout="tv", session="9c9c")
+    tv.at(40, "play event=start pos=0 name=film.mp4").at(41, "play event=error pos=0 error=ERROR_CODE_DECODER_INIT_FAILED")
+    tv.at(42, 'err.shown text="This TV can\'t play this video" screen=tv_player')
+    rows = [pc_row(5, "WARNING b.jpg: the phone says GPS yes, the file has no GPS")]
+    report, sigs = run(tmp_path, {"vivo (a3f9)": phone, "Fire TV (bba0)": tv}, rows)
+    g12 = [s.what for s in sigs if s.rule == "G12"]
+    assert any("b.jpg" in w and "failed_" in w for w in g12)
+    assert any("c.jpg" in w and "not_sent_disk_full" in w for w in g12)
+    assert any("IllegalStateException" in w for w in g12)
+    assert any("exit=crash" in w for w in g12)
+    assert any("ERROR_CODE_DECODER_INIT_FAILED" in w for w in g12)
+    assert any("can't play" in w for w in g12)
+    assert any(w.startswith("WARNING b.jpg") for w in g12)
+    assert "G12" in report
+
+
+def test_g12_quiet_on_a_good_send(tmp_path):
+    ok = (Dev().at(10, "send.start batch=g1 files=2 bytes=200 pc=PC")
+          .at(11, "send.item batch=g1 i=1 name=a.jpg size=100 result=saved")
+          .at(12, "send.item batch=g1 i=2 name=b.jpg size=100 result=already_on_pc")
+          .at(13, "send.done batch=g1 sent=1 skipped=1 failed=0 ms=900"))
+    _, sigs = run(tmp_path, {"vivo (a3f9)": ok})
+    assert sigs == []
+
+
+def test_o11_tv_video_that_never_starts(tmp_path):
+    tv = Dev(layout="tv", session="9c9c").at(10, "play event=start pos=0").at(60, "screen name=tv_home")
+    _, sigs = run(tmp_path, {"Fire TV (bba0)": tv})
+    assert any(s.rule == "G1" and "O11" in s.what for s in sigs)
+
+
+def test_g2_g3_skip_remote_repeats_and_a_quick_preview(tmp_path):
+    """CO15: volume / +10 s pressed several times and long-press preview → Back are normal use."""
+    dev = (Dev().at(10, "tap id=controller.volume_up").at(11, "tap id=controller.volume_up").at(12, "tap id=controller.volume_up")
+           .at(13, "tap id=controller.fwd10").at(14, "tap id=controller.fwd10").at(15, "tap id=controller.fwd10")
+           .at(20, "screen name=picker_send").at(22, "screen name=preview").at(25, "screen name=picker_send"))
+    _, sigs = run(tmp_path, {"vivo (a3f9)": dev})
+    assert sigs == []
+
+
+def test_folder_with_its_own_zip_is_not_counted_twice(tmp_path):
+    """CS7: a logs folder holds the loose files and the Z zips made from them; the zip is skipped then."""
+    import io
+    import contextlib
+    sys.path.insert(0, os.path.join(ROOT, "pc"))
+    import ferry  # noqa: E402
+    logs = write(tmp_path, {"vivo (a3f9)": Dev().at(1, "screen name=home")}, [pc_row(1, "saved A.jpg · 1.0 MB in 0.1 s")])
+    with contextlib.redirect_stdout(io.StringIO()):
+        ferry.zip_logs(logs)
+    _, pcs = rl.read_inputs([logs])
+    assert sum(len(v) for v in pcs.values()) == 1

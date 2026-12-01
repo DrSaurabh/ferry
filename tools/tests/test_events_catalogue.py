@@ -29,4 +29,4 @@ def test_catalogue_tables_parse():
     assert all(len(r) == 5 for r in outcomes)
     head, signals = table(text, "signals")
     assert head == ["rule", "L6 text", "parameters"]
-    assert [r[0] for r in signals] == ["G%d" % i for i in range(1, 12)]
+    assert [r[0] for r in signals] == ["G%d" % i for i in range(1, 13)]

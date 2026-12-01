@@ -495,7 +495,7 @@ print_logs() {
 }
 print_logs
 
-# 2.1 Ph19 (CP134 [PS9, PO4]): the log review report (tools/review_logs.py, G1–G11 + facts) over every PC's logs
+# 2.1 Ph19 (CP134 [PS9, PO4]): the log review report (tools/review_logs.py, G1–G12 + facts) over every PC's logs
 # folder of this suite, printed into the job log. It never fails the suite.
 echo "----- review_logs report ($suite) -----"
 set -- "$TMP"/*/data/logs

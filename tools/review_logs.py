@@ -14,7 +14,7 @@ one per PC), or single files. Read:
 
 Each device's lines are moved onto the PC's clock with its ``clock peer=pc offset_ms=`` lines (M18), all lines are
 merged by time and the report lists: a per-day summary (sends, files, GB, speed, casts, controller use, backgrounding
-during a send/cast — H98), the distress signals **G1–G11** with ±30 s of context (rules and the intent → outcome
+during a send/cast — H98), the distress signals **G1–G12** with ±30 s of context (rules and the intent → outcome
 table are read from ``docs/v2.1-log-events.md``, never copied here), and "Facts to check" (PO8).
 """
 import argparse
@@ -33,6 +33,13 @@ TIME_FMT = "%Y-%m-%d %H:%M:%S.%f"
 DEVICE_LINE = re.compile(
     r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}) #(\d+|-) s=([0-9a-f]+|-+) ([a-z][a-z0-9_.]*)(?: (.*))?$")
 EXIT_NOT_KILLED = {"user", "user_stopped", "self", "unknown", ""}   # G6: everything else is a kill / crash
+# G12 (A7, CO1): failures the user saw or that were recorded, listed by name.
+ITEM_OK = {"saved", "saved_renamed", "already_on_pc", "cancelled", "not_sent_handed_over", "not_sent_cancelled"}
+EXIT_FAILED = {"crash", "crash_native", "anr", "low_memory", "init_failure"}
+# G2 (A7, CO15): remote buttons that are pressed several times on purpose.
+REPEATABLE_TAP = re.compile(r"^controller\.(volume_|back10|fwd10|next|prev|zoom_|page_|pan_|seek)")
+# G3 (A7, CO15): a quick look that comes back on purpose (long-press preview → Back).
+LOOK_SCREENS = {"preview"}
 CONTEXT_MAX_LINES = 40
 
 
@@ -211,13 +218,16 @@ def read_inputs(paths):
     for p in paths:
         if os.path.isdir(p):
             top = [x for x in os.path.abspath(p).split(os.sep) if x]   # CI: …/<PC>/data/logs → PC name <PC>
+            # A7 (CS7): a zip made with Z is a copy of the loose files next to it: read it only when there are none.
+            loose = any(classify([fn]) for _dp, _dn, fns in os.walk(p) for fn in fns)
             for dirpath, dirnames, filenames in os.walk(p):
                 dirnames.sort()
                 for fn in sorted(filenames):
                     full = os.path.join(dirpath, fn)
                     rel = os.path.relpath(full, p).split(os.sep)
                     if fn.lower().endswith(".zip"):
-                        read_zip(full, take)
+                        if not loose:
+                            read_zip(full, take)
                         continue
                     with open(full, "rb") as fh:
                         take(top + rel, fh.read())
@@ -310,7 +320,7 @@ class Catalogue(object):
         self.outcomes = [Outcome(r) for r in rows]
         hdr, rows = _table(md, "signals")
         self.signals = OrderedDict((r[0], r[1]) for r in rows)
-        need = ["G%d" % i for i in range(1, 12)]
+        need = ["G%d" % i for i in range(1, 13)]
         missing = [g for g in need if g not in self.signals]
         if missing:
             raise ValueError("catalogue: signals table lacks %s" % missing)
@@ -472,7 +482,7 @@ def rule_device(dev, params):
     # G2: same tap id ≥ 3× within 5 s (one signal per burst).
     taps = defaultdict(list)
     for ln in L:
-        if ln.event == "tap":
+        if ln.event == "tap" and not REPEATABLE_TAP.match(ln.f.get("id") or ""):
             taps[ln.f.get("id")].append(ln)
     for tid, ts in taps.items():
         i = 0
@@ -489,7 +499,7 @@ def rule_device(dev, params):
     scr = [ln for ln in L if ln.event == "screen"]
     for a, b, c in zip(scr, scr[1:], scr[2:]):
         na, nb, nc = a.f.get("name"), b.f.get("name"), c.f.get("name")
-        if na == nc and na != nb and (c.t - a.t).total_seconds() <= 10:
+        if na == nc and na != nb and nb not in LOOK_SCREENS and (c.t - a.t).total_seconds() <= 10:
             sigs.append(Signal("G3", a, "screen %s → %s → %s in %.1f s" % (na, nb, nc, (c.t - a.t).total_seconds())))
     # G4: the same dialog / error twice in a row (among dialogs and errors shown).
     prev = None
@@ -515,6 +525,23 @@ def rule_device(dev, params):
         if ln.event == "wrong":
             note = ln.f.get("note") or ""
             sigs.append(Signal("G11", ln, "Something's wrong on %s%s" % (ln.f.get("screen"), (" — “%s”" % note) if note else "")))
+    # G12 (A7, CO1): failed files, TV play errors, errors shown (once per text and session), crashes.
+    seen_err = set()
+    sess = None
+    for ln in L:
+        if ln.event == "app.start":
+            sess = ln.session
+            if ln.f.get("exit") in EXIT_FAILED:
+                sigs.append(Signal("G12", ln, "app ended with exit=%s last time" % ln.f.get("exit")))
+        elif ln.event == "send.item" and (ln.f.get("result") or "") not in ITEM_OK:
+            sigs.append(Signal("G12", ln, "file %s: %s" % (ln.f.get("name"), ln.f.get("result"))))
+        elif ln.event == "play" and ln.f.get("event") == "error":
+            sigs.append(Signal("G12", ln, "video error %s%s" % (ln.f.get("error"), (" (%s)" % ln.f.get("name")) if ln.f.get("name") else "")))
+        elif ln.event == "err.shown" and (sess, ln.f.get("text")) not in seen_err:
+            seen_err.add((sess, ln.f.get("text")))
+            sigs.append(Signal("G12", ln, "error shown on %s: %s" % (ln.f.get("screen"), ln.f.get("text"))))
+        elif ln.event == "app.crash":
+            sigs.append(Signal("G12", ln, "crash %s: %s" % (ln.f.get("ex"), ln.f.get("msg"))))
     # G6: killed mid-task.
     ss = sessions(dev)
     for (sid, prev_lines), (_, lines) in zip(ss, ss[1:]):
@@ -565,6 +592,19 @@ def rule_device(dev, params):
         secs = (until - ln.t).total_seconds()
         if secs > 30:
             sigs.append(Signal("G8", ln, "send %s waited %s%s" % (b, dur(secs), "" if end is not None else " (still waiting at the end of the log)")))
+    return sigs
+
+
+def rule_pc(pc_lines):
+    """G12 (A7, CO1): PC warnings (e.g. a photo that lost its location) and failed requests, by name."""
+    sigs = []
+    for ln in pc_lines:
+        if ln.event == "pc.event" and ln.raw.startswith("WARNING"):
+            sigs.append(Signal("G12", ln, ln.raw))
+        elif ln.event == "pc.request":
+            st = ln.f.get("status") or ""
+            if (st.isdigit() and int(st) >= 500) or (ln.f.get("outcome") or "").startswith("FAILED"):
+                sigs.append(Signal("G12", ln, "PC request failed: %s" % ln.raw))
     return sigs
 
 
@@ -759,9 +799,10 @@ def review(paths, catalogue=DEFAULT_CATALOGUE, context_s=30):
     sigs, notes = rule_outcomes(cat, devices, timeline[-1].t)
     for d in devices:
         sigs.extend(rule_device(d, None))
+    sigs.extend(rule_pc(pc_lines))
     sigs.sort(key=lambda s: (int(s.rule[1:]), s.line.t))
     w("")
-    w("SIGNALS (G1–G11)")
+    w("SIGNALS (G1–G12)")
     w("-" * 78)
     counts = Counter(s.rule for s in sigs)
     for g, text in cat.signals.items():
@@ -792,7 +833,7 @@ def review(paths, catalogue=DEFAULT_CATALOGUE, context_s=30):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(description="Review Ferry logs (L6): summary, signals G1–G11, facts to check")
+    p = argparse.ArgumentParser(description="Review Ferry logs (L6): summary, signals G1–G12, facts to check")
     p.add_argument("paths", nargs="+", help="logs zip(s), logs folder(s) or log files")
     p.add_argument("--catalogue", default=DEFAULT_CATALOGUE, help="docs/v2.1-log-events.md")
     p.add_argument("--context", type=int, default=30, help="seconds of context around each signal (default 30)")
