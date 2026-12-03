@@ -196,3 +196,11 @@
   script reads it; no code change).
 - The guide is `docs/guide/guide.md`; a renamed `Shots.take` name must be renamed there (the main build fails on a
   missing shot when all suites passed).
+
+
+# 2.2
+## From B4 (plan) for all 2.2 phases
+- Plan `docs/v2.2-04-code-plan.md` §2 fixes the shared interfaces; change one only with a B-row and an edit of §2 in the same commit.
+- The CI PC sees emulator requests from `127.0.0.1` (via 10.0.2.2), so S1 refusal paths are tested with injected interface lists and the debug switch `TREAT_LOOPBACK_AS_FOREIGN` (CP207), not with real foreign peers.
+- New fixture PC-E (port 18771, `--fs-test-root`) from Ph25b; PC-A/PC-T/PC-D seeds stay unchanged so 2.1 tests keep their indices.
+- `SetupFlowTest` stays the last 2.1 phone class; the 2.1.185 update step (Ph21d) runs after it and must stay last.
