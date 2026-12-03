@@ -188,7 +188,7 @@ def phone_send(selecting=False):
         s += ('<div class="top" style="background:var(--surface)"><div class="ib">%s</div><div class="h tnum" style="flex:1;font-size:24px">7 selected</div>'
               '<div class="lab" style="color:var(--primary);padding:0 8px">Select all</div></div>') % ic('close')
     else:
-        s += ('<div class="top"><div class="h" style="flex:1">Send</div><div class="ib">%s</div></div>') % ic('search')
+        s += '<div class="top"><div class="h" style="flex:1">Send</div></div>'
         s += ('<div style="display:flex;gap:8px;padding:0 16px 12px;overflow:hidden">'
               '<span class="chip sel">%s To: Saurabhs-PC › Ferry inbox %s</span>'
               '<span class="chip">All photos %s</span></div>') % (ic('pc'), ic('down'), ic('down'))
@@ -244,14 +244,14 @@ def phone_preview():
 # ---------------------------------------------------------------- phone: PC tab
 def phone_pc():
     s = status() + '<div class="screen">'
-    s += '<div class="top"><div class="ib">%s</div><div style="flex:1;min-width:0"><div class="title">2024</div><div class="cap">Saurabhs-PC</div></div><div class="ib">%s</div><div class="ib">%s</div></div>' % (ic('back'), ic('search'), ic('sort'))
+    s += '<div class="top"><div class="ib">%s</div><div style="flex:1;min-width:0"><div class="title">2024</div><div class="cap">Saurabhs-PC</div></div><div class="ib">%s</div></div>' % (ic('back'), ic('search'))
     crumbs = ['Pictures', 'Holidays', '2024']
     s += '<div style="display:flex;align-items:center;gap:2px;padding:0 12px 10px;white-space:nowrap">'
     s += '<span class="chip" style="height:32px">%s</span>' % ic('star', style='width:16px;height:16px;color:var(--primary)')
     for k, c in enumerate(crumbs):
         s += ic('chev', style='width:18px;height:18px;color:var(--onv)') + '<span class="chip%s" style="height:32px">%s</span>' % (' sel' if k == 2 else '', c)
     s += '</div>'
-    s += '<div style="display:flex;gap:8px;padding:0 16px 10px"><span class="chip">Name ↑</span><span class="chip sel">Date ↓</span><span style="flex:1"></span><span class="chip">%s Grid</span></div>' % ic('grid')
+    s += '<div style="display:flex;gap:8px;padding:0 16px 10px"><span class="chip">Name ↑</span><span class="chip sel">Date ↓</span></div>'
     s += '<div style="padding:0 16px;display:grid;grid-template-columns:1fr 1fr;gap:8px">'
     for nm, cnt in (('Goa', '214 items'), ('Shimla', '88 items')):
         s += '<div style="display:flex;align-items:center;gap:10px;height:56px;padding:0 12px;border-radius:12px;background:var(--sc)">%s<div><div class="lab">%s</div><div class="cap">%s</div></div></div>' % (ic('folder', style='color:var(--primary)'), nm, cnt)
@@ -264,8 +264,8 @@ def phone_pc():
     s += '</div>'
     s += '<div style="position:absolute;left:0;right:0;top:0;bottom:96px;background:rgba(0,0,0,.55)"></div>'
     s += '<div style="position:absolute;left:16px;right:16px;bottom:112px;padding:14px;border-radius:24px;background:var(--surface);box-shadow:0 0 0 1px var(--ov)">'
-    s += '<div style="display:flex;align-items:center;gap:12px">%s<div style="flex:1"><div class="title" style="font-size:17px">boat.mp4</div><div class="cap">Video · 1:14 · 182 MB</div></div></div>' % ('<div class="tile" style="width:52px;height:52px;border-radius:12px">%s</div>' % photo(6))
-    s += '<div style="display:flex;gap:8px;margin-top:12px"><span class="btn tvb" style="flex:1;height:48px;padding:0 10px;font-size:15px">%s Play on TV</span><span class="btn tonal" style="flex:1;height:48px;padding:0 10px;font-size:15px">%s Save to phone</span></div></div>' % (ic('cast'), ic('dl'))
+    s += '<div style="display:flex;align-items:center;gap:12px">%s<div style="flex:1"><div class="title" style="font-size:17px">Goa tickets.pdf</div><div class="cap">PDF · 4 pages · 1.2 MB</div></div></div>' % ('<div style="width:52px;height:52px;border-radius:12px;background:var(--sch);display:flex;align-items:center;justify-content:center;color:var(--primary)">%s</div>' % ic('pdf'))
+    s += '<div style="display:flex;gap:8px;margin-top:12px"><span class="btn tvb" style="flex:1;height:48px;padding:0 10px;font-size:15px">%s Show on TV</span><span class="btn tonal" style="flex:1;height:48px;padding:0 10px;font-size:15px">%s Save to phone</span></div></div>' % (ic('cast'), ic('dl'))
     s += '</div>' + nav('PC')
     return page('Ferry — PC explorer', PHONE, s)
 
@@ -305,16 +305,16 @@ def control(mode):
     s += '<div style="display:flex;background:var(--sc);border-radius:22px;padding:4px;gap:4px">'
     s += '<div style="flex:1;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:15px;font-weight:700;%s">%s Zoom</div>' % (
         'background:var(--pc);color:var(--onpc)' if zoom else 'color:var(--onv)', ic('zoom', style='width:20px;height:20px'))
-    s += '<div style="flex:1;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:15px;font-weight:700;%s">%s TV volume</div></div>' % (
+    s += '<div style="flex:1;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:15px;font-weight:700;%s">%s Fire TV volume</div></div>' % (
         'background:var(--secc);color:var(--onsecc)' if not zoom else 'color:var(--onv)', ic('vol', style='width:20px;height:20px'))
     if zoom:
         label = '<span style="font-size:15px;font-weight:600;color:var(--onv)">Zoom</span> <span class="tnum" style="font-size:40px;font-weight:700;color:var(--primary)">2.3×</span>'
-        right = '<span class="cap" style="font-size:13px">double-tap = Fit</span>'
+        right = '<span class="chip" style="height:34px">Fit</span>'
         frac = (2.3 - 1) / 3
         ticks = ''
     else:
-        label = '<span style="font-size:15px;font-weight:600;color:var(--onv)">TV volume</span> <span class="tnum" style="font-size:40px;font-weight:700;color:var(--sec)">7<span style="font-size:24px;color:var(--onv)"> / 15</span></span>'
-        right = '<span class="ib fill" style="width:40px;height:40px">%s</span>' % ic('mute', style='width:20px;height:20px')
+        label = '<span style="font-size:15px;font-weight:600;color:var(--onv)">Fire TV volume</span> <span class="tnum" style="font-size:40px;font-weight:700;color:var(--sec)">7<span style="font-size:24px;color:var(--onv)"> / 15</span></span>'
+        right = '<span class="chip" style="height:34px">%s Mute</span>' % ic('mute', style='width:18px;height:18px')
         frac = 7 / 15
         ticks = ''.join('<span style="position:absolute;top:50%%;left:%.2f%%;width:2px;height:10px;margin:-5px 0 0 -1px;background:%s"></span>' % (k / 15 * 100, '#00000055' if k / 15 <= frac else 'var(--outline)') for k in range(1, 15))
     s += '<div style="display:flex;align-items:baseline;justify-content:space-between;margin:8px 2px 2px">' + '<span>%s</span>%s</div>' % (label, right)
@@ -326,33 +326,40 @@ def control(mode):
     s += '<span class="ib fill" style="width:40px;height:40px;font-size:24px;font-weight:700">+</span></div></div>'
     return s
 
-def phone_tv(mode='zoom'):
+def phone_tv(mode='volume', more=False):
     s = status() + '<div class="screen">'
     s += ('<div class="top" style="min-height:52px"><span class="chip tv">%s Living room TV %s</span><div style="flex:1"></div><div class="ib">%s</div></div>') % (ic('tv'), ic('down'), ic('more'))
     # video card
     s += '<div class="card" style="margin:0 16px 10px;padding:14px 16px 12px">'
     s += '<div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:var(--ok)"></span><span class="cap" style="color:var(--on)">Paused on the TV</span><span style="flex:1"></span><span class="cap tnum">2 / 9 in Goa</span></div>'
     s += '<div class="title" style="margin:4px 0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">boat_ride_harbour.mp4</div>'
-    # seek bar with A-B
+    # seek bar with loop marks (amber, M235)
     a, b, p = 22, 61, 47
     s += '<div style="position:relative;height:34px">'
     s += '<div style="position:absolute;left:0;right:0;top:15px;height:6px;border-radius:3px;background:var(--sch)"></div>'
-    s += '<div style="position:absolute;left:%d%%;width:%d%%;top:13px;height:10px;border-radius:5px;background:rgba(167,139,250,.45)"></div>' % (a, b - a)
+    s += '<div style="position:absolute;left:%d%%;width:%d%%;top:13px;height:10px;border-radius:5px;background:rgba(255,200,87,.40)"></div>' % (a, b - a)
     s += '<div style="position:absolute;left:0;width:%d%%;top:15px;height:6px;border-radius:3px;background:var(--primary)"></div>' % p
     for x, l in ((a, 'A'), (b, 'B')):
-        s += '<div style="position:absolute;left:calc(%d%% - 10px);top:-6px;width:20px;height:20px;border-radius:6px 6px 6px 0;background:var(--sec);color:var(--onsec);font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center">%s</div><div style="position:absolute;left:calc(%d%% - 1px);top:12px;width:2px;height:12px;background:var(--sec)"></div>' % (x, l, x)
+        s += '<div style="position:absolute;left:calc(%d%% - 10px);top:-6px;width:20px;height:20px;border-radius:6px 6px 6px 0;background:var(--warn);color:#2A1E00;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center">%s</div><div style="position:absolute;left:calc(%d%% - 1px);top:12px;width:2px;height:12px;background:var(--warn)"></div>' % (x, l, x)
     s += '<div style="position:absolute;left:calc(%d%% - 11px);top:7px;width:22px;height:22px;border-radius:50%%;background:var(--primary);box-shadow:0 0 0 3px var(--surface)"></div></div>' % p
-    s += '<div style="display:flex;justify-content:space-between" class="cap tnum"><span>0:34</span><span style="color:var(--sec)">Loop 0:16 – 0:45</span><span>1:14</span></div>'
+    s += '<div style="display:flex;justify-content:space-between" class="cap tnum"><span>0:34</span><span>1:14</span></div>'
     s += '<div style="display:flex;align-items:center;justify-content:space-between;margin:8px 0 6px">'
     s += '<span class="ib">%s</span><span class="ib">%s</span>' % (ic('prev', style='width:30px;height:30px'), ic10(True, 30))
     s += '<span style="width:72px;height:72px;border-radius:50%%;background:var(--primary);display:flex;align-items:center;justify-content:center;color:var(--onp)">%s</span>' % ic('play', style='width:38px;height:38px')
     s += '<span class="ib">%s</span><span class="ib">%s</span></div>' % (ic10(False, 30), ic('next', style='width:30px;height:30px'))
-    s += '<div style="display:flex;gap:8px">'
-    s += '<span class="chip" style="flex:1;justify-content:center">%s 1 frame</span><span class="chip" style="flex:1;justify-content:center">1 frame %s</span>' % (icframe(True, 20), icframe(False, 20))
-    s += '<span class="chip sel">%s 1.5×</span><span class="chip tv">%s A–B</span></div></div>' % (ic('speed'), ic('repeat'))
+    loopchip = '<span class="chip" style="background:#3a2e0c;color:var(--warn);border-color:transparent">%s Loop 0:16–0:45</span>' % ic('repeat', style='width:18px;height:18px')
+    speedchip = '<span class="chip sel">%s 1.5×</span>' % ic('speed', style='width:18px;height:18px')
+    if more:
+        s += '<div style="display:flex;align-items:center;gap:8px;margin-top:4px"><span class="lab" style="color:var(--primary);flex:1;display:inline-flex;align-items:center;gap:4px;white-space:nowrap">More controls %s</span></div>' % ic('down', style='width:18px;height:18px;transform:rotate(180deg)')
+        s += '<div style="display:flex;gap:8px;margin-top:8px">'
+        s += '<span class="chip" style="flex:1;justify-content:center">%s 1 frame</span><span class="chip" style="flex:1;justify-content:center">1 frame %s</span></div>' % (icframe(True, 20), icframe(False, 20))
+        s += '<div style="display:flex;gap:8px;margin-top:8px">%s<span class="chip" style="flex:1;background:#3a2e0c;color:var(--warn);border-color:transparent">%s Loop 0:16–0:45 · Clear</span></div>' % (speedchip, ic('repeat', style='width:18px;height:18px'))
+        s += '</div>'
+    else:
+        s += '<div style="display:flex;align-items:center;gap:8px;margin-top:4px"><span class="lab" style="color:var(--primary);flex:1;display:inline-flex;align-items:center;gap:4px;white-space:nowrap">More controls %s</span>%s%s</div></div>' % (ic('down', style='width:18px;height:18px'), speedchip, loopchip)
     s += control(mode)
     # pad
-    s += '<div style="margin:10px 16px 0;height:212px;border-radius:24px;background:var(--sc);position:relative;box-shadow:inset 0 0 0 1px var(--ov)">'
+    s += '<div style="margin:10px 16px 0;height:%dpx;border-radius:24px;background:var(--sc);position:relative;box-shadow:inset 0 0 0 1px var(--ov)">' % (150 if more else 236)
     for st, ar in (('top:6px;left:50%;margin-left:-20px', 'up'), ('bottom:6px;left:50%;margin-left:-20px;transform:rotate(180deg)', 'up'), ('left:6px;top:50%;margin-top:-20px;transform:rotate(-90deg)', 'up'), ('right:6px;top:50%;margin-top:-20px;transform:rotate(90deg)', 'up')):
         s += '<div style="position:absolute;%s;width:40px;height:40px;display:flex;align-items:center;justify-content:center;color:var(--onv)">%s</div>' % (st, ic(ar, style='width:32px;height:32px'))
     s += '<div style="position:absolute;inset:50px 60px;border-radius:18px;border:1px dashed var(--ov);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px"><span style="font-size:20px;font-weight:800;color:var(--on)">OK</span><span class="cap">swipe to move · pinch to zoom</span></div></div>'
@@ -364,14 +371,11 @@ def phone_tv(mode='zoom'):
 
 def phone_more():
     s = status() + '<div class="screen"><div class="top"><div class="h">More</div></div>'
-    s += '<div class="row" style="margin:0 16px 8px;border-radius:16px;background:var(--sc)"><div class="ic" style="color:var(--warn)">%s</div><div class="tx"><div class="t1">Something\'s wrong</div><div class="t2">Marks this moment in the logs for Claude</div></div></div>' % ic('bug')
+    s += '<div class="row" style="margin:0 16px 8px;border-radius:16px;background:var(--sc)"><div class="ic" style="color:var(--warn)">%s</div><div class="tx"><div class="t1">Something\'s wrong</div><div class="t2">Marks this moment so the problem can be found in Ferry\'s logs</div></div></div>' % ic('bug')
     rows = [('person', 'Set up another device', 'A PC, a Fire TV or another phone'), ('dl', 'Update Ferry', 'Version 2.2.214 is ready'), ('gear', 'Settings', 'Device name, location, folders, logging'), ('help', 'Guide', 'How Ferry works, with pictures'), ('info', 'About', 'Ferry 2.2.201 · MIT licence')]
     for i, t, sub in rows:
         extra = '<span style="width:10px;height:10px;border-radius:50%;background:var(--primary)"></span>' if t == 'Update Ferry' else ic('chev', style='color:var(--onv)')
         s += '<div class="row"><div class="ic">%s</div><div class="tx"><div class="t1">%s</div><div class="t2">%s</div></div>%s</div>' % (ic(i), t, sub, extra)
-    s += '<div class="sec-h" style="margin-top:8px">This phone</div>'
-    s += '<div class="row"><div class="tx"><div class="t1">vivo X200 Pro</div><div class="t2">Appears on your PC and TV with this name</div></div><span class="lab" style="color:var(--primary)">Change</span></div>'
-    s += '<div class="row"><div class="tx"><div class="t1">Default PC</div><div class="t2">Saurabhs-PC · default TV: Living room TV</div></div></div>'
     s += '</div>' + nav('More')
     return page('Ferry — More', PHONE, s)
 
@@ -380,9 +384,9 @@ def tv_header(title='Ferry', right=''):
     return ('<div style="display:flex;align-items:center;gap:16px;height:44px"><span style="font-size:30px;font-weight:800;letter-spacing:-.5px">%s</span>%s<span style="flex:1"></span>%s<span class="lab tnum var">21:04</span></div>') % (title, right, '')
 
 def tv_home():
-    s = '<div class="safe">' + tv_header('Ferry', '<span class="chip"><span class="dot" style="background:var(--ok)"></span>Saurabhs-PC</span><span class="chip"><span class="dot" style="background:var(--sec)"></span>Phone: vivo X200 Pro</span>')
+    s = '<div class="safe">' + tv_header('Ferry', '<span class="chip"><span class="dot" style="background:var(--ok)"></span>Connected to Saurabhs-PC</span>')
     rows = [('Continue', [('boat_ride.mp4', 3, '0:34 left', 0.45), ('Kim — R. Kipling', 7, 'Book · 34 %', 0.34), ('Diwali party.mp4', 1, '12:03 left', 0.2)]),
-            ('From Saurabhs-PC', [('Browse PC', -1, '', 0), ('Videos · 12', 5, '', 0), ('Photos · 340', 2, '', 0), ('Documents · 4', -2, '', 0), ('Books · 3', -3, '', 0)]),
+            ('Saurabhs-PC', [('Browse PC', -1, '', 0), ('Videos · 12', 5, '', 0), ('Photos · 340', 2, '', 0), ('Documents · 4', -2, '', 0), ('Books · 3', -3, '', 0)]),
             ('From phones', [('Recipe.pdf', -2, '', 0), ('Ferry 2.2.214.apk', -4, '', 0)])]
     y = 62
     for ri, (rt, items) in enumerate(rows):
@@ -407,8 +411,8 @@ def tv_home():
 def tv_explorer():
     s = '<div class="safe">' + tv_header('Saurabhs-PC', '<span class="chip">Pictures › Holidays › 2024</span>')
     s += '<div style="position:absolute;top:62px;left:0;width:250px;bottom:0;display:flex;flex-direction:column;gap:6px">'
-    for i, nm, on in (('star', 'Pictures', True), ('movie', 'Videos', False), ('dl', 'Downloads', False), ('desk', 'Desktop', False), ('send', 'Ferry inbox', False), ('drive', 'Local Disk (C:)', False), ('usb', 'USB stick (E:)', False)):
-        s += '<div style="display:flex;align-items:center;gap:12px;height:48px;padding:0 14px;border-radius:14px;%s;font-size:22px;font-weight:600">%s%s</div>' % ('background:var(--sc);color:var(--primary)' if on else 'color:var(--onv)', ic(i), nm)
+    for i, nm, on in (('star', 'Pictures', True), ('movie', 'Videos', False), ('dl', 'Downloads', False), ('desk', 'Desktop', False), ('pdf', 'Documents', False), ('send', 'Ferry inbox', False), ('tv', 'Ferry outbox', False), ('drive', 'Local Disk (C:)', False), ('usb', 'USB stick (E:)', False)):
+        s += '<div style="display:flex;align-items:center;gap:12px;height:44px;padding:0 14px;border-radius:14px;%s;font-size:22px;font-weight:600">%s%s</div>' % ('background:var(--sc);color:var(--primary)' if on else 'color:var(--onv)', ic(i), nm)
     s += '</div><div style="position:absolute;top:62px;left:274px;right:0;bottom:0">'
     s += '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">'
     items = [('Goa', -1), ('Shimla', -1), ('beach.jpg', 4), ('sunset.jpg', 5), ('boat.mp4', 6), ('fort.jpg', 7), ('market.jpg', 8), ('kids.mp4', 9)]
@@ -425,20 +429,20 @@ def tv_player():
     s = '<div style="position:absolute;inset:0">%s</div>' % photo(6)
     s += '<div style="position:absolute;inset:0;background:linear-gradient(transparent 55%,rgba(0,0,0,.88))"></div>'
     s += '<div class="safe">'
-    s += '<div style="position:absolute;top:0;right:0;display:flex;gap:10px"><span class="chip" style="background:#000a">%s Zoom 1.6×</span><span class="chip" style="background:var(--pc);color:var(--onpc)">%s 1.5×</span><span class="chip" style="background:var(--secc);color:var(--onsecc)">%s Loop A–B</span></div>' % (ic('zoom'), ic('speed'), ic('repeat'))
+    s += '<div style="position:absolute;top:0;right:0;display:flex;gap:10px"><span class="chip" style="background:#000a">%s Zoom 1.6×</span><span class="chip" style="background:var(--pc);color:var(--onpc)">%s 1.5×</span><span class="chip" style="background:#3a2e0c;color:var(--warn)">%s Loop</span></div>' % (ic('zoom'), ic('speed'), ic('repeat'))
     s += '<div style="position:absolute;top:150px;left:50%;margin-left:-110px;width:220px;height:84px;border-radius:24px;background:#000b;display:flex;align-items:center;justify-content:center;gap:10px;font-size:30px;font-weight:800">' + icframe(False, 40) + '<span class="tnum">0:34.07</span></div>'
     s += '<div style="position:absolute;left:0;right:0;bottom:0">'
     s += '<div style="display:flex;align-items:baseline;gap:14px;margin-bottom:10px"><span class="title">boat_ride_harbour.mp4</span><span class="lab var">Paused · 2 of 9 in Goa</span></div>'
     a, b, p = 22, 61, 46
     s += '<div style="position:relative;height:40px">'
     s += '<div style="position:absolute;left:0;right:0;top:18px;height:8px;border-radius:4px;background:#ffffff33"></div>'
-    s += '<div style="position:absolute;left:%d%%;width:%d%%;top:15px;height:14px;border-radius:7px;background:rgba(167,139,250,.5)"></div>' % (a, b - a)
+    s += '<div style="position:absolute;left:%d%%;width:%d%%;top:15px;height:14px;border-radius:7px;background:rgba(255,200,87,.45)"></div>' % (a, b - a)
     s += '<div style="position:absolute;left:0;width:%d%%;top:18px;height:8px;border-radius:4px;background:var(--primary)"></div>' % p
     for x, l in ((a, 'A'), (b, 'B')):
-        s += '<div style="position:absolute;left:calc(%d%% - 14px);top:-14px;width:28px;height:28px;border-radius:8px 8px 8px 0;background:var(--sec);color:var(--onsec);font-size:20px;font-weight:800;display:flex;align-items:center;justify-content:center">%s</div><div style="position:absolute;left:calc(%d%% - 1.5px);top:14px;width:3px;height:16px;background:var(--sec)"></div>' % (x, l, x)
+        s += '<div style="position:absolute;left:calc(%d%% - 14px);top:-14px;width:28px;height:28px;border-radius:8px 8px 8px 0;background:var(--warn);color:#2A1E00;font-size:20px;font-weight:800;display:flex;align-items:center;justify-content:center">%s</div><div style="position:absolute;left:calc(%d%% - 1.5px);top:14px;width:3px;height:16px;background:var(--warn)"></div>' % (x, l, x)
     s += '<div style="position:absolute;left:calc(%d%% - 13px);top:9px;width:26px;height:26px;border-radius:50%%;background:var(--primary);box-shadow:0 0 0 4px #000"></div></div>' % p
-    s += '<div style="display:flex;justify-content:space-between;margin-top:4px" class="lab tnum"><span>0:34</span><span style="color:var(--sec)">Loop 0:16 – 0:45</span><span class="var">1:14</span></div>'
-    s += '<div style="display:flex;gap:14px;margin-top:12px;align-items:center" class="lab var"><span style="color:var(--on)">← →</span> one frame (paused) <span style="width:14px"></span><span style="color:var(--on)">Rewind / Fast-fwd</span> 10 s <span style="width:14px"></span><span style="color:var(--on)">☰</span> speed, loop, zoom</div>'
+    s += '<div style="display:flex;justify-content:space-between;margin-top:4px" class="lab tnum"><span>0:34</span><span style="color:var(--warn)">Loop 0:16 – 0:45</span><span class="var">1:14</span></div>'
+    s += '<div style="display:flex;gap:14px;margin-top:12px;align-items:center" class="lab var"><span style="color:var(--on)">← →</span> 10 s <span style="width:14px"></span><span style="color:var(--on)">Rewind / Fast-fwd</span> 30 s <span style="width:14px"></span><span style="color:var(--on)">☰</span> speed, loop, frame by frame, zoom</div>'
     s += '</div></div>'
     return page('Ferry TV — Player', TV, s)
 
@@ -480,7 +484,7 @@ def pc_window():
     s += '<div style="position:absolute;bottom:18px;left:22px" class="cap">Ferry 2.2.201<br>Closing this window keeps<br>Ferry running in the tray.</div></div>'
     s += '<div class="main"><div style="display:flex;align-items:center;gap:12px"><div class="h">Ready</div><span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:12px;background:#12301d;color:var(--ok);font-size:13px;font-weight:700"><span style="width:8px;height:8px;border-radius:50%;background:var(--ok)"></span>Receiving from phones</span></div>'
     s += '<div class="cap" style="margin:4px 0 18px">Phones and TVs on this Wi-Fi find this PC by themselves.</div>'
-    s += '<div class="card" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between"><span class="t1">vivo X200 Pro is sending</span><span class="cap tnum">34 of 105 · 24.1 MB/s</span></div><div style="height:8px;border-radius:4px;background:var(--sch);margin-top:10px"><div style="width:32%;height:8px;border-radius:4px;background:var(--primary)"></div></div><div class="cap" style="margin-top:8px">To Pictures › Holidays › 2024 · every file checked (SHA-256)</div></div>'
+    s += '<div class="card" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between"><span class="t1">vivo X200 Pro is sending</span><span class="cap tnum">34 of 105 · 24.1 MB/s</span></div><div style="height:8px;border-radius:4px;background:var(--sch);margin-top:10px"><div style="width:32%;height:8px;border-radius:4px;background:var(--primary)"></div></div><div class="cap" style="margin-top:8px">To Pictures › Holidays › 2024 · every file checked: arrived complete and unchanged</div></div>'
     s += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px"><div class="card"><div class="t1" style="margin-bottom:10px">Devices seen</div>'
     for nm, t, c in (('vivo X200 Pro', 'now', 'var(--ok)'), ('Living room TV', '2 min ago', 'var(--ok)'), ('Galaxy A54 (Asha)', 'yesterday', 'var(--outline)')):
         s += '<div style="display:flex;align-items:center;gap:10px;height:34px"><span style="width:8px;height:8px;border-radius:50%%;background:%s"></span><span style="flex:1;font-size:14px">%s</span><span class="cap">%s</span></div>' % (c, nm, t)
@@ -495,7 +499,7 @@ def pc_window():
 SCREENS = {
     'phone-send': phone_send(False), 'phone-select': phone_send(True), 'phone-preview': phone_preview(),
     'phone-pc': phone_pc(), 'phone-pc-root': phone_pc_root(), 'phone-folder-chooser': phone_chooser(),
-    'phone-tv': phone_tv('zoom'), 'phone-tv-volume': phone_tv('volume'), 'phone-more': phone_more(),
+    'phone-tv': phone_tv('volume'), 'phone-tv-more': phone_tv('zoom', more=True), 'phone-more': phone_more(),
     'tv-home': tv_home(), 'tv-explorer': tv_explorer(), 'tv-player': tv_player(), 'tv-epub': tv_epub(), 'tv-dialog': tv_dialog(),
     'pc-window': pc_window(),
 }
