@@ -222,3 +222,19 @@
 - `test_routes_v22.py` builds its rows from `ferry.ROUTES_EXACT` + the `RX_OUTBOX*` regexes: a new regex route needs
   a sample path in `REGEX_SAMPLES` (the test fails otherwise).
 
+
+## From Ph21b (for Ph21c and later)
+- Every phone/TV server takes the S1 rule: `MiniHttpServer(…, peerFilter, guard, onRefused, log)`; `CastFileServer` /
+  `CastReceiverServer` / `DiscoveryResponder` take `peerFilter`/`onRefused`. In the app always pass
+  `AppGraph.homeNetworks::decide` and `homeNetworks.refusedBy("<server>")`, and wrap the server's life in
+  `homeNetworks.acquire()`/`release()` (the NetworkCallback runs only while a server runs). Ph32's setup server
+  (8767): server name `setup`. `:core` defaults are loopback only (discovery: everyone, B226).
+- M202 (`RequestGuard`) refuses any `Host` that is not an IPv4 literal/localhost and any `Origin`: raw-socket tests
+  must send `Host: 127.0.0.1`. Refusals answer through `RefusalAnswer.write` (M246).
+- Debug switch `app.ferry.debug.TREAT_LOOPBACK_AS_FOREIGN` (extra) or `AppGraph.homeNetworks.treatLoopbackAsForeign`
+  in a test (reset it in `@After`). Test helpers: `ServerSafetyHelpers.withFileServer`, `.raw(host, port, request)`.
+- Version: APKs are `2.2.<run>` on main and `2.2.0-dev.<run>` (code `20000 + run`) on branches (CP225) — so the
+  branch debug app's code equals the run's release APK's code; nothing offers an update for an equal code.
+- Control `text` ≤ 1 000 on the TV; the phone sends ≤ `MAX_TEXT_SEND` (200) for 2.1 TVs.
+- `EventCatalogueTest.PENDING` lists the not-yet-emitted 2.2 phone/TV events by phase; remove yours when you emit them.
+  `review_logs.rule_device_22` is the place for device-line 2.2 rules (G13 phone `verify` in Ph21c).
