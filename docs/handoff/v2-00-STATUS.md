@@ -27,6 +27,7 @@ _Updated: 2026-12-06 ~16:15 IST (resumed run; runs of 4-5 Dec stopped at once on
 - [x] **B5 plan audit** (6 Dec): Sonnet `v2.2-05a` (PS201+), Opus `v2.2-05b` (PO201+), snapshot `snapshot/v2.2-plan-rev0-audited`; Opus triage `v2.2-05-plan-audit.md` (48 ids → 39 rows: 31 confirmed, 8 partly, 0 rejected) → plan rev 1 (CP224–CP242, H178–H186); Sonnet re-check `v2.2-05c-plan-recheck.md` (E201–E212: 2 major, 9 minor, 1 nit) → all fixed → **plan rev 2** (CP243–CP252, H187–H189, final 5cdbeae). Snapshot `snapshot/v2.1-final` = 1b6c588 pushed (CP204).
 - [ ] **B6 code** (Ph21a → Ph34, 26 phases, ~80–100 agent-hours) 
   - ✅ Ph21a PC safety foundations (main 491b9c7, android 47644199313 + pc 47644199314 green, Ferry-2.1.188 verified; B221–B224)
-  - ☐ Ph21b ← NOW → B7 code audit → delivery (handoff §0a)
+  - ✅ Ph21b Android server safety + version 2.2 (main f513868, android 47651091587 + pc 47651091592 green after 1 re-run, **Ferry-2.2.190** verified; B225–B227). Watch: phone `ControllerTest.tvGoneThenBackOnResume` and Windows 3.14 `test_loopback_answered` (WinError 10053) flaked once each.
+  - ☐ Ph21c ← NOW → B7 code audit → delivery (handoff §0a)
 
 Repo: https://github.com/DrSaurabh/ferry (public; signing passphrase backup in `v2-signing-key-BACKUP.md`).
