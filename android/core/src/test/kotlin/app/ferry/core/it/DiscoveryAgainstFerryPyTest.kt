@@ -52,7 +52,7 @@ class DiscoveryAgainstFerryPyTest {
         assertEquals("127.0.0.1", p.host)
         assertEquals("reply carries the TCP port [B16]", pc.base.port, p.port)
         assertEquals(2, p.protocol)
-        assertEquals("2.1.0", p.version)
+        assertEquals("2.2.0", p.version) // 2.2 (Ph21a): ferry.py VERSION
 
         val store = Store()
         val locator = PcLocator({ FerryClient(http, it) }, client, store, log = { println("[locator] $it") })
