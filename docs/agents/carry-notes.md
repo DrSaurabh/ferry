@@ -253,3 +253,14 @@
   18765–18770, 18772 (PC-I1, flip 1), 18773 (PC-I2, flip 2); 18771 = PC-F (Ph25b).
 - `verify` lines: `dir=up|down result=ok|mismatch|retry_ok|failed [name=] [why=timeout]`; G13 device rule keys on
   (dir, name). Phone → TV copies (Ph32) use `dir=copy`.
+
+## From Ph21d (for Ph23 and later)
+- The phone and TV suites end with `app.ferry.HostUpdateStep | | update_from_21` (CP247): new classes go ABOVE it
+  (phone: above `SetupFlowTest`); after it the debug app is gone. `test_ci_scripts.py` checks the order.
+- **Ph23** adapts `update_from_21.py`'s post-update asserts (CP243): the Send tab instead of the 2.1 Home
+  (`T_HOME` check after the update) and the PC tab naming PC-A; list it among the adapted checks. The 2.1 walk part
+  (before the update) keeps the 2.1.185 wording constants — never change those.
+- Ph28a: the TV step asserts only "Ferry's window shows"; if Ph28a wants a text assert, use the 2.2 TV home's text.
+- `emulator-tv28` gates the verified zip (`EXPECTED_GATE_JOBS` in `test_ci_scripts.py`); Ph26b adds `package-win`
+  there and to `package.needs`/the verified expression. M211 fallback (CP248) removes the job, the list entry and the
+  needs/verified/guide entries in one commit. Ph29c/Ph30 add classes to `tv28.txt` (no tv_mode: real leanback image).
