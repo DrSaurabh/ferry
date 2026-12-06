@@ -132,6 +132,10 @@
     <string name="dl_saved_as">Saved in Download/Ferry as %1$s</string>
     <string name="dl_failed_pc">Not downloaded: PC not found</string>
     <string name="dl_failed_gone">This file is no longer in the PC\'s outbox.</string>
+    <string name="dl_checking">Checking…</string>
+    <string name="dl_failed_intact">Couldn\'t copy intact — try again</string>
+    <string name="dl_failed_not_checked">Couldn\'t check %1$s — try again</string>
+    <string name="apk_not_ferry">This isn\'t a Ferry update — not installed</string>
     <string name="dl_failed_changed">This file changed on the PC. Tap it to try again.</string>
     <string name="no_app_to_open">No app on this phone can open this file.</string>
     <string name="notif_downloading">Downloading %1$s</string>

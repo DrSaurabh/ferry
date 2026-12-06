@@ -3,6 +3,7 @@ package app.ferry.core.net
 import app.ferry.core.FerryJson
 import app.ferry.core.HostPort
 import app.ferry.core.download.DownloadSink
+import app.ferry.core.download.HashAnswer
 import app.ferry.core.download.SinkWriter
 import app.ferry.core.model.AppInfo
 import app.ferry.core.model.CheckBatchReply
@@ -69,6 +70,12 @@ interface FerryApi {
     fun absoluteUrl(urlPath: String): String
 
     /**
+     * 2.2 (S2, M209(2)): `GET /api/v1/outbox/<id>/hash`; null = this PC has no hash endpoint (a 2.1 PC, M223:
+     * the download is kept unverified as in 2.1). Default for test fakes: null.
+     */
+    suspend fun outboxHash(id: Int, timeoutMs: Long): HashAnswer? = null
+
+    /**
      * 2.1 `POST /api/v1/logs` (plan §2.3): [body] = whole lines (≤ 512 KB) starting at [fromSeq]. A 2.0 PC (404)
      * throws [FerryException.LogsUnsupported]. Default for test fakes: unsupported.
      */
@@ -108,11 +115,14 @@ class FerryClient(
     @Volatile var sha256Trailer = false
         private set
 
+    @Volatile private var infoSeen = false
+
     override suspend fun info(timeoutMs: Long): PcInfo {
         val info = call(http, get("api/v1/info"), timeoutMs) { decode(it, PcInfo.serializer()) }
         if (info.app != "ferry") throw FerryException.BadReply("not a Ferry PC (app=${info.app})")
         if (info.protocol < 2) throw FerryException.OldPc(info.protocol)
         sha256Trailer = PcCaps.sha256Trailer(info)
+        infoSeen = true
         return info
     }
 
@@ -187,6 +197,15 @@ class FerryClient(
                 w.abort()
                 throw e
             }
+        }
+    }
+
+    override suspend fun outboxHash(id: Int, timeoutMs: Long): HashAnswer? {
+        if (!infoSeen) info()
+        if (!sha256Trailer) return null // a 2.1 PC: no hash endpoint (its outbox URL would read "hash" as a name)
+        return call(http, get("api/v1/outbox/$id/hash"), timeoutMs) { resp ->
+            if (resp.code != 200) throw httpError(resp)
+            decode(resp, HashAnswer.serializer())
         }
     }
 

@@ -102,6 +102,15 @@ class FakeDownloadApi(private val content: (String) -> ByteArray) : FerryApi {
     override suspend fun outbox(): OutboxList = throw UnsupportedOperationException()
     override suspend fun appInfo(): AppInfo? = throw UnsupportedOperationException()
     override fun absoluteUrl(urlPath: String): String = "http://$base$urlPath"
+
+    /** 2.2 (S2): the PC's hash endpoint; null (default) = a 2.1 PC without it. Called with the outbox id. */
+    @Volatile var hash: (suspend (Int) -> HashAnswer?)? = null
+    val hashCalls = AtomicInteger()
+
+    override suspend fun outboxHash(id: Int, timeoutMs: Long): HashAnswer? {
+        hashCalls.incrementAndGet()
+        return hash?.invoke(id)
+    }
 }
 
 /** Records every call in order; checks the contract [PB17] on the way. */

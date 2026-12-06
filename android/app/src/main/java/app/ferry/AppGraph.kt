@@ -34,6 +34,7 @@ import app.ferry.queue.QueueItems
 import app.ferry.core.queue.QueuePc
 import app.ferry.service.Notifications
 import app.ferry.core.model.OutboxList
+import app.ferry.install.ApkCheck
 import app.ferry.install.AppUpdater
 import app.ferry.media.DownloadSinks
 import kotlinx.coroutines.CancellationException
@@ -247,7 +248,8 @@ object AppGraph {
             log = { log("download", it) },
         )
         casting = Casting { log("cast", it) }
-        updater = AppUpdater(scope, File(app.filesDir, "update"), { connection.api() }, { connection.relocate() }) { log("update", it) }
+        updater = AppUpdater(scope, File(app.filesDir, "update"), { connection.api() }, { connection.relocate() },
+            check = { ApkCheck.check(app, it) }) { log("update", it) }
         shipper = LogShipper(scope, events, LogReader(dir), { connection.api() }, SystemClock, ::pcTime, { log("logs", it) })
         interrupted.value = prefs.interruptedCount
         network.start()

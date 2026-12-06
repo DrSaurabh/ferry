@@ -44,7 +44,8 @@ adbs() { adb shell "$@" | tr -d '\r'; }
 alive() { [ "$(timeout 15 adb get-state 2>/dev/null | tr -d '\r')" = device ]; }
 
 # ---------- host PCs ----------
-# start_pc NAME PORT [outbox seed files…]   (env APPDIR: the PC's --app-dir, Ph7 update test)
+# start_pc NAME PORT [outbox seed files…]   (env APPDIR: the PC's --app-dir, Ph7 update test; env FLIP: the CI-only
+# --test-flip-hash=<n>, Ph21c IntegrityTest — CI-only flags need FERRY_CI=1, CP237)
 start_pc() {
   local name=$1 port=$2; shift 2
   local d=$TMP/$name extra=()
@@ -54,7 +55,8 @@ start_pc() {
   for f in "$@"; do cp "$f" "$d/outbox/"; done
   mkdir -p "$d/data"
   if [ -n "${APPDIR:-}" ]; then extra=(--app-dir "$APPDIR"); fi
-  (cd "$d/pc" && exec "$PY" -u ferry.py --no-open --port "$port" --discovery-port off \
+  if [ -n "${FLIP:-}" ]; then extra+=(--test-flip-hash="$FLIP"); fi
+  (cd "$d/pc" && FERRY_CI=1 exec "$PY" -u ferry.py --no-open --port "$port" --discovery-port off \
       --inbox "$d/inbox" --outbox "$d/outbox" --data-dir "$d/data" "${extra[@]}") > "$OUT/console-$name.txt" 2>&1 &
   PIDS+=($!)
   PC_PID[$name]=$!
@@ -249,6 +251,14 @@ check_share_original() {
 #   check_device_log A send.done     check_device_log T device_name
 check_device_log() { sleep 2; verify device-log --logs "$TMP/$1/data/logs" --expect "$2" --label "PC-$1"; }
 check_no_partials() { sleep 2; verify no-partials --inbox "$TMP/$1/inbox" --label "PC-$1"; }
+# Ph21c (S2): nothing of a twice-damaged send was kept (no file, no temp file) in PC NAME's inbox.
+check_inbox_empty() {
+  sleep 1
+  local left
+  left=$(ls -A "$TMP/$1/inbox" 2>/dev/null)
+  if [ -z "$left" ]; then log "check_inbox_empty $1: OK"
+  else log "check_inbox_empty $1 FAILED: $(echo "$left" | tr '\n' ' ')"; FAILED=1; fi
+}
 # Ph5b: the three files the share helper sent (android/sharehelper ShareActivity.FILES) arrived byte-identical.
 check_share() {
   sleep 1
@@ -405,7 +415,8 @@ case $suite in
 
   phone) { start_pc A 18765 &&
            start_pc B 18766 "$CI/fixtures/report.pdf" "$CI/fixtures/small.mp4" "$CI/fixtures/photo1.jpg" &&
-           start_pc_update; } || exit 1 ;;
+           start_pc_update &&
+           FLIP=1 start_pc I1 18772 && FLIP=2 start_pc I2 18773; } || exit 1 ;;   # Ph21c: PC-I1/PC-I2 flip 1/2 trailers
   *)  { start_pc A 18765 "$CI/fixtures/report.pdf" && start_pc_tv 18769; } || exit 1 ;;   # PC-T: TV layout on API 25 (O6)
 esac
 
@@ -415,7 +426,7 @@ SHARE_ORIG_NAME=IMG_20250103_140000.jpg
 GPS_SHA=$(sha256sum "$CI/fixtures/gps.jpg" | cut -d' ' -f1)
 # Where the app keeps screenshots/probe files [CP16]: the shell can't read Android/data on API 30 TV (Ph0b).
 case $suite in tv) STORE=internal ;; *) STORE=external ;; esac
-INST_ARGS=(-e pcA 10.0.2.2:18765 -e pcB 10.0.2.2:18766 -e pcU 10.0.2.2:18767 -e pcE 10.0.2.2:18768 -e pcD 10.0.2.2:18770 -e suite "$suite" -e store "$STORE" -e gpsName "$GPS_NAME" -e shareGpsName "$SHARE_GPS_NAME" -e shareOrigName "$SHARE_ORIG_NAME" -e gpsSha "$GPS_SHA" -e bigName BIG_300MB.jpg -e screenOffName SCREENOFF_280MB.jpg)
+INST_ARGS=(-e pcA 10.0.2.2:18765 -e pcB 10.0.2.2:18766 -e pcU 10.0.2.2:18767 -e pcE 10.0.2.2:18768 -e pcD 10.0.2.2:18770 -e pcI1 10.0.2.2:18772 -e pcI2 10.0.2.2:18773 -e suite "$suite" -e store "$STORE" -e gpsName "$GPS_NAME" -e shareGpsName "$SHARE_GPS_NAME" -e shareOrigName "$SHARE_ORIG_NAME" -e gpsSha "$GPS_SHA" -e bigName BIG_300MB.jpg -e screenOffName SCREENOFF_280MB.jpg)
 # API 25 image: its only network is reported as cellular, so the app uses the debug NET=any override [PR2].
 if [ "$suite" = api25 ]; then INST_ARGS+=(-e app.ferry.debug.NET any); fi
 

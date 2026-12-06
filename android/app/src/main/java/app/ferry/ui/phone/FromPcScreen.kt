@@ -56,6 +56,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.ferry.AppGraph
+import app.ferry.install.ApkCheck
+import app.ferry.install.ApkVerdict
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 import app.ferry.R
 import app.ferry.core.FerryJson
 import app.ferry.core.download.DownloadFail
@@ -107,7 +112,7 @@ object FromPcActions {
     fun open(ctx: Context, f: OutFile, uri: String, installer: InstallFlow) {
         val u = Uri.parse(uri)
         if (f.kind == "apk" || f.name.endsWith(".apk", ignoreCase = true)) {
-            installer.install(u)
+            installChecked(ctx, f, u, installer)
             return
         }
         try {
@@ -120,8 +125,38 @@ object FromPcActions {
         }
     }
 
-    /** Busy: queued or running. */
-    fun active(st: DownloadStatus?) = st is DownloadStatus.Queued || st is DownloadStatus.Running
+    /**
+     * 2.2 (S4, M214): an APK from the outbox goes to the installer only when it is Ferry's own. The saved file is
+     * copied into Ferry's own `files/apk/check.apk` (the check needs a path), checked, and THAT file is what the
+     * installer gets (the same bytes that were checked); otherwise "This isn't a Ferry update — not installed".
+     */
+    private fun installChecked(ctx: Context, f: OutFile, saved: Uri, installer: InstallFlow) {
+        val app = ctx.applicationContext
+        AppGraph.scope.launch {
+            val copy = File(File(app.filesDir, "apk"), "check.apk")
+            val verdict = withContext(Dispatchers.IO) {
+                try {
+                    copy.parentFile?.mkdirs()
+                    app.contentResolver.openInputStream(saved)!!.use { i -> copy.outputStream().use { o -> i.copyTo(o) } }
+                    ApkCheck.check(app, copy)
+                } catch (e: Exception) {
+                    AppGraph.log("install", "apk check: can't copy ${f.name}: $e")
+                    ApkVerdict.Unreadable
+                }
+            }
+            withContext(Dispatchers.Main) {
+                if (verdict is ApkVerdict.Ok) {
+                    installer.install(ApkInstaller.uriFor(app, copy))
+                } else {
+                    copy.delete()
+                    Toast.makeText(app, R.string.apk_not_ferry, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    /** Busy: queued, running or checking (2.2, S2). */
+    fun active(st: DownloadStatus?) = st is DownloadStatus.Queued || st is DownloadStatus.Running || st is DownloadStatus.Checking
 }
 
 /**
@@ -253,6 +288,7 @@ fun downloadText(res: Resources, st: DownloadStatus?, f: OutFile): String? = whe
     null -> null
     DownloadStatus.Queued -> res.getString(R.string.row_waiting)
     is DownloadStatus.Running -> res.getString(R.string.dl_downloading, if (st.total > 0) (st.got * 100 / st.total).toInt() else 0)
+    DownloadStatus.Checking -> res.getString(R.string.dl_checking)
     is DownloadStatus.Done -> res.getString(R.string.dl_saved_as, st.savedAs)
     DownloadStatus.Cancelled -> res.getString(R.string.row_cancelled)
     is DownloadStatus.Failed -> when (st.message) {
@@ -261,6 +297,8 @@ fun downloadText(res: Resources, st: DownloadStatus?, f: OutFile): String? = whe
         DownloadFail.KEPT_DROPPING -> res.getString(R.string.row_failed_drops)
         DownloadFail.GONE_FROM_PC -> res.getString(R.string.dl_failed_gone)
         DownloadFail.CHANGED_ON_PC -> res.getString(R.string.dl_failed_changed)
+        DownloadFail.NOT_INTACT -> res.getString(R.string.dl_failed_intact)
+        DownloadFail.NOT_CHECKED -> res.getString(R.string.dl_failed_not_checked, f.name)
         else -> res.getString(R.string.download_failed)
     }
 }

@@ -27,7 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.ferry.AppGraph
 import app.ferry.R
-import app.ferry.core.download.DownloadStatus
+import app.ferry.ui.phone.FromPcActions
 import app.ferry.core.upload.Phase
 import app.ferry.cast.CastPhase
 import app.ferry.install.ApkInstaller
@@ -53,7 +53,7 @@ fun UpdateBanner(state: UpdateState, modifier: Modifier = Modifier) {
     val tvCast by CastSinkImpl.show.collectAsState()
     // Ph9: casting counts too (phone sending to a TV, or this TV showing a cast) [B21].
     val busy = (transfer != null && transfer?.phase?.ended != true) ||
-        downloads.values.any { it is DownloadStatus.Queued || it is DownloadStatus.Running } ||
+        downloads.values.any { FromPcActions.active(it) } ||
         (cast != null && cast?.phase != CastPhase.Ended) || tvCast != null
     val installer = rememberInstallFlow()
     var installWhenReady by remember { mutableStateOf(false) }
@@ -99,6 +99,9 @@ fun UpdateBanner(state: UpdateState, modifier: Modifier = Modifier) {
                 LinearProgressIndicator(progress = { if (p.total > 0) p.got.toFloat() / p.total else 0f }, Modifier.fillMaxWidth())
             }
             if (!busy && p is UpdateProgress.Failed) Text(stringResource(R.string.download_failed), style = MaterialTheme.typography.bodyMedium)
+            if (!busy && p is UpdateProgress.NotFerry) {
+                Text(stringResource(R.string.apk_not_ferry), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("update-not-ferry"))
+            }
         }
     }
     installer.Overlay()

@@ -124,6 +124,13 @@ class DownloadAgainstFerryPyTest {
         assertEquals(DownloadStatus.Done(name, viaQueue.path), awaitEnd(q, f.id))
         assertArrayEquals(bytes, viaQueue.readBytes())
         assertEquals(emptyList<String>(), parts())
+
+        // 2.2 (S2, M209): the queue checked the PC's hash (a 2.2 PC); the endpoint answers the file as it is now
+        assertFalse(log.toString(), log.any { it.contains("not verified") })
+        val h = runBlocking { api.outboxHash(f.id, 10_000) }!!
+        assertEquals(sha256(bytes), h.sha256)
+        assertEquals(f.size, h.size)
+        assertEquals(f.mtime, h.mtimeNs / 1_000_000)
     }
 
     @Test

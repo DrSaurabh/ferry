@@ -18,6 +18,9 @@ sealed interface UpdateProgress {
     /** Downloaded, size and sha256 verified (`:core` AppUpdate), ready for the installer. */
     data class Ready(val file: File, val info: AppInfo) : UpdateProgress
     object Failed : UpdateProgress
+
+    /** 2.2 (S4, M214): the downloaded APK isn't Ferry's own (other package/signer, older, unreadable); deleted. */
+    object NotFerry : UpdateProgress
 }
 
 /**
@@ -30,6 +33,8 @@ class AppUpdater(
     private val dir: File,
     private val api: () -> FerryApi?,
     private val relocate: suspend () -> FerryApi?,
+    /** 2.2 (S4): [ApkCheck] on the downloaded file before it is offered to the installer. */
+    private val check: (File) -> ApkVerdict = { ApkVerdict.Ok(0) },
     private val log: (String) -> Unit,
 ) {
     private val _progress = MutableStateFlow<UpdateProgress>(UpdateProgress.Idle)
@@ -61,6 +66,13 @@ class AppUpdater(
                 }
             }
             log("update: ${info.versionName} downloaded, size and sha256 OK")
+            val verdict = check(f)
+            if (verdict !is ApkVerdict.Ok) {
+                log("update: not offered: $verdict")
+                f.delete()
+                _progress.value = UpdateProgress.NotFerry
+                return
+            }
             _progress.value = UpdateProgress.Ready(f, info)
         } catch (e: CancellationException) {
             _progress.value = UpdateProgress.Idle

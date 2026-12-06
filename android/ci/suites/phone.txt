@@ -48,6 +48,10 @@ app.ferry.ControllerLayoutTest | |
 app.ferry.RefusedPeerTest | |
 app.ferry.RealClientsTest | |
 app.ferry.OwnAddressTest | |
+# Ph21c (S2, PO214): PC-I1 flips one hash trailer (sent again, saved), PC-I2 two (row "Couldn't send intact", nothing
+# kept); (S4, M214) the APK check on real archives.
+app.ferry.IntegrityTest | | check_inbox_empty I2
+app.ferry.ApkSignatureTest | |
 # Ph13: Back is the same everywhere (B1, U1, L4) and leaving the picker with picks asks (H59); PICK_ photos from above.
 # Ph14 (U3, L4, P11): Done title/button, the send notification's text and "Something's wrong"; preview (P12).
 app.ferry.TransferDoneTest | |

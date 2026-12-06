@@ -29,7 +29,11 @@ import app.ferry.R
 import app.ferry.core.download.DownloadFail
 import app.ferry.core.download.DownloadStatus
 import app.ferry.core.model.OutFile
+import app.ferry.install.ApkCheck
 import app.ferry.install.ApkInstaller
+import app.ferry.install.ApkVerdict
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import app.ferry.ui.common.Format
 import app.ferry.ui.common.InstallFlow
 import app.ferry.ui.common.requestFocusSoon
@@ -58,14 +62,24 @@ fun TvInstallDialog(file: OutFile, installer: InstallFlow, onClose: () -> Unit) 
         }
     }
     val st = all[file.id].takeIf { it !== initial } ?: initial.takeIf { FromPcActions.active(it) }
+    // 2.2 (S4, M214): only Ferry's own APK goes to the installer; anything else is deleted and said so.
+    var notFerry by remember(file.id) { mutableStateOf(false) }
     LaunchedEffect(st) {
         if (st is DownloadStatus.Done) {
+            val apk = File(st.openUri)
+            val verdict = withContext(Dispatchers.IO) { ApkCheck.check(ctx, apk) }
+            if (verdict !is ApkVerdict.Ok) {
+                AppGraph.log("tv", "install: ${file.name} isn't a Ferry update ($verdict): deleted, not installed")
+                apk.delete()
+                notFerry = true
+                return@LaunchedEffect
+            }
             AppGraph.log("tv", "install: ${file.name} downloaded, handing it to the installer")
             onClose()
-            installer.install(ApkInstaller.uriFor(ctx, File(st.openUri)))
+            installer.install(ApkInstaller.uriFor(ctx, apk))
         }
     }
-    val failed = st is DownloadStatus.Failed || st is DownloadStatus.Cancelled
+    val failed = st is DownloadStatus.Failed || st is DownloadStatus.Cancelled || notFerry
     val button = remember { FocusRequester() }
     var buttonFocused by remember { mutableStateOf(false) }
     LaunchedEffect(failed) { requestFocusSoon(button) { buttonFocused } }
@@ -79,6 +93,7 @@ fun TvInstallDialog(file: OutFile, installer: InstallFlow, onClose: () -> Unit) 
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val line = when {
+                    notFerry -> stringResource(R.string.apk_not_ferry)
                     st is DownloadStatus.Failed && st.message == DownloadFail.NOT_ENOUGH_SPACE ->
                         stringResource(R.string.tv_storage_full, Format.size(file.size))
                     st == null -> stringResource(R.string.dl_downloading, 0)

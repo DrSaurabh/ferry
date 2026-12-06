@@ -524,3 +524,21 @@ def test_g17_apk_signature_mismatch(tmp_path):
     _, sigs = run(tmp_path, {"Fire TV (b7c1)": tv}, [])
     g17 = [s for s in sigs if s.rule == "G17"]
     assert len(g17) == 1 and "Fire TV" in g17[0].what
+
+
+def test_g13_device_download_mismatch_twice(tmp_path):
+    """Ph21c: PC → phone downloads log `verify dir=down` (DownloadQueue); two mismatches of one file = G13."""
+    ph = Dev().at(1, "verify dir=down result=mismatch size=900 name=report.pdf") \
+        .at(2, "verify dir=down result=mismatch size=900 name=report.pdf") \
+        .at(3, "verify dir=down result=failed size=900 name=report.pdf")
+    _, sigs = run(tmp_path, {"vivo (a3f9)": ph}, [])
+    g13 = [s for s in sigs if s.rule == "G13"]
+    assert len(g13) == 1 and "report.pdf" in g13[0].what and "down" in g13[0].what
+
+
+def test_g17_not_for_unreadable_or_older(tmp_path):
+    """Ph21c (M214): an unreadable APK or an older Ferry is refused and logged, but is not the G17 signal."""
+    ph = Dev().at(1, "update.apk signature=unreadable result=refused api=34") \
+        .at(2, "update.apk signature=ok version=20100 result=refused why=older api=34")
+    _, sigs = run(tmp_path, {"vivo (a3f9)": ph}, [])
+    assert not [s for s in sigs if s.rule == "G17"]

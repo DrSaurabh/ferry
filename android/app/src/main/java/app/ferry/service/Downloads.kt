@@ -1,5 +1,6 @@
 package app.ferry.service
 
+import app.ferry.AppGraph
 import app.ferry.core.SystemClock
 import app.ferry.core.download.DownloadQueue
 import app.ferry.core.download.DownloadSink
@@ -24,7 +25,7 @@ class Downloads(
     log: (String) -> Unit,
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val queue = DownloadQueue(scope, api, waitForPc, SystemClock, log = log)
+    private val queue = DownloadQueue(scope, api, waitForPc, SystemClock, log = log, event = { name, kv -> AppGraph.event(name, *kv) })
 
     /** Status per outbox id (the last download of that id). */
     val state: StateFlow<Map<Int, DownloadStatus>> = queue.state
@@ -34,7 +35,7 @@ class Downloads(
     private val files = ConcurrentHashMap<Int, OutFile>()
 
     /** Queued or running downloads (checked without suspending; `enqueue` publishes Queued at once). */
-    val busy: Boolean get() = state.value.values.any { it is DownloadStatus.Queued || it is DownloadStatus.Running }
+    val busy: Boolean get() = state.value.values.any { it is DownloadStatus.Queued || it is DownloadStatus.Running || it is DownloadStatus.Checking }
 
     fun enqueue(list: List<OutFile>) {
         for (f in list) {

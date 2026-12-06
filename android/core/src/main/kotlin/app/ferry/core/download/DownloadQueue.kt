@@ -21,6 +21,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 sealed interface DownloadStatus {
     object Queued : DownloadStatus
     data class Running(val got: Long, val total: Long) : DownloadStatus
+
+    /** 2.2 (S2, M209(3)): all bytes are in; waiting for the PC's hash ("Checking…"). */
+    object Checking : DownloadStatus
     data class Done(val savedAs: String, val openUri: String) : DownloadStatus
 
     /** [message] is one of the [DownloadFail] codes; `:app` maps it to words (§4.12). */
@@ -37,6 +40,12 @@ object DownloadFail {
     const val CHANGED_ON_PC = "changed_on_pc"
     const val PC_ERROR = "pc_error"
     const val CANT_SAVE = "cant_save"
+
+    /** 2.2 (S2): two hash mismatches; nothing kept ("Couldn't copy intact"). */
+    const val NOT_INTACT = "not_intact"
+
+    /** 2.2 (M209(3)): no hash answer in time; nothing kept ("Couldn't check <name> — try again"). */
+    const val NOT_CHECKED = "not_checked"
 }
 
 /**
@@ -50,6 +59,10 @@ object DownloadFail {
  * - cancel aborts the sink (after its stream is closed [PB17]).
  * [waitForPc] is the re-discovery call (like the upload engine's `rediscover`); a client it returns is used from
  * then on.
+ * - 2.2 (S2, design §7.2, M209): the bytes are hashed while written; before the sink is committed the PC's hash is
+ *   asked ([VerifiedDownload], status [DownloadStatus.Checking]); mismatch → aborted, downloaded once more, a second
+ *   mismatch → Failed(NOT_INTACT); changed on the PC → Failed(CHANGED_ON_PC); no answer in time → Failed(NOT_CHECKED).
+ *   A PC without the hash endpoint (2.1, M223) → committed unverified, as in 2.1. Events `verify dir=down …`.
  */
 class DownloadQueue(
     private val scope: CoroutineScope,
@@ -62,6 +75,11 @@ class DownloadQueue(
     private val maxNetFailures: Int = 3,
     private val progressEveryMs: Long = 250,
     private val log: (String) -> Unit = {},
+    /** 2.2: catalogue event lines (`verify dir=down …`, plan §2.1); the app passes `AppGraph.event`. */
+    private val event: (String, Array<out Pair<String, Any?>>) -> Unit = { _, _ -> },
+    /** Tests: the hash wait (M209(3): max(120 s, size / 50 MB/s)) and the pause between asks. */
+    private val hashLimitMs: (Long) -> Long = VerifiedDownload::waitLimitMs,
+    private val hashRetryMs: Long = 3_000,
 ) {
     private class Entry(val file: OutFile, val sinkFactory: (OutFile) -> DownloadSink)
 
@@ -145,10 +163,11 @@ class DownloadQueue(
     private suspend fun process(e: Entry) {
         val id = e.file.id
         var drops = 0
+        var mismatches = 0
         while (true) {
             val a = pick() ?: if (awaitPc()) continue else return fail(id, DownloadFail.PC_NOT_FOUND)
             val sink = try {
-                GuardedSink(e.sinkFactory(e.file))
+                HeldSink(GuardedSink(e.sinkFactory(e.file)))
             } catch (x: FerryException.NotEnoughSpace) {
                 return fail(id, DownloadFail.NOT_ENOUGH_SPACE)
             } catch (x: Exception) {
@@ -161,7 +180,7 @@ class DownloadQueue(
             val live = AtomicBoolean(true)
             var lastProgress = Long.MIN_VALUE / 2
             try {
-                val name = try {
+                try {
                     a.download(e.file.url, e.file.size, sink) { got ->
                         val now = clock.nowMs()
                         if (got == e.file.size || now - lastProgress >= progressEveryMs) {
@@ -172,6 +191,38 @@ class DownloadQueue(
                 } finally {
                     live.set(false)
                 }
+                // 2.2 (S2): every byte is in the closed, not yet committed sink; the PC's hash decides.
+                set(id, DownloadStatus.Checking)
+                val verdict = VerifiedDownload.verify(sink.sha256(), e.file, { hashOf(a, id) },
+                    hashLimitMs(e.file.size), hashRetryMs, log)
+                when (verdict) {
+                    Verdict.Ok ->
+                        event("verify", arrayOf("dir" to "down", "result" to if (mismatches > 0) "retry_ok" else "ok", "size" to e.file.size))
+                    // a PC without the hash endpoint (2.1, M223): kept unverified, as in 2.1
+                    Verdict.Unverified -> log("download ${e.file.name}: not verified (the PC has no hash check)")
+                    Verdict.Timeout -> {
+                        sink.abort()
+                        event("verify", arrayOf("dir" to "down", "result" to "failed", "size" to e.file.size, "why" to "timeout"))
+                        return fail(id, DownloadFail.NOT_CHECKED)
+                    }
+                    Verdict.Changed -> {
+                        sink.abort()
+                        log("download ${e.file.name}: the file changed on the PC")
+                        return fail(id, DownloadFail.CHANGED_ON_PC)
+                    }
+                    Verdict.Mismatch -> {
+                        sink.abort()
+                        event("verify", arrayOf("dir" to "down", "result" to "mismatch", "size" to e.file.size, "name" to e.file.name))
+                        if (++mismatches >= 2) {
+                            event("verify", arrayOf("dir" to "down", "result" to "failed", "size" to e.file.size, "name" to e.file.name))
+                            return fail(id, DownloadFail.NOT_INTACT)
+                        }
+                        log("download ${e.file.name}: hash mismatch, downloading once more")
+                        set(id, DownloadStatus.Queued)
+                        continue // from zero, in a fresh sink
+                    }
+                }
+                val name = sink.commitNow()
                 set(id, DownloadStatus.Done(name, sink.openUri()))
                 log("download ${e.file.name}: saved as $name")
                 return
@@ -250,6 +301,50 @@ class DownloadQueue(
     private fun set(id: Int, st: DownloadStatus) = _state.update { it + (id to st) }
 
     private fun fail(id: Int, code: String) = set(id, DownloadStatus.Failed(code))
+
+    /**
+     * The PC's hash of outbox file [id]; null = the PC can't say (2.1 PC, M223) or never will (the file is gone,
+     * or the B224 file named `hash`): a 4xx or an unreadable answer is final, only network trouble is asked again.
+     */
+    private suspend fun hashOf(a: FerryApi, id: Int): HashAnswer? = try {
+        a.outboxHash(id, 30_000)
+    } catch (x: FerryException.Http) {
+        throw NoHashAnswer("HTTP ${x.code}")
+    } catch (x: FerryException.BadReply) {
+        throw NoHashAnswer(x.toString())
+    }
+
+    /**
+     * 2.2 (S2): hashes the bytes written into [inner] and holds its commit back: the `commit()` of the download's
+     * [SinkWriter] only marks the bytes complete; [commitNow] commits after the hash check, [abort] discards.
+     */
+    internal class HeldSink(private val inner: GuardedSink) : DownloadSink {
+        private var hashing: HashingStream? = null
+        private var digest: String? = null
+        @Volatile private var complete = false
+
+        val committed: Boolean get() = inner.committed
+        val name: String? get() = inner.name
+
+        override fun open(): OutputStream = HashingStream(inner.open()).also { hashing = it }
+
+        override fun commit(): String {
+            complete = true
+            return ""
+        }
+
+        /** SHA-256 hex of the complete body. */
+        fun sha256(): String {
+            check(complete) { "not complete" }
+            return digest ?: checkNotNull(hashing).hex().also { digest = it }
+        }
+
+        fun commitNow(): String = inner.commit()
+
+        override fun abort() = inner.abort()
+
+        override fun openUri(): String = inner.openUri()
+    }
 
     /**
      * Keeps the [DownloadSink] contract when a cancel races the OkHttp thread that is still writing: an abort
