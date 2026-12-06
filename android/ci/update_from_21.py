@@ -256,6 +256,14 @@ def address_field(nodes):
     return edits[0] if edits else find_text(nodes, T_ADDRESS)
 
 
+def install_trace():
+    """After a failed install: the package manager's and installer's last logcat lines (diagnosis only)."""
+    say("  df /data: %s" % " ".join(shell("df /data").split()[-6:]))
+    out = adb("logcat", "-d", "-t", "400", timeout=60)[1]
+    for ln in [ln for ln in out.splitlines() if re.search(r"PackageManager|PackageInstaller|[Vv]erif|INSTALL_", ln)][-40:]:
+        say("  logcat: " + ln[:220])
+
+
 def names_pc(nodes, name):
     return any(name in t for t in texts(nodes))
 
@@ -279,9 +287,21 @@ def main(argv=None):
         ok = ok and bool(cond)
 
     adb("uninstall", PKG)
-    code, out = adb("install", apk21, timeout=300)
+    # B238: the TV image's package verifier held the first release-key install past 300 s (run 47712486682);
+    # an ADB install needs no verification here.
+    for key in ("verifier_verify_adb_installs", "package_verifier_enable"):
+        shell("settings put global %s 0" % key)
+    say("verifier settings: %s" % " ".join(shell("settings get global %s" % k).strip()
+                                           for k in ("verifier_verify_adb_installs", "package_verifier_enable")))
+    adb("logcat", "-c")
+    code, out = adb("install", apk21, timeout=240)
+    if code == 124:  # B238: one more try without streaming (diagnosis lines first)
+        install_trace()
+        adb("uninstall", PKG)
+        code, out = adb("install", "--no-streaming", apk21, timeout=240)
     check(code == 0 and "Success" in out, "install 2.1.185 (%s)" % out.strip().splitlines()[-1:])
     if not ok:
+        install_trace()
         return 1
     shell("settings put global hide_error_dialogs 1")
     adb("logcat", "-c")
@@ -308,8 +328,10 @@ def main(argv=None):
     shell("input keyevent HOME")
 
     adb("logcat", "-c")
-    code, out = adb("install", "-r", a.new_apk, timeout=300)
+    code, out = adb("install", "-r", a.new_apk, timeout=240)
     check(code == 0 and "Success" in out, "install -r this run's release APK over 2.1.185 (%s)" % out.strip().splitlines()[-1:])
+    if code != 0 or "Success" not in out:
+        install_trace()
     ver = re.search(r"versionName=(\S+)", shell("dumpsys package %s" % PKG))
     say("installed now: %s" % (ver.group(1) if ver else "?"))
     after = granted(shell("dumpsys package %s" % PKG))
