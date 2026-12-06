@@ -7,7 +7,7 @@ name: android
 on:
   push:
     branches-ignore: [dist]
-    paths: ["android/**", "pc/**", "tools/**", "docs/v2.1-log-events.md", "docs/guide/**", "LICENSE", ".github/workflows/android.yml"]
+    paths: ["android/**", "pc/**", "tools/**", "docs/v2.1-log-events.md", "docs/v2.2-log-events.md", "docs/guide/**", "LICENSE", ".github/workflows/android.yml"]
   workflow_dispatch:
     inputs:
       emulators:

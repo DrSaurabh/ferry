@@ -2,7 +2,7 @@ name: pc
 on:
   push:
     branches-ignore: [dist]
-    paths: ["pc/**", "tools/**", "docs/v2.1-log-events.md", ".github/workflows/pc.yml"]
+    paths: ["pc/**", "tools/**", "docs/v2.1-log-events.md", "docs/v2.2-log-events.md", ".github/workflows/pc.yml"]
   workflow_dispatch:
 jobs:
   test:
@@ -14,6 +14,8 @@ jobs:
           - { os: windows-latest, py: "3.13" }
           - { os: ubuntu-22.04, py: "3.8" }      # ubuntu-latest (26.04) has no Python 3.8
           - { os: ubuntu-latest, py: "3.13" }
+          - { os: windows-latest, py: "3.14" }   # 2.2 (CP242): the shipped (embeddable) version
+          - { os: ubuntu-latest, py: "3.14" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults:

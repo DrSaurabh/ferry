@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ferry 2.1 log review (requirement L6, design §7.4 + M18, plan CP124). Python stdlib only.
 
-    python tools/review_logs.py LOGS [LOGS ...] [--catalogue docs/v2.1-log-events.md] [--context 30] [--out FILE]
+    python tools/review_logs.py LOGS [LOGS ...] [--catalogue docs/v2.2-log-events.md] [--context 30] [--out FILE]
 
 LOGS = the zip made by the PC's Z key (``ferry-logs-*.zip``), a PC ``logs`` folder, any folder above them (CI keeps
 one per PC), or single files. Read:
@@ -15,7 +15,7 @@ one per PC), or single files. Read:
 Each device's lines are moved onto the PC's clock with its ``clock peer=pc offset_ms=`` lines (M18), all lines are
 merged by time and the report lists: a per-day summary (sends, files, GB, speed, casts, controller use, backgrounding
 during a send/cast — H98), the distress signals **G1–G12** with ±30 s of context (rules and the intent → outcome
-table are read from ``docs/v2.1-log-events.md``, never copied here), and "Facts to check" (PO8).
+table are read from ``docs/v2.2-log-events.md`` (2.2, CP213), never copied here), and "Facts to check" (PO8).
 """
 import argparse
 import io
@@ -27,7 +27,7 @@ from collections import Counter, OrderedDict, defaultdict
 from datetime import datetime, timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_CATALOGUE = os.path.join(ROOT, "docs", "v2.1-log-events.md")
+DEFAULT_CATALOGUE = os.path.join(ROOT, "docs", "v2.2-log-events.md")   # 2.2 (CP213)
 
 TIME_FMT = "%Y-%m-%d %H:%M:%S.%f"
 DEVICE_LINE = re.compile(
@@ -291,9 +291,16 @@ class Spec(object):
         self.text = text
 
     def matches(self, ln):
-        if ln.event != self.event:
+        if not _like(ln.event, self.event):
             return False
-        return all(ln.has(k, v) for k, v in self.fields)
+        return all(ln.has(k) if v is None else (k in ln.f and _like(ln.f[k], v)) for k, v in self.fields)
+
+
+def _like(value, pattern):
+    """Exact, or by prefix when the pattern ends in ``*`` (2.2 catalogue: ``tap id=fs_*``, ``fs.*``)."""
+    if pattern.endswith("*"):
+        return value.startswith(pattern[:-1])
+    return value == pattern
 
 
 class Outcome(object):
@@ -595,9 +602,46 @@ def rule_device(dev, params):
     return sigs
 
 
+G14_COUNT = 20               # 2.2 (design §11): > 20 refusals per hour from home-network peers
+G14_WINDOW_S = 3600
+
+
+def rule_pc_22(pc_lines):
+    """2.2 PC event rows (Ph21a): G13 ``verify dir=up result=mismatch`` twice for one file name; G14 more than 20
+    ``refused`` lines in an hour from home-network peers (every reason except ``not_home_network`` - those peers
+    are by definition not on the home network). Phone/TV ``verify``/``refused`` lines join in Ph21b/Ph21c."""
+    sigs, mism, refused, fired = [], Counter(), defaultdict(list), set()
+    for ln in pc_lines:
+        if ln.event != "pc.event":
+            continue
+        word, _, rest = ln.raw.partition(" ")
+        if word == "verify":
+            f = parse_fields(rest.split(" · ")[0])
+            if f.get("result") == "mismatch":
+                key = (ln.device, f.get("dir"), f.get("name"))
+                mism[key] += 1
+                if mism[key] == 2:
+                    sigs.append(Signal("G13", ln, "file %s arrived damaged twice (%s)" % (f.get("name"), ln.device)))
+        elif word == "refused":
+            f = parse_fields(rest)
+            if f.get("reason") in (None, "not_home_network"):
+                continue
+            n = 1 + int(f["count"]) if (f.get("count") or "").isdigit() else 1
+            peer = f.get("peer") or "?"
+            q = refused[peer]
+            q.append((ln.t, n))
+            while q and (ln.t - q[0][0]).total_seconds() > G14_WINDOW_S:
+                q.pop(0)
+            if sum(c for _, c in q) > G14_COUNT and peer not in fired:
+                fired.add(peer)
+                sigs.append(Signal("G14", ln, "more than %d refused requests in an hour from %s (last: %s)"
+                                   % (G14_COUNT, peer, f.get("reason"))))
+    return sigs
+
+
 def rule_pc(pc_lines):
     """G12 (A7, CO1): PC warnings (e.g. a photo that lost its location) and failed requests, by name."""
-    sigs = []
+    sigs = rule_pc_22(pc_lines)
     for ln in pc_lines:
         if ln.event == "pc.event" and ln.raw.startswith("WARNING"):
             sigs.append(Signal("G12", ln, ln.raw))
@@ -835,7 +879,7 @@ def review(paths, catalogue=DEFAULT_CATALOGUE, context_s=30):
 def main(argv=None):
     p = argparse.ArgumentParser(description="Review Ferry logs (L6): summary, signals G1–G12, facts to check")
     p.add_argument("paths", nargs="+", help="logs zip(s), logs folder(s) or log files")
-    p.add_argument("--catalogue", default=DEFAULT_CATALOGUE, help="docs/v2.1-log-events.md")
+    p.add_argument("--catalogue", default=DEFAULT_CATALOGUE, help="docs/v2.2-log-events.md")
     p.add_argument("--context", type=int, default=30, help="seconds of context around each signal (default 30)")
     p.add_argument("--out", help="also write the report to this file")
     a = p.parse_args(argv)

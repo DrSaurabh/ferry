@@ -71,12 +71,12 @@ def pc_row(secs, text, method="EVENT"):
 
 def test_catalogue_is_read_from_the_docs_file():
     cat = rl.Catalogue(rl.DEFAULT_CATALOGUE)
-    assert rl.DEFAULT_CATALOGUE.endswith(os.path.join("docs", "v2.1-log-events.md"))
-    assert "send.start" in cat.events and "wrong" in cat.events
+    assert rl.DEFAULT_CATALOGUE.endswith(os.path.join("docs", "v2.2-log-events.md"))     # 2.2 (CP213)
+    assert "send.start" in cat.events and "wrong" in cat.events and "refused" in cat.events
     ids = [o.id for o in cat.outcomes]
     assert ids[:3] == ["O1", "O2", "O3"]
-    assert list(cat.signals) == ["G%d" % i for i in range(1, 13)]
-    assert cat.g9_ids == {"O3", "O4"}
+    assert list(cat.signals) == ["G%d" % i for i in range(1, 18)]                      # 2.2: G13-G17
+    assert cat.g9_ids == {"O3", "O4", "O15"}                                           # 2.2: front (R25)
     o4 = [o for o in cat.outcomes if o.id == "O4"][0]
     assert o4.outcomes[0].event == "ctl.rx" and o4.outcomes[0].kind == "tv" and o4.key == "id"
 
@@ -427,3 +427,43 @@ def test_folder_with_its_own_zip_is_not_counted_twice(tmp_path):
         ferry.zip_logs(logs)
     _, pcs = rl.read_inputs([logs])
     assert sum(len(v) for v in pcs.values()) == 1
+
+
+def test_prefix_patterns_in_outcome_specs():
+    """2.2 catalogue part 2: ``tap id=fs_*`` → ``fs.* result`` (a trailing ``*`` matches by prefix)."""
+    spec = rl.Spec("fs.* result")
+    tap = rl.Spec("tap id=fs_*")
+    mk = lambda ev, rest: rl.parse_device_text("vivo (a3f9)", "%s #1 s=7f3a %s %s" % (
+        T0.strftime("%Y-%m-%d %H:%M:%S.%f")[:-3], ev, rest))[0]
+    assert tap.matches(mk("tap", "id=fs_open screen=pc")) and not tap.matches(mk("tap", "id=send"))
+    assert spec.matches(mk("fs.list", "root=drive depth=1 ms=40 result=ok"))
+    assert not spec.matches(mk("fs.list", "root=drive depth=1 ms=40")) and not spec.matches(mk("tab", "result=ok"))
+    assert rl.Spec("tap id=send").matches(mk("tap", "id=send")) and not rl.Spec("tap id=send").matches(mk("tap", "id=sendx"))
+
+
+# ------------------------------------------------------------------ 2.2 PC events (Ph21a, CP235)
+
+def test_g13_pc_hash_mismatch_twice_for_one_file(tmp_path):
+    rows = [pc_row(1, "verify dir=up result=mismatch name=IMG_9.jpg size=4000 · from vivo V2413"),
+            pc_row(2, "verify dir=up result=mismatch name=IMG_8.jpg size=10 · from vivo V2413"),
+            pc_row(3, "verify dir=up result=mismatch name=IMG_9.jpg size=4000 · from vivo V2413")]
+    report, sigs = run(tmp_path, {"vivo (a3f9)": Dev().at(1, "screen name=home")}, rows)
+    g13 = [s for s in sigs if s.rule == "G13"]
+    assert len(g13) == 1 and "IMG_9.jpg" in g13[0].what
+
+
+def test_g14_refused_from_home_peers_over_20_per_hour(tmp_path):
+    host = [pc_row(i, "refused peer=192.168.1.30 server=pc reason=origin") for i in range(21)]
+    foreign = [pc_row(30 + i, "refused peer=192.168.9.9 server=pc reason=not_home_network") for i in range(40)]
+    report, sigs = run(tmp_path, {"vivo (a3f9)": Dev().at(1, "screen name=home")}, host + foreign)
+    g14 = [s for s in sigs if s.rule == "G14"]
+    assert len(g14) == 1 and "192.168.1.30" in g14[0].what       # not_home_network peers never count
+
+
+def test_g14_counts_the_rate_limited_count_field(tmp_path):
+    """A rate-limited line ``count=N`` stands for N refusals before it plus itself."""
+    for count, expect in ((19, ["G14"]), (18, [])):                # 1 + (count + 1) refusals
+        rows = [pc_row(1, "refused peer=192.168.1.31 server=pc reason=host"),
+                pc_row(2, "refused peer=192.168.1.31 server=pc reason=host count=%d" % count)]
+        _, sigs = run(tmp_path / str(count), {"vivo (a3f9)": Dev().at(1, "screen name=home")}, rows)
+        assert [s.rule for s in sigs if s.rule == "G14"] == expect

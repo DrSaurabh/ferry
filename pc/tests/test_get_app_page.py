@@ -36,7 +36,7 @@ def test_page_content(srv):
 def test_host_header_escaped(srv):
     r, d = srv.req("GET", "/", headers={"Host": "<b>x"})
     assert b"<b>x" not in d
-    assert ("<code>127.0.0.1:%d/tv</code>" % srv.port).encode() in d           # fallback: primary:port
+    assert r.status == 403 and b"by its number address" in d                   # 2.2 (M202): a name Host is refused
     resp = raw_get(srv.port, b"GET / HTTP/1.0\r\n\r\n")                         # no Host header at all
     assert ("127.0.0.1:%d/tv" % srv.port).encode() in resp
 

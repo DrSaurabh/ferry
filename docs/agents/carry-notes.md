@@ -204,3 +204,21 @@
 - The CI PC sees emulator requests from `127.0.0.1` (via 10.0.2.2), so S1 refusal paths are tested with injected interface lists and the debug switch `TREAT_LOOPBACK_AS_FOREIGN` (CP207), not with real foreign peers.
 - New fixture PC-E (port 18771, `--fs-test-root`) from Ph25b; PC-A/PC-T/PC-D seeds stay unchanged so 2.1 tests keep their indices.
 - `SetupFlowTest` stays the last 2.1 phone class; the 2.1.185 update step (Ph21d) runs after it and must stay last.
+
+## From Ph21a (for Ph21b and later)
+- Catalogue `docs/v2.2-log-events.md` is complete for 2.2 (CP213). Layouts `pc` (PC only) and `all` (phone, TV, PC)
+  are new: Ph21b's `EventCatalogueTest` switch must skip `pc`-layout events (they are PC EVENT rows, never written by
+  Kotlin) and put every not-yet-emitted phone/TV 2.2 event into `PENDING`; `RepoFiles` looks for the 2.2 file. The
+  Kotlin test still asserts `signals.size == 12` — the 2.2 file has G1–G17.
+- PC event rows now written: `net.ifaces …` (after "Ferry … started"), `refused peer= server=pc|discovery reason=
+  [count=]`, `verify dir=up result=mismatch name= size=`. `review_logs.rule_pc_22` has G13/G14 for PC rows only;
+  Ph21b (phone/TV `refused`) and Ph21c (phone `verify`) extend those rules to device lines.
+- PC answers: upload `"verified": true|false`, `"gps": yes|no|zeroed|unknown`; `422 {"reason":"hash_mismatch"}`;
+  capability `sha256_trailer`; `GET /api/v1/outbox/<id>/hash` (B224: not for a file literally named `hash`).
+- Refusals from the PC: `403 {"reason":"not_home_network"|"origin"}`, `403` plain page for `host` (and for
+  `not_home_network` when `Accept` has text/html), `503 {"reason":"busy"}`, `414/413 {"reason":"too_long"|"too_large"}`.
+- Test hooks: `homenet.HomeNets(adapters=[...], loopback_home=False)` on `srv.app.homenets` makes the CI PC refuse
+  127.0.0.1 (pytest only); `--test-adapters=none` (needs `FERRY_CI=1`) for the CP228 `used=none` window state.
+- `test_routes_v22.py` builds its rows from `ferry.ROUTES_EXACT` + the `RX_OUTBOX*` regexes: a new regex route needs
+  a sample path in `REGEX_SAMPLES` (the test fails otherwise).
+

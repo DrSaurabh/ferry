@@ -1,7 +1,7 @@
 """2.1 (A2): the About line in the PC window header and the /app page footer."""
 import ferry
 
-TEXT = "Ferry 2.1.0 · © 2026 Saurabh Sawhney · MIT Licence · Built with Claude (Anthropic)"
+TEXT = "Ferry 2.2.0 · © 2026 Saurabh Sawhney · MIT Licence · Built with Claude (Anthropic)"
 
 
 def test_about_text():
@@ -19,6 +19,6 @@ def test_page_footer(srv):
     r, d = srv.req("GET", "/")
     text = d.decode("utf-8")
     assert r.status == 200
-    assert "<footer><p>Ferry 2.1.0 · © 2026 Saurabh Sawhney · MIT Licence · Built with Claude (Anthropic)</p>" in text
+    assert "<footer><p>Ferry 2.2.0 · © 2026 Saurabh Sawhney · MIT Licence · Built with Claude (Anthropic)</p>" in text
     assert "Nayuki QR code generator (MIT)" in text
     assert '<a href="/guide">Ferry guide (with pictures)</a>' in text          # A7 (CO9)

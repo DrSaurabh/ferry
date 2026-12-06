@@ -18,8 +18,9 @@ def test_page_and_info(srv):
     assert b"{{" not in d
     st, j = srv.json("GET", "/api/v1/info")
     assert st == 200 and j["app"] == "ferry" and j["protocol"] == 2
-    assert j["capabilities"] == ["receive", "outbox", "check_batch", "app_update", "discovery", "logs"]
-    assert j["app_version_code"] is None and j["version"] == "2.1.0"
+    assert j["capabilities"] == ["receive", "outbox", "check_batch", "app_update", "discovery", "logs",
+                                 "sha256_trailer"]                     # 2.2 (S2)
+    assert j["app_version_code"] is None and j["version"] == "2.2.0"
     assert abs(j["time_ms"] - time.time() * 1000) < 60_000       # 2.1 clock offset (M18)
     assert j["inbox_label"] == "Downloads/Phone"
     assert str(srv.inbox) not in json.dumps(j)     # no full paths [U18]
@@ -34,7 +35,8 @@ def test_head_everywhere(srv):
 
 def test_upload_roundtrip_and_logs(srv):
     st, j = upload(srv, "IMG न.jpg", b"hello")
-    assert st == 200 and j == {"result": "saved", "saved_as": "IMG न.jpg", "bytes": 5}
+    assert st == 200 and j == {"result": "saved", "saved_as": "IMG न.jpg", "bytes": 5,
+                               "verified": False, "gps": "unknown"}   # 2.2: S2 / B12 fields
     st, j = upload(srv, "IMG न.jpg", b"hello")
     assert j["result"] == "skipped"
     st, j = upload(srv, "IMG न.jpg", b"world")

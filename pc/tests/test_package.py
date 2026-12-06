@@ -28,7 +28,8 @@ def test_zip_contents(tmp_path):
         assert zf.read("Ferry/app/Ferry.apk") == APK
         meta = json.loads(zf.read("Ferry/app/Ferry.apk.json"))
         assert meta["version_name"] == "2.0.99" and meta["sha256"] == hashlib.sha256(APK).hexdigest()
-        for n in ("Ferry.bat", "Ferry self-test.bat", "ferry.sh", "ferry.py", "qrcodegen.py", "ferry-icon.svg",
+        for n in ("Ferry.bat", "Ferry self-test.bat", "ferry.sh", "ferry.py", "guard.py", "homenet.py", "qrcodegen.py",
+                  "ferry-icon.svg",
                   "README.txt", "LICENSE.txt", "LICENSE-qrcodegen.txt"):
             assert "Ferry/" + n in names, n
         assert "Ferry/DEVICE-CHECKLIST.txt" not in names                     # A7 (CO13): 2.0 manual checklist gone

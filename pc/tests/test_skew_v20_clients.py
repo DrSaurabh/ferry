@@ -15,7 +15,7 @@ def test_old_upload_and_check_batch(srv):
     st, res = srv.json("GET", "/api/v1/info", headers=OLD)
     assert st == 200 and res["protocol"] == 2 and "logs" in res["capabilities"]
     ev = [l.split("\t")[9] for l in srv.log_lines() if l.split("\t")[3] == "EVENT"]
-    assert any(e.startswith("saved old.jpg") and "taken ? · GPS unknown · from Old phone" in e for e in ev)
+    assert any(e.startswith("saved old.jpg") and "taken ? · GPS unknown · NOT verified (old phone) · from Old phone" in e for e in ev)
     assert not any(e.startswith("batch ") for e in ev)
 
 

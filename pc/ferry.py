@@ -45,8 +45,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Callable, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # 2.2 (M247, CP205): modules next to ferry.py
+import guard  # noqa: E402
+import homenet  # noqa: E402
+
 try:  # bundled QR generator (optional)
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import qrcodegen  # type: ignore
 except Exception:  # missing, or incompatible: run without a QR code
     qrcodegen = None
@@ -55,12 +58,18 @@ except Exception:  # missing, or incompatible: run without a QR code
 # Constants
 # =============================================================================================
 
-VERSION = "2.1.0"
+VERSION = "2.2.0"
+VERSION_JSON = "version.json"    # 2.2 (CP203): package.py writes {"version":"2.2.<run>"} next to ferry.py
 PROTOCOL = 2
-CAPABILITIES = ["receive", "outbox", "check_batch", "app_update", "discovery", "logs"]
+CAPABILITIES = ["receive", "outbox", "check_batch", "app_update", "discovery", "logs", "sha256_trailer"]
 DEFAULT_PORT = 8765
 CHUNK = 1 << 20                  # 1 MiB
 SOCKET_TIMEOUT = 60              # seconds of silence before a connection is dropped
+HEADER_TIMEOUT = guard.LIMITS["header_timeout_s"]   # 2.2 (M220): request line + headers must arrive in 15 s
+MAX_CONNS = guard.LIMITS["max_conns"]               # 2.2 (M220(4), M250(3)): the 65th connection gets 503 busy
+MAX_REQUEST_LINE = guard.LIMITS["request_line"]
+TRAILER_HEADER = "X-Ferry-Sha256"                   # 2.2 (S2, M209): "trailer" = 64 hex SHA-256 after the bytes
+TRAILER_LEN = 64
 DISK_MARGIN = 64 << 20           # keep this much free space on the PC
 DRAIN_LIMIT = 64 << 20           # max bytes read-and-discarded before an error reply
 MAX_NAME_BYTES = 200
@@ -69,6 +78,21 @@ STABLE_SECONDS = 2.0             # outbox: file unchanged this long before it is
 WATCH_INTERVAL = 1.0
 IS_WIN = os.name == "nt"
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _version_json(default: str, folder: str = HERE) -> str:
+    """CP203: a packaged 2.2 PC carries app-<ver>/version.json; it wins over the VERSION line when valid."""
+    try:
+        with open(os.path.join(folder, VERSION_JSON), encoding="utf-8") as f:
+            v = json.load(f).get("version")
+        if isinstance(v, str) and re.match(r"^2\.\d{1,4}\.\d{1,9}$", v):
+            return v
+    except (OSError, ValueError, AttributeError):
+        pass
+    return default
+
+
+VERSION = _version_json(VERSION)
 DATA_DIR = HERE                  # ferry-state.json, ferry-error.log, ferry-selftest.txt, logs/ (2.1);
                                  # set once by main() from the hidden --data-dir flag
 STATE_NAME = "ferry-state.json"
@@ -174,6 +198,10 @@ class WriteError(Exception):
     def __init__(self, message: str, remaining: int):
         super().__init__(message)
         self.remaining = remaining
+
+
+class HashMismatch(Exception):
+    """2.2 (S2): the bytes that arrived don't match the sender's SHA-256 trailer; nothing was kept."""
 
 
 class ZipAbort(Exception):
@@ -458,8 +486,8 @@ def win_network_category(ip: str, run=subprocess.run) -> Optional[str]:
 
 def open_folder(path: str) -> None:
     try:
-        if IS_WIN:
-            os.startfile(path)  # type: ignore[attr-defined]
+        if IS_WIN:      # S4: explorer on a folder only, never the shell "open" verb (test_no_startfile.py)
+            subprocess.Popen(["explorer.exe", os.path.normpath(path)])
         else:
             subprocess.Popen(["xdg-open", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception:
@@ -930,8 +958,13 @@ class Inbox:
                 "free_bytes": None if free is None else max(0, free - DISK_MARGIN)}
 
     # -- receive -----------------------------------------------------------------------------
-    def receive(self, rfile, length: int, raw_name: str, mtime_ms: Optional[int]) -> dict:
+    def receive(self, rfile, length: int, raw_name: str, mtime_ms: Optional[int], trailer: bool = False) -> dict:
+        """Save ``length`` body bytes. ``trailer`` (2.2, S2/M209): the body is the file followed by its 64-hex
+        SHA-256; the hash decides BEFORE the duplicate check and before anything is placed or renamed."""
         name = sanitize_name(raw_name, self.path, self.is_win)
+        tail = b""
+        if trailer:
+            length -= TRAILER_LEN
         try:
             if not os.path.isdir(self.path):         # moved or deleted while Ferry was running
                 os.makedirs(self.path, exist_ok=True)
@@ -962,6 +995,17 @@ class Inbox:
                     raise WriteError(e.strerror or str(e), left) from e
                 h.update(buf)
                 remaining -= len(buf)
+            if trailer:
+                while len(tail) < TRAILER_LEN:
+                    try:
+                        b = rfile.read(TRAILER_LEN - len(tail))
+                    except (socket.timeout, OSError) as e:
+                        raise UploadAborted("connection lost") from e
+                    if not b:
+                        raise UploadAborted("connection lost")
+                    tail += b
+                if tail.decode("ascii", "replace").lower() != h.hexdigest():
+                    raise HashMismatch()
             try:
                 os.fsync(f.fileno())                 # on disk before we report "saved"
             except OSError as e:
@@ -1654,8 +1698,9 @@ def fmt_seconds(s: float) -> str:
 
 
 def readable_saved(name: str, nbytes: int, seconds: float, device: str, meta: dict,
-                   probe: Optional[dict]) -> Tuple[str, Optional[str]]:
-    """(line, warning or None) for a saved file (plan §2.7)."""
+                   probe: Optional[dict], verified: Optional[bool] = None) -> Tuple[str, Optional[str]]:
+    """(line, warning or None) for a saved file (plan §2.7); 2.2: ``· verified`` / ``· NOT verified (old phone)``
+    before ``from`` (design §11) when ``verified`` is given."""
     parts = ["saved %s" % name, "%s in %s" % (fmt_size(nbytes), fmt_seconds(seconds))]
     if fmt_speed(nbytes, seconds):
         parts.append(fmt_speed(nbytes, seconds))
@@ -1673,6 +1718,8 @@ def readable_saved(name: str, nbytes: int, seconds: float, device: str, meta: di
         parts.append("original")
     elif meta.get("original") is False:
         parts.append("not original")
+    if verified is not None:
+        parts.append("verified" if verified else "NOT verified (old phone)")
     parts.append("from %s" % device)
     warning = None
     if probe is not None and phone_gps == "yes" and probe["gps"] in ("no", "zeroed"):
@@ -2252,8 +2299,11 @@ RX_NONCE = re.compile(r"^[0-9a-fA-F]{8,32}$")
 
 class DiscoveryResponder:
     def __init__(self, port: int, reply_info: Callable[[], dict], console, reqlog, sock_factory=None,
-                 clock=time.monotonic, address_hint: Callable[[], str] = lambda: "the PC's address"):
+                 clock=time.monotonic, address_hint: Callable[[], str] = lambda: "the PC's address",
+                 is_home: Optional[Callable[[str], bool]] = None, on_refused: Optional[Callable[[str], None]] = None):
         self.port = port
+        self.is_home = is_home or (lambda ip: True)          # 2.2 (S1): checked before a datagram is parsed
+        self.on_refused = on_refused or (lambda ip: None)    # UDP stays silent to refused peers (M232)
         self.reply_info = reply_info
         self.console = console
         self.reqlog = reqlog
@@ -2357,6 +2407,9 @@ class DiscoveryResponder:
                 time.sleep(0.01)
                 continue
             try:
+                if not self.is_home(addr[0]):
+                    self.on_refused(addr[0])
+                    continue
                 reply = self.handle(data, addr)
                 if reply is None or not self._allow():
                     continue
@@ -2479,7 +2532,59 @@ class FerryServer(ThreadingHTTPServer):
         self.app = app
         self._exclusive = exclusive
         self.allow_reuse_address = not exclusive
+        self._slots = threading.BoundedSemaphore(MAX_CONNS)          # 2.2 (M220(4))
+        self._refusers = threading.BoundedSemaphore(16)              # refusal writers (≤ 0.4 s each)
         super().__init__(addr, handler)
+
+    # -- 2.2 S1 / S5: decided per connection before any byte of the request is read ----------------------
+    def homenets(self) -> "homenet.HomeNets":
+        hn = getattr(self.app, "homenets", None)
+        if hn is None:                                  # selftest servers: this PC only
+            hn = self._own_homenets = getattr(self, "_own_homenets", None) or homenet.HomeNets(adapters=[])
+        return hn
+
+    def note_refused(self, peer: str, reason: str) -> None:
+        rl = getattr(self.app, "refused_log", None)
+        if rl is not None:
+            rl.note(peer, "pc", reason)
+
+    def _refuse(self, request, status: int, reason: str) -> None:
+        def run():
+            try:
+                guard.write_refusal(request, status, reason)
+            finally:
+                self._refusers.release()
+        if not self._refusers.acquire(blocking=False):  # a flood: close without an answer
+            self.shutdown_request(request)
+            return
+        try:
+            threading.Thread(target=run, name="ferry-refuse", daemon=True).start()
+        except Exception:
+            self._refusers.release()
+            self.shutdown_request(request)
+
+    def process_request(self, request, client_address) -> None:
+        """S1 (design §7.1, M232): a peer that isn't home gets a fixed 403 written without reading the request;
+        M220(4)/M250(3): beyond 64 connections a 503 busy. Both through the M246 writer, off the accept thread
+        (B222: here rather than in verify_request, so the 0.2 s drain never holds up the accept loop)."""
+        peer = client_address[0]
+        if not self.homenets().is_home(peer):
+            self.note_refused(peer, "not_home_network")
+            return self._refuse(request, 403, "not_home_network")
+        if not self._slots.acquire(blocking=False):
+            self.note_refused(peer, "busy")
+            return self._refuse(request, 503, "busy")
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address) -> None:
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
 
     def server_bind(self) -> None:
         if self._exclusive:
@@ -2518,6 +2623,7 @@ ROUTES_EXACT = {
 }
 POST_ROUTES = {"api_upload", "api_check_batch", "api_logs"}
 RX_OUTBOX = re.compile(r"^/api/v1/outbox/(\d{1,9})(?:/(.*))?$", re.DOTALL)
+RX_OUTBOX_HASH = re.compile(r"^/api/v1/outbox/(\d{1,9})/hash$")    # 2.2 (S2, M209(2))
 RX_HOST = re.compile(r"^\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5})?$")
 APP_COPYING = "The app is being copied, try again in a moment"
 
@@ -2538,7 +2644,40 @@ class FerryHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"
     server_version = "Ferry/" + VERSION
     sys_version = ""
-    timeout = SOCKET_TIMEOUT
+    timeout = HEADER_TIMEOUT              # 2.2 (M220(3)): until the request is parsed; then SOCKET_TIMEOUT
+
+    def handle_one_request(self) -> None:
+        """2.2 (M220(1)(3), M202): request line ≤ 8 KB (414), header timeout 15 s then 60 s, Host/Origin rule
+        before routing."""
+        try:
+            self.raw_requestline = self.rfile.readline(MAX_REQUEST_LINE + 1)
+            if len(self.raw_requestline) > MAX_REQUEST_LINE:
+                self.close_connection = True
+                self.server.note_refused(self.client_address[0], "too_long")
+                guard.write_refusal(self.connection, 414, "too_long", html=False, close=False)
+                return
+            if not self.raw_requestline:
+                self.close_connection = True
+                return
+            if not self.parse_request():          # 400 / 431 (stdlib: > 100 headers, M220(2)) / 505
+                return
+            self.connection.settimeout(SOCKET_TIMEOUT)
+            why = guard.host_origin_refusal(self.headers, urlsplit(self.path).path)
+            if why:
+                self.close_connection = True
+                self.server.note_refused(self.client_address[0], why)
+                guard.write_refusal(self.connection, 403, why,
+                                    html=why == "host" or "text/html" in (self.headers.get("Accept") or ""),
+                                    close=False)
+                return
+            mname = "do_" + self.command
+            if not hasattr(self, mname):
+                self.send_error(501, "Unsupported method (%r)" % self.command)
+                return
+            getattr(self, mname)()
+            self.wfile.flush()
+        except socket.timeout:
+            self.close_connection = True
 
     def log_message(self, *args) -> None:
         pass
@@ -2595,6 +2734,9 @@ class FerryHandler(BaseHTTPRequestHandler):
                 return getattr(self, name)()
             if method == "POST":
                 return self.send_json(405, {"result": "error", "message": "method not allowed"})
+            m = RX_OUTBOX_HASH.match(path)
+            if m and not self.outbox_named_hash(int(m.group(1))):   # B224: a file really called "hash" downloads
+                return self.outbox_hash(int(m.group(1)))
             m = RX_OUTBOX.match(path)
             if m:
                 return self.send_outbox_file(int(m.group(1)), m.group(2))
@@ -2676,6 +2818,18 @@ class FerryHandler(BaseHTTPRequestHandler):
         except Exception:
             pass
         self.close_connection = True
+
+    def too_large(self, length: int) -> None:
+        """413 (M220(5)). Up to DRAIN_LIMIT the body is read and dropped first, so an HTTP/1.0 client that sends
+        everything before reading still gets the answer; above it the 413 goes out at once (M246 writer), B223."""
+        if length > DRAIN_LIMIT:
+            self.close_connection = True
+            self._status = 413
+            self.server.note_refused(self.client_address[0], "too_large")
+            guard.write_refusal(self.connection, 413, "too_large", html=False, close=False)
+            return
+        self.drain(length)
+        self.send_json(413, {"result": "error", "message": "request too large"})
 
     def abort_connection(self) -> None:
         self.close_connection = True
@@ -2770,8 +2924,7 @@ class FerryHandler(BaseHTTPRequestHandler):
             self.close_connection = True
             return self.send_json(400, {"result": "error", "message": "bad Content-Length"})
         if length > LOG_UPLOAD_MAX:
-            self.drain(length)
-            return self.send_json(413, {"result": "error", "message": "request too large"})
+            return self.too_large(length)
         body = b""
         try:
             while len(body) < length:
@@ -2820,8 +2973,7 @@ class FerryHandler(BaseHTTPRequestHandler):
             self.close_connection = True
             return self.send_json(400, {"result": "error", "message": "bad Content-Length"})
         if length > CHECK_BATCH_MAX_BODY:
-            self.drain(length)
-            return self.send_json(413, {"result": "error", "message": "request too large"})
+            return self.too_large(length)
         body = b""
         try:
             while len(body) < length:
@@ -2879,9 +3031,13 @@ class FerryHandler(BaseHTTPRequestHandler):
         name = self.q.get("name", "")
         size = parse_int(self.q.get("size"))
         mtime = parse_int(self.q.get("mtime"))
-        if not name or (size is not None and size != length):
+        trailer = (self.headers.get(TRAILER_HEADER) or "").strip().lower() == "trailer"   # 2.2 (S2, M209(1))
+        if not name or (trailer and (size is None or size < 0 or size + TRAILER_LEN != length)) \
+                or (not trailer and size is not None and size != length):
             self.drain(length)
             return self.send_json(400, {"result": "error", "message": "bad upload request"})
+        if trailer:
+            length = size
         free = app.inbox.free_bytes()
         if free is not None and free < length + DISK_MARGIN:      # refuse early [CP3]
             sname = sanitize_name(name, app.inbox.path, app.inbox.is_win)
@@ -2893,7 +3049,15 @@ class FerryHandler(BaseHTTPRequestHandler):
         app.tracker.begin()
         t0 = time.monotonic()
         try:
-            res = app.inbox.receive(_CountingReader(self.rfile, self), length, name, mtime)
+            res = app.inbox.receive(_CountingReader(self.rfile, self), length + (TRAILER_LEN if trailer else 0),
+                                    name, mtime, trailer=trailer)
+        except HashMismatch:
+            sname = sanitize_name(name, app.inbox.path, app.inbox.is_win)
+            self.activity(who, "FAILED", sname, "arrived damaged - not kept")
+            self.readable("verify dir=up result=mismatch name=%s size=%d · from %s" % (log_field(sname), length, self.device))
+            batch_done("failed")
+            return self.send_json(422, {"result": "error", "reason": "hash_mismatch",
+                                        "message": "The file arrived damaged. Nothing was kept - send it again."})
         except UploadAborted:
             self.activity(who, "stopped", sanitize_name(name), "cancelled or connection lost")
             self.close_connection = True
@@ -2919,13 +3083,18 @@ class FerryHandler(BaseHTTPRequestHandler):
             self.activity(who, "renamed", "%s -> %s" % (sanitize_name(name), res["saved_as"]), fmt_size(length))
         else:
             self.activity(who, "saved", res["saved_as"], ("%s  %s" % (fmt_size(length), fmt_speed(length, dt))).strip())
+        res["verified"] = trailer                                  # 2.2 (S2): the PC compared the phone's hash
+        res["gps"] = "unknown"                                     # 2.2 (B12): what the saved file holds
         try:                                                       # 2.1 readable line + batch (L5, M10)
+            probe = probe_file(os.path.join(app.inbox.path, res["saved_as"]))
+            if probe is not None:
+                res["gps"] = probe["gps"]
             if r == "skipped":
                 self.readable(readable_skipped(res["saved_as"], self.device))
                 batch_done("skipped")
             else:
-                probe = probe_file(os.path.join(app.inbox.path, res["saved_as"]))
-                line, warning = readable_saved(res["saved_as"], length, dt, self.device, phone_meta(self.headers), probe)
+                line, warning = readable_saved(res["saved_as"], length, dt, self.device, phone_meta(self.headers), probe,
+                                               verified=trailer)
                 self.readable(line)
                 if warning:
                     self.readable(warning)
@@ -2939,6 +3108,26 @@ class FerryHandler(BaseHTTPRequestHandler):
         self.send_json(200, {"files": [o.to_json() for o in files],
                              "total_size": sum(o.size for o in files),
                              "folders_ignored": len(self.app.outbox.folders)})
+
+    def outbox_named_hash(self, id_: int) -> bool:
+        of = self.app.outbox.get(id_)
+        return of is not None and of.name == "hash"
+
+    def outbox_hash(self, id_: int) -> None:
+        """GET /api/v1/outbox/<id>/hash (2.2, S2/M209(2)): {"sha256","size","mtime_ns"} of the file as it is NOW,
+        so the phone can tell "changed on the PC" from "damaged on the way". Cached by (path, size, mtime_ns)."""
+        of = self.app.outbox.get(id_)
+        gone = "That file is no longer in the outbox."
+        if of is None or not self.app.outbox.contains(of.path):
+            return self.not_found(gone)
+        try:
+            st = os.stat(of.path)
+        except OSError:
+            return self.not_found(gone)
+        digest = self.app.inbox.file_hash(of.path)
+        if digest is None:
+            return self.not_found(gone)
+        self.send_json(200, {"sha256": digest, "size": st.st_size, "mtime_ns": st.st_mtime_ns})
 
     def send_outbox_file(self, id_: int, name_part: Optional[str] = None) -> None:
         of = self.app.outbox.get(id_)
@@ -3298,7 +3487,8 @@ def page_url(primary: Optional[str], port: int) -> Optional[str]:
 def make_app(cfg: Config, console: Console, primary: Optional[str], is_win: bool = IS_WIN,
              app_dir: Optional[str] = None, free_override: Optional[int] = None,
              reqlog: Optional[RequestLog] = None, logs_dir: Optional[str] = None,
-             state: Optional[State] = None, guide_path: Optional[str] = None) -> AppContext:
+             state: Optional[State] = None, guide_path: Optional[str] = None,
+             homenets: Optional["homenet.HomeNets"] = None) -> AppContext:
     pc_name = socket.gethostname().split(".")[0] or "PC"
     app = AppContext(cfg=cfg, console=console, primary=primary, primary_url=page_url(primary, cfg.port),
                      pc_name=pc_name, reqlog=reqlog, state=state, guide_path=guide_path or os.path.join(HERE, GUIDE_NAME),
@@ -3308,6 +3498,13 @@ def make_app(cfg: Config, console: Console, primary: Optional[str], is_win: bool
         if app.reqlog is not None:
             app.reqlog.event(text, ip, device)
     app.batches = BatchSummary(batch_line)
+
+    def event_line(text):
+        if app.reqlog is not None:
+            app.reqlog.event(text)
+    app.refused_log = guard.RefusedLog(event_line)                 # 2.2: `refused` lines, rate-limited (§7.1)
+    # 2.2 (S1): tests get "this PC only, plus loopback" unless they pass their own rule; main() passes the real one.
+    app.homenets = homenets if homenets is not None else homenet.HomeNets(adapters=[])
 
     def inbox_log(area, verb, name="", detail=""):
         console.log(area, verb, name, detail)
@@ -3377,10 +3574,21 @@ def parse_args(argv=None):
     p.add_argument("--data-dir", default=None, help=argparse.SUPPRESS)
     p.add_argument("--test-free-bytes", type=int, default=None, help=argparse.SUPPRESS)
     p.add_argument("--app-dir", default=None, help=argparse.SUPPRESS)
+    # 2.2 CI-only flags (CP237, CP250): refused unless FERRY_CI=1, and always in a packaged copy (version.json).
+    p.add_argument("--test-adapters", choices=["none"], default=None, help=argparse.SUPPRESS)
     a = p.parse_args(argv)
     if not (0 <= a.port <= 65535):
         p.error("port must be 1-65535")
+    used = [f for f, v in (("--test-adapters", a.test_adapters),) if v is not None]
+    if used and not ci_flags_allowed():
+        p.error("%s is a test switch for Ferry's own checks only" % ", ".join(used))
     return a
+
+
+def ci_flags_allowed(env=None, folder: str = HERE) -> bool:
+    """CP237: CI-only switches need FERRY_CI=1 and never work in a packaged copy (version.json present)."""
+    env = os.environ if env is None else env
+    return env.get("FERRY_CI") == "1" and not os.path.isfile(os.path.join(folder, VERSION_JSON))
 
 
 def wait_enter_if_needed() -> None:
@@ -3430,8 +3638,9 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
         primary, others = detect_addresses()
         logs_dir = os.path.join(DATA_DIR, LOGS_DIR_NAME)
         reqlog = RequestLog(migrate_old_logs(DATA_DIR, console.note), console.note)   # 2.1: into logs/ [CP110]
+        homenets = homenet.HomeNets(adapters=[] if args.test_adapters == "none" else None)   # 2.2 (S1)
         app = make_app(cfg, console, primary, app_dir=args.app_dir, free_override=args.test_free_bytes,
-                       reqlog=reqlog, logs_dir=logs_dir, state=state)
+                       reqlog=reqlog, logs_dir=logs_dir, state=state, homenets=homenets)
         server = bind_server(cfg.port, app)
     except FatalError as e:
         console.print("")
@@ -3445,6 +3654,9 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
     threading.Thread(target=app.bundle.status, name="ferry-app-warmup", daemon=True).start()   # [PB24]
     reqlog.start()
     reqlog.event("Ferry %s started (port %d, Python %s)" % (VERSION, cfg.port, sys.version.split()[0]))
+    for line in app.homenets.lines():           # 2.2 (M204): net.ifaces at start, then on every change
+        reqlog.event(line)
+    app.homenets.log = reqlog.event
     app.inbox.cleanup_temps()                    # only after we own the port [T1]
     app.outbox.start_scan()
     show_qr = not state.data.get("first_phone_seen")
@@ -3460,7 +3672,9 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
     if args.discovery_port is not None:
         discovery = DiscoveryResponder(args.discovery_port, lambda: {"name": app.pc_name, "port": cfg.port},
                                        console, reqlog,
-                                       address_hint=lambda: "%s:%d" % (primary or "the PC's address", cfg.port))
+                                       address_hint=lambda: "%s:%d" % (primary or "the PC's address", cfg.port),
+                                       is_home=app.homenets.is_home,
+                                       on_refused=lambda ip: app.refused_log.note(ip, "discovery", "not_home_network"))
         if not discovery.start():
             discovery = None
     if args.data_dir:                            # test harnesses always pass --data-dir [B24]

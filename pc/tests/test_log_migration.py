@@ -42,7 +42,7 @@ def test_main_moves_the_old_log(tmp_path):
     p = FerryProcess(tmp_path, "--port", "0", "--discovery-port", "off")
     try:
         lines = await_log(p.port, p.log_path)
-        assert "Ferry 2.0.0 started" in lines[0] and any("Ferry 2.1.0 started" in l for l in lines)
+        assert "Ferry 2.0.0 started" in lines[0] and any("Ferry 2.2.0 started" in l for l in lines)
         assert not (data / ferry.LOG_NAME).exists()
     finally:
         p.close()
