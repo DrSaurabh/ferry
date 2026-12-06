@@ -832,6 +832,7 @@ class Inbox:
         self.lock = threading.Lock()
         self._hashes: Dict[Tuple[str, int, int], str] = {}
         self._hlock = threading.Lock()
+        self.flip_hash = 0                          # CI-only --test-flip-hash=<n> (CP223/CP237): next n trailers "mismatch"
 
     # -- housekeeping --------------------------------------------------------------------
     def cleanup_temps(self) -> int:
@@ -957,6 +958,14 @@ class Inbox:
         return {"ok": True, "results": results, "needed_bytes": needed,
                 "free_bytes": None if free is None else max(0, free - DISK_MARGIN)}
 
+    def _take_flip(self) -> bool:
+        """CI only (--test-flip-hash): answer the next ``flip_hash`` trailer uploads as a mismatch (Ph21c IntegrityTest)."""
+        with self.lock:
+            if self.flip_hash <= 0:
+                return False
+            self.flip_hash -= 1
+            return True
+
     # -- receive -----------------------------------------------------------------------------
     def receive(self, rfile, length: int, raw_name: str, mtime_ms: Optional[int], trailer: bool = False) -> dict:
         """Save ``length`` body bytes. ``trailer`` (2.2, S2/M209): the body is the file followed by its 64-hex
@@ -1004,7 +1013,7 @@ class Inbox:
                     if not b:
                         raise UploadAborted("connection lost")
                     tail += b
-                if tail.decode("ascii", "replace").lower() != h.hexdigest():
+                if tail.decode("ascii", "replace").lower() != h.hexdigest() or self._take_flip():
                     raise HashMismatch()
             try:
                 os.fsync(f.fileno())                 # on disk before we report "saved"
@@ -3576,10 +3585,12 @@ def parse_args(argv=None):
     p.add_argument("--app-dir", default=None, help=argparse.SUPPRESS)
     # 2.2 CI-only flags (CP237, CP250): refused unless FERRY_CI=1, and always in a packaged copy (version.json).
     p.add_argument("--test-adapters", choices=["none"], default=None, help=argparse.SUPPRESS)
+    p.add_argument("--test-flip-hash", type=int, choices=[1, 2], default=None, help=argparse.SUPPRESS)
     a = p.parse_args(argv)
     if not (0 <= a.port <= 65535):
         p.error("port must be 1-65535")
-    used = [f for f, v in (("--test-adapters", a.test_adapters),) if v is not None]
+    used = [f for f, v in (("--test-adapters", a.test_adapters), ("--test-flip-hash", a.test_flip_hash))
+            if v is not None]
     if used and not ci_flags_allowed():
         p.error("%s is a test switch for Ferry's own checks only" % ", ".join(used))
     return a
@@ -3641,6 +3652,7 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
         homenets = homenet.HomeNets(adapters=[] if args.test_adapters == "none" else None)   # 2.2 (S1)
         app = make_app(cfg, console, primary, app_dir=args.app_dir, free_override=args.test_free_bytes,
                        reqlog=reqlog, logs_dir=logs_dir, state=state, homenets=homenets)
+        app.inbox.flip_hash = args.test_flip_hash or 0      # CI only (CP223)
         server = bind_server(cfg.port, app)
     except FatalError as e:
         console.print("")

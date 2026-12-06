@@ -51,6 +51,8 @@ class UploadEngine(
     private val log: (String) -> Unit = {},
     /** Ph15 (M1): called once each time the engine enters `WaitingForPc` (the app copies shared items then). */
     private val onWaiting: () -> Unit = {},
+    /** 2.2: catalogue event lines (`verify dir=up …`, plan §2.1); the app passes `AppGraph.event`. */
+    private val event: (String, Array<out Pair<String, Any?>>) -> Unit = { _, _ -> },
 ) {
     private class Row(var item: UploadItem) {
         var status: ItemStatus = ItemStatus.Waiting
@@ -59,6 +61,8 @@ class UploadEngine(
         var refreshed = false
         /** An earlier attempt of this row handed the PC every byte [B18]. */
         var bodySentOnce = false
+        /** 2.2 (S2): the PC answered `422 hash_mismatch` once; the row is sent once more from the start. */
+        var hashRetried = false
         /** Send anyway was used once on this row: a later duplicate answer is final (U4, Ph14). */
         var sentAnyway = false
         /** Progress of the current attempt. */
@@ -489,6 +493,10 @@ class UploadEngine(
         }
         val reply = outcome.getOrNull()
         if (reply != null) {
+            if (reply.verified == true) {
+                val again = synchronized(lock) { row.hashRetried }
+                event("verify", arrayOf("dir" to "up", "result" to if (again) "retry_ok" else "ok", "size" to item.size))
+            }
             synchronized(lock) {
                 val st = when (reply.result) {
                     "saved" -> ItemStatus.Saved(reply.savedAs, false)
@@ -519,6 +527,7 @@ class UploadEngine(
             }
             is FerryException.OriginalUnreadable -> end(row, ItemStatus.Failed(FailReason.CantReadOriginal, e.cause?.toString()))
             is FerryException.SourceUnreadable -> end(row, ItemStatus.Failed(FailReason.CantRead, e.cause?.toString()))
+            is FerryException.HashMismatch -> hashMismatch(row)
             is FerryException.DiskFull -> {
                 log("$name: 507 disk full")
                 stopWith(StopReason.DiskFull(null))
@@ -580,6 +589,28 @@ class UploadEngine(
             } else {
                 requeueLocked(row)
             }
+        }
+    }
+
+    /**
+     * 2.2 (S2, design §7.2): the PC kept nothing. Send the item once more from the start; a second mismatch →
+     * Failed(NotIntact), row "Couldn't send intact — try again". Each mismatch is a `verify … result=mismatch`
+     * line (two for one item = signal G13); the give-up adds `result=failed`.
+     */
+    private fun hashMismatch(row: Row) {
+        val item = synchronized(lock) { row.item }
+        event("verify", arrayOf("dir" to "up", "result" to "mismatch", "size" to item.size, "name" to item.name))
+        val again = synchronized(lock) {
+            val was = row.hashRetried
+            row.hashRetried = true
+            if (!was) requeueLocked(row)
+            was
+        }
+        if (again) {
+            event("verify", arrayOf("dir" to "up", "result" to "failed", "size" to item.size, "name" to item.name))
+            end(row, ItemStatus.Failed(FailReason.NotIntact))
+        } else {
+            log("${item.name}: 422 hash mismatch, sending once more")
         }
     }
 
@@ -730,6 +761,7 @@ class UploadEngine(
         r.status = ItemStatus.Waiting
         r.netFailures = 0
         r.refreshed = false
+        r.hashRetried = false
         r.cancelRequested = false
         r.sent = 0
     }

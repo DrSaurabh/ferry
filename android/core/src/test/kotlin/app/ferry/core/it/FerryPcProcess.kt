@@ -117,14 +117,15 @@ class FerryPcProcess private constructor(
             return ok
         }
 
-        fun start(freeBytes: Long? = null, discovery: Boolean = false, appDir: File? = null): FerryPcProcess {
+        /** [flipHash] = CI-only `--test-flip-hash=<n>` (Ph21c, CP223; FERRY_CI=1 is set for it). Not kept on restart. */
+        fun start(freeBytes: Long? = null, discovery: Boolean = false, appDir: File? = null, flipHash: Int? = null): FerryPcProcess {
             if (!pythonAvailable()) {
                 if (requirePython) fail("'$python' not found, but ferry.requirePython=true (CI)")
                 Assume.assumeTrue("'$python' not found: integration test skipped", false)
             }
             val root = Files.createTempDirectory("ferry-it").toFile()
             for (d in listOf("in", "out", "data")) File(root, d).mkdirs()
-            val (pc, out) = launch(root, 0, freeBytes, discovery, appDir, 15_000)
+            val (pc, out) = launch(root, 0, freeBytes, discovery, appDir, 15_000, flipHash)
             if (pc == null) {
                 root.deleteRecursively()
                 fail("ferry.py did not print FERRY_READY within 15 s\n--- output ---\n$out")
@@ -140,6 +141,7 @@ class FerryPcProcess private constructor(
             discovery: Boolean,
             appDir: File?,
             timeoutMs: Long,
+            flipHash: Int? = null,
         ): Pair<FerryPcProcess?, String> {
             val ferry = File(pcDir, "ferry.py")
             check(ferry.isFile) { "ferry.py not found at $ferry" }
@@ -151,8 +153,10 @@ class FerryPcProcess private constructor(
             )
             if (freeBytes != null) cmd += listOf("--test-free-bytes", freeBytes.toString())
             if (appDir != null) cmd += listOf("--app-dir", appDir.absolutePath)
+            if (flipHash != null) cmd += "--test-flip-hash=$flipHash"
             val pb = ProcessBuilder(cmd).redirectErrorStream(true).directory(root)
             pb.environment()["PYTHONIOENCODING"] = "utf-8"
+            if (flipHash != null) pb.environment()["FERRY_CI"] = "1"
             val proc = pb.start()
             val output = StringBuffer()
             val lines = LinkedBlockingQueue<String>()

@@ -58,7 +58,17 @@ data class UploadReply(
     val result: String,
     @SerialName("saved_as") val savedAs: String = "",
     val bytes: Long = 0,
+    /** 2.2 (S2): true = the PC compared the phone's SHA-256 trailer; null from a 2.1 PC. */
+    val verified: Boolean? = null,
 )
+
+/** 2.2 PC capability strings (plan §2.4). */
+object PcCaps {
+    const val SHA256_TRAILER = "sha256_trailer"
+
+    /** The PC checks a hash trailer on uploads (2.2, S2/M209); a 2.1 PC does not (M223: send without it). */
+    fun sha256Trailer(info: PcInfo): Boolean = SHA256_TRAILER in info.capabilities
+}
 
 /** Every error reply: `{"result":"error","message":…}` (+ `reason` for 507 disk_full). */
 @Serializable

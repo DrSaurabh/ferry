@@ -1,5 +1,6 @@
 package app.ferry.service
 
+import app.ferry.AppGraph
 import app.ferry.core.SystemClock
 import app.ferry.core.net.FerryApi
 import app.ferry.core.upload.EngineState
@@ -111,7 +112,8 @@ class Transfers(
             follow?.cancel()
             keeper?.newRun(batch)
             val k = keeper
-            val fresh = UploadEngine(scope, api, rediscover, SystemClock, log = log, onWaiting = { if (k != null) scope.launch { k.copyNow() } })
+            val fresh = UploadEngine(scope, api, rediscover, SystemClock, log = log, onWaiting = { if (k != null) scope.launch { k.copyNow() } },
+                event = { name, kv -> AppGraph.event(name, *kv) })
             e = fresh
             engine = fresh
             val ev = newSendEvents()

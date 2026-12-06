@@ -79,7 +79,9 @@ sealed interface ItemStatus {
     data class NotSent(val reason: StopReason) : ItemStatus
 }
 
-enum class FailReason { ConnectionKeptDropping, FileChanged, CantRead, CantReadOriginal /* [PB5] */, PcError, BadRequest }
+enum class FailReason { ConnectionKeptDropping, FileChanged, CantRead, CantReadOriginal /* [PB5] */, PcError, BadRequest,
+    /** 2.2 (S2): two hash mismatches; nothing was kept on the PC. */
+    NotIntact }
 
 sealed interface StopReason {
     /** "Your PC needs 2.1 GB more free space" */

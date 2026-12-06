@@ -135,6 +135,7 @@ class TransferWords(private val r: Resources) {
             FailReason.CantReadOriginal -> r.getString(R.string.row_failed_location)
             FailReason.PcError -> r.getString(R.string.status_pc_error, st.detail ?: "500")
             FailReason.BadRequest -> r.getString(R.string.status_pc_error, st.detail ?: "400")
+            FailReason.NotIntact -> r.getString(R.string.row_failed_intact)
         }
         ItemStatus.Cancelled -> r.getString(R.string.row_cancelled)
         ItemStatus.Unreadable ->

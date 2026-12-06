@@ -131,3 +131,25 @@ def test_mismatch_counts_as_failed_in_batch(srv):
     st, _ = put(srv, "x.bin", b"xx", trailer=b"f" * 64, headers=dict(T, **{"X-Ferry-Batch": "ab12;0;1"}))
     assert st == 422
     assert os.listdir(str(srv.inbox)) == []
+
+
+def test_test_flip_hash_counts_down(srv):
+    """Ph21c (CP223): CI-only --test-flip-hash=<n> answers the next n good trailers as a mismatch."""
+    srv.app.inbox.flip_hash = 1
+    st, j = put(srv, "f.bin", b"flip me")
+    assert st == 422 and j["reason"] == "hash_mismatch" and files(srv) == []
+    st, j = put(srv, "f.bin", b"flip me")
+    assert st == 200 and j["verified"] is True and files(srv) == ["f.bin"]
+    st, j = put(srv, "g.bin", b"plain", trailer=b"", headers={})         # no trailer: never flipped
+    assert st == 200 and j["verified"] is False
+
+
+def test_test_flip_hash_needs_ferry_ci(monkeypatch):
+    import ferry
+    monkeypatch.delenv("FERRY_CI", raising=False)
+    with pytest.raises(SystemExit):
+        ferry.parse_args(["--test-flip-hash=2"])
+    monkeypatch.setenv("FERRY_CI", "1")
+    assert ferry.parse_args(["--test-flip-hash=2"]).test_flip_hash == 2
+    with pytest.raises(SystemExit):
+        ferry.parse_args(["--test-flip-hash=3"])

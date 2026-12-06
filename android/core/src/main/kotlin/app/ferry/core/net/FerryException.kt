@@ -12,6 +12,8 @@ sealed class FerryException(message: String, cause: Throwable? = null) : java.io
         /** A 2.1 TV's 409 `{"result":"ignored","why":…}` reason (CastClient), else null. */
         var why: String? = null
     }
+    /** 2.2 (S2): `422 {"reason":"hash_mismatch"}` — the PC got other bytes than the phone sent; nothing was kept. */
+    class HashMismatch : FerryException("hash mismatch")
     /** 507 */
     class DiskFull : FerryException("PC disk is full")
     class BadReply(detail: String) : FerryException("unexpected reply: $detail")

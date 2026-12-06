@@ -21,13 +21,13 @@ class StreamingBody(
     private val opened: OpenedSource,
     private val size: Long,
     private val onProgress: (Long) -> Unit,
-) : RequestBody() {
+) : RequestBody(), SentBody {
     /** True after the last byte was written and flushed [B18]. */
-    @Volatile var bodyFullySent = false
+    @Volatile override var bodyFullySent = false
         private set
 
     /** Bytes handed to the socket so far. */
-    @Volatile var bytesSent = 0L
+    @Volatile override var bytesSent = 0L
         private set
 
     @Volatile private var used = false
@@ -90,4 +90,10 @@ class StreamingBody(
             return got
         }
     }
+}
+
+/** What the error mapping needs to know about an upload body (plan §3.4); 2.2: [StreamingBody] or its trailer wrapper. */
+interface SentBody {
+    val bodyFullySent: Boolean
+    val bytesSent: Long
 }

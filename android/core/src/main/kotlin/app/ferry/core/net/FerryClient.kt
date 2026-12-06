@@ -11,9 +11,11 @@ import app.ferry.core.model.CheckFile
 import app.ferry.core.model.ErrorReply
 import app.ferry.core.model.LogsReply
 import app.ferry.core.model.OutboxList
+import app.ferry.core.model.PcCaps
 import app.ferry.core.model.PcInfo
 import app.ferry.core.model.UploadReply
 import app.ferry.core.upload.OpenedSource
+import app.ferry.core.upload.TrailerBody
 import app.ferry.core.upload.UploadItem
 import app.ferry.core.util.PercentEncode
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -24,6 +26,7 @@ import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
@@ -98,10 +101,18 @@ class FerryClient(
     private val uploadHttp: OkHttpClient =
         this.http.newBuilder().readTimeout(uploadReadTimeoutMs, TimeUnit.MILLISECONDS).build()
 
+    /**
+     * 2.2 (S2): the last `info` said the PC checks a hash trailer. The engine asks `info` before its first
+     * upload ([UploadEngine] `ensureChecked`); without an answer yet, uploads go without trailer (2.1 body).
+     */
+    @Volatile var sha256Trailer = false
+        private set
+
     override suspend fun info(timeoutMs: Long): PcInfo {
         val info = call(http, get("api/v1/info"), timeoutMs) { decode(it, PcInfo.serializer()) }
         if (info.app != "ferry") throw FerryException.BadReply("not a Ferry PC (app=${info.app})")
         if (info.protocol < 2) throw FerryException.OldPc(info.protocol)
+        sha256Trailer = PcCaps.sha256Trailer(info)
         return info
     }
 
@@ -124,10 +135,14 @@ class FerryClient(
             .addEncodedQueryParameter("name", PercentEncode.utf8(item.name))
             .addEncodedQueryParameter("size", item.size.toString())
         if (item.mtimeMs != null) u.addEncodedQueryParameter("mtime", item.mtimeMs.toString()) // omitted when unknown [B17]
-        val body = StreamingBody(opened, item.size, onProgress)
+        val plain = StreamingBody(opened, item.size, onProgress)
+        // 2.2 (S2/M209): hash trailer when the PC checks it; a 2.1 PC gets the 2.1 body (M223, row "Sent").
+        val trailer = sha256Trailer
+        val body: RequestBody = if (trailer) TrailerBody(plain) else plain
         val req = Request.Builder().url(u.build()).post(body)
+        if (trailer) req.header(TrailerBody.HEADER, TrailerBody.HEADER_VALUE)
         metaHeaders(item.meta).forEach { (k, v) -> req.header(k, v) }
-        val reply = call(uploadHttp, req, 0, body) { decode(it, UploadReply.serializer()) }
+        val reply = call(uploadHttp, req, 0, body as SentBody) { decode(it, UploadReply.serializer()) }
         if (reply.result != "saved" && reply.result != "renamed" && reply.result != "skipped") {
             throw FerryException.BadReply("upload result ${reply.result}")
         }
@@ -186,7 +201,7 @@ class FerryClient(
     private fun get(path: String): Request.Builder = Request.Builder().url(url(path)).get()
 
     /** Per-call facts for the error mapping (plan §3.4). */
-    internal class CallTrace(val body: StreamingBody?) {
+    internal class CallTrace(val body: SentBody?) {
         @Volatile var connected = false
     }
 
@@ -194,7 +209,7 @@ class FerryClient(
         client: OkHttpClient,
         builder: Request.Builder,
         callTimeoutMs: Long,
-        body: StreamingBody? = null,
+        body: SentBody? = null,
         read: (Response) -> T,
     ): T {
         val trace = CallTrace(body)
@@ -235,12 +250,13 @@ class FerryClient(
 
     private fun httpError(resp: Response): FerryException {
         if (resp.code == 507) return FerryException.DiskFull()
-        val msg = try {
-            resp.body?.string()?.let { FerryJson.decodeFromString(ErrorReply.serializer(), it).message }
+        val err = try {
+            resp.body?.string()?.let { FerryJson.decodeFromString(ErrorReply.serializer(), it) }
         } catch (e: Exception) {
             null
         }
-        return FerryException.Http(resp.code, msg)
+        if (resp.code == 422 && err?.reason == "hash_mismatch") return FerryException.HashMismatch()
+        return FerryException.Http(resp.code, err?.message)
     }
 
     companion object {

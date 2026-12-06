@@ -642,11 +642,23 @@ def rule_pc_22(pc_lines):
 def rule_device_22(devices):
     """2.2 phone/TV event rows (Ph21b): G14 more than 20 ``refused`` lines in an hour from one home-network peer
     on one device's servers (TV 8766, phone cast server, discovery); ``count=`` honoured; ``not_home_network`` and
-    ``ipv6`` peers are by definition not on the home network. (Phone ``verify``/G13 join in Ph21c.)"""
+    ``ipv6`` peers are by definition not on the home network. Ph21c: G13 ``verify result=mismatch`` twice for one
+    item (same device, ``dir`` and ``name``); G17 ``update.apk signature=mismatch`` (an APK that isn't Ferry)."""
     sigs = []
     for dev in devices:
-        refused, fired = defaultdict(list), set()
+        refused, fired, mism = defaultdict(list), set(), Counter()
         for ln in dev.lines:
+            if ln.event == "verify" and ln.f.get("result") == "mismatch":
+                key = (ln.f.get("dir"), ln.f.get("name"))
+                mism[key] += 1
+                if mism[key] == 2:
+                    sigs.append(Signal("G13", ln, "file %s arrived damaged twice (%s, %s)"
+                                       % (ln.f.get("name"), dev.name, ln.f.get("dir"))))
+                continue
+            if ln.event == "update.apk" and ln.f.get("signature") == "mismatch":
+                sigs.append(Signal("G17", ln, "an app file that isn't Ferry was offered as an update on %s%s"
+                                   % (dev.name, " (version %s)" % ln.f["version"] if ln.f.get("version") else "")))
+                continue
             if ln.event != "refused" or ln.f.get("reason") in (None, "not_home_network", "ipv6"):
                 continue
             c = ln.f.get("count") or ""

@@ -498,3 +498,29 @@ def test_g14_device_window_is_one_hour(tmp_path):
         tv.at(i * 200, "refused server=cast peer=192.168.1.42 reason=origin")   # 21 over 4000 s
     _, sigs = run(tmp_path, {"vivo (a3f9)": tv}, [])
     assert not [s for s in sigs if s.rule == "G14"]
+
+
+# ------------------------------------------------------------------ 2.2 phone verify / APK check (Ph21c, CP235)
+
+def test_g13_device_verify_mismatch_twice_for_one_item(tmp_path):
+    ph = Dev().at(1, "verify dir=up result=mismatch size=4000 name=IMG_9.jpg") \
+        .at(2, "verify dir=up result=mismatch size=10 name=IMG_8.jpg") \
+        .at(3, "verify dir=up result=retry_ok size=10") \
+        .at(4, "verify dir=up result=mismatch size=4000 name=IMG_9.jpg") \
+        .at(5, "verify dir=up result=failed size=4000 name=IMG_9.jpg")
+    _, sigs = run(tmp_path, {"vivo (a3f9)": ph}, [])
+    g13 = [s for s in sigs if s.rule == "G13"]
+    assert len(g13) == 1 and "IMG_9.jpg" in g13[0].what and "vivo" in g13[0].what
+
+
+def test_g13_device_one_mismatch_is_no_signal(tmp_path):
+    ph = Dev().at(1, "verify dir=up result=mismatch size=4000 name=IMG_9.jpg").at(2, "verify dir=up result=retry_ok size=4000")
+    _, sigs = run(tmp_path, {"vivo (a3f9)": ph}, [])
+    assert not [s for s in sigs if s.rule == "G13"]
+
+
+def test_g17_apk_signature_mismatch(tmp_path):
+    tv = Dev(layout="tv").at(1, "update.apk signature=ok version=20190").at(2, "update.apk signature=mismatch")
+    _, sigs = run(tmp_path, {"Fire TV (b7c1)": tv}, [])
+    g17 = [s for s in sigs if s.rule == "G17"]
+    assert len(g17) == 1 and "Fire TV" in g17[0].what

@@ -34,6 +34,7 @@
     <string name="preparing">Preparing…</string>
     <string name="download_failed">Download failed. Tap the file to try again.</string>
     <string name="downloads_need_android10">Downloading from the PC needs Android 10 or newer.</string>
+    <string name="row_failed_intact">Couldn\'t send intact — try again</string>
     <string name="row_failed_drops">The Wi-Fi connection kept dropping.</string>
     <string name="row_not_sent">Not sent: PC not found</string>
     <string name="summary">%1$d saved · %2$d already on PC</string>
