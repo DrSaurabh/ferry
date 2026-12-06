@@ -38,9 +38,11 @@ class IntegrityTest {
         val before = AppGraph.events.lastSeq
         LaunchHelpers.launch(open = MainActivity.OPEN_TRANSFER).use {
             SendHelpers.waitConnected()
+            // The other test's finished send may still be the published state (same process): wait for THIS one.
+            val previous = AppGraph.transfers.state.value
             val p = runBlocking { SendCoordinator.prepare(ctx, SendRequest.Picks(listOf(MediaPick(row.id, false)))) }
             SendCoordinator.start(ctx, if (p.needsLocationChoice.isEmpty()) p else SendCoordinator.withoutLocation(p))
-            SendHelpers.waitTransfer("send finished", 90_000) { it?.phase == Phase.Finished }
+            SendHelpers.waitTransfer("send finished", 90_000) { it != null && it !== previous && it.phase == Phase.Finished }
             val st = AppGraph.transfers.state.value!!
             val item = st.items.single()
             val text = TransferWords(ctx.resources).row(item)
