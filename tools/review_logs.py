@@ -639,6 +639,30 @@ def rule_pc_22(pc_lines):
     return sigs
 
 
+def rule_device_22(devices):
+    """2.2 phone/TV event rows (Ph21b): G14 more than 20 ``refused`` lines in an hour from one home-network peer
+    on one device's servers (TV 8766, phone cast server, discovery); ``count=`` honoured; ``not_home_network`` and
+    ``ipv6`` peers are by definition not on the home network. (Phone ``verify``/G13 join in Ph21c.)"""
+    sigs = []
+    for dev in devices:
+        refused, fired = defaultdict(list), set()
+        for ln in dev.lines:
+            if ln.event != "refused" or ln.f.get("reason") in (None, "not_home_network", "ipv6"):
+                continue
+            c = ln.f.get("count") or ""
+            n = 1 + int(c) if c.isdigit() else 1
+            peer = ln.f.get("peer") or "?"
+            q = refused[peer]
+            q.append((ln.t, n))
+            while q and (ln.t - q[0][0]).total_seconds() > G14_WINDOW_S:
+                q.pop(0)
+            if sum(k for _, k in q) > G14_COUNT and peer not in fired:
+                fired.add(peer)
+                sigs.append(Signal("G14", ln, "more than %d refused requests in an hour from %s on %s (last: %s %s)"
+                                   % (G14_COUNT, peer, dev.name, ln.f.get("server"), ln.f.get("reason"))))
+    return sigs
+
+
 def rule_pc(pc_lines):
     """G12 (A7, CO1): PC warnings (e.g. a photo that lost its location) and failed requests, by name."""
     sigs = rule_pc_22(pc_lines)
@@ -843,6 +867,7 @@ def review(paths, catalogue=DEFAULT_CATALOGUE, context_s=30):
     sigs, notes = rule_outcomes(cat, devices, timeline[-1].t)
     for d in devices:
         sigs.extend(rule_device(d, None))
+    sigs.extend(rule_device_22(devices))
     sigs.extend(rule_pc(pc_lines))
     sigs.sort(key=lambda s: (int(s.rule[1:]), s.line.t))
     w("")

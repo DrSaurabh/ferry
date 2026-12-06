@@ -43,6 +43,11 @@ app.ferry.CastIdleTest | |
 # layout at 360×800 dp with a video playing.
 app.ferry.ControllerTest | push_cast_media |
 app.ferry.ControllerLayoutTest | |
+# Ph21b (S1, M202, M203, M246, M249, CP251): refused peers get their answer, real clients still reach the servers,
+# and the app reaches its own servers through the emulator's non-loopback address.
+app.ferry.RefusedPeerTest | |
+app.ferry.RealClientsTest | |
+app.ferry.OwnAddressTest | |
 # Ph13: Back is the same everywhere (B1, U1, L4) and leaving the picker with picks asks (H59); PICK_ photos from above.
 # Ph14 (U3, L4, P11): Done title/button, the send notification's text and "Something's wrong"; preview (P12).
 app.ferry.TransferDoneTest | |

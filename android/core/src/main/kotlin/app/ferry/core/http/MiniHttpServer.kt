@@ -1,11 +1,15 @@
 package app.ferry.core.http
 
+import app.ferry.core.net.HomePeerRule
+import app.ferry.core.net.Refusal
+import app.ferry.core.net.RequestGuard
 import app.ferry.core.util.PercentEncode
 import java.io.BufferedInputStream
 import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -23,6 +27,9 @@ data class MiniHttpConfig(
     val writeStallMs: Long = 30_000,
     val maxRequestLine: Int = 8 * 1024,
     val maxHeaderBytes: Int = 16 * 1024,
+    /** S5 aligned with the PC (design §7.5): ≤ 64 header lines, each ≤ 8 KB (431 above). */
+    val maxHeaders: Int = 64,
+    val maxHeaderLine: Int = 8 * 1024,
     val maxJsonBody: Int = 64 * 1024,
     val watchdogTickMs: Long = 1_000,
 )
@@ -34,11 +41,19 @@ data class MiniHttpConfig(
  * a socket whose write has made no progress for [MiniHttpConfig.writeStallMs] is closed, which unblocks the
  * writer and frees its slot (a paused or vanished TV must not use up the slots).
  * All threads are daemon threads named `ferry-http-*`.
+ *
+ * 2.2 safety (design §7.1, M202, M203, M246; plan §2.3): [peerFilter] runs on the accept thread before any byte
+ * is read (default: only loopback is home — owners pass `HomeNetworks`' rule); [guard] (M202 Host/Origin) runs
+ * after the headers and before routing. A refused client gets the fixed 403 (503 for busy) through
+ * [RefusalAnswer.write] and [onRefused] is told (the owner writes the rate-limited `refused` line).
  */
 class MiniHttpServer(
     private val port: Int,
     private val config: MiniHttpConfig = MiniHttpConfig(),
     private val portFallback: Int = 0,
+    private val peerFilter: (InetAddress) -> Refusal? = HomePeerRule.loopbackOnly,
+    private val guard: (Map<String, String>) -> Refusal? = RequestGuard::check,
+    private val onRefused: (peer: String, reason: Refusal) -> Unit = { _, _ -> },
     private val log: (String) -> Unit = {},
 ) : Closeable {
     private class Route(val method: String, val prefix: String, val handler: Handler)
@@ -51,6 +66,7 @@ class MiniHttpServer(
     private val routes = CopyOnWriteArrayList<Route>()
     private val conns = ConcurrentHashMap.newKeySet<Conn>()
     private val active = AtomicInteger()
+    private val refusing = AtomicInteger()
     @Volatile private var server: ServerSocket? = null
     @Volatile private var closed = false
     private var pool: ThreadPoolExecutor? = null
@@ -108,9 +124,19 @@ class MiniHttpServer(
                 continue
             }
             try {
+                val peer = sock.inetAddress
+                val refusal = try {
+                    peerFilter(peer)
+                } catch (e: Exception) {
+                    Refusal.NotHome // a broken network list never opens the server
+                }
+                if (refusal != null) {
+                    refuse(sock, refusal)
+                    continue
+                }
                 if (active.incrementAndGet() > config.maxConnections) {
                     active.decrementAndGet()
-                    reject(sock)
+                    refuse(sock, Refusal.Busy)
                     continue
                 }
                 val c = Conn(sock)
@@ -124,21 +150,32 @@ class MiniHttpServer(
         }
     }
 
-    /** 503 on a short-lived thread (the client's request is drained so the reply is not lost to a reset). */
-    private fun reject(sock: Socket) {
-        threads("ferry-http-busy").newThread {
-            try {
-                sock.soTimeout = 2_000
-                val out = sock.getOutputStream()
-                out.write(head(503, "application/json; charset=utf-8", BUSY.size.toLong(), emptyList()))
-                out.write(BUSY)
-                out.flush()
-            } catch (e: IOException) {
-                // client gone
-            } finally {
-                lingerClose(sock)
-            }
-        }.start()
+    /**
+     * A refused peer (403) or a busy server (503) [M246]: answered on a short-lived thread (≤ 0.4 s) so the accept
+     * loop goes on; at most [MAX_REFUSING] at once, beyond that the connection is closed without an answer.
+     */
+    private fun refuse(sock: Socket, r: Refusal) {
+        try {
+            onRefused(sock.inetAddress?.hostAddress ?: "?", r)
+        } catch (e: Exception) {
+        }
+        if (refusing.incrementAndGet() > MAX_REFUSING) {
+            refusing.decrementAndGet()
+            closeQuietly(sock)
+            return
+        }
+        try {
+            threads("ferry-http-refuse").newThread {
+                try {
+                    RefusalAnswer.write(sock, r)
+                } finally {
+                    refusing.decrementAndGet()
+                }
+            }.start()
+        } catch (e: Throwable) {
+            refusing.decrementAndGet()
+            closeQuietly(sock)
+        }
     }
 
     private fun watchdogLoop() {
@@ -160,6 +197,9 @@ class MiniHttpServer(
 
     private class HttpError(val code: Int) : Exception()
 
+    /** M202: refused after the headers; [html] = the client asked for a page. */
+    private class Refused(val refusal: Refusal, val html: Boolean) : Exception()
+
     private fun serve(c: Conn) {
         val sock = c.socket
         var consumed = false
@@ -173,6 +213,14 @@ class MiniHttpServer(
                 readRequest(input, sock).also { consumed = true }
             } catch (e: HttpError) {
                 res.json(e.code, errorBody(e.code))
+                return
+            } catch (e: Refused) {
+                consumed = true // the writer below half-closes, drains and closes
+                try {
+                    onRefused(sock.inetAddress?.hostAddress ?: "?", e.refusal)
+                } catch (x: Exception) {
+                }
+                RefusalAnswer.write(sock, e.refusal, e.html)
                 return
             } ?: return // connection closed before a request line
             val route = find(req)
@@ -216,17 +264,20 @@ class MiniHttpServer(
         val target = parts[1]
         val headers = HashMap<String, String>()
         var headerBytes = 0
+        var headerCount = 0
         while (true) {
-            val h = readLine(input, config.maxHeaderBytes, 431) ?: throw HttpError(400)
+            val h = readLine(input, minOf(config.maxHeaderLine, config.maxHeaderBytes), 431) ?: throw HttpError(400)
             if (h.isEmpty()) break
             headerBytes += h.length + 2
             if (headerBytes > config.maxHeaderBytes) throw HttpError(431)
+            if (++headerCount > config.maxHeaders) throw HttpError(431)
             val colon = h.indexOf(':')
             if (colon <= 0) throw HttpError(400)
             val k = h.substring(0, colon).trim().lowercase()
             val v = h.substring(colon + 1).trim()
             headers[k] = headers[k]?.let { "$it, $v" } ?: v
         }
+        guard(headers)?.let { throw Refused(it, headers["accept"]?.contains("text/html", ignoreCase = true) == true) }
         var body: ByteArray? = null
         val cl = headers["content-length"]
         if (headers.containsKey("transfer-encoding")) throw HttpError(411)
@@ -411,7 +462,8 @@ class MiniHttpServer(
     }
 
     companion object {
-        private val BUSY = """{"result":"error","message":"busy"}""".toByteArray(Charsets.UTF_8)
+        /** Refusal answers being written at once; more are closed without an answer (a flood can't make threads). */
+        const val MAX_REFUSING = 16
 
         private val REASONS = mapOf(
             200 to "OK", 204 to "No Content", 206 to "Partial Content", 400 to "Bad Request", 403 to "Forbidden",

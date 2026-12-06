@@ -427,7 +427,7 @@ private fun TextFieldRow(field: Pair<String, String>, send: (ControlRequest) -> 
     }
     OutlinedTextField(
         value = text,
-        onValueChange = { text = it.take(ControlRequest.MAX_TEXT) },
+        onValueChange = { text = it.take(ControlRequest.MAX_TEXT_SEND) },
         label = { Text(field.first) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),

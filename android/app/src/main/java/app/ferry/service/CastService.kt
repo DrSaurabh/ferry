@@ -114,10 +114,16 @@ class CastService : Service() {
         sessionId = id
         stopReason = "stopped"
         job = c.scope.launch {
-            val srv = CastFileServer(plan.files, log = { AppGraph.log("cast", it) })
+            val home = AppGraph.homeNetworks
+            val srv = CastFileServer(
+                plan.files, log = { AppGraph.log("cast", it) },
+                peerFilter = home::decide, onRefused = home.refusedBy("cast"), // S1, M202 (Ph21b)
+            )
+            home.acquire()
             val port = try {
                 srv.start()
             } catch (e: IOException) {
+                home.release()
                 AppGraph.log("cast", "file server could not start: $e")
                 end(id, CastProblem.CantServe)
                 return@launch
@@ -242,7 +248,10 @@ class CastService : Service() {
     }
 
     private fun closeServer() {
-        server?.close()
+        server?.let {
+            it.close()
+            AppGraph.homeNetworks.release()
+        }
         server = null
     }
 

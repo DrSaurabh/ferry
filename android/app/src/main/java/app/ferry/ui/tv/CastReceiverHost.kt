@@ -72,8 +72,13 @@ class CastReceiverHost(activity: Activity) : DefaultLifecycleObserver {
             null
         }
         port = PORT
+        val home = AppGraph.homeNetworks
+        home.acquire() // S1 (Ph21b): the receiver and the responder answer home peers only
         server = try {
-            CastReceiverServer(CastSinkImpl, PORT, { log(it) }).also { port = it.start() }
+            CastReceiverServer(
+                CastSinkImpl, PORT, { log(it) },
+                peerFilter = home::decide, onRefused = home.refusedBy("tv"),
+            ).also { port = it.start() }
         } catch (e: Exception) {
             log("can't listen for casts on TCP $PORT: $e")
             null
@@ -90,6 +95,8 @@ class CastReceiverHost(activity: Activity) : DefaultLifecycleObserver {
             DatagramTransport(DiscoveryCodec.PORT, binder = AppGraph.network::bindDatagram),
             identity = { DiscoveryReply(name = AppGraph.deviceName, deviceType = "tv", port = answerPort, version = BuildConfig.VERSION_NAME) },
             log = { log(it) },
+            peerFilter = AppGraph.homeNetworks::decide,
+            onRefused = AppGraph.homeNetworks.refusedBy("discovery"),
         ).also { it.start() }
     } catch (e: Exception) { // UDP 8765 taken: the phone falls back to the remembered TV or a typed address
         log("discovery responder not started (UDP ${DiscoveryCodec.PORT}): $e")
@@ -106,6 +113,7 @@ class CastReceiverHost(activity: Activity) : DefaultLifecycleObserver {
     }
 
     private fun stopAll() {
+        if (running) AppGraph.homeNetworks.release()
         responder?.close()
         responder = null
         server?.close()

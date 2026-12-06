@@ -467,3 +467,34 @@ def test_g14_counts_the_rate_limited_count_field(tmp_path):
                 pc_row(2, "refused peer=192.168.1.31 server=pc reason=host count=%d" % count)]
         _, sigs = run(tmp_path / str(count), {"vivo (a3f9)": Dev().at(1, "screen name=home")}, rows)
         assert [s.rule for s in sigs if s.rule == "G14"] == expect
+
+
+# ------------------------------------------------------------------ 2.2 phone/TV events (Ph21b, CP235)
+
+def test_g14_device_refused_from_home_peers_over_20_per_hour(tmp_path):
+    """The TV's own servers refuse a home-network peer (a web page on the phone: reason=origin) > 20× an hour."""
+    tv = Dev(layout="tv")
+    for i in range(21):
+        tv.at(1 + i, "refused server=tv peer=192.168.1.40 reason=origin")
+    for i in range(40):                                            # foreign peers never count
+        tv.at(30 + i, "refused server=discovery peer=192.168.7.7 reason=not_home_network")
+        tv.at(30 + i, "refused server=tv peer=::1 reason=ipv6")
+    _, sigs = run(tmp_path, {"Fire TV (b7c1)": tv}, [])
+    g14 = [s for s in sigs if s.rule == "G14"]
+    assert len(g14) == 1 and "192.168.1.40" in g14[0].what and "Fire TV" in g14[0].what
+
+
+def test_g14_device_counts_the_rate_limited_count_field(tmp_path):
+    for count, expect in ((19, ["G14"]), (18, [])):
+        tv = Dev(layout="tv").at(1, "refused server=tv peer=192.168.1.41 reason=host") \
+            .at(2, "refused server=tv peer=192.168.1.41 reason=host count=%d" % count)
+        _, sigs = run(tmp_path / str(count), {"Fire TV (b7c1)": tv}, [])
+        assert [s.rule for s in sigs if s.rule == "G14"] == expect
+
+
+def test_g14_device_window_is_one_hour(tmp_path):
+    tv = Dev(layout="tv")
+    for i in range(21):
+        tv.at(i * 200, "refused server=cast peer=192.168.1.42 reason=origin")   # 21 over 4000 s
+    _, sigs = run(tmp_path, {"vivo (a3f9)": tv}, [])
+    assert not [s for s in sigs if s.rule == "G14"]

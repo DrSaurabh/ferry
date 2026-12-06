@@ -57,7 +57,7 @@ class MiniHttpServerTest {
     }
 
     private fun get(port: Int, path: String, vararg headers: String, method: String = "GET"): Reply =
-        request(port, "$method $path HTTP/1.1\r\nHost: x\r\n" + headers.joinToString("") { "$it\r\n" } + "\r\n")
+        request(port, "$method $path HTTP/1.1\r\nHost: 127.0.0.1\r\n" + headers.joinToString("") { "$it\r\n" } + "\r\n")
 
     private fun readReply(input: InputStream): Reply {
         val all = ByteArrayOutputStream()
@@ -191,7 +191,7 @@ class MiniHttpServerTest {
     @Test
     fun sixteenSlowClientsServedSeventeenthGets503() {
         val (s, port) = server()
-        val slow = (1..16).map { connect(port).also { c -> c.getOutputStream().write("GET /f HTTP/1.1\r\nHost: x\r\n".toByteArray()) } }
+        val slow = (1..16).map { connect(port).also { c -> c.getOutputStream().write("GET /f HTTP/1.1\r\nHost: 127.0.0.1\r\n".toByteArray()) } }
         waitFor(5_000, "16 active") { s.activeConnections == 16 }
         val busy = get(port, "/f")
         assertEquals(503, busy.code)
@@ -224,7 +224,7 @@ class MiniHttpServerTest {
         }
         val (s, port) = server { it.route("GET", "/big") { req, res -> res.file(req, big, "big.bin", "application/octet-stream") } }
         val c = connect(port, rcvBuf = 4096)
-        c.getOutputStream().write("GET /big HTTP/1.1\r\nHost: x\r\n\r\n".toByteArray())
+        c.getOutputStream().write("GET /big HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n".toByteArray())
         val got = c.getInputStream().read(ByteArray(1024))
         assertTrue(got > 0)
         assertEquals(1, s.activeConnections)

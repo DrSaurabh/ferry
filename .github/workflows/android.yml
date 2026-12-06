@@ -91,7 +91,7 @@ jobs:
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           echo "build-tools: $BT"
-          if [ "$FERRY_RELEASE" = 1 ]; then CODE=$((20000 + FERRY_RUN_NUMBER)); NAME="2.1.$FERRY_RUN_NUMBER"; else CODE=1; NAME=2.1.0-dev; fi
+          CODE=$((20000 + FERRY_RUN_NUMBER)); if [ "$FERRY_RELEASE" = 1 ]; then NAME="2.2.$FERRY_RUN_NUMBER"; else NAME="2.2.0-dev.$FERRY_RUN_NUMBER"; fi
           APK=android/app/build/outputs/apk/release/app-release.apk
           mkdir -p out/ferry-apk out/test-apks
           "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" > out/manifest.txt

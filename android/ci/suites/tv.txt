@@ -26,5 +26,7 @@ app.ferry.PdfViewerTest | |
 app.ferry.TxtViewerTest | |
 app.ferry.TvNoPcHomeTest | |
 app.ferry.TvScreenshotTour | |
+# Ph21b (CP251, CP227): the TV receiver and a cast file server answer through the emulator's own address.
+app.ferry.OwnAddressTest | |
 # Network diagnostic kept from Ph0b (audit O17): can the emulator reach the host PCs? Its results explain red runs.
 app.ferry.probe.HostReachProbe | |

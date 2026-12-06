@@ -13,7 +13,7 @@ import org.junit.runner.RunWith
 
 /**
  * TV suite (Ph19, A2, M25-C8, CP145): Menu › About on the TV home shows the About line with the running version
- * (`BuildConfig.VERSION_NAME`, "2.1.…") and the third-party notices; other keys do nothing while it shows; Back
+ * (`BuildConfig.VERSION_NAME`, "2.2.…") and the third-party notices; other keys do nothing while it shows; Back
  * closes it and leaves the TV home as it was.
  */
 @RunWith(AndroidJUnit4::class)
@@ -37,7 +37,7 @@ class TvAboutTest {
             SendHelpers.waitUntil("About shown", 5_000) { TvMenu.aboutText != null }
             val text = TvMenu.aboutText!!
             Probe.record("tv_about", text)
-            assertTrue("version 2.1.x in '$text'", text.contains("Ferry 2.1."))
+            assertTrue("version 2.2.x in '$text'", text.contains("Ferry 2.2."))
             assertTrue(text, text.contains("© 2026 Saurabh Sawhney") && text.contains("MIT Licence") && text.contains("Built with Claude (Anthropic)"))
             assertTrue("notices", app.ferry.ui.common.About.notices(Probe.context).contains("Media3"))
             assertEquals("the menu closed", null, TvMenu.open.value)

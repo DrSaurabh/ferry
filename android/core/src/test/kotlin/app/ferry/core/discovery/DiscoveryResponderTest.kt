@@ -11,6 +11,7 @@ import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
+import app.ferry.core.net.HomePeerRule
 import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.util.concurrent.atomic.AtomicLong
@@ -123,5 +124,20 @@ class DiscoveryResponderTest {
         responder.start()
         responder.close()
         waitFor("thread gone", 3_000) { Thread.getAllStackTraces().keys.none { it.name == "ferry-discovery" && it.isAlive } }
+    }
+
+    @Test
+    fun refusedSendersGetNoAnswer() { // S1 (Ph21b): the responder stays silent for non-home peers
+        val t = FakeUdp()
+        val refused = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val home = HomePeerRule.homeNet(InetAddress.getByName("192.168.9.5") as java.net.Inet4Address, 24)!!
+        val responder = keep(DiscoveryResponder(t, { tv }, peerFilter = { HomePeerRule.decide(it, listOf(home)) },
+            onRefused = { p, r -> refused += "$p ${r.reason}" }))
+        responder.start()
+        t.deliver(DiscoveryCodec.request("p", "phone", "0123abcd")) // from 192.168.1.20: another subnet
+        waitFor("refusal noted") { refused.size == 1 }
+        Thread.sleep(200)
+        assertEquals(0, t.sent.size)
+        assertEquals("192.168.1.20 not_home_network", refused[0])
     }
 }

@@ -47,6 +47,9 @@ class MainActivity : ComponentActivity() {
         }
         if (BuildConfig.DEBUG) intent?.getLongExtra(EXTRA_WAIT_LIMIT_MS, 0L)?.takeIf { it > 0 }?.let { AppGraph.debugWaitLimitMs = it }
         if (BuildConfig.DEBUG) intent?.getLongExtra(EXTRA_CAST_IDLE_MS, 0L)?.takeIf { it > 0 }?.let { AppGraph.debugCastIdleMs = it }
+        if (BuildConfig.DEBUG && intent?.getBooleanExtra(EXTRA_TREAT_LOOPBACK_AS_FOREIGN, false) == true) {
+            AppGraph.homeNetworks.treatLoopbackAsForeign = true // CP207/CP223: refusal tests through loopback
+        }
         val override = if (BuildConfig.DEBUG) intent?.getStringExtra(DeviceMode.EXTRA_UI) else null
         val tv = DeviceMode.isTv(this, override)
         AppGraph.isTv = tv
@@ -260,6 +263,8 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_WAIT_LIMIT_MS = "app.ferry.debug.WAIT_LIMIT_MS"
         /** Debug only (plan §4.10, Ph18): the cast idle limit in ms (`CastIdleTest`: 5000). */
         const val EXTRA_CAST_IDLE_MS = "app.ferry.debug.CAST_IDLE_MS"
+        /** Debug only (CP207, CP223, Ph21b): the phone/TV servers refuse 127.0.0.1 like a foreign peer. */
+        const val EXTRA_TREAT_LOOPBACK_AS_FOREIGN = "app.ferry.debug.TREAT_LOOPBACK_AS_FOREIGN"
         const val OPEN_FROM_PC = "fromPc"
         const val OPEN_REMOTE = "remote"
     }

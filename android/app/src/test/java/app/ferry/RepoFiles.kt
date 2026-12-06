@@ -6,8 +6,8 @@ import java.io.File
 object RepoFiles {
     val root: File by lazy {
         var d: File? = File(System.getProperty("user.dir")).absoluteFile
-        while (d != null && !File(d, "docs/v2.1-log-events.md").isFile) d = d.parentFile
-        d ?: error("repo root (with docs/v2.1-log-events.md) not found from ${System.getProperty("user.dir")}")
+        while (d != null && !File(d, "docs/v2.2-log-events.md").isFile) d = d.parentFile
+        d ?: error("repo root (with docs/v2.2-log-events.md) not found from ${System.getProperty("user.dir")}")
     }
 
     fun kotlinFiles(dir: String): List<File> =

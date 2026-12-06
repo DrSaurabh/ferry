@@ -88,7 +88,11 @@ data class ControlRequest(
         val ZOOMS = setOf("in", "out", "fit")
         val VOLUMES = setOf("up", "down", "mute", "unmute")
         val OPEN_KINDS = setOf(CastRequest.VIDEO, CastRequest.PHOTOS, CastRequest.DOCUMENT)
-        const val MAX_TEXT = 200
+        /** S5 (design §7.5): the TV accepts `text` up to 1 000 chars (2.1: 200). */
+        const val MAX_TEXT = 1000
+
+        /** What the phone's typing box sends at most: 200, so a 2.1 TV (limit 200) still takes it (mixed versions). */
+        const val MAX_TEXT_SEND = 200
     }
 }
 
@@ -123,7 +127,7 @@ object ControlValidation {
         ControlRequest.SEEK_TO -> if (c.positionMs == null || c.positionMs < 0) "seek_to needs position_ms >= 0" else null
         ControlRequest.ZOOM -> zoomProblem(c)
         ControlRequest.VOLUME -> if (c.volume == null || c.volume !in ControlRequest.VOLUMES) "unknown volume" else null
-        ControlRequest.TEXT -> if (c.text == null || c.text.length > ControlRequest.MAX_TEXT) "text needs text (<= 200 chars)" else null
+        ControlRequest.TEXT -> if (c.text == null || c.text.length > ControlRequest.MAX_TEXT) "text needs text (<= 1000 chars)" else null
         ControlRequest.SHUFFLE, ControlRequest.DATE_LINE -> if (c.on == null) "${c.action} needs on" else null
         ControlRequest.OPEN -> openProblem(c)
         else -> "unknown action"

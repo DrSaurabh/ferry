@@ -20,6 +20,7 @@ import app.ferry.media.UploadItemFactory
 import coil.ImageLoader
 import app.ferry.net.ConnectionManager
 import app.ferry.net.ConnectionState
+import app.ferry.net.HomeNetworks
 import app.ferry.net.NetworkBinder
 import app.ferry.net.UpdateState
 import app.ferry.service.Downloads
@@ -70,6 +71,10 @@ object AppGraph {
     lateinit var names: DeviceNames
         private set
     lateinit var network: NetworkBinder
+        private set
+
+    /** S1 (Ph21b): the home networks Ferry's servers answer (TV receiver + discovery, phone cast file server). */
+    lateinit var homeNetworks: HomeNetworks
         private set
     lateinit var connection: ConnectionManager
         private set
@@ -171,6 +176,7 @@ object AppGraph {
             event("device_name", "name" to n, "src" to src)
         }
         names.refresh()
+        homeNetworks = HomeNetworks(app) { name, kv -> event(name, *kv) }
         network = NetworkBinder(app, { deviceName }, BuildConfig.VERSION_NAME, { prefs.installId }, { if (isTv) "tv" else "phone" }) {
             log("net", it)
         }

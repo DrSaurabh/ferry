@@ -6,12 +6,16 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Version [H26] [CP13]: android.yml sets FERRY_RELEASE=1 and FERRY_RUN_NUMBER on main only.
+// Version [H26] [CP13] [CP203] [CP225]: android.yml sets FERRY_RUN_NUMBER on every run and FERRY_RELEASE=1 on main.
 // Same rule as app.ferry.VersionRule (VersionRuleTest checks that BuildConfig follows it).
 val ferryRelease = System.getenv("FERRY_RELEASE") == "1"
 val ferryRun = System.getenv("FERRY_RUN_NUMBER")?.toIntOrNull()
-val ferryVersionCode = if (ferryRelease && ferryRun != null) 20000 + ferryRun else 1
-val ferryVersionName = if (ferryRelease && ferryRun != null) "2.1.$ferryRun" else "2.1.0-dev"
+val ferryVersionCode = if (ferryRun != null) 20000 + ferryRun else 1
+val ferryVersionName = when {
+    ferryRun == null -> "2.2.0-dev"
+    ferryRelease -> "2.2.$ferryRun"
+    else -> "2.2.0-dev.$ferryRun"
+}
 
 // Release signing [H38]: the keystore is committed ENCRYPTED (android/signing/ferry-release.jks.enc).
 // CI decrypts it before the build; the passphrase (also store/key password) is the repository

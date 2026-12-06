@@ -10,6 +10,9 @@ import app.ferry.core.model.ControlRequest
 import app.ferry.core.model.ControlResult
 import app.ferry.core.model.ControlValidation
 import app.ferry.core.model.TvStateV2
+import app.ferry.core.net.HomePeerRule
+import app.ferry.core.net.Refusal
+import java.net.InetAddress
 import kotlinx.serialization.KSerializer
 
 /**
@@ -33,8 +36,11 @@ class CastReceiverServer(
     private val port: Int = 8766,
     private val log: (String) -> Unit = {},
     config: MiniHttpConfig = MiniHttpConfig(),
+    /** S1 (design §7.1): the home-network rule (`HomeNetworks` in the app); loopback only by default. */
+    peerFilter: (InetAddress) -> Refusal? = HomePeerRule.loopbackOnly,
+    onRefused: (peer: String, reason: Refusal) -> Unit = { _, _ -> },
 ) : java.io.Closeable {
-    private val server = MiniHttpServer(port, config, 0, log)
+    private val server = MiniHttpServer(port, config, 0, peerFilter, onRefused = onRefused, log = log)
 
     init {
         server.route("POST", CAST) { req, res -> exact(req, res, CAST) { cast(req, res) } }
