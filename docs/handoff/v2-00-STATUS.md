@@ -25,6 +25,8 @@ _Updated: 2026-12-06 ~16:15 IST (resumed run; runs of 4-5 Dec stopped at once on
 - [x] B3 design audit: Sonnet `v2.2-03a`, Opus `v2.2-03b`, triage `v2.2-03-design-audit.md` → design **rev 1** (§17 M201–M242), re-check `v2.2-03c` (M243–M250); H139–H172; snapshot `snapshot/v2.2-design-rev0`
 - [x] B4 plan → `docs/v2.2-04-code-plan.md` rev 0 (Ph21a–Ph34, CP201–CP223), phase brief for 2.2; H173–H177; snapshot `snapshot/v2.2-plan-rev0`
 - [x] **B5 plan audit** (6 Dec): Sonnet `v2.2-05a` (PS201+), Opus `v2.2-05b` (PO201+), snapshot `snapshot/v2.2-plan-rev0-audited`; Opus triage `v2.2-05-plan-audit.md` (48 ids → 39 rows: 31 confirmed, 8 partly, 0 rejected) → plan rev 1 (CP224–CP242, H178–H186); Sonnet re-check `v2.2-05c-plan-recheck.md` (E201–E212: 2 major, 9 minor, 1 nit) → all fixed → **plan rev 2** (CP243–CP252, H187–H189, final 5cdbeae). Snapshot `snapshot/v2.1-final` = 1b6c588 pushed (CP204).
-- [ ] **B6 code** (Ph21a → Ph34, 26 phases, ~80–100 agent-hours) ← NOW: Ph21a → B7 code audit → delivery (handoff §0a)
+- [ ] **B6 code** (Ph21a → Ph34, 26 phases, ~80–100 agent-hours) 
+  - ✅ Ph21a PC safety foundations (main 491b9c7, android 47644199313 + pc 47644199314 green, Ferry-2.1.188 verified; B221–B224)
+  - ☐ Ph21b ← NOW → B7 code audit → delivery (handoff §0a)
 
 Repo: https://github.com/DrSaurabh/ferry (public; signing passphrase backup in `v2-signing-key-BACKUP.md`).
