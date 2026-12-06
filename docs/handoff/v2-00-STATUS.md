@@ -1,16 +1,9 @@
 # Ferry v2: live status
 
-_Updated: 2026-12-02 ~02:40 IST (night run 2 Dec): **Stage A DELIVERED — Ferry-2.1.185** (main 1b6c588, android run 185 green, zip on branch `dist`). The scheduled task "Ferry hands-free work runs" is switched off until the user returns with logs. Read `00-HANDOFF.md` first in a new session. Mirrors of this file and the handoff: repo `docs/handoff/`._
+_Updated: 2026-12-06 ~16:15 IST (resumed run; runs of 4-5 Dec stopped at once on usage limits). **Stage B (Ferry 2.2)**: B0 research, B1 requirements rev 2, B2 design rev 0, B3 design audit (→ design rev 1, M201-M250, re-check), B4 plan rev 0 (Ph21a-Ph34, CP201-CP223), B5 plan audit reviewers 05a (Sonnet) + 05b (Opus) all done on 3 Dec. **Now: B5 triage + plan rev 1, then re-check, then B6 code from Ph21a.** Read `00-HANDOFF.md` first in a new session._
 
 ## Morning summary (for the user)
-**Ferry 2.1 is ready: Ferry-2.1.185.** Download: https://github.com/DrSaurabh/ferry/raw/dist/Ferry-2.1.185.zip
-What happened over the last two runs (1 Dec evening + 2 Dec night):
-- **Code check (A7) finished.** Two independent reviewers (Sonnet, then Opus) found 39 points. 32 were fixed, 3 rejected with reasons, 4 small ones left for a later 2.1.x. Every point about losing or keeping files was fixed — none deferred.
-- Most important fixes: a send waiting for the PC now keeps its rows and file copies when you tap Retry or "Send anyway"; opening Ferry sends a waiting send at once; phone backup of Ferry's data is off; PC log folder stays within its size cap; honest "Not all sent" title; crash lines and battery use logged better.
-- A second independent check found 6 more small points (all fixed) and a third check found one more: the clean-up of leftover copies now keeps everything if it can't read the waiting-send list (fixed and checked).
-- Final build **Ferry-2.1.185**: all phone, TV, old-Android and PC tests green.
-Decisions: about **172** (H51–H103, B101–B220) — list in `docs/v2-decisions-log.md` and `docs/v2.1-06-build-log.md`, to review with you. Newest: H102 audit outcome; B220 keep copies when the list can't be read; B216 Retry rows not confused with old states; B215 leftover copies swept at app start; H103 delivered.
-**Needs you:** install 2.1 (README §6 "Updating Ferry": unzip over the old folder, start Ferry.bat; phone and TV then offer "Update"), use it normally for a few days, tap "Something's wrong" when something is off, then press **Z** in the Ferry window and send the logs zip.
+**6 Dec:** the 2.2 plan has been checked by two independent reviewers; their points are now being sorted and fixed in the plan, then coding starts (26 small phases). The runs of 4–5 Dec could not start (usage limit), so nothing was lost, only time.
 
 **Progress page** (Refresh button): artifact slug `78744174-8d8c-4112-8868-011037b3874b` (https://claude.ai/artifact/FshmiE6KVBbzWJcAmwkZVU). The page reads db doc `progress/current`; update it with ONE `db_write` (merge, ifVersion from `db_get`) as the last action of each run — see handoff §0.3. Never use publish/edit/declare artifact tools in a run (they wait for approval).
 
@@ -25,7 +18,13 @@ Decisions: about **172** (H51–H103, B101–B220) — list in `docs/v2-decision
 - [x] **A7 code audit** DONE. Brief `docs/v2.1-07-audit-brief.md`. ✅ Sonnet CS1–CS17 (`docs/v2.1-07a-code-audit-sonnet.md`, 1H/6M/10L). ✅ Opus CO1–CO22 (`docs/v2.1-07b-code-audit-opus.md`, 1H/11M/10L). ✅ Snapshot branch `snapshot/v2.1-pre-audit-fixes` (= 0687872). ✅ Opus fixer: triage `docs/v2.1-07-code-audit.md` (32 confirmed+fixed / 3 rejected / 4 deferred; main run 181). ✅ Re-check (Sonnet) `docs/v2.1-07c-code-recheck.md` R1–R6 → A7fix2 (B215–B219, main run 183). ✅ Second check (Sonnet) `docs/v2.1-07d-fix2-check.md` N1 → A7fix3 (B220, checked). ✅ **Delivered Ferry-2.1.185** (main 1b6c588, run 185).
 - [ ] User uses 2.1 for a few days → logs zip → review (F30) ← NEXT (needs the user)
 
-## Stage B (build 2.2) — after Stage A logs review
-F29, F32, F31, pairing (one-time Allow), F26, F27, F28 rest, F34, F33, F18.
+## Stage B (build 2.2)
+- [x] B0 research → `docs/v2.2-00-research.md`
+- [x] B1 requirements → `docs/v2.2-01-requirements.md` rev 2 (rev 1 approved 3 Dec; rev 2 from B3)
+- [x] B2 design → `docs/v2.2-02-design.md` rev 0 + mockups `docs/design/v2.2/`; decisions H104–H138
+- [x] B3 design audit: Sonnet `v2.2-03a`, Opus `v2.2-03b`, triage `v2.2-03-design-audit.md` → design **rev 1** (§17 M201–M242), re-check `v2.2-03c` (M243–M250); H139–H172; snapshot `snapshot/v2.2-design-rev0`
+- [x] B4 plan → `docs/v2.2-04-code-plan.md` rev 0 (Ph21a–Ph34, CP201–CP223), phase brief for 2.2; H173–H177; snapshot `snapshot/v2.2-plan-rev0`
+- [ ] **B5 plan audit**: ✅ Sonnet `v2.2-05a-plan-audit-sonnet.md` (PS201+), ✅ Opus `v2.2-05b-plan-audit-opus.md` (PO201+), ✅ snapshot `snapshot/v2.2-plan-rev0-audited` (213e5f5); ☐ Opus triage `v2.2-05-plan-audit.md` + plan rev 1 ← NOW; ☐ independent re-check `v2.2-05c-plan-recheck.md`
+- [ ] B6 code (Ph21a → Ph34) → B7 code audit → delivery (handoff §0a)
 
 Repo: https://github.com/DrSaurabh/ferry (public; signing passphrase backup in `v2-signing-key-BACKUP.md`).
