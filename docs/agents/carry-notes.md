@@ -238,3 +238,18 @@
 - Control `text` ≤ 1 000 on the TV; the phone sends ≤ `MAX_TEXT_SEND` (200) for 2.1 TVs.
 - `EventCatalogueTest.PENDING` lists the not-yet-emitted 2.2 phone/TV events by phase; remove yours when you emit them.
   `review_logs.rule_device_22` is the place for device-line 2.2 rules (G13 phone `verify` in Ph21c).
+
+## From Ph21c (for Ph21d and later)
+- `ApkSignatureTest` exists (phone.txt, api25.txt in TV mode); Ph21d adds it to `tv28.txt`. It needs no PC.
+- Every APK handed to the installer goes through `ApkCheck.check(ctx, file)` first (app update, TV outbox install,
+  phone outbox APK via `files/apk/check.apk`); equal version codes pass (B230), older/other package/other key/
+  unreadable are refused with "This isn't a Ferry update — not installed" + `update.apk` line. Ph32 (phone → TV
+  update/copy) must call it on the TV side too.
+- Outbox downloads are hash-checked (`DownloadQueue` → `FerryApi.outboxHash`, status `DownloadStatus.Checking`,
+  fail codes `not_intact`, `not_checked`). Ph27a's `fs` downloads should reuse `VerifiedDownload.verify` +
+  `HashingStream` (with `/api/v1/fs/hash`) and rewords `dl_failed_changed` (M209(2) text). Any new `when` over
+  `DownloadStatus` must handle `Checking`; "busy" = `FromPcActions.active` (includes Checking).
+- CI PCs: `FLIP=<n> start_pc NAME PORT` adds `--test-flip-hash`; all CI PCs run with `FERRY_CI=1`. Ports in use:
+  18765–18770, 18772 (PC-I1, flip 1), 18773 (PC-I2, flip 2); 18771 = PC-F (Ph25b).
+- `verify` lines: `dir=up|down result=ok|mismatch|retry_ok|failed [name=] [why=timeout]`; G13 device rule keys on
+  (dir, name). Phone → TV copies (Ph32) use `dir=copy`.
