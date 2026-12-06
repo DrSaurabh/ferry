@@ -449,3 +449,146 @@ def test_verify_readable_line(tmp_path):
     assert not ok
     assert verify_inbox.upload_outcomes(str(log), "gps.jpg") == ["saved"]   # EVENT lines don't confuse it
     assert verify_inbox.main(["readable-line", "--log", str(log), "--name", "gps.jpg", "--expect", "GPS yes"]) == 0
+
+
+# ---------- Ph21d (CP208, CP209, CP224–CP226, CP232, CP247): update job + API 28 TV job ----------
+import re  # noqa: E402
+
+import update_from_21 as upd  # noqa: E402
+
+YML = os.path.join(HERE, "..", "..", ".github", "workflows", "android.yml")
+SUITES = os.path.join(HERE, "suites")
+# Every emulator job (and from Ph26b package-win) must gate the verified zip; the M211 fallback (CP248) removes
+# emulator-tv28 from this list in the same commit that removes the job.
+EXPECTED_GATE_JOBS = {"emulator-phone", "emulator-tv", "emulator-api25", "emulator-tv28"}
+
+
+def _yml():
+    with open(YML, encoding="utf-8") as f:
+        return f.read()
+
+
+def _jobs(text):
+    """Top-level job names under `jobs:` (two-space indent), stdlib scan (no PyYAML, CP247)."""
+    body = text.split("\njobs:\n", 1)[1]
+    return re.findall(r"^  ([a-z0-9-]+):\s*$", body, re.M)
+
+
+def _job_block(text, name):
+    body = text.split("\njobs:\n", 1)[1]
+    m = re.search(r"^  %s:\s*$(.*?)(?=^  [a-z0-9-]+:\s*$|\Z)" % re.escape(name), body, re.M | re.S)
+    return m.group(1) if m else ""
+
+
+def test_gate_jobs_are_the_expected_list():
+    jobs = set(_jobs(_yml()))
+    gate = {j for j in jobs if j.startswith("emulator-") or j == "package-win"}
+    assert gate == EXPECTED_GATE_JOBS
+
+
+def test_every_gate_job_is_in_package_needs_verified_and_guide_condition():
+    text = _yml()
+    pkg = _job_block(text, "package")
+    needs = re.search(r"needs: \[([^\]]*)\]", pkg).group(1)
+    needs = {n.strip() for n in needs.split(",")}
+    env = dict((job, var) for var, job in re.findall(r"(\w+): \$\{\{ needs\.([a-z0-9-]+)\.result \}\}", pkg))
+    verified_line = [ln for ln in pkg.splitlines() if "= success" in ln and "!=" not in ln and ln.strip().startswith("if [")]
+    allow_line = [ln for ln in pkg.splitlines() if "--allow-missing" in ln and ln.strip().startswith("if [")]
+    assert len(verified_line) == 1 and len(allow_line) == 1
+    for job in EXPECTED_GATE_JOBS:
+        assert job in needs, job
+        assert job in env, job
+        assert '"$%s" = success' % env[job] in verified_line[0], job
+        assert '"$%s" != success' % env[job] in allow_line[0], job
+
+
+def test_tv28_job_shape():
+    b = _job_block(_yml(), "emulator-tv28")
+    assert "api-level: 28" in b and "target: android-tv" in b and "arch: x86" in b and "profile: tv_1080p" in b
+    assert "timeout-minutes: 30" in b and "[emu:tv28]" in b and "'[emu]'" in b and '"tv28"' in b
+    assert b.count("run_instrumented.sh tv28") == 2 and "-no-snapshot" in b
+
+
+def test_phone_and_tv_jobs_fetch_the_21_snapshot_and_the_release_apk():
+    text = _yml()
+    for job in ("emulator-phone", "emulator-tv"):
+        b = _job_block(text, job)
+        assert "git fetch --depth 1 origin" in b and "snapshot/dist-2.1.185" in b, job
+        assert "name: ferry-apk, path: release-apk" in b, job
+        assert "timeout-minutes: 70" in b, job
+    assert "refs/heads/dist " not in text.replace("dist-2.1.185", "")  # the update job never reads `dist`
+
+
+def _suite(name):
+    with open(os.path.join(SUITES, name), encoding="utf-8") as f:
+        return [ln.split("|") for ln in f.read().splitlines() if ln.strip() and not ln.startswith("#")]
+
+
+def test_update_step_is_the_last_line_of_phone_and_tv():
+    for name in ("phone.txt", "tv.txt"):
+        rows = _suite(name)
+        assert rows[-1][0].strip() == "app.ferry.HostUpdateStep" and rows[-1][2].strip() == "update_from_21", name
+    assert _suite("phone.txt")[-2][0].strip() == "app.ferry.SetupFlowTest"
+
+
+def test_tv28_suite():
+    classes = [r[0].strip() for r in _suite("tv28.txt")]
+    assert "app.ferry.ApkSignatureTest" in classes
+
+
+def test_apk21_pin_matches_the_plan():
+    assert upd.APK_21_SHA256 == "117277e094ddd392ee12bb7974e9d104f94e9b8a750701a15aff5f3107a4d409"
+    assert upd.APK_21_REF == "origin/snapshot/dist-2.1.185" and upd.APK_21_CODE == 20185
+
+
+def _ui(*nodes):
+    out = ['<?xml version="1.0" encoding="UTF-8"?><hierarchy rotation="0">']
+    for i, (text, pkg, res, cls) in enumerate(nodes):
+        out.append('<node index="%d" text="%s" resource-id="%s" class="%s" package="%s" content-desc="" '
+                   'clickable="true" bounds="[0,%d][100,%d]" />' % (i, text, res, cls, pkg, i * 100, i * 100 + 50))
+    out.append("</hierarchy>")
+    return "".join(out)
+
+
+def test_parse_nodes_reads_texts_and_centres():
+    n = upd.parse_nodes(_ui(("Skip", "app.ferry", "", "android.view.View"), ("A &amp; B", "app.ferry", "", "x")))
+    assert n[0]["text"] == "Skip" and n[0]["center"] == (50, 25)
+    assert n[1]["text"] == "A & B" and n[1]["center"] == (50, 125)
+    assert upd.parse_nodes("not xml") == []
+
+
+def test_walk_decisions_follow_the_21_setup():
+    F = "app.ferry"
+    media = upd.parse_nodes(_ui(("Step 1 of 4", F, "", "v"), ("Photos and videos", F, "", "v"), ("Skip", F, "", "v"), ("Allow", F, "", "v")))
+    assert upd.decide(media)[:2] == ("tap", upd.find_text(media, "Allow"))
+    battery = upd.parse_nodes(_ui(("Step 3 of 4", F, "", "v"), ("Let Ferry work with the screen off", F, "", "v"),
+                                  ("Skip", F, "", "v"), ("Allow", F, "", "v")))
+    assert upd.decide(battery)[:2] == ("tap", upd.find_text(battery, "Skip"))
+    system = upd.parse_nodes(_ui(("Allow all", "com.google.android.permissioncontroller",
+                                  "com.android.permissioncontroller:id/permission_allow_all_button", "android.widget.Button")))
+    assert upd.decide(system)[0] == "tap" and upd.decide(system)[1]["text"] == "Allow all"
+    settings = upd.parse_nodes(_ui(("Battery", "com.android.settings", "", "v")))
+    assert upd.decide(settings)[0] == "back"
+    name = upd.parse_nodes(_ui(("Almost done", F, "", "v"), ("Done", F, "", "v")))
+    assert upd.decide(name)[:2] == ("tap", upd.find_text(name, "Done")) and upd.is_setup(name)
+    home = upd.parse_nodes(_ui(("Ferry", F, "", "v"), ("Send photos &amp; videos", F, "", "v")))
+    assert upd.decide(home)[0] == "home" and not upd.is_setup(home)
+    assert upd.decide([])[0] == "wait"
+
+
+def test_address_field_prefers_the_labelled_edit_text():
+    F = "app.ferry"
+    ns = upd.parse_nodes(_ui(("other", F, "", "android.widget.EditText"),
+                             ("PC address (e.g. 192.168.1.5)", F, "", "android.widget.EditText")))
+    assert upd.address_field(ns)["text"] == "PC address (e.g. 192.168.1.5)"
+
+
+def test_grants_diff():
+    dump = ("    runtime permissions:\n"
+            "      android.permission.POST_NOTIFICATIONS: granted=true, flags=[ USER_SET ]\n"
+            "      android.permission.READ_MEDIA_IMAGES: granted=false, flags=[ USER_SET ]\n"
+            "    install permissions:\n      android.permission.INTERNET: granted=true\n")
+    g = upd.granted(dump)
+    assert g == {"android.permission.POST_NOTIFICATIONS", "android.permission.INTERNET"}
+    assert upd.lost_grants(g, {"android.permission.INTERNET"}) == ["android.permission.POST_NOTIFICATIONS"]
+    assert upd.lost_grants(g, g | {"x"}) == []

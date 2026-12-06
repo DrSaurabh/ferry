@@ -30,3 +30,5 @@ app.ferry.TvScreenshotTour | |
 app.ferry.OwnAddressTest | |
 # Network diagnostic kept from Ph0b (audit O17): can the emulator reach the host PCs? Its results explain red runs.
 app.ferry.probe.HostReachProbe | |
+# Ph21d (CP226(4), CP247): the reduced 2.1.185 → 2.2 TV update step — always the LAST line (removes the debug app).
+app.ferry.HostUpdateStep | | update_from_21

@@ -1,8 +1,10 @@
 # Ferry Android CI (plan §5.2). NEVER rename this file: versionCode = 20000 + its run number [H26].
 # Branch pushes run the fast jobs only; emulator suites run on main, on a manual run, or on a branch
-# when the head commit message carries [emu] / [emu:phone] / [emu:tv] / [emu:api25] [H28] [CP18].
-# On main, `package` builds the PC zip with the APK (artifact Ferry-2.1.<n>, or -UNVERIFIED unless all three
-# emulator suites passed [CP19]) and `dist` commits a verified zip + APK to the orphan branch `dist` (B38).
+# when the head commit message carries [emu] / [emu:phone] / [emu:tv] / [emu:api25] / [emu:tv28] [H28] [CP18].
+# Ph21d: the phone and TV suites end with the 2.1.185 → 2.2 update job (CP209/CP226, needs the release Ferry.apk and
+# the branch snapshot/dist-2.1.185); `emulator-tv28` (API 28 TV, CP208) counts for the verified zip (CP232).
+# On main, `package` builds the PC zip with the APK (artifact Ferry-2.2.<n>, or -UNVERIFIED unless all four
+# emulator suites passed [CP19, CP232]) and `dist` commits a verified zip + APK to the orphan branch `dist` (B38).
 name: android
 on:
   push:
@@ -13,7 +15,7 @@ on:
       emulators:
         description: "Emulator suites to run"
         type: choice
-        options: [all, phone, tv, api25, none]
+        options: [all, phone, tv, api25, tv28, none]
         default: all
 
 concurrency:
@@ -125,11 +127,15 @@ jobs:
       || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[emu]')
           || contains(github.event.head_commit.message, '[emu:phone]')))
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 70   # Ph21d (CP210, CP226(5)): the update job adds time
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: ferry-test-apks, path: apks }
+      - name: The 2.1.185 APK for the update job (CP224, CP247; pinned SHA checked by update_from_21.py)
+        run: git fetch --depth 1 origin +refs/heads/snapshot/dist-2.1.185:refs/remotes/origin/snapshot/dist-2.1.185
+      - uses: actions/download-artifact@v4
+        with: { name: ferry-apk, path: release-apk }
       - name: Free disk space
         run: |
           df -h / | tail -1
@@ -212,6 +218,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: ferry-test-apks, path: apks }
+      - name: The 2.1.185 APK for the update job (CP224, CP247; pinned SHA checked by update_from_21.py)
+        run: git fetch --depth 1 origin +refs/heads/snapshot/dist-2.1.185:refs/remotes/origin/snapshot/dist-2.1.185
+      - uses: actions/download-artifact@v4
+        with: { name: ferry-apk, path: release-apk }
       - name: Free disk space
         run: |
           df -h / | tail -1
@@ -356,9 +366,75 @@ jobs:
         if: always()
         with: { name: screenshots-api25, path: ci-out/*/screenshots/, if-no-files-found: ignore }
 
+  emulator-tv28:
+    # Ph21d (CP208, M211; H174): API 28 android-tv, the oldest TV level after Fire OS 6. No AVD snapshot, two tries
+    # (like emulator-api25). Fallback if the image fails to boot in 2 of its last 5 runs: CP248.
+    needs: app-build
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+      || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","tv28"]'), inputs.emulators))
+      || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[emu]')
+          || contains(github.event.head_commit.message, '[emu:tv28]')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: ferry-test-apks, path: apks }
+      - name: Free disk space
+        run: |
+          df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/local/share/powershell /usr/share/swift /opt/hostedtoolcache/CodeQL
+          df -h / | tail -1
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Big video cache
+        uses: actions/cache@v4
+        with:
+          path: ~/big-video
+          key: big-video-${{ hashFiles('android/ci/make_big_video.sh') }}
+      - name: Big video
+        run: bash android/ci/make_big_video.sh ~/big-video/big.mp4
+      - name: API 28 TV suite (attempt 1)
+        id: try1
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2.33.0
+        with:
+          api-level: 28
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: bash android/ci/run_instrumented.sh tv28 1
+      - name: API 28 TV suite (attempt 2)
+        id: try2
+        if: steps.try1.outcome == 'failure'
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2.33.0
+        with:
+          api-level: 28
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: bash android/ci/run_instrumented.sh tv28 2
+      - name: Result
+        if: steps.try1.outcome == 'failure' && steps.try2.outcome != 'success'
+        run: exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: instrumented-tv28, path: ci-out/, if-no-files-found: ignore }
+
   package:
     # The user zip (plan §5.2, §5.3) [B25] [CP7] [CP19]: main only; waits for every job and reads their results.
-    needs: [core-jvm, app-build, emulator-phone, emulator-tv, emulator-api25]
+    needs: [core-jvm, app-build, emulator-phone, emulator-tv, emulator-api25, emulator-tv28]
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.core-jvm.result == 'success' && needs.app-build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -389,10 +465,11 @@ jobs:
           PHONE: ${{ needs.emulator-phone.result }}
           TV: ${{ needs.emulator-tv.result }}
           API25: ${{ needs.emulator-api25.result }}
+          TV28: ${{ needs.emulator-tv28.result }}
         run: |
           mkdir -p shots
           ALLOW=""
-          if [ "$PHONE" != success ] || [ "$TV" != success ] || [ "$API25" != success ]; then ALLOW="--allow-missing"; fi
+          if [ "$PHONE" != success ] || [ "$TV" != success ] || [ "$API25" != success ] || [ "$TV28" != success ]; then ALLOW="--allow-missing"; fi
           python tools/build_guide.py docs/guide/guide.md --shots shots --out pc/Ferry-Guide.html $ALLOW
       - name: Build Ferry-<version>.zip
         id: zip
@@ -400,11 +477,12 @@ jobs:
           PHONE: ${{ needs.emulator-phone.result }}
           TV: ${{ needs.emulator-tv.result }}
           API25: ${{ needs.emulator-api25.result }}
+          TV28: ${{ needs.emulator-tv28.result }}
         run: |
           python pc/tools/package.py --app-dir pc/app --out dist --guide pc/Ferry-Guide.html
           ZIP=$(ls dist/Ferry-*.zip)
           VER=${ZIP#dist/Ferry-}; VER=${VER%.zip}
-          if [ "$PHONE" = success ] && [ "$TV" = success ] && [ "$API25" = success ]; then
+          if [ "$PHONE" = success ] && [ "$TV" = success ] && [ "$API25" = success ] && [ "$TV28" = success ]; then
             SUFFIX=""; VERIFIED=true
           else
             SUFFIX="-UNVERIFIED"; VERIFIED=false
@@ -414,7 +492,7 @@ jobs:
           unzip -l "$ZIP"
           {
             echo "### Ferry-$VER$SUFFIX"
-            echo "emulator-phone: $PHONE · emulator-tv: $TV · emulator-api25: $API25"
+            echo "emulator-phone: $PHONE · emulator-tv: $TV · emulator-api25: $API25 · emulator-tv28: $TV28"
             if [ -n "$SUFFIX" ]; then echo "**Not verified: do not give this zip to the user [H29].**"; fi
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4

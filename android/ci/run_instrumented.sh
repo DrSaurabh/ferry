@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Host side of an emulator suite (plan CP6, §5.2). Runs inside reactivecircus/android-emulator-runner.
-#   run_instrumented.sh <phone|tv|api25> [attempt]
+#   run_instrumented.sh <phone|tv|api25|tv28> [attempt]
 # Starts ferry.py 2.0 from a temp copy of pc/ (--no-open --port --discovery-port off --inbox --outbox
 # --data-dir) and waits for its FERRY_READY line (Ph1); installs the debug + androidTest APKs (no -g); runs the classes of
 # suites/<suite>.txt in order; pulls screenshots, probe results, logcat. Exit 1 if anything failed.
 #
 # Env: FERRY_APKS (folder with the downloaded ferry-test-apks, default ./apks), FERRY_PYTHON (python3),
-#      FERRY_BIG_VIDEO (TV outbox video, default ~/big-video/big.mp4).
+#      FERRY_BIG_VIDEO (TV outbox video, default ~/big-video/big.mp4), FERRY_RELEASE_APK (this run's release
+#      Ferry.apk for the update step, default ./release-apk/Ferry.apk).
 set -uo pipefail
 
-suite=${1:?usage: run_instrumented.sh <phone|tv|api25> [attempt]}
+suite=${1:?usage: run_instrumented.sh <phone|tv|api25|tv28> [attempt]}
 attempt=${2:-1}
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 CI=$ROOT/android/ci
@@ -370,6 +371,28 @@ idle_whitelist() {
   case $1 in on) adbs dumpsys deviceidle whitelist "+$PKG" > /dev/null 2>&1 ;; *) adbs dumpsys deviceidle whitelist "-$PKG" > /dev/null 2>&1 ;; esac
   log "idle_whitelist $1"
 }
+# Ph21d (CP209, CP224–CP226, CP247): the 2.1.185 → 2.2 update job, the `after` step of the no-op class HostUpdateStep,
+# the LAST suite line (phone and TV). Saves the screenshots/probe files so far (like fresh_install), then
+# update_from_21.py removes the debug app, installs 2.1.185 (pinned SHA, from snapshot/dist-2.1.185), walks it (phone)
+# and installs this run's release Ferry.apk over it. Nothing may follow: the debug app is gone afterwards.
+update_from_21() {
+  local mode=phone name=""
+  [ "$suite" = tv ] && mode=tv
+  pull_files screenshots "$OUT" > /dev/null && log "update_from_21: screenshots so far saved"
+  mkdir -p "$TMP/pre-update" && pull_files probe "$TMP/pre-update" > /dev/null && log "update_from_21: probe results so far saved"
+  UPDATED=1
+  if [ "$mode" = phone ]; then
+    name=$(curl -sf "http://127.0.0.1:${PC_PORT[A]}/api/v1/info" | "$PY" -c 'import json,sys; print(json.load(sys.stdin)["name"])')
+  fi
+  if (cd "$ROOT" && timeout 900 "$PY" "$CI/update_from_21.py" --mode "$mode" --new-apk "${FERRY_RELEASE_APK:-$ROOT/release-apk/Ferry.apk}" \
+        --out "$OUT" --pc-addr 10.0.2.2:18765 --pc-name "$name") > "$OUT/update_from_21.txt" 2>&1; then
+    log "update_from_21 ($mode): PASS"
+  else
+    log "update_from_21 ($mode): FAIL"; FAILED=1
+  fi
+  cat "$OUT/update_from_21.txt" >> "$RESULTS"
+  cat "$OUT/update_from_21.txt"
+}
 judge() {
   grep -q 'INSTRUMENTATION_CODE: -1' "$1" && grep -q '^OK (' "$1" &&
     ! grep -qE 'FAILURES!!!|INSTRUMENTATION_STATUS_CODE: -2|INSTRUMENTATION_FAILED|Process crashed' "$1"
@@ -417,7 +440,7 @@ case $suite in
            start_pc B 18766 "$CI/fixtures/report.pdf" "$CI/fixtures/small.mp4" "$CI/fixtures/photo1.jpg" &&
            start_pc_update &&
            FLIP=1 start_pc I1 18772 && FLIP=2 start_pc I2 18773; } || exit 1 ;;   # Ph21c: PC-I1/PC-I2 flip 1/2 trailers
-  *)  { start_pc A 18765 "$CI/fixtures/report.pdf" && start_pc_tv 18769; } || exit 1 ;;   # PC-T: TV layout on API 25 (O6)
+  *)  { start_pc A 18765 "$CI/fixtures/report.pdf" && start_pc_tv 18769; } || exit 1 ;;   # PC-T: TV layout on API 25 (O6); tv28 the same PCs
 esac
 
 GPS_NAME=IMG_20250101_120000.jpg
@@ -425,6 +448,7 @@ SHARE_GPS_NAME=IMG_20250102_130000.jpg
 SHARE_ORIG_NAME=IMG_20250103_140000.jpg
 GPS_SHA=$(sha256sum "$CI/fixtures/gps.jpg" | cut -d' ' -f1)
 # Where the app keeps screenshots/probe files [CP16]: the shell can't read Android/data on API 30 TV (Ph0b).
+# tv28 (Ph21d, CP208): API 28 still lets the shell read Android/data, like API 25.
 case $suite in tv) STORE=internal ;; *) STORE=external ;; esac
 INST_ARGS=(-e pcA 10.0.2.2:18765 -e pcB 10.0.2.2:18766 -e pcU 10.0.2.2:18767 -e pcE 10.0.2.2:18768 -e pcD 10.0.2.2:18770 -e pcI1 10.0.2.2:18772 -e pcI2 10.0.2.2:18773 -e suite "$suite" -e store "$STORE" -e gpsName "$GPS_NAME" -e shareGpsName "$SHARE_GPS_NAME" -e shareOrigName "$SHARE_ORIG_NAME" -e gpsSha "$GPS_SHA" -e bigName BIG_300MB.jpg -e screenOffName SCREENOFF_280MB.jpg)
 # API 25 image: its only network is reported as cellular, so the app uses the debug NET=any override [PR2].
@@ -464,6 +488,9 @@ done 3< "$CI/suites/$suite.txt"
 # ---------- collect ----------
 if [ "${OFFLINE:-0}" = 1 ]; then
   log "screenshots, probe files and logcat not collected: the emulator is offline"
+elif [ "${UPDATED:-0}" = 1 ]; then
+  # Ph21d: the debug app is gone after the update step; its files were saved before it.
+  log "screenshots: saved before the update step ($(find "$OUT/screenshots" -name '*.png' | wc -l) png)"
 elif how=$(pull_files screenshots "$OUT"); then
   log "screenshots: $how OK ($(find "$OUT/screenshots" -name '*.png' | wc -l) png)"
 else
@@ -471,7 +498,9 @@ else
   FAILED=1
 fi
 if [ "${OFFLINE:-0}" != 1 ]; then
-  if how=$(pull_files probe "$OUT"); then cp "$OUT/probe/results.txt" "$OUT/probe-results.txt" 2>/dev/null; fi
+  if [ "${UPDATED:-0}" = 1 ]; then
+    cp "$TMP/pre-update/probe/results.txt" "$OUT/probe-results.txt" 2>/dev/null
+  elif how=$(pull_files probe "$OUT"); then cp "$OUT/probe/results.txt" "$OUT/probe-results.txt" 2>/dev/null; fi
   # fresh_install (Ph13): the probe results written before the reinstall come first.
   if [ -f "$TMP/pre-fresh/probe/results.txt" ]; then
     cat "$TMP/pre-fresh/probe/results.txt" "$OUT/probe-results.txt" > "$OUT/probe-merged.txt" 2>/dev/null &&

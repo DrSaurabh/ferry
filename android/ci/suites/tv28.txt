@@ -1,0 +1,6 @@
+# API 28 TV suite (android-tv x86, tv_1080p; plan CP208, M211, Ph21d). Class | host steps before | host check after.
+# A real TV image (leanback), so no tv_mode override. Ph29c adds FrontFromBackgroundTest, Ph30 EpubReaderTest.
+# Ph21c (S4, M214): the APK signature check on API 28 archives.
+app.ferry.ApkSignatureTest | |
+# Network diagnostic kept from Ph0b (audit O17): can the emulator reach the host PCs? Its results explain red runs.
+app.ferry.probe.HostReachProbe | |

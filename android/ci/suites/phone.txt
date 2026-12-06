@@ -63,6 +63,9 @@ app.ferry.PickerDiscardTest | |
 # Ph10: screenshot tour (states the other classes do not reach; dialogs drawn on their own).
 app.ferry.PhoneScreenshotTour | |
 app.ferry.PhoneDialogsTour | |
-# Ph13 (CP142): the first setup on a fresh install — always LAST (new phone lines go above it). `fresh_install`
+# Ph13 (CP142): the first setup on a fresh install — last before HostUpdateStep (new phone lines go above it). `fresh_install`
 # reinstalls the APK (no permissions, no exemptions) after saving the screenshots/probe results so far.
 app.ferry.SetupFlowTest | fresh_install | idle_whitelist off
+# Ph21d (CP209, CP226, CP247): the 2.1.185 → 2.2 update job, host step after the no-op class — always the LAST line
+# (it removes the debug app and leaves the release app installed).
+app.ferry.HostUpdateStep | | update_from_21
