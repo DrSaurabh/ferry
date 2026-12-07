@@ -1,9 +1,9 @@
 # Ferry v2: live status
 
-_Updated: 2026-12-06 ~16:15 IST (resumed run; runs of 4-5 Dec stopped at once on usage limits). **Stage B (Ferry 2.2)**: B0 research, B1 requirements rev 2, B2 design rev 0, B3 design audit (→ design rev 1, M201-M250, re-check), B4 plan rev 0 (Ph21a-Ph34, CP201-CP223), B5 plan audit reviewers 05a (Sonnet) + 05b (Opus) all done on 3 Dec. **Now: B5 triage + plan rev 1, then re-check, then B6 code from Ph21a.** Read `00-HANDOFF.md` first in a new session._
+_Updated: 2026-12-07 ~06:00 IST (night run). **Stage B (Ferry 2.2), B6 code**: Ph21a, Ph21b, Ph21c, Ph21d done (safety block complete). **Next: confirm Ph21d main run green, then Ph24b (shared-photo location, CP240), then Ph22a.** Read `00-HANDOFF.md` first in a new session._
 
 ## Morning summary (for the user)
-**6 Dec:** the 2.2 plan has been checked by two independent reviewers; their points are now being sorted and fixed in the plan, then coding starts (26 small phases). The runs of 4–5 Dec could not start (usage limit), so nothing was lost, only time.
+**7 Dec (night):** the safety part of Ferry 2.2 is now built and tested. Every file sent from the phone to the PC, and every file copied from the PC to the phone or TV, is now checked end to end; a damaged copy is sent again once and, if still wrong, is not kept and Ferry says "Couldn't send intact — try again". Ferry now installs only its own updates ("This isn't a Ferry update — not installed" for anything else). The automatic tests now also prove that a phone and TV with today's Ferry 2.1 update to 2.2 without losing their setup, and an extra TV test runs on the same Fire OS level as your TV stick. 4 of 26 build steps done; next comes the new look.
 
 **Progress page** (Refresh button): artifact slug `78744174-8d8c-4112-8868-011037b3874b` (https://claude.ai/artifact/FshmiE6KVBbzWJcAmwkZVU). The page reads db doc `progress/current`; update it with ONE `db_write` (merge, ifVersion from `db_get`) as the last action of each run — see handoff §0.3. Never use publish/edit/declare artifact tools in a run (they wait for approval).
 
@@ -28,6 +28,8 @@ _Updated: 2026-12-06 ~16:15 IST (resumed run; runs of 4-5 Dec stopped at once on
 - [ ] **B6 code** (Ph21a → Ph34, 26 phases, ~80–100 agent-hours) 
   - ✅ Ph21a PC safety foundations (main 491b9c7, android 47644199313 + pc 47644199314 green, Ferry-2.1.188 verified; B221–B224)
   - ✅ Ph21b Android server safety + version 2.2 (main f513868, android 47651091587 + pc 47651091592 green after 1 re-run, **Ferry-2.2.190** verified; B225–B227). Watch: phone `ControllerTest.tvGoneThenBackOnResume` and Windows 3.14 `test_loopback_answered` (WinError 10053) flaked once each.
-  - ☐ Ph21c ← NOW → B7 code audit → delivery (handoff §0a)
+  - ✅ Ph21c end-to-end integrity on the phone + Ferry-only APKs (code aa42835, main 0708062; [emu] 47702059123 green; main android 47705907337 green after 1 re-run (TV D-pad flake), **Ferry-2.2.194** verified, pc 47705907563 green; B228–B234 — deviations B229 hash while writing, B230 same version code accepted, B231 different-key case JVM-only)
+  - ✅ Ph21d 2.1.185 → 2.2 update job + emulator-tv28 job (code 69654a6, main 6c66b5a; [emu] 47716773521 all green; main android 47718944690: all green except emulator-tv still running at stop — next run confirms green/verified zip, one re-run allowed; B235–B238)
+  - ☐ Next: confirm 47718944690 → **Ph24b** (CP240) → Ph22a → Ph22b → Ph23 … Ph34 → B7 code audit → delivery (handoff §0a)
 
 Repo: https://github.com/DrSaurabh/ferry (public; signing passphrase backup in `v2-signing-key-BACKUP.md`).
