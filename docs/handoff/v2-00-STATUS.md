@@ -30,6 +30,7 @@ _Updated: 2026-12-07 ~06:00 IST (night run). **Stage B (Ferry 2.2), B6 code**: P
   - ✅ Ph21b Android server safety + version 2.2 (main f513868, android 47651091587 + pc 47651091592 green after 1 re-run, **Ferry-2.2.190** verified; B225–B227). Watch: phone `ControllerTest.tvGoneThenBackOnResume` and Windows 3.14 `test_loopback_answered` (WinError 10053) flaked once each.
   - ✅ Ph21c end-to-end integrity on the phone + Ferry-only APKs (code aa42835, main 0708062; [emu] 47702059123 green; main android 47705907337 green after 1 re-run (TV D-pad flake), **Ferry-2.2.194** verified, pc 47705907563 green; B228–B234 — deviations B229 hash while writing, B230 same version code accepted, B231 different-key case JVM-only)
   - ✅ Ph21d 2.1.185 → 2.2 update job + emulator-tv28 job (code 69654a6, main 6c66b5a; [emu] 47716773521 all green; main android 47718944690 **green on attempt 1** (package + dist, **Ferry-2.2.197** verified, confirmed by coordinator); B235–B238)
-  - ☐ Next: **Ph24b** ← NOW (CP240) → Ph22a → Ph22b → Ph23 … Ph34 → B7 code audit → delivery (handoff §0a)
+  - ✅ Ph24b shared photos keep their location (code 5bf9eec, main 7d8db3d + docs 5e4ff34; [emu] 47855319798 green; main android 47860194876 green attempt 1, **Ferry-2.2.199** verified, pc 47860195200 green; B239–B243; `ShareGpsTest` proves GPS kept for `external_primary/file/<id>`)
+  - ☐ Next: **Ph22a** ← NOW → Ph22b → Ph22b → Ph23 … Ph34 → B7 code audit → delivery (handoff §0a)
 
 Repo: https://github.com/DrSaurabh/ferry (public; signing passphrase backup in `v2-signing-key-BACKUP.md`).
