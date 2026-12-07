@@ -39,7 +39,8 @@
     <string name="row_not_sent">Not sent: PC not found</string>
     <string name="summary">%1$d saved · %2$d already on PC</string>
     <string name="summary_failed">%1$d failed. Tap Retry.</string>
-    <string name="summary_no_location">%1$d saved without location</string>
+    <string name="done_without_location">· %1$d without location</string>
+    <string name="shared_location_hint">Photos shared from other apps can lose their location. Send from Ferry to keep it.</string>
 
     <!-- Transfer screen and notifications (Ph5a) -->
     <string name="transfer_title">Sending to the PC</string>

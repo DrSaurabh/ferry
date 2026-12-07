@@ -5,8 +5,11 @@ package app.ferry.media
  * (JVM-tested by `ShareResolverTest`; the Android side is `MediaStoreLookup`). URIs are plain strings here.
  *
  * Steps (logged as `share.resolve step=`, B145):
- * - `1` a MediaStore URI `content://media/<volume>/…/<id>` (not the photo picker's `content://media/picker…`):
- *   the Files table gives the MEDIA_TYPE (image / video) of that id.
+ * - `1` a MediaStore URI `content://media/<volume>/…/<id>` in any path form (`/images/media/<id>`, `/file/<id>`,
+ *   `/external_primary/file/<id>`; not the photo picker's `content://media/picker…`): the Files table **of that
+ *   volume** gives the MEDIA_TYPE (image / video) of that id → typed URI (2.2 §6.1 + M217(1), B11).
+ *   `typed_unavailable` = the typed query returned nothing (e.g. Android 14 partial photo access, M217(4)): a
+ *   normal step, the item goes on with require-original on the shared URI, then the shared stream.
  * - `2` another authority: `MediaStore.getMediaUri` (API 29+), else the 2.0 `_data` path lookup (kept so the 2.0
  *   share tests behave as before [PS15]).
  * - `3` name + size in MediaStore images/videos, the date taken equal when both sides know it, **exactly one**
@@ -18,7 +21,8 @@ package app.ferry.media
 object ShareResolver {
     enum class Kind { Image, Video }
 
-    data class Ref(val id: Long, val kind: Kind)
+    /** [volume] = path segment 0 of the shared MediaStore URI (2.2, M217(1)); other steps: `external`. */
+    data class Ref(val id: Long, val kind: Kind, val volume: String = EXTERNAL)
 
     /** What the shared stream says about itself (OpenableColumns + EXIF of its first bytes). */
     data class StreamFacts(
@@ -34,8 +38,8 @@ object ShareResolver {
     data class Candidate(val ref: Ref, val taken: String?)
 
     interface MediaLookup {
-        /** Step 1: MEDIA_TYPE of a Files-table id; null = not an image/video or not found. */
-        fun kindOf(id: Long): Kind?
+        /** Step 1: MEDIA_TYPE of an id in `Files.getContentUri(volume)`; null = no row visible (M217(4)). */
+        fun mediaType(volume: String, id: Long): Int?
         /** Step 2: `MediaStore.getMediaUri` (29+), any failure = null. */
         fun mediaUri(uri: String): Ref?
         /** Step 2 (2.0): the provider's `_data` column matched in the Files table. */
@@ -66,6 +70,35 @@ object ShareResolver {
         return Shape(scheme, authority, segs)
     }
 
+    /**
+     * 2.2 (§6.1 step 1, M217(1)): volume = path segment 0, id = the last segment, for every MediaStore path form
+     * (`/images/media/<id>`, `/video/media/<id>`, `/file/<id>`, `/external_primary/file/<id>`); null = no id.
+     */
+    fun mediaId(s: Shape): Pair<String, Long>? {
+        if (!isMediaStore(s) || isPicker(s) || s.segments.size < 2) return null
+        val id = s.segments.last().toLongOrNull()?.takeIf { it >= 0 } ?: return null
+        return s.segments[0] to id
+    }
+
+    /** `Files.FileColumns.MEDIA_TYPE_IMAGE` (1) / `_VIDEO` (3) → kind; anything else is sent as shared. */
+    fun kind(mediaType: Int): Kind? = when (mediaType) { 1 -> Kind.Image; 3 -> Kind.Video; else -> null }
+
+    /** M217(1): the volume of the typed URI; below API 29 MediaStore knows only `external`. */
+    fun typedVolume(volume: String, sdk: Int): String = if (sdk < 29) EXTERNAL else volume
+
+    /** `share.resolve typed=`: image | video | unavailable (M217(4)) | none. */
+    fun typedField(r: Resolution?): String {
+        val ref = r?.ref
+        return when {
+            ref != null -> ref.kind.name.lowercase()
+            r?.step == TYPED_UNAVAILABLE -> "unavailable"
+            else -> "none"
+        }
+    }
+
+    const val EXTERNAL = "external"
+    const val TYPED_UNAVAILABLE = "typed_unavailable"
+
     fun isMediaStore(s: Shape) = s.scheme == "content" && s.authority == "media"
 
     /** The photo picker's URIs (`content://media/picker/…`, `picker_get_content`) are not MediaStore ids (C11). */
@@ -88,8 +121,12 @@ object ShareResolver {
         var cands = 0
         var ref: Ref? = null
         if (isMediaStore(s) && !isPicker(s)) {
-            val id = s.segments.lastOrNull()?.toLongOrNull()
-            if (id != null) l.kindOf(id)?.let { ref = Ref(id, it); step = "1" }
+            val m = mediaId(s)
+            if (m != null) {
+                val t = l.mediaType(m.first, m.second)
+                if (t == null) step = TYPED_UNAVAILABLE
+                else kind(t)?.let { ref = Ref(m.second, it, m.first); step = "1" }
+            }
         } else if (s.scheme == "content") {
             (l.mediaUri(uri) ?: l.dataPath(uri))?.let { ref = it; step = "2" }
             if (ref == null && facts?.name != null && facts.size != null && facts.size >= 0) {

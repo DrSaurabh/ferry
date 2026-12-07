@@ -15,6 +15,8 @@ import org.junit.Test
 class ShareResolverTest {
     private class Fake(
         val kinds: Map<Long, Kind> = emptyMap(),
+        /** 2.2: rows that exist but are neither image nor video (MEDIA_TYPE 2 = audio). */
+        val others: Set<Long> = emptySet(),
         val media: Ref? = null,
         val data: Ref? = null,
         val facts: StreamFacts? = null,
@@ -22,7 +24,11 @@ class ShareResolverTest {
         val sizes: Map<Long, Long> = emptyMap(),
     ) : ShareResolver.MediaLookup {
         val asked = mutableListOf<String>()
-        override fun kindOf(id: Long) = kinds[id]
+        val volumes = mutableListOf<String>()
+        override fun mediaType(volume: String, id: Long): Int? {
+            volumes += volume
+            return when (kinds[id]) { Kind.Image -> 1; Kind.Video -> 3; null -> if (id in others) 2 else null }
+        }
         override fun mediaUri(uri: String): Ref? { asked += "media"; return media }
         override fun dataPath(uri: String): Ref? { asked += "data"; return data }
         override fun stream(uri: String) = facts
@@ -42,7 +48,7 @@ class ShareResolverTest {
     }
 
     @Test fun mediaUriThatIsNotImageOrVideoIsSentAsShared() {
-        val r = ShareResolver.resolve("content://media/external/audio/media/7", Fake())
+        val r = ShareResolver.resolve("content://media/external/audio/media/7", Fake(others = setOf(7L)))
         assertNull(r.ref)
         assertEquals("none", r.step)
     }

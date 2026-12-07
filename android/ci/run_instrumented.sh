@@ -243,6 +243,13 @@ check_share_resolved() {
   verify identical --inbox "$TMP/A/inbox" --name "$SHARE_ORIG_NAME" --fixture "$CI/fixtures/gps.jpg" --mtime-s "$(date_modified "$SHARE_ORIG_NAME")" --label PC-A
   verify readable-line --log "$TMP/A/data/logs/ferry-log.txt" --name "$SHARE_ORIG_NAME" --expect "GPS yes (phone: yes),taken 2025,(phone: yes) · original" --label PC-A
 }
+# 2.2 Ph24b (B11, design §6.1): the photo shared as content://media/external_primary/file/<id> reached PC-A as the
+# original with its GPS (bytes identical to the fixture, so the EXIF GPS is equal) and the PC read "GPS yes".
+check_share_gps() {
+  sleep 1
+  verify identical --inbox "$TMP/A/inbox" --name "$SHARE_FILE_NAME" --fixture "$CI/fixtures/gps.jpg" --mtime-s "$(date_modified "$SHARE_FILE_NAME")" --label PC-A
+  verify readable-line --log "$TMP/A/data/logs/ferry-log.txt" --name "$SHARE_FILE_NAME" --expect "GPS yes (phone: yes),taken 2025,(phone: yes) · original" --label PC-A
+}
 # Stage 7 (audit O1): the photo shared with "Allow" reached PC-U as the original.
 check_share_original() {
   sleep 1
@@ -446,11 +453,12 @@ esac
 GPS_NAME=IMG_20250101_120000.jpg
 SHARE_GPS_NAME=IMG_20250102_130000.jpg
 SHARE_ORIG_NAME=IMG_20250103_140000.jpg
+SHARE_FILE_NAME=IMG_20250104_150000.jpg
 GPS_SHA=$(sha256sum "$CI/fixtures/gps.jpg" | cut -d' ' -f1)
 # Where the app keeps screenshots/probe files [CP16]: the shell can't read Android/data on API 30 TV (Ph0b).
 # tv28 (Ph21d, CP208): API 28 still lets the shell read Android/data, like API 25.
 case $suite in tv) STORE=internal ;; *) STORE=external ;; esac
-INST_ARGS=(-e pcA 10.0.2.2:18765 -e pcB 10.0.2.2:18766 -e pcU 10.0.2.2:18767 -e pcE 10.0.2.2:18768 -e pcD 10.0.2.2:18770 -e pcI1 10.0.2.2:18772 -e pcI2 10.0.2.2:18773 -e suite "$suite" -e store "$STORE" -e gpsName "$GPS_NAME" -e shareGpsName "$SHARE_GPS_NAME" -e shareOrigName "$SHARE_ORIG_NAME" -e gpsSha "$GPS_SHA" -e bigName BIG_300MB.jpg -e screenOffName SCREENOFF_280MB.jpg)
+INST_ARGS=(-e pcA 10.0.2.2:18765 -e pcB 10.0.2.2:18766 -e pcU 10.0.2.2:18767 -e pcE 10.0.2.2:18768 -e pcD 10.0.2.2:18770 -e pcI1 10.0.2.2:18772 -e pcI2 10.0.2.2:18773 -e suite "$suite" -e store "$STORE" -e gpsName "$GPS_NAME" -e shareGpsName "$SHARE_GPS_NAME" -e shareOrigName "$SHARE_ORIG_NAME" -e shareFileName "$SHARE_FILE_NAME" -e gpsSha "$GPS_SHA" -e bigName BIG_300MB.jpg -e screenOffName SCREENOFF_280MB.jpg)
 # API 25 image: its only network is reported as cellular, so the app uses the debug NET=any override [PR2].
 if [ "$suite" = api25 ]; then INST_ARGS+=(-e app.ferry.debug.NET any); fi
 

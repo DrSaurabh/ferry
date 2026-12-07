@@ -498,6 +498,11 @@ class UploadEngine(
                 event("verify", arrayOf("dir" to "up", "result" to if (again) "retry_ok" else "ok", "size" to item.size))
             }
             synchronized(lock) {
+                // 2.2 (B12): the PC's own check is the second line of defence; the row keeps the worse answer.
+                val meta = row.item.meta
+                if (meta != null && meta.media && meta.gps != Gps.Removed && LocationLoss.pcSaysLost(meta.gps, reply.gps)) {
+                    row.item = row.item.copy(meta = meta.copy(gps = Gps.Removed))
+                }
                 val st = when (reply.result) {
                     "saved" -> ItemStatus.Saved(reply.savedAs, false)
                     "renamed" -> ItemStatus.Saved(reply.savedAs, true)
@@ -849,6 +854,7 @@ class UploadEngine(
         var renamed = 0
         var already = 0
         var withoutLocation = 0
+        var sharedWithout = 0
         var failed = 0
         var notSent = 0
         var cancelled = 0
@@ -857,7 +863,10 @@ class UploadEngine(
                 is ItemStatus.Saved -> {
                     saved++
                     if (st.renamed) renamed++
-                    if (!r.item.original) withoutLocation++
+                    if (LocationLoss.lost(r.item.original, r.item.meta)) {
+                        withoutLocation++
+                        if (r.item.meta?.shared == true) sharedWithout++
+                    }
                 }
                 is ItemStatus.AlreadyOnPc -> already++
                 is ItemStatus.Failed -> failed++
@@ -867,7 +876,7 @@ class UploadEngine(
                 else -> {}
             }
         }
-        return Summary(saved, renamed, already, withoutLocation, failed, notSent, cancelled, stop)
+        return Summary(saved, renamed, already, withoutLocation, failed, notSent, cancelled, stop, sharedWithout)
     }
 
     private fun closeQuietly(c: java.io.Closeable) {

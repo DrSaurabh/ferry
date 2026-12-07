@@ -17,6 +17,8 @@ app.ferry.ShareLocationAllowTest | push_media gps.jpg /sdcard/DCIM/Camera/$SHARE
 app.ferry.GpsOriginalTest | grant ACCESS_MEDIA_LOCATION | check_original
 # Ph14 (B2, M4, PS6): a gallery-like FileProvider share (the helper's GPS mode) is sent as the original; no question.
 app.ferry.ShareOriginalTest | push_media gps.jpg /sdcard/DCIM/Camera/$SHARE_ORIG_NAME; scan_media /sdcard/DCIM/Camera/$SHARE_ORIG_NAME; grant_helper READ_MEDIA_IMAGES; grant_helper ACCESS_MEDIA_LOCATION | check_share_resolved
+# 2.2 Ph24b (B11, M217): a geotagged photo shared as content://media/external_primary/file/<id> keeps its GPS.
+app.ferry.ShareGpsTest | push_media gps.jpg /sdcard/DCIM/Camera/$SHARE_FILE_NAME; scan_media /sdcard/DCIM/Camera/$SHARE_FILE_NAME; grant ACCESS_MEDIA_LOCATION | check_share_gps
 # Ph6: the picker across two albums [P3].
 app.ferry.PickerAcrossAlbumsTest | push_pick_photos | check_picker
 # Ph11b: a send ships the app's log to PC-A (L3, CP137).

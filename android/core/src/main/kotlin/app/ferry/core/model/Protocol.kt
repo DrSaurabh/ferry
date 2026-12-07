@@ -60,6 +60,8 @@ data class UploadReply(
     val bytes: Long = 0,
     /** 2.2 (S2): true = the PC compared the phone's SHA-256 trailer; null from a 2.1 PC. */
     val verified: Boolean? = null,
+    /** 2.2 (B12): what the saved file holds, `yes|no|zeroed|unknown` (the PC's own EXIF check); null from a 2.1 PC. */
+    val gps: String? = null,
 )
 
 /** 2.2 PC capability strings (plan §2.4). */

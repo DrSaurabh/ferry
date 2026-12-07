@@ -1737,6 +1737,15 @@ def readable_saved(name: str, nbytes: int, seconds: float, device: str, meta: di
     return " · ".join(parts), warning
 
 
+def without_location(meta: dict, probe: Optional[dict]) -> bool:
+    """2.2 (B12, design §6.2): a saved photo went without its location - the phone says ``removed`` (sent without
+    it by choice, or zeroed tags found, B11), the PC's own check finds zeroed tags, or finds none in a photo the
+    phone marked ``yes`` (the worse of both)."""
+    phone = meta.get("gps")
+    pc = (probe or {}).get("gps")
+    return phone == "removed" or pc == "zeroed" or (phone == "yes" and pc == "no")
+
+
 def readable_skipped(name: str, device: str) -> str:
     return "already on PC %s · from %s" % (name, device)
 
@@ -1796,13 +1805,15 @@ class BatchSummary:
         if full:
             self.flush(key)
 
-    def completed(self, batch: Tuple[str, int, int], device: str, ip: str, outcome: str, nbytes: int = 0) -> None:
-        """outcome: saved | skipped | failed. The latest outcome of an item index wins (a retry replaces a failure)."""
+    def completed(self, batch: Tuple[str, int, int], device: str, ip: str, outcome: str, nbytes: int = 0,
+                  no_location: bool = False) -> None:
+        """outcome: saved | skipped | failed. The latest outcome of an item index wins (a retry replaces a failure).
+        2.2 (B12): ``no_location`` = a saved photo that went without its location (``without_location``)."""
         key = (device, batch[0])
         with self.lock:
             b = self._get(key, batch[2], ip)
             i = batch[1]
-            b["items"][i] = (outcome, nbytes)
+            b["items"][i] = (outcome, nbytes, no_location)
             b["last"] = self.clock()
             full = self._done(b) >= b["n"]
             if not full:
@@ -1817,13 +1828,16 @@ class BatchSummary:
                 return
             if b["timer"] is not None:
                 b["timer"].cancel()
-        saved = sum(1 for o, _ in b["items"].values() if o == "saved")
-        skipped = sum(1 for o, _ in b["items"].values() if o == "skipped") + b["already"]
-        failed = sum(1 for o, _ in b["items"].values() if o == "failed")
-        nbytes = sum(nb for o, nb in b["items"].values() if o == "saved")
+        saved = sum(1 for o, _, _ in b["items"].values() if o == "saved")
+        skipped = sum(1 for o, _, _ in b["items"].values() if o == "skipped") + b["already"]
+        failed = sum(1 for o, _, _ in b["items"].values() if o == "failed")
+        nbytes = sum(nb for o, nb, _ in b["items"].values() if o == "saved")
+        no_loc = sum(1 for o, _, nl in b["items"].values() if o == "saved" and nl)
         secs = max(0.0, b["last"] - b["first"])
         parts = ["batch %s: %d file%s" % (key[1], b["n"], "" if b["n"] == 1 else "s"),
                  "%d saved" % saved, "%d already on PC" % skipped]
+        if no_loc:
+            parts.append("%d without location" % no_loc)                # 2.2 (B12)
         if failed:
             parts.append("%d failed" % failed)
         missing = b["n"] - saved - skipped - failed
@@ -3027,9 +3041,9 @@ class FerryHandler(BaseHTTPRequestHandler):
         batch = parse_batch(self.headers.get(BATCH_HEADER))
         ip = self.client_address[0]
 
-        def batch_done(outcome: str, nbytes: int = 0) -> None:
+        def batch_done(outcome: str, nbytes: int = 0, no_location: bool = False) -> None:
             if batch is not None:
-                app.batches.completed(batch, self.device, ip, outcome, nbytes)
+                app.batches.completed(batch, self.device, ip, outcome, nbytes, no_location)
         length = self.content_length()
         if length is None:
             self.close_connection = True
@@ -3102,12 +3116,13 @@ class FerryHandler(BaseHTTPRequestHandler):
                 self.readable(readable_skipped(res["saved_as"], self.device))
                 batch_done("skipped")
             else:
-                line, warning = readable_saved(res["saved_as"], length, dt, self.device, phone_meta(self.headers), probe,
+                meta = phone_meta(self.headers)
+                line, warning = readable_saved(res["saved_as"], length, dt, self.device, meta, probe,
                                                verified=trailer)
                 self.readable(line)
                 if warning:
                     self.readable(warning)
-                batch_done("saved", length)
+                batch_done("saved", length, without_location(meta, probe))
         except Exception as e:
             app.console.error_once("log line: %s: %s" % (type(e).__name__, e))
         self.send_json(200, res)

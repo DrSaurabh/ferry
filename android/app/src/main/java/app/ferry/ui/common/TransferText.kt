@@ -37,7 +37,8 @@ object TransferText {
     fun saved(row: ItemRow, st: ItemStatus.Saved): Saved {
         val m = row.meta
         return when {
-            !row.original -> Saved.WithoutLocation
+            // 2.2 (B12): also when the phone found the tags removed or the PC's check says so (LocationLoss).
+            app.ferry.core.upload.LocationLoss.lost(row.original, m) -> Saved.WithoutLocation
             st.renamed -> Saved.Renamed
             m != null && m.shared && m.original -> Saved.OriginalSent
             m != null && m.shared && m.locationNote -> Saved.AsSharedNote
@@ -45,6 +46,9 @@ object TransferText {
             else -> Saved.Plain
         }
     }
+
+    /** 2.2 (B12): the "Photos shared from other apps can lose their location" line. */
+    fun sharedHint(s: Summary): Boolean = s.sharedWithoutLocation > 0
 
     /** U4: Send anyway is offered once per row; after it the row is final. */
     fun offersSendAnyway(row: ItemRow): Boolean = (row.status as? ItemStatus.AlreadyOnPc)?.identical == false
@@ -95,12 +99,18 @@ class TransferWords(private val r: Resources) {
         val (n, already) = TransferText.doneCounts(s)
         val title = if (TransferText.allDone(s)) r.getQuantityString(R.plurals.done_title, n, n, pcName)
         else r.getString(R.string.not_all_title, n, pcName, s.failed + s.notSent)
-        return if (already > 0) title + " " + r.getString(R.string.done_already, already) else title
+        val withAlready = if (already > 0) title + " " + r.getString(R.string.done_already, already) else title
+        // 2.2 (B12, design §6.2): "Done — 12 sent to Saurabhs-PC · 2 without location".
+        return if (s.savedWithoutLocation > 0) withAlready + " " + r.getString(R.string.done_without_location, s.savedWithoutLocation)
+        else withAlready
     }
 
-    /** The lines under the summary: without location, failed (Retry), and why the queue stopped. */
+    /**
+     * The lines under the summary: the shared-photo hint (2.2 B12: only when ≥ 1 shared item went without its
+     * location), failed (Retry), and why the queue stopped.
+     */
     fun summaryExtras(s: Summary, pcName: String): List<String> = listOfNotNull(
-        if (s.savedWithoutLocation > 0) r.getString(R.string.summary_no_location, s.savedWithoutLocation) else null,
+        if (TransferText.sharedHint(s)) r.getString(R.string.shared_location_hint) else null,
         stopLine(s, pcName),
         if (TransferMath.retryable(s) > 0) r.getString(R.string.summary_failed, TransferMath.retryable(s)) else null,
     )

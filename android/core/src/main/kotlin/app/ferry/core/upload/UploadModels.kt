@@ -44,6 +44,19 @@ data class UploadItem(
 enum class Gps(val header: String) { Yes("yes"), No("no"), Removed("removed"), Unknown("unknown") }
 
 /**
+ * 2.2 (B12, design §6.2): did a saved item go without its location? The worse of the phone's and the PC's answer:
+ * sent without location by choice (not the original), the phone found the tags removed (`removed`, B11), the PC
+ * found them zeroed, or the PC found none in a photo the phone marked `yes`. Pure (`TransferTextTest`, engine tests).
+ */
+object LocationLoss {
+    fun pcSaysLost(phone: Gps, pcGps: String?): Boolean =
+        pcGps == "zeroed" || (pcGps == "no" && phone == Gps.Yes)
+
+    fun lost(original: Boolean, meta: ItemMeta?): Boolean =
+        !original || (meta != null && meta.media && meta.gps == Gps.Removed)
+}
+
+/**
  * Upload metadata (Ph14, PO11): [taken] = "2025-11-03 10:15:00" (local time, null = unknown); [original] = the
  * phone read the original (MediaStore + require-original); [batch] = "<id>;<i>;<n>" (i from 1).
  */
@@ -135,6 +148,8 @@ data class Summary(
     val notSent: Int,
     val cancelled: Int,
     val stop: StopReason?,
+    /** 2.2 (B12): of [savedWithoutLocation], the items that came through Share → Ferry (the finished screen's hint). */
+    val sharedWithoutLocation: Int = 0,
 )
 
 data class EngineConfig(

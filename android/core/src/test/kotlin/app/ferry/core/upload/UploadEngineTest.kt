@@ -514,6 +514,38 @@ class UploadEngineTest {
     }
 
     @Test
+    fun pcGpsAnswerAndRemovedTagsCountAsWithoutLocation() = runTest { // 2.2 (B12, design §6.2): the worse of both
+        val env = env()
+        env.fake.hook = { _, it, _ ->
+            val r = store(it)
+            when (it.name) {
+                "zeroed.jpg" -> r.copy(gps = "zeroed")
+                "none.jpg" -> r.copy(gps = "no")
+                "camera-no.jpg" -> r.copy(gps = "no")
+                else -> r.copy(gps = "yes")
+            }
+        }
+        val yes = ItemMeta(gps = Gps.Yes, original = true)
+        env.engine.add(listOf(
+            item("zeroed.jpg").copy(meta = yes.copy(shared = true)), // the PC found zeroed tags: lost, shared
+            item("none.jpg").copy(meta = yes), // the phone said yes, the PC found none: lost
+            item("camera-no.jpg").copy(meta = ItemMeta(gps = Gps.No, original = true)), // never had one: not lost
+            item("removed.jpg").copy(meta = ItemMeta(gps = Gps.Removed, original = true, shared = true)), // phone (B11)
+            item("ok.jpg").copy(meta = yes),
+            item("notes.txt").copy(meta = ItemMeta(media = false)),
+        ))
+        val s = env.engine.awaitFinished()
+        assertEquals(6, s.saved)
+        assertEquals(3, s.savedWithoutLocation)
+        assertEquals(2, s.sharedWithoutLocation)
+        val rows = env.engine.state.value.items.associateBy { it.name }
+        assertEquals(Gps.Removed, rows["zeroed.jpg"]!!.meta!!.gps)
+        assertEquals(Gps.Removed, rows["none.jpg"]!!.meta!!.gps)
+        assertEquals(Gps.No, rows["camera-no.jpg"]!!.meta!!.gps)
+        assertEquals(Gps.Yes, rows["ok.jpg"]!!.meta!!.gps)
+    }
+
+    @Test
     fun oldPcStopsWithNothingSent() = runTest { // [B15]
         val env = env()
         env.fake.oldPc = true

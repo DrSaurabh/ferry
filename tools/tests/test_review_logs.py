@@ -542,3 +542,40 @@ def test_g17_not_for_unreadable_or_older(tmp_path):
         .at(2, "update.apk signature=ok version=20100 result=refused why=older api=34")
     _, sigs = run(tmp_path, {"vivo (a3f9)": ph}, [])
     assert not [s for s in sigs if s.rule == "G17"]
+
+
+# ------------------------------------------------------------------ 2.2 shared photos and location (Ph24b, CP235)
+
+def test_b11_gps_removed_counted_in_summary_and_facts(tmp_path):
+    """Design §11: `share.resolve gps=removed` is counted in the daily summary; the facts list shows how shared items
+    were read (uri_shape / typed / require_original / gps); 2.1-style lines without `gps=` don't count."""
+    ph = Dev().at(1, "share.resolve step=1 result=original uri_shape=/external_primary/file/#### typed=image "
+                     "require_original=ok gps=yes") \
+        .at(2, "share.resolve step=typed_unavailable result=as_shared uri_shape=/external_primary/file/#### "
+               "typed=unavailable require_original=n/a direct=failed:UnsupportedOperationException gps=removed") \
+        .at(3, "share.resolve step=typed_unavailable result=as_shared uri_shape=/external_primary/file/#### "
+               "typed=unavailable require_original=n/a direct=failed:UnsupportedOperationException gps=removed") \
+        .at(4, "share.resolve step=3 result=original candidates=1")
+    report, sigs = run(tmp_path, {"vivo (a3f9)": ph}, [])
+    assert sigs == []
+    assert "shared photos without location (B11)" in report
+    line = [l for l in report.splitlines() if "shared photos without location (B11)" in l][0]
+    assert "2" in line
+    facts = report.split("FACTS TO CHECK")[1]
+    assert "typed=unavailable require_original=n/a gps=removed ×2" in facts
+    assert "typed=image require_original=ok gps=yes ×1" in facts
+
+
+def test_b12_pc_batch_without_location_counted(tmp_path):
+    rows = [pc_row(1, "batch 3f2a: 3 files · 3 saved · 0 already on PC · 2 without location · 4.0 MB in 2.00 s"),
+            pc_row(2, "batch 3f2b: 1 file · 1 saved · 0 already on PC · 1 without location · 1.0 MB in 1.00 s"),
+            pc_row(3, "batch 3f2c: 1 file · 1 saved · 0 already on PC · 1.0 MB in 1.00 s")]
+    report, _ = run(tmp_path, {"vivo (a3f9)": Dev()}, rows)
+    line = [l for l in report.splitlines() if "PC: files without location (B12)" in l]
+    assert line and "3" in line[0]
+
+
+def test_no_location_lines_without_loss(tmp_path):
+    ph = Dev().at(1, "share.resolve step=1 result=original typed=image require_original=ok gps=yes")
+    report, _ = run(tmp_path, {"vivo (a3f9)": ph}, [pc_row(2, "batch 1: 1 file · 1 saved · 0 already on PC · 1 B in 1.00 s")])
+    assert "without location (B11)" not in report and "files without location (B12)" not in report

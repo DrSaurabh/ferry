@@ -1,6 +1,8 @@
 package app.ferry
 
+import app.ferry.core.upload.Gps
 import app.ferry.core.upload.ItemMeta
+import app.ferry.core.upload.LocationLoss
 import app.ferry.core.upload.ItemRow
 import app.ferry.core.upload.ItemStatus
 import app.ferry.core.upload.StopReason
@@ -52,10 +54,37 @@ class TransferTextTest {
         assertTrue(strings.contains("Not all sent — %1\$d sent to %2\$s, %3\$d not sent"))
     }
 
+    @Test fun removedLocationSaysWithoutLocation() { // 2.2 (B11/B12, design §6.2)
+        val removed = ItemMeta(gps = Gps.Removed, original = true, shared = true)
+        assertEquals(Saved.WithoutLocation, TransferText.saved(row(saved, meta = removed), saved))
+        assertEquals("even when renamed", Saved.WithoutLocation, TransferText.saved(row(ItemStatus.Saved("a (1).jpg", true), meta = removed), ItemStatus.Saved("a (1).jpg", true)))
+        assertEquals("from Ferry's picker too", Saved.WithoutLocation, TransferText.saved(row(saved, meta = ItemMeta(gps = Gps.Removed, original = true)), saved))
+        assertEquals("not a photo: no location to lose", Saved.Plain, TransferText.saved(row(saved, meta = ItemMeta(gps = Gps.Removed, media = false)), saved))
+        assertEquals(Saved.OriginalSent, TransferText.saved(row(saved, meta = ItemMeta(gps = Gps.Yes, original = true, shared = true)), saved))
+    }
+
+    @Test fun pcAnswerIsTheSecondLineOfDefence() { // B12: the worse of both
+        assertTrue(LocationLoss.pcSaysLost(Gps.Yes, "zeroed"))
+        assertTrue(LocationLoss.pcSaysLost(Gps.Unknown, "zeroed"))
+        assertTrue(LocationLoss.pcSaysLost(Gps.Yes, "no"))
+        assertFalse("a photo that never had a location", LocationLoss.pcSaysLost(Gps.No, "no"))
+        assertFalse(LocationLoss.pcSaysLost(Gps.Yes, "yes"))
+        assertFalse("2.1 PC: no answer", LocationLoss.pcSaysLost(Gps.Yes, null))
+        assertFalse("not a JPEG the PC can read", LocationLoss.pcSaysLost(Gps.Yes, "unknown"))
+        assertTrue("sent without location by choice", LocationLoss.lost(false, null))
+        assertFalse(LocationLoss.lost(true, null))
+    }
+
+    @Test fun sharedHintOnlyWhenASharedItemLostIt() {
+        assertFalse(TransferText.sharedHint(Summary(3, 0, 0, 1, 0, 0, 0, null)))
+        assertTrue(TransferText.sharedHint(Summary(3, 0, 0, 2, 0, 0, 0, null, sharedWithoutLocation = 1)))
+    }
+
     @Test fun wordingIsTheDesignText() {
         for (w in listOf(
             "Done — %1\$d sent to %2\$s", "· %1\$d already on the PC", ">Done<", "Identical copy already on the PC",
             "Original sent", "Sent as the sharing app gave it", "its location may have been removed. To keep locations, send from Ferry\\'s own picker.",
+            "· %1\$d without location", "Photos shared from other apps can lose their location. Send from Ferry to keep it.",
         )) assertTrue("strings.xml has \"$w\"", strings.contains(w))
     }
 }

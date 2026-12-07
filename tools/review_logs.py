@@ -710,6 +710,7 @@ def context(timeline, ln, secs):
 # ---------------------------------------------------------------- summary and facts
 
 SIZE = re.compile(r"([\d.]+) (B|KB|MB|GB)\b")
+WITHOUT_LOCATION = re.compile(r" · (\d+) without location\b")
 
 
 def size_bytes(text):
@@ -772,6 +773,9 @@ def summary(devices, pc_lines):
                 c["errors shown"] += 1
             elif ev == "wrong":
                 c["Something's wrong markers"] += 1
+            elif ev == "share.resolve" and ln.f.get("gps") == "removed":
+                # 2.2 (B11/B12, design §11): a shared photo whose location was removed before Ferry saw it
+                c["shared photos without location (B11)"] += 1
     for ln in pc_lines:
         if ln.event != "pc.event":
             continue
@@ -784,6 +788,9 @@ def summary(devices, pc_lines):
             c["PC: already on PC"] += 1
         elif txt.startswith("batch "):
             c["PC: batch summaries"] += 1
+            m = WITHOUT_LOCATION.search(txt)                      # 2.2 (B12): "· 2 without location"
+            if m:
+                c["PC: files without location (B12)"] += int(m.group(1))
         elif txt.startswith("WARNING"):
             c["PC: warnings"] += 1
     return days
@@ -800,6 +807,12 @@ def facts(devices):
 
     sr = Counter("step=%s result=%s" % (ln.f.get("step"), ln.f.get("result")) for ln in lines if ln.event == "share.resolve")
     section("share.resolve steps (B2, M4):", ["%s ×%d" % (k, v) for k, v in sorted(sr.items())])
+    # 2.2 (B11/B12): how shared items were read and what location they kept (vivo Gallery: /external_primary/file/#)
+    sg = Counter("uri_shape=%s typed=%s require_original=%s gps=%s" % (
+        ln.f.get("uri_shape"), ln.f.get("typed"), ln.f.get("require_original"), ln.f.get("gps"))
+        for ln in lines if ln.event == "share.resolve" and ln.f.get("gps") is not None)
+    section("shared items — location kept? (B11/B12; gps=removed = sent without location):",
+            ["%s ×%d" % (k, v) for k, v in sorted(sg.items())])
     ff = []
     for ln in lines:
         if ln.event == "play" and ln.f.get("event") == "first_frame":

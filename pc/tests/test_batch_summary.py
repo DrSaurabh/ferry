@@ -103,3 +103,48 @@ def test_check_batch_chunks_add_up():
     assert len(got) == 1
     assert "1000 files · 600 saved · 400 already on PC" in got[0][0] and "not heard" not in got[0][0]
     b.close()
+
+
+def test_without_location_count():
+    """2.2 (B12, PS220c): the summary counts the saved photos that went without their location."""
+    got, _ev, emit = collect()
+    b = ferry.BatchSummary(emit, idle_s=30)
+    b.completed(("dd44", 1, 4), "vivo", "ip", "saved", 10, True)
+    b.completed(("dd44", 2, 4), "vivo", "ip", "saved", 10, True)
+    b.completed(("dd44", 3, 4), "vivo", "ip", "saved", 10)
+    b.completed(("dd44", 4, 4), "vivo", "ip", "skipped", 0, True)       # already on the PC: not counted
+    assert len(got) == 1
+    assert "4 files · 3 saved · 1 already on PC · 2 without location · 30 B in " in got[0][0]
+    b.close()
+
+
+def test_no_without_location_part_when_none():
+    got, _ev, emit = collect()
+    b = ferry.BatchSummary(emit, idle_s=30)
+    b.completed(("ee55", 1, 1), "vivo", "ip", "saved", 10)
+    assert "without location" not in got[0][0]
+    b.close()
+
+
+def test_without_location_rule():
+    """The worse of the phone's word and the PC's own EXIF check (design §6.2)."""
+    wl = ferry.without_location
+    assert wl({"gps": "removed"}, None)
+    assert wl({"gps": "yes"}, {"gps": "zeroed"})
+    assert wl({"gps": None}, {"gps": "zeroed"})
+    assert wl({"gps": "yes"}, {"gps": "no"})
+    assert not wl({"gps": "no"}, {"gps": "no"})                       # never had a location
+    assert not wl({"gps": "yes"}, {"gps": "yes"})
+    assert not wl({"gps": "unknown"}, None)
+    assert not wl({}, {"gps": "unknown"})
+
+
+def test_without_location_through_http(srv):
+    from helpers import jpeg_with_gps
+    hb = lambda i, gps: dict(PHONE, **{"X-Ferry-Batch": "7e7e;%d;3" % i, "X-Ferry-Gps": gps})  # noqa: E731
+    upload(srv, "IMG_1.jpg", jpeg_with_gps(), headers=hb(1, "yes"))
+    upload(srv, "IMG_2.jpg", jpeg_with_gps(lat_nonzero=False), headers=hb(2, "yes"))       # PC finds zeroed tags
+    upload(srv, "IMG_3.jpg", jpeg_with_gps(lat_nonzero=False), headers=hb(3, "removed"))   # the phone said so (B11)
+    ev = [l.split("\t")[9] for l in srv.log_lines() if l.split("\t")[3] == "EVENT"]
+    lines = [e for e in ev if e.startswith("batch 7e7e:")]
+    assert len(lines) == 1 and "3 files · 3 saved · 0 already on PC · 2 without location · " in lines[0], lines
