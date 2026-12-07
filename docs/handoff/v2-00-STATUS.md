@@ -1,6 +1,6 @@
 # Ferry v2: live status
 
-_Updated: 2026-12-07 ~06:00 IST (night run). **Stage B (Ferry 2.2), B6 code**: Ph21a, Ph21b, Ph21c, Ph21d done (safety block complete). **Next: confirm Ph21d main run green, then Ph24b (shared-photo location, CP240), then Ph22a.** Read `00-HANDOFF.md` first in a new session._
+_Updated: 2026-12-07 ~06:00 IST (night run). **Stage B (Ferry 2.2), B6 code**: Ph21a, Ph21b, Ph21c, Ph21d done (safety block complete). **Next: Ph24b (shared-photo location, CP240), then Ph22a.** Read `00-HANDOFF.md` first in a new session._
 
 ## Morning summary (for the user)
 **7 Dec (night):** the safety part of Ferry 2.2 is now built and tested. Every file sent from the phone to the PC, and every file copied from the PC to the phone or TV, is now checked end to end; a damaged copy is sent again once and, if still wrong, is not kept and Ferry says "Couldn't send intact — try again". Ferry now installs only its own updates ("This isn't a Ferry update — not installed" for anything else). The automatic tests now also prove that a phone and TV with today's Ferry 2.1 update to 2.2 without losing their setup, and an extra TV test runs on the same Fire OS level as your TV stick. 4 of 26 build steps done; next comes the new look.
@@ -29,7 +29,7 @@ _Updated: 2026-12-07 ~06:00 IST (night run). **Stage B (Ferry 2.2), B6 code**: P
   - ✅ Ph21a PC safety foundations (main 491b9c7, android 47644199313 + pc 47644199314 green, Ferry-2.1.188 verified; B221–B224)
   - ✅ Ph21b Android server safety + version 2.2 (main f513868, android 47651091587 + pc 47651091592 green after 1 re-run, **Ferry-2.2.190** verified; B225–B227). Watch: phone `ControllerTest.tvGoneThenBackOnResume` and Windows 3.14 `test_loopback_answered` (WinError 10053) flaked once each.
   - ✅ Ph21c end-to-end integrity on the phone + Ferry-only APKs (code aa42835, main 0708062; [emu] 47702059123 green; main android 47705907337 green after 1 re-run (TV D-pad flake), **Ferry-2.2.194** verified, pc 47705907563 green; B228–B234 — deviations B229 hash while writing, B230 same version code accepted, B231 different-key case JVM-only)
-  - ✅ Ph21d 2.1.185 → 2.2 update job + emulator-tv28 job (code 69654a6, main 6c66b5a; [emu] 47716773521 all green; main android 47718944690: all green except emulator-tv still running at stop — next run confirms green/verified zip, one re-run allowed; B235–B238)
-  - ☐ Next: confirm 47718944690 → **Ph24b** (CP240) → Ph22a → Ph22b → Ph23 … Ph34 → B7 code audit → delivery (handoff §0a)
+  - ✅ Ph21d 2.1.185 → 2.2 update job + emulator-tv28 job (code 69654a6, main 6c66b5a; [emu] 47716773521 all green; main android 47718944690 **green on attempt 1** (package + dist, **Ferry-2.2.197** verified, confirmed by coordinator); B235–B238)
+  - ☐ Next: **Ph24b** ← NOW (CP240) → Ph22a → Ph22b → Ph23 … Ph34 → B7 code audit → delivery (handoff §0a)
 
 Repo: https://github.com/DrSaurabh/ferry (public; signing passphrase backup in `v2-signing-key-BACKUP.md`).
