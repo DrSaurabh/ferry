@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Platform themes only (plan §4.11): no Material Components library. Compose draws everything else. -->
+<!-- Platform themes only (plan §4.11): no Material Components library. Compose draws everything else.
+     2.2 (Ph22a, D1): dark "Ferry Night" window so the first frame matches FerryTheme. -->
 <resources>
-    <style name="Theme.Ferry" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:colorPrimary">@color/ferry_blue</item>
-        <item name="android:colorAccent">@color/ferry_amber</item>
+    <style name="Theme.Ferry" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">@color/ferry_night_background</item>
+        <item name="android:colorAccent">@color/ferry_night_primary</item>
+        <item name="android:windowBackground">@color/ferry_night_background</item>
+        <item name="android:statusBarColor">@color/ferry_night_background</item>
+        <item name="android:navigationBarColor">@color/ferry_night_background</item>
     </style>
     <style name="Theme.Ferry.Translucent" parent="android:Theme.Translucent.NoTitleBar" />
 </resources>

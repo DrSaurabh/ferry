@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,6 +33,7 @@ import app.ferry.service.StopCard
 import app.ferry.service.StopCardRule
 import app.ferry.ui.common.Battery
 import app.ferry.ui.common.onClickLogged
+import app.ferry.ui.common.FerryTonalButton
 
 /**
  * "Your phone stopped the send" (U9, M23, H87; replaces 2.0's vivo card on Home): shown on Home and the Transfer
@@ -70,7 +70,7 @@ fun StopCardView(where: String) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (card != StopCard.Plain && !batteryOk) {
-                    OutlinedButton(onClick = onClickLogged("$where.stop_card_battery") { Battery.request(ctx) }) { Text(stringResource(R.string.stop_card_battery)) }
+                    FerryTonalButton(onClick = onClickLogged("$where.stop_card_battery") { Battery.request(ctx) }) { Text(stringResource(R.string.stop_card_battery)) }
                 }
                 TextButton(onClick = onClickLogged("$where.stop_card_ok") { dismissStopCard() }, Modifier.testTag("stop-card-ok")) { Text(stringResource(R.string.ok)) }
             }

@@ -24,6 +24,7 @@ import app.ferry.core.model.ControlRequest
 import app.ferry.core.model.ZoomInfo
 import app.ferry.ui.common.ZoomState
 import java.util.Locale
+import app.ferry.ui.theme.FerryTokens
 
 /** What a remote key does in zoom mode (design §3 [H68]). */
 enum class ZoomAction { PAN_UP, PAN_DOWN, PAN_LEFT, PAN_RIGHT, ZOOM_IN, ZOOM_OUT, FIT }
@@ -213,8 +214,8 @@ fun BoxScope.ZoomBadge(zoom: TvZoom) {
             Text(
                 text,
                 style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
-                modifier = Modifier.background(Color(0xB3000000)).padding(10.dp).testTag("tv-zoom-badge"),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.background(FerryTokens.scrimStrong, FerryTokens.shapeS).padding(10.dp).testTag("tv-zoom-badge"),
             )
         }
     }

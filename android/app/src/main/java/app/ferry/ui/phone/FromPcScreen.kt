@@ -26,11 +26,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -78,6 +76,8 @@ import app.ferry.ui.nav.Navigator
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
+import app.ferry.ui.common.FerryButton
+import app.ferry.ui.common.FerryTonalButton
 
 /** From PC state (plan §4.3): the outbox list, the download queue, the connection. */
 class OutboxViewModel : ViewModel() {
@@ -212,7 +212,7 @@ fun FromPcScreen(nav: Navigator, vm: OutboxViewModel = viewModel()) {
             Text(stringResource(R.string.from_pc_empty), style = MaterialTheme.typography.bodyLarge)
         }
         if (canDownload && files.size > 1) {
-            Button(onClick = onClickLogged("from_pc.download_all") { start(files.filter { !FromPcActions.active(downloads[it.id]) }) }, Modifier.testTag("download-all")) {
+            FerryButton(onClick = onClickLogged("from_pc.download_all") { start(files.filter { !FromPcActions.active(downloads[it.id]) }) }, Modifier.testTag("download-all")) {
                 Text(stringResource(R.string.download_all))
             }
         }
@@ -261,7 +261,7 @@ private fun OutboxRow(
         }
         when {
             active -> TextButton(onClick = onClickLogged("from_pc.cancel", onCancel)) { Text(stringResource(R.string.cancel)) }
-            st is DownloadStatus.Done && st.openUri.isNotEmpty() -> OutlinedButton(onClick = onClickLogged("from_pc.open") { onOpen(st.openUri) }, Modifier.testTag("open-${f.id}")) {
+            st is DownloadStatus.Done && st.openUri.isNotEmpty() -> FerryTonalButton(onClick = onClickLogged("from_pc.open") { onOpen(st.openUri) }, Modifier.testTag("open-${f.id}")) {
                 Text(stringResource(if (f.kind == "apk") R.string.install else R.string.open))
             }
         }
@@ -273,10 +273,10 @@ private fun OutboxRow(
 private fun KindBadge(f: OutFile) {
     val ext = f.name.substringAfterLast('.', "").uppercase().take(4).ifEmpty { "FILE" }
     val color = when (f.kind) {
-        "image" -> MaterialTheme.colorScheme.tertiaryContainer
-        "video", "video_playable" -> MaterialTheme.colorScheme.secondaryContainer
+        // Ferry Night (M235): violet means only "the TV", so kinds differ by text, not by colour.
         "apk" -> MaterialTheme.colorScheme.primaryContainer
-        else -> MaterialTheme.colorScheme.surfaceVariant
+        "image", "video", "video_playable" -> MaterialTheme.colorScheme.surfaceContainerHigh
+        else -> MaterialTheme.colorScheme.surfaceContainer
     }
     Surface(color = color, shape = RoundedCornerShape(6.dp), modifier = Modifier.size(52.dp)) {
         Box(contentAlignment = Alignment.Center) { Text(ext, style = MaterialTheme.typography.labelLarge) }

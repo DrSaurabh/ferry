@@ -215,20 +215,20 @@ object Notifications {
             }
             val playing = st?.playing != false
             val toggle = NotificationCompat.Action(
-                if (playing) R.drawable.ic_pause else R.drawable.ic_play,
+                if (playing) R.drawable.ic_pause else R.drawable.ic_play_arrow,
                 ctx.getString(if (playing) R.string.remote_pause else R.string.remote_play), castAction(ctx, ControlRequest.TOGGLE, 6),
             )
-            val next = NotificationCompat.Action(R.drawable.ic_next, ctx.getString(R.string.remote_next), castAction(ctx, ControlRequest.NEXT, 7))
+            val next = NotificationCompat.Action(R.drawable.ic_skip_next, ctx.getString(R.string.remote_next), castAction(ctx, ControlRequest.NEXT, 7))
             val stop = NotificationCompat.Action(R.drawable.ic_stop, ctx.getString(R.string.remote_stop), castAction(ctx, ControlRequest.STOP, 8))
             if (s.kind == app.ferry.core.model.CastRequest.VIDEO) {
                 b.addAction(toggle)
-                b.addAction(R.drawable.ic_replay10, ctx.getString(R.string.notif_back10), castAction(ctx, ControlRequest.SEEK, 12, -10_000))
-                b.addAction(R.drawable.ic_forward10, ctx.getString(R.string.notif_fwd10), castAction(ctx, ControlRequest.SEEK, 13, 10_000))
+                b.addAction(R.drawable.ic_replay_10, ctx.getString(R.string.notif_back10), castAction(ctx, ControlRequest.SEEK, 12, -10_000))
+                b.addAction(R.drawable.ic_forward_10, ctx.getString(R.string.notif_fwd10), castAction(ctx, ControlRequest.SEEK, 13, 10_000))
                 b.addAction(next)
                 b.addAction(stop)
                 style.setShowActionsInCompactView(0, 3, 4)
             } else {
-                b.addAction(R.drawable.ic_prev, ctx.getString(R.string.remote_prev), castAction(ctx, ControlRequest.PREV, 14))
+                b.addAction(R.drawable.ic_skip_previous, ctx.getString(R.string.remote_prev), castAction(ctx, ControlRequest.PREV, 14))
                 b.addAction(toggle)
                 b.addAction(next)
                 b.addAction(stop)

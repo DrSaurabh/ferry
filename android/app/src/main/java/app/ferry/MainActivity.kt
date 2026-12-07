@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -22,7 +23,6 @@ import app.ferry.ui.nav.Navigator
 import app.ferry.ui.nav.Screen
 import app.ferry.ui.phone.PhoneRoot
 import app.ferry.ui.theme.FerryTheme
-import app.ferry.ui.theme.TvTheme
 import app.ferry.ui.tv.CastReceiverHost
 import app.ferry.ui.tv.KeepScreenOn
 import app.ferry.ui.tv.TvCaps
@@ -31,7 +31,7 @@ import app.ferry.ui.tv.TvRemoteBridge
 import app.ferry.ui.tv.TvRoot
 
 /**
- * The single activity (plan §4.2): phone layout (edge-to-edge, FerryTheme) or TV layout (TvTheme).
+ * The single activity (plan §4.2): phone layout (edge-to-edge, FerryTheme) or TV layout (FerryTheme(tv = true); 2.2 Ferry Night, one theme).
  * Debug builds only: extras `app.ferry.debug.UI = tv|phone`, `app.ferry.debug.NET = any` [PR2] and
  * `app.ferry.debug.CAST_RECEIVER = true` (the TV's cast receiver in phone mode, for the loopback test) [B27].
  */
@@ -98,9 +98,10 @@ class MainActivity : ComponentActivity() {
             // Decoder caps (M7): computed once and logged at start, off the main thread.
             AppGraph.scope.launch(kotlinx.coroutines.Dispatchers.IO) { TvCaps.info() }
             KeepScreenOn.poke(this) // opening Ferry counts as a key press (design §5.1 [A10])
-            setContent { TvTheme { TvRoot(nav) } }
+            setContent { FerryTheme(tv = true) { TvRoot(nav) } }
         } else {
-            enableEdgeToEdge()
+            // Ferry Night is dark: light status/navigation bar icons whatever the system theme (Ph22a).
+            enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
             setContent { FerryTheme { PhoneRoot(nav) } }
         }
     }

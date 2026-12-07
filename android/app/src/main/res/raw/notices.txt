@@ -10,6 +10,8 @@ OkHttp — © Square, Inc. — Apache License 2.0
 
 Coil — © Coil Contributors — Apache License 2.0
 
+Material Symbols (icons) — © Google LLC — Apache License 2.0
+
 Kotlin, kotlinx.coroutines, kotlinx.serialization
   © JetBrains s.r.o. and contributors — Apache License 2.0
 

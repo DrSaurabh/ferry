@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.padding
@@ -44,6 +42,8 @@ import app.ferry.ui.common.requestFocusSoon
 import app.ferry.ui.common.statusText
 import app.ferry.ui.common.LogError
 import app.ferry.ui.common.tvFocusRing
+import app.ferry.ui.common.FerryButton
+import app.ferry.ui.common.FerryTonalButton
 
 /**
  * Ph17b (T9, H73): now a card on the TV home without a PC ("Ready for your phone" above it, `TvRoot`).
@@ -121,10 +121,10 @@ fun TvPcNotFound(vm: TvViewModel, conn: ConnectionState) {
         Text(statusText(conn), style = MaterialTheme.typography.titleMedium)
         LogError(statusText(conn))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Button(onClick = onClickLogged("tv_pc_not_found.try_again") { AppGraph.connection.refresh() }, modifier = ring("try").focusRequester(first)) {
+            FerryButton(onClick = onClickLogged("tv_pc_not_found.try_again") { AppGraph.connection.refresh() }, modifier = ring("try").focusRequester(first)) {
                 Text(stringResource(R.string.try_again))
             }
-            OutlinedButton(onClick = onClickLogged("tv_pc_not_found.enter_address") {
+            FerryTonalButton(onClick = onClickLogged("tv_pc_not_found.enter_address") {
                 val prefill = BroadcastAddress.firstThreeOctets(AppGraph.network.ownIpv4)
                 field = TextFieldValue(prefill, TextRange(prefill.length)) // cursor after the last dot (O3)
                 vm.addressDraft = prefill
@@ -136,7 +136,7 @@ fun TvPcNotFound(vm: TvViewModel, conn: ConnectionState) {
         if (candidates.isNotEmpty()) {
             Text(stringResource(R.string.tv_found_pcs), style = MaterialTheme.typography.titleMedium)
             for (p in candidates) {
-                OutlinedButton(onClick = onClickLogged("tv_pc_not_found.choose_pc") {
+                FerryTonalButton(onClick = onClickLogged("tv_pc_not_found.choose_pc") {
                     AppGraph.prefs.manual = HostPort(p.host, p.port)
                     AppGraph.connection.refresh()
                 }, modifier = ring("pc-${p.host}")) { Text("${p.name}  ${p.host}:${p.port}") }
@@ -158,7 +158,7 @@ fun TvPcNotFound(vm: TvViewModel, conn: ConnectionState) {
                     modifier = Modifier.width(420.dp).focusRequester(fieldFocus)
                         .onFocusChanged { vm.addressFieldFocused = it.isFocused }.testTag("tv-address-field"),
                 )
-                Button(onClick = onClickLogged("tv_pc_not_found.save") { save() }, modifier = ring("save")) { Text(stringResource(R.string.settings_save)) }
+                FerryButton(onClick = onClickLogged("tv_pc_not_found.save") { save() }, modifier = ring("save")) { Text(stringResource(R.string.settings_save)) }
             }
             if (bad) Text(stringResource(R.string.settings_address_bad), color = MaterialTheme.colorScheme.error)
         }

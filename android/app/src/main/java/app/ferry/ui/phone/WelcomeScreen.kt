@@ -24,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -58,6 +57,7 @@ import app.ferry.ui.common.PermissionPlanner
 import app.ferry.ui.common.PhoneTopBar
 import app.ferry.ui.common.mediaAccess
 import app.ferry.ui.common.onClickLogged
+import app.ferry.ui.common.FerryButton
 
 /** What is granted now (setup skips those steps). */
 fun setupGranted(ctx: Context): SetupGranted {
@@ -192,7 +192,7 @@ fun WelcomeScreen(onDone: () -> Unit) {
                     Text(bold(stringResource(text)), style = MaterialTheme.typography.bodyLarge)
                     Spacer(Modifier.heightIn(min = 8.dp))
                     val big = if (step == SetupStep.Updates) R.string.setup_open else R.string.setup_allow
-                    Button(onClick = onClickLogged("setup.allow_" + step.logName) { allow() },
+                    FerryButton(onClick = onClickLogged("setup.allow_" + step.logName) { allow() },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("setup-allow")) {
                         Text(stringResource(big), style = MaterialTheme.typography.titleMedium)
                     }
@@ -236,7 +236,7 @@ private fun NameStep(onDone: () -> Unit) {
             Text(stringResource(R.string.setup_name_change))
         }
     }
-    Button(onClick = onClickLogged("setup.done") { save() }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("setup-done")) {
+    FerryButton(onClick = onClickLogged("setup.done") { save() }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("setup-done")) {
         Text(stringResource(R.string.setup_done), style = MaterialTheme.typography.titleMedium)
     }
 }

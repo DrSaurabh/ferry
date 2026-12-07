@@ -50,6 +50,7 @@ import kotlinx.coroutines.delay
 import okhttp3.Call
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CopyOnWriteArraySet
+import app.ferry.ui.theme.FerryTokens
 
 /** One photo of the viewer: [url] absolute, [key] = `name|size|mtime` (cache key); [dateMs] for the date line (T10, B177). */
 data class TvPhoto(val name: String, val url: String, val key: String, val dateMs: Long? = null)
@@ -260,7 +261,7 @@ fun TvViewerScreen(
                         Text(
                             line,
                             style = MaterialTheme.typography.headlineSmall,
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.align(Alignment.Center).testTag("tv-viewer-message"),
                         )
                         DisposableEffect(i) {
@@ -307,9 +308,9 @@ fun TvViewerScreen(
             Text(
                 date,
                 style = MaterialTheme.typography.titleLarge,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.align(Alignment.TopStart).padding(horizontal = 48.dp, vertical = 27.dp)
-                    .background(Color(0x99000000)).padding(10.dp).testTag("tv-viewer-date"),
+                    .background(FerryTokens.scrim, FerryTokens.shapeXs).padding(10.dp).testTag("tv-viewer-date"),
             )
         }
         if (overlayShown && n > 0) {
@@ -318,9 +319,9 @@ fun TvViewerScreen(
             Text(
                 "${index + 1} / $n  ·  ${photos[index].name}$paused$every",
                 style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 48.dp, vertical = 27.dp)
-                    .background(Color(0x99000000)).padding(10.dp).testTag("tv-viewer-overlay"),
+                    .background(FerryTokens.scrim, FerryTokens.shapeXs).padding(10.dp).testTag("tv-viewer-overlay"),
             )
         }
     }

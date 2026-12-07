@@ -14,13 +14,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.dp
-import app.ferry.ui.theme.FerryAmber
+import app.ferry.ui.theme.FerryPalette
+import app.ferry.ui.theme.FerryTokens
 import kotlinx.coroutines.delay
 
 /**
- * The one way a TV card takes focus and clicks (plan §4.9 [PA14]): `onFocusChanged` (focus ring 3 dp amber +
- * scale 1.05, and [onFocus] for the focus memory) + **`clickable(onClick)` only**. `clickable` is itself the focus
+ * The one way a TV card takes focus and clicks (plan §4.9 [PA14]): `onFocusChanged` (focus ring 3 dp cyan +
+ * scale 1.06 (2.2 Ferry Night, M235), and [onFocus] for the focus memory) + **`clickable(onClick)` only**. `clickable` is itself the focus
  * target and already turns D-pad centre / Enter into one click, so there is no extra `focusable()` (two focus stops
  * per card) and no own key handler (two clicks per OK). `TvLaunchAndFocusTest` checks both.
  * 2.1: [id] is the tap id logged on OK (`tap id=`, CP129).
@@ -28,20 +28,20 @@ import kotlinx.coroutines.delay
 fun Modifier.tvClickable(id: String, shape: Shape, onFocus: (Boolean) -> Unit = {}, onClick: () -> Unit): Modifier = composed { // tap-id: id
     var focused by remember { mutableStateOf(false) }
     this
-        .scale(if (focused) 1.05f else 1f)
+        .scale(if (focused) FerryTokens.focusScaleTile else 1f)
         .onFocusChanged {
             if (it.isFocused != focused) {
                 focused = it.isFocused
                 onFocus(it.isFocused)
             }
         }
-        .border(3.dp, if (focused) FerryAmber else Color.Transparent, shape)
+        .border(FerryTokens.focusRing, if (focused) Color(FerryPalette.primary) else Color.Transparent, shape)
         .clickable(onClick = onClickLogged(id, onClick))
 }
 
 /**
  * The same focus ring for Material buttons on the TV ("PC not found", dialogs): their own focus overlay is hard to
- * see from the sofa (Ph8a screenshots), so they get the amber 3 dp outline as well. Put it first in the button's
+ * see from the sofa (Ph8a screenshots), so they get the cyan 3 dp outline as well (2.2: plus the M235 fill of `FerryButton`). Put it first in the button's
  * modifier; it watches the button's own focus target.
  */
 fun Modifier.tvFocusRing(shape: Shape, onFocus: (Boolean) -> Unit = {}): Modifier = composed {
@@ -53,7 +53,7 @@ fun Modifier.tvFocusRing(shape: Shape, onFocus: (Boolean) -> Unit = {}): Modifie
                 onFocus(it.hasFocus)
             }
         }
-        .border(3.dp, if (focused) FerryAmber else Color.Transparent, shape)
+        .border(FerryTokens.focusRing, if (focused) Color(FerryPalette.primary) else Color.Transparent, shape)
 }
 
 /**

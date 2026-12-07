@@ -23,7 +23,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.Switch
@@ -65,6 +64,7 @@ import app.ferry.ui.common.statusText
 import app.ferry.ui.nav.Navigator
 import kotlinx.coroutines.launch
 import java.io.File
+import app.ferry.ui.common.FerryTonalButton
 
 class SettingsViewModel : ViewModel() {
     private val prefs = AppGraph.prefs
@@ -152,7 +152,7 @@ fun SettingsScreen(nav: Navigator, vm: SettingsViewModel = viewModel()) {
             StatusDot(conn)
             Text(statusText(conn), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyMedium)
         }
-        OutlinedButton(onClick = onClickLogged("settings.find_again", vm::findAgain), enabled = !vm.searching) {
+        FerryTonalButton(onClick = onClickLogged("settings.find_again", vm::findAgain), enabled = !vm.searching) {
             Text(stringResource(if (vm.searching) R.string.settings_searching else R.string.settings_find_again))
         }
         vm.found?.let { pcs ->
@@ -178,7 +178,7 @@ fun SettingsScreen(nav: Navigator, vm: SettingsViewModel = viewModel()) {
             modifier = Modifier.fillMaxWidth().testTag("address-field"),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onClickLogged("settings.save_address", vm::saveAddress)) { Text(stringResource(R.string.settings_save)) }
+            FerryTonalButton(onClick = onClickLogged("settings.save_address", vm::saveAddress)) { Text(stringResource(R.string.settings_save)) }
             TextButton(onClick = onClickLogged("settings.clear_address", vm::clearAddress)) { Text(stringResource(R.string.settings_clear)) }
         }
 

@@ -108,7 +108,7 @@ class InstallFlow internal constructor(private val ctx: Context) {
         if (!askAllow) return
         val tv = AppGraph.isTv
         // TV: the main button (Open Settings, or OK under the steps) has the focus first, so one OK press goes on
-        // (Ph10 carry note: Cancel used to be focused first). Visible amber ring as on every TV button.
+        // (Ph10 carry note: Cancel used to be focused first). Visible cyan ring as on every TV button.
         val main = remember { FocusRequester() }
         val ring = if (tv) Modifier.tvFocusRing(RoundedCornerShape(50)) else Modifier
         val mainRing = if (tv) Modifier.tvFocusRing(RoundedCornerShape(50)) { mainFocused = it }.focusRequester(main) else Modifier

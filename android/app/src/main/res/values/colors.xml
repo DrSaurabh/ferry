@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Launcher icon background (unchanged in 2.2). -->
     <color name="ferry_blue">#1d4ed8</color>
-    <color name="ferry_amber">#fbbf24</color>
+    <!-- 2.2 "Ferry Night" (design §1.1): window colours before Compose draws, so no white flash. -->
+    <color name="ferry_night_background">#0E1116</color>
+    <color name="ferry_night_primary">#3DDCFF</color>
 </resources>

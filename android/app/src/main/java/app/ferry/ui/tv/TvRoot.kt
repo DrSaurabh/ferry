@@ -25,6 +25,9 @@ import app.ferry.ui.common.StatusDot
 import app.ferry.ui.common.statusText
 import app.ferry.ui.nav.Navigator
 import app.ferry.ui.nav.Screen
+import app.ferry.ui.theme.FerryTokens
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.background
 
 /**
  * TV layout root (design §5.1, plan §4.9): the top screen of the back stack. Home (or "PC not found") has the
@@ -35,7 +38,7 @@ import app.ferry.ui.nav.Screen
 fun TvRoot(nav: Navigator, vm: TvViewModel = viewModel()) {
     val conn by vm.connection.collectAsState()
     val cast by CastSinkImpl.show.collectAsState()
-    Surface(Modifier.fillMaxSize().testTag("tv-root"), color = MaterialTheme.colorScheme.background) {
+    Surface(Modifier.fillMaxSize().background(FerryTokens.tvBackground).testTag("tv-root"), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
         val showing = cast
         // A cast from the phone shows on top of whatever is showing (design §5.5); Back ends it (B78).
         if (showing != null) {

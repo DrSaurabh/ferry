@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +53,7 @@ import app.ferry.ui.phone.CastViewModel
 import app.ferry.ui.phone.TvChoice
 import app.ferry.ui.tv.TvThumbnails
 import coil.compose.AsyncImage
+import app.ferry.ui.common.FerryButton
 
 /**
  * Browse (design §2, M21, R7, CP140): "From this phone" — Videos / Photo slideshow (the Play-on-TV picker, then the
@@ -84,7 +84,7 @@ fun BrowseSheet(nav: Navigator, castVm: CastViewModel, tv: TvChoice, onOpen: (Co
             if (tab == 0) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     for ((mode, label) in listOf(PickerMode.CastVideo to R.string.cast_videos, PickerMode.CastPhotos to R.string.cast_photos)) {
-                        Button(
+                        FerryButton(
                             onClick = onClickLogged(if (mode == PickerMode.CastVideo) "browse.videos" else "browse.photos") {
                                 castVm.choose(tv)
                                 onDismiss()
@@ -93,7 +93,7 @@ fun BrowseSheet(nav: Navigator, castVm: CastViewModel, tv: TvChoice, onOpen: (Co
                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                         ) { Text(stringResource(label), style = MaterialTheme.typography.titleMedium) }
                     }
-                    Button(
+                    FerryButton(
                         onClick = onClickLogged("browse.document") { doc.launch(arrayOf("application/pdf", "text/plain")) },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                     ) { Text(stringResource(R.string.browse_document), style = MaterialTheme.typography.titleMedium) }
@@ -154,7 +154,7 @@ private fun FromPcList(onOpen: (ControlRequest) -> Unit) {
                             modifier = Modifier.size(48.dp),
                         )
                     } else {
-                        Icon(painterResource(if (f.kind == "video_playable") R.drawable.ic_play else R.drawable.ic_file), contentDescription = null, modifier = Modifier.size(48.dp))
+                        Icon(painterResource(if (f.kind == "video_playable") R.drawable.ic_play_arrow else R.drawable.ic_draft), contentDescription = null, modifier = Modifier.size(48.dp))
                     }
                     Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
                 }

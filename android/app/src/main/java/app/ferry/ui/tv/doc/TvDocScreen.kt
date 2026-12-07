@@ -60,6 +60,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
+import app.ferry.ui.theme.FerryTokens
 
 /** What the document screen shows. */
 private sealed interface DocUi {
@@ -168,16 +169,16 @@ fun TvDocScreen(s: Screen.TvDoc, cast: Boolean = false, onBack: () -> Unit) {
     }
 
     Box(
-        Modifier.fillMaxSize().background(if (pdf) Color(0xFF303030) else Color.Black).clipToBounds().testTag("tv-doc")
+        Modifier.fillMaxSize().background(if (pdf) FerryTokens.pdfPage else Color.Black).clipToBounds().testTag("tv-doc")
             .onSizeChanged { viewW = it.width; viewH = it.height },
     ) {
         when (val u = ui) {
             DocUi.Loading -> Text(
-                stringResource(R.string.tv_doc_opening), style = MaterialTheme.typography.headlineSmall, color = Color.White,
+                stringResource(R.string.tv_doc_opening), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.align(Alignment.Center),
             )
             is DocUi.Message -> Text(
-                stringResource(u.text), style = MaterialTheme.typography.headlineSmall, color = Color.White,
+                stringResource(u.text), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.align(Alignment.Center).testTag("tv-doc-message"),
             )
             is DocUi.Pdf -> PdfPage(u.r, page, zoom, viewW, viewH)
@@ -186,7 +187,7 @@ fun TvDocScreen(s: Screen.TvDoc, cast: Boolean = false, onBack: () -> Unit) {
                 LaunchedEffect(list.firstVisibleItemIndex) { TvDocState.firstLine = list.firstVisibleItemIndex }
                 LazyColumn(state = list, modifier = Modifier.fillMaxSize().padding(horizontal = 64.dp).testTag("tv-doc-text")) {
                     itemsIndexed(u.t.lines) { _, line ->
-                        Text(line, color = Color.White, fontSize = 28.sp, lineHeight = 36.sp, modifier = Modifier.fillMaxWidth())
+                        Text(line, color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, lineHeight = 36.sp, modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
@@ -198,9 +199,9 @@ fun TvDocScreen(s: Screen.TvDoc, cast: Boolean = false, onBack: () -> Unit) {
             Text(
                 badge,
                 style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(horizontal = 48.dp, vertical = 27.dp)
-                    .background(Color(0x99000000)).padding(10.dp).testTag("tv-doc-page"),
+                    .background(FerryTokens.scrim, FerryTokens.shapeXs).padding(10.dp).testTag("tv-doc-page"),
             )
         }
     }

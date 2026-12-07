@@ -16,11 +16,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import app.ferry.ui.common.LogError
 import app.ferry.ui.common.onClickLogged
@@ -63,6 +61,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.ferry.ui.nav.Navigator
 import app.ferry.ui.nav.Screen
+import app.ferry.ui.common.FerryButton
+import app.ferry.ui.common.FerryTonalButton
 
 class HomeViewModel : ViewModel() {
     val connection = AppGraph.connection.state
@@ -121,9 +121,9 @@ fun HomeScreen(nav: Navigator, vm: HomeViewModel = viewModel()) {
                     if (conn !is ConnectionState.Connected && conn !is ConnectionState.Looking) {
                         LogError(statusText(conn))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = onClickLogged("home.try_again", vm::tryAgain)) { Text(stringResource(R.string.try_again)) }
+                            FerryTonalButton(onClick = onClickLogged("home.try_again", vm::tryAgain)) { Text(stringResource(R.string.try_again)) }
                             if (conn !is ConnectionState.OldPc) {
-                                OutlinedButton(onClick = onClickLogged("home.enter_address") { nav.push(Screen.Settings) }) { Text(stringResource(R.string.enter_address)) }
+                                FerryTonalButton(onClick = onClickLogged("home.enter_address") { nav.push(Screen.Settings) }) { Text(stringResource(R.string.enter_address)) }
                             }
                         }
                     }
@@ -186,7 +186,7 @@ fun HomeScreen(nav: Navigator, vm: HomeViewModel = viewModel()) {
                     R.string.btn_from_pc -> "home.from_pc"
                     else -> "tv" // catalogue intent O5: tap id=tv → screen name=controller
                 }
-                Button(
+                FerryButton(
                     onClick = onClickLogged(tapId) {
                         when (label) {
                             R.string.btn_send_files -> chooseFiles.launch(arrayOf("*/*"))
@@ -213,8 +213,8 @@ fun HomeScreen(nav: Navigator, vm: HomeViewModel = viewModel()) {
 @Composable
 private fun WaitingBanner(pc: String, exempt: Boolean, onCancel: () -> Unit, onFix: () -> Unit) {
     Surface(
-        color = app.ferry.ui.theme.FerryAmber,
-        contentColor = androidx.compose.ui.graphics.Color.Black,
+        color = app.ferry.ui.theme.FerryTokens.warning,
+        contentColor = app.ferry.ui.theme.FerryTokens.onWarning,
         shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
         modifier = Modifier.fillMaxWidth().testTag("waiting-banner"),
     ) {
@@ -225,7 +225,7 @@ private fun WaitingBanner(pc: String, exempt: Boolean, onCancel: () -> Unit, onF
                     style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(vertical = 12.dp),
                 )
                 TextButton(onClick = onClickLogged("home.waiting_cancel", onCancel), Modifier.testTag("waiting-cancel")) {
-                    Text(stringResource(R.string.cancel), color = androidx.compose.ui.graphics.Color.Black)
+                    Text(stringResource(R.string.cancel), color = app.ferry.ui.theme.FerryTokens.onWarning)
                 }
             }
             if (!exempt) {
@@ -235,7 +235,7 @@ private fun WaitingBanner(pc: String, exempt: Boolean, onCancel: () -> Unit, onF
                         style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).padding(bottom = 8.dp),
                     )
                     TextButton(onClick = onClickLogged("home.waiting_fix_battery", onFix), Modifier.testTag("waiting-fix")) {
-                        Text(stringResource(R.string.fix), color = androidx.compose.ui.graphics.Color.Black)
+                        Text(stringResource(R.string.fix), color = app.ferry.ui.theme.FerryTokens.onWarning)
                     }
                 }
             }

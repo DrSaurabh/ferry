@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -49,6 +47,9 @@ import app.ferry.ui.common.requestFocusSoon
 import app.ferry.ui.common.tvFocusRing
 import app.ferry.ui.nav.Screen
 import kotlinx.coroutines.delay
+import app.ferry.ui.theme.FerryTokens
+import app.ferry.ui.common.FerryButton
+import app.ferry.ui.common.FerryTonalButton
 
 /**
  * The TV video player (design §5.2 [T2], plan §4.10): [PlayerHost] (shared OkHttp client, retry policy, buffers)
@@ -225,9 +226,9 @@ fun TvPlayerScreen(s: Screen.TvPlayer, publish: Boolean = true, menu: TvMenuKind
             Text(
                 s.name,
                 style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.align(Alignment.TopStart).padding(horizontal = 48.dp, vertical = 27.dp)
-                    .background(Color(0x99000000)).padding(8.dp),
+                    .background(FerryTokens.scrim, FerryTokens.shapeXs).padding(8.dp),
             )
         }
         ZoomBadge(zoom)
@@ -235,8 +236,8 @@ fun TvPlayerScreen(s: Screen.TvPlayer, publish: Boolean = true, menu: TvMenuKind
             Text(
                 it,
                 style = MaterialTheme.typography.titleLarge,
-                color = Color.White,
-                modifier = Modifier.align(Alignment.Center).background(Color(0xCC000000)).padding(24.dp).testTag("tv-player-message"),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.align(Alignment.Center).background(FerryTokens.scrimStrong, FerryTokens.shapeS).padding(24.dp).testTag("tv-player-message"),
             )
         }
     }
@@ -278,13 +279,13 @@ private fun ResumeDialog(posMs: Long, onResume: () -> Unit, onStartOver: () -> U
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            Button(
+            FerryButton(
                 onClick = onClickLogged("tv_player.resume", onResume),
                 modifier = Modifier.tvFocusRing(pill) { TvPlayerState.resumeFocused = it }.focusRequester(resume).testTag("tv-resume"),
             ) { Text(stringResource(R.string.resume_from, ResumeRule.clock(posMs))) }
         },
         dismissButton = {
-            OutlinedButton(onClick = onClickLogged("tv_player.start_over", onStartOver), modifier = Modifier.tvFocusRing(pill).testTag("tv-start-over")) {
+            FerryTonalButton(onClick = onClickLogged("tv_player.start_over", onStartOver), modifier = Modifier.tvFocusRing(pill).testTag("tv-start-over")) {
                 Text(stringResource(R.string.start_over))
             }
         },

@@ -24,12 +24,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -71,6 +69,8 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import app.ferry.ui.common.TransferWords
 import app.ferry.ui.nav.Navigator
+import app.ferry.ui.common.FerryButton
+import app.ferry.ui.common.FerryTonalButton
 
 class TransferViewModel : ViewModel() {
     val state = AppGraph.transfers.state
@@ -139,10 +139,10 @@ private fun androidx.compose.foundation.layout.ColumnScope.TransferBody(st: Engi
     if (detail.isNotEmpty()) Text(detail, Modifier.testTag("transfer-detail"), style = MaterialTheme.typography.bodyMedium)
     if (running) {
         LinearProgressIndicator(progress = { TransferMath.fraction(st) }, modifier = Modifier.fillMaxWidth())
-        OutlinedButton(onClick = onClickLogged("transfer.cancel", onCancel), Modifier.testTag("transfer-cancel")) { Text(stringResource(R.string.cancel)) }
+        FerryTonalButton(onClick = onClickLogged("transfer.cancel", onCancel), Modifier.testTag("transfer-cancel")) { Text(stringResource(R.string.cancel)) }
     } else {
         // U3: a primary Done button back to Home.
-        Button(onClick = onClickLogged("transfer.done", onDone), Modifier.testTag("transfer-done")) { Text(stringResource(R.string.done)) }
+        FerryButton(onClick = onClickLogged("transfer.done", onDone), Modifier.testTag("transfer-done")) { Text(stringResource(R.string.done)) }
         SummaryCard(st, words)
     }
     HorizontalDivider()
@@ -164,10 +164,10 @@ private fun SummaryCard(st: EngineState, words: TransferWords) {
             for (line in extras) Text(line, style = MaterialTheme.typography.bodyMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (TransferMath.retryable(sum) > 0) {
-                    Button(onClick = onClickLogged("transfer.retry") { SendCoordinator.retry(ctx) }, Modifier.testTag("transfer-retry")) { Text(stringResource(R.string.retry)) }
+                    FerryButton(onClick = onClickLogged("transfer.retry") { SendCoordinator.retry(ctx) }, Modifier.testTag("transfer-retry")) { Text(stringResource(R.string.retry)) }
                 }
                 if (already.isNotEmpty()) {
-                    OutlinedButton(onClick = onClickLogged("transfer.send_anyway_all") { SendCoordinator.sendAnyway(ctx, already) }, Modifier.testTag("send-anyway-all")) {
+                    FerryTonalButton(onClick = onClickLogged("transfer.send_anyway_all") { SendCoordinator.sendAnyway(ctx, already) }, Modifier.testTag("send-anyway-all")) {
                         Text(stringResource(R.string.send_anyway))
                     }
                 }
@@ -218,7 +218,7 @@ private fun RowThumb(row: ItemRow) {
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
-            Icon(painterResource(R.drawable.ic_file), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(painterResource(R.drawable.ic_draft), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

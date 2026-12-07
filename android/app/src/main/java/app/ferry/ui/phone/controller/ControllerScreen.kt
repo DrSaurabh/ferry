@@ -74,6 +74,8 @@ import app.ferry.ui.phone.CastViewModel
 import app.ferry.ui.phone.TvAddressEntry
 import app.ferry.ui.phone.TvChoice
 import kotlinx.coroutines.delay
+import app.ferry.ui.common.FerryButton
+import app.ferry.ui.common.FerryTonalButton
 
 /**
  * The phone controller (design §2; M20, M21, M24, M25-C3/C5/C10; R1–R11): status line, touch pad, TV Back /
@@ -190,7 +192,7 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
             Card(Modifier.fillMaxWidth().testTag("ctl-not-found")) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(msg, style = MaterialTheme.typography.bodyLarge)
-                    OutlinedButton(onClick = onClickLogged("controller.try_again") { vm.reconnect() }) { Text(stringResource(R.string.try_again)) }
+                    FerryTonalButton(onClick = onClickLogged("controller.try_again") { vm.reconnect() }) { Text(stringResource(R.string.try_again)) }
                 }
             }
         } else if (view.status == StatusKind.OldTv) {
@@ -220,7 +222,7 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
         if (view.zoomRow && view.card != CardKind.Doc) ZoomRow(send)
         view.textField?.let { TextFieldRow(it, send) }
         if (!view.cardOnTop && view.volume && st?.volume != null) VolumeRow(st, send)
-        Button(
+        FerryButton(
             onClick = onClickLogged("controller.browse") { browse = true },
             enabled = tv != null,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("ctl-browse"),
@@ -261,13 +263,13 @@ private fun NoTvCard(castVm: CastViewModel, found: List<TvChoice>) {
             if (found.size > 1) {
                 Text(stringResource(R.string.cast_choose_tv), style = MaterialTheme.typography.titleMedium)
                 for (t in found) {
-                    OutlinedButton(onClick = onClickLogged("controller.choose_tv") { castVm.choose(t) }, Modifier.fillMaxWidth()) { Text("${t.name} (${t.hp.host})") }
+                    FerryTonalButton(onClick = onClickLogged("controller.choose_tv") { castVm.choose(t) }, Modifier.fillMaxWidth()) { Text("${t.name} (${t.hp.host})") }
                 }
             } else {
                 val msg = stringResource(R.string.ctl_not_found)
                 LogError(msg)
                 Text(msg, style = MaterialTheme.typography.bodyLarge)
-                OutlinedButton(onClick = onClickLogged("controller.find_again") { castVm.find() }) { Text(stringResource(R.string.try_again)) }
+                FerryTonalButton(onClick = onClickLogged("controller.find_again") { castVm.find() }) { Text(stringResource(R.string.try_again)) }
                 TvAddressEntry(castVm)
             }
         }
@@ -337,24 +339,24 @@ private fun VideoCard(st: TvStateV2, send: (ControlRequest) -> Unit) {
         style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("remote-progress"),
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        IconBtn("controller.back10", R.drawable.ic_replay10, R.string.remote_back10, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.SEEK, deltaMs = -10_000)) }
-        IconBtn("controller.prev", R.drawable.ic_prev, R.string.remote_prev, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.PREV)) }
-        IconBtn("controller.toggle", if (st.playing) R.drawable.ic_pause else R.drawable.ic_play, R.string.remote_toggle, Modifier.weight(1f)) {
+        IconBtn("controller.back10", R.drawable.ic_replay_10, R.string.remote_back10, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.SEEK, deltaMs = -10_000)) }
+        IconBtn("controller.prev", R.drawable.ic_skip_previous, R.string.remote_prev, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.PREV)) }
+        IconBtn("controller.toggle", if (st.playing) R.drawable.ic_pause else R.drawable.ic_play_arrow, R.string.remote_toggle, Modifier.weight(1f)) {
             send(ControlRequest(ControlRequest.TOGGLE))
         }
-        IconBtn("controller.next", R.drawable.ic_next, R.string.remote_next, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.NEXT)) }
-        IconBtn("controller.fwd10", R.drawable.ic_forward10, R.string.remote_fwd10, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.SEEK, deltaMs = 10_000)) }
+        IconBtn("controller.next", R.drawable.ic_skip_next, R.string.remote_next, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.NEXT)) }
+        IconBtn("controller.fwd10", R.drawable.ic_forward_10, R.string.remote_fwd10, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.SEEK, deltaMs = 10_000)) }
     }
 }
 
 @Composable
 private fun PhotosCard(st: TvStateV2, send: (ControlRequest) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        IconBtn("controller.prev", R.drawable.ic_prev, R.string.remote_prev, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.PREV)) }
-        IconBtn("controller.toggle", if (st.playing) R.drawable.ic_pause else R.drawable.ic_play, R.string.remote_toggle, Modifier.weight(1f)) {
+        IconBtn("controller.prev", R.drawable.ic_skip_previous, R.string.remote_prev, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.PREV)) }
+        IconBtn("controller.toggle", if (st.playing) R.drawable.ic_pause else R.drawable.ic_play_arrow, R.string.remote_toggle, Modifier.weight(1f)) {
             send(ControlRequest(ControlRequest.TOGGLE))
         }
-        IconBtn("controller.next", R.drawable.ic_next, R.string.remote_next, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.NEXT)) }
+        IconBtn("controller.next", R.drawable.ic_skip_next, R.string.remote_next, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.NEXT)) }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         val now = CastStateMapper.intervalChoice(st.intervalMs)
@@ -381,9 +383,9 @@ private fun PhotosCard(st: TvStateV2, send: (ControlRequest) -> Unit) {
 private fun DocCard(st: TvStateV2, send: (ControlRequest) -> Unit) {
     Text(st.title ?: "", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconBtn("controller.page_prev", R.drawable.ic_prev, R.string.ctl_page_prev, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.KEY, key = "left")) }
+        IconBtn("controller.page_prev", R.drawable.ic_skip_previous, R.string.ctl_page_prev, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.KEY, key = "left")) }
         Text(st.page?.let { "${it.n} / ${it.of}" } ?: "", style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("ctl-page"))
-        IconBtn("controller.page_next", R.drawable.ic_next, R.string.ctl_page_next, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.KEY, key = "right")) }
+        IconBtn("controller.page_next", R.drawable.ic_skip_next, R.string.ctl_page_next, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.KEY, key = "right")) }
     }
     if (st.zoom.zoomable) ZoomRow(send)
 }

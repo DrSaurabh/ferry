@@ -16,13 +16,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.ferry.AppGraph
 import app.ferry.R
-import app.ferry.ui.theme.FerryAmber
+import app.ferry.ui.theme.FerryTokens
 
 /** The permissions a screen can miss after setup (U2, H72, PO16b). */
 enum class MissingPermission(val logName: String) { Media("media"), Notifications("notifications") }
@@ -36,8 +35,8 @@ enum class MissingPermission(val logName: String) { Media("media"), Notification
 fun MissingPermissionBanner(perm: MissingPermission, modifier: Modifier = Modifier, onFix: () -> Unit) {
     LogError(stringResource(if (perm == MissingPermission.Media) R.string.missing_media else R.string.missing_notifications))
     Surface(
-        color = FerryAmber,
-        contentColor = Color.Black,
+        color = FerryTokens.warning,
+        contentColor = FerryTokens.onWarning,
         shape = RoundedCornerShape(8.dp),
         modifier = modifier.fillMaxWidth().testTag("missing-${perm.logName}"),
     ) {
@@ -47,7 +46,7 @@ fun MissingPermissionBanner(perm: MissingPermission, modifier: Modifier = Modifi
                 style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(vertical = 12.dp),
             )
             TextButton(onClick = onClickLogged("banner.fix_" + perm.logName, onFix), Modifier.testTag("missing-${perm.logName}-fix")) {
-                Text(stringResource(R.string.fix), color = Color.Black)
+                Text(stringResource(R.string.fix), color = FerryTokens.onWarning)
             }
         }
     }

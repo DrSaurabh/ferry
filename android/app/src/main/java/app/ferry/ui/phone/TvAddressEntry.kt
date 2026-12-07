@@ -18,13 +18,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,6 +51,7 @@ import app.ferry.cast.CastPhase
 import app.ferry.media.PickerMode
 import app.ferry.ui.nav.Navigator
 import app.ferry.ui.nav.Screen
+import app.ferry.ui.common.FerryButton
 
 /**
  * "Enter the TV's address" (audit O2): shown when no TV was found. The TV's home screen shows its address
@@ -80,6 +79,6 @@ fun TvAddressEntry(vm: CastViewModel) {
         modifier = Modifier.fillMaxWidth().testTag("cast-address-field"),
     )
     vm.addressProblem?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("cast-address-problem")) }
-    Button(onClick = onClickLogged("controller.use_address") { vm.tryAddress() }, modifier = Modifier.testTag("cast-use-address")) { Text(stringResource(R.string.cast_use_address)) }
+    FerryButton(onClick = onClickLogged("controller.use_address") { vm.tryAddress() }, modifier = Modifier.testTag("cast-use-address")) { Text(stringResource(R.string.cast_use_address)) }
 }
 

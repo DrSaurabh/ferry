@@ -34,7 +34,7 @@ import app.ferry.install.ApkInstaller
 import app.ferry.ui.tv.CastSinkImpl
 import app.ferry.install.UpdateProgress
 import app.ferry.net.UpdateState
-import app.ferry.ui.theme.FerryAmber
+import app.ferry.ui.theme.FerryTokens
 
 /**
  * "Ferry 2.0.7 is available → Update" (design §4.6) [C3], phone and TV (focusable). Tap → the APK is downloaded
@@ -72,14 +72,14 @@ fun UpdateBanner(state: UpdateState, modifier: Modifier = Modifier) {
         else -> stringResource(R.string.update_available, state.info.versionName)
     }
     Surface(
-        color = FerryAmber,
-        contentColor = Color.Black,
+        color = FerryTokens.warning,
+        contentColor = FerryTokens.onWarning,
         shape = RoundedCornerShape(8.dp),
         modifier = modifier
             .fillMaxWidth()
             .testTag("update-banner")
             .onFocusChanged { focused = it.isFocused }
-            .border(if (focused) 3.dp else 0.dp, if (focused) Color.White else Color.Transparent, RoundedCornerShape(8.dp))
+            .border(if (focused) 3.dp else 0.dp, if (focused) FerryTokens.onWarning else Color.Transparent, RoundedCornerShape(8.dp))
             .clickable(enabled = !busy, onClick = onClickLogged("update_banner") {
                 val now = AppGraph.updater.progress.value
                 when {

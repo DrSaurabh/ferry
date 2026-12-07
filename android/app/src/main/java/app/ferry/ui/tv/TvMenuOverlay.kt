@@ -28,12 +28,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.ferry.AppGraph
 import app.ferry.R
 import app.ferry.ui.common.TapLog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.concurrent.CopyOnWriteArrayList
+import app.ferry.ui.theme.FerryTokens
 
 /** The TV Menu's items (design §3 [H68], M22); About arrived with the About panel (Ph19, CP145 [E5]). */
 enum class TvMenuItem(val id: String) { ZOOM("zoom"), SPEED("speed"), SHUFFLE("shuffle"), DATE("date"), WRONG("wrong"), ABOUT("about") }
@@ -194,7 +196,7 @@ object TvMenu {
             o?.let { r ->
                 Column(
                     Modifier.align(Alignment.CenterEnd).padding(horizontal = 48.dp, vertical = 27.dp).widthIn(min = 320.dp)
-                        .background(Color(0xE6202124), RoundedCornerShape(12.dp)).padding(12.dp).testTag("tv-menu"),
+                        .background(FerryTokens.surfaceContainerHigh, FerryTokens.shapeM).padding(12.dp).testTag("tv-menu"),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     r.items.forEachIndexed { i, item ->
@@ -203,10 +205,10 @@ object TvMenu {
                         Text(
                             text,
                             style = MaterialTheme.typography.titleMedium,
-                            color = if (on) Color.Black else Color.White,
+                            color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier
-                                .background(if (on) Color.White else Color.Transparent, RoundedCornerShape(8.dp))
-                                .border(2.dp, if (on) Color.White else Color.Transparent, RoundedCornerShape(8.dp))
+                                .background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent, FerryTokens.shapeS)
+                                .border(FerryTokens.focusRing, if (on) MaterialTheme.colorScheme.primary else Color.Transparent, FerryTokens.shapeS)
                                 .padding(horizontal = 16.dp, vertical = 10.dp)
                                 .widthIn(min = 280.dp)
                                 .testTag("tv-menu-${item.id}"),
@@ -227,9 +229,9 @@ object TvMenu {
                 Text(
                     stringResource(R.string.wrong_noted),
                     style = MaterialTheme.typography.titleLarge,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp)
-                        .background(Color(0xCC000000), RoundedCornerShape(8.dp)).padding(16.dp).testTag("tv-noted"),
+                        .background(FerryTokens.scrimStrong, FerryTokens.shapeS).padding(16.dp).testTag("tv-noted"),
                 )
             }
         }
@@ -246,21 +248,21 @@ object TvMenu {
             aboutText = text
             onDispose { aboutText = null }
         }
-        Box(Modifier.fillMaxSize().background(Color(0xFF101114)).testTag("tv-about")) {
+        Box(Modifier.fillMaxSize().background(FerryTokens.tvBackground).testTag("tv-about")) {
             Column(
                 Modifier.align(Alignment.TopStart).padding(horizontal = 64.dp, vertical = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.about_title), style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                    Text(stringResource(R.string.about_title), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
                     Text(
                         "   " + stringResource(R.string.tv_about_back),
-                        style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB0B0B0),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text(text, style = MaterialTheme.typography.titleMedium, color = Color.White)
-                Text(stringResource(R.string.about_notices), style = MaterialTheme.typography.titleSmall, color = Color(0xFFB0B0B0))
-                Text(notices, style = MaterialTheme.typography.labelSmall, color = Color(0xFFDDDDDD))
+                Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(R.string.about_notices), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(notices, style = MaterialTheme.typography.labelSmall.copy(fontSize = 15.sp, lineHeight = 19.sp), color = MaterialTheme.colorScheme.onSurface) // B244: fits one screen (B193)
             }
         }
     }

@@ -26,14 +26,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.ferry.AppGraph
 import app.ferry.R
-import app.ferry.ui.theme.FerryAmber
+import app.ferry.ui.theme.FerryTokens
 
 /** The media access Ferry has now (Full / Partial "Select photos" / None), from the granted permissions (plan §4.6). */
 fun mediaAccess(ctx: Context): MediaAccess {
@@ -145,8 +144,8 @@ fun rememberMediaGate(onReady: () -> Unit): MediaGate {
 fun PartialAccessBanner(modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     Surface(
-        color = FerryAmber,
-        contentColor = Color.Black,
+        color = FerryTokens.warning,
+        contentColor = FerryTokens.onWarning,
         shape = RoundedCornerShape(8.dp),
         modifier = modifier.fillMaxWidth().testTag("partial-access").clickable(onClick = onClickLogged("partial_access.fix") { openAppSettings(ctx) }),
     ) {

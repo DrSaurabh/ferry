@@ -35,7 +35,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -103,6 +103,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import app.ferry.ui.theme.FerryTokens
+import app.ferry.ui.common.FerryButton
 
 /** Everything the picker shows, built off the main thread from one MediaStore load. */
 data class Library(
@@ -290,7 +292,7 @@ fun PickerScreen(nav: Navigator, mode: PickerMode, onCast: ((List<MediaPick>) ->
                 Row(Modifier.fillMaxWidth().padding(12.dp).testTag("picker-bar"), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.picker_selected, sel.size, Format.size(PickerLogic.bytes(sel, lib.byId))),
                         style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    Button(onClick = onClickLogged(if (mode == PickerMode.Send) "send" else "cast") {
+                    FerryButton(onClick = onClickLogged(if (mode == PickerMode.Send) "send" else "cast") {
                         val picks = vm.picks()
                         AppGraph.log("picker", "send ${picks.size} picked item(s)")
                         AppGraph.event("pick", "count" to picks.size, "kind" to mode.name.lowercase())
@@ -367,11 +369,11 @@ private fun MediaCell(m: MediaItem, selected: Boolean, onToggle: () -> Unit, onP
             contentDescription = null,
             imageLoader = AppGraph.thumbnails,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().background(Color(0xFFE5E7EB)),
+            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer),
         )
         if (m.isVideo) {
             // ▶ badge: tap opens the preview (P12); the rest of the cell still toggles.
-            Surface(color = Color(0x99000000), contentColor = Color.White, shape = RoundedCornerShape(4.dp),
+            Surface(color = FerryTokens.scrim, contentColor = MaterialTheme.colorScheme.onSurface, shape = FerryTokens.shapeXs,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)
                     .clickable(onClick = onClickLogged("picker.preview") { onPreview() })
                     .semantics { contentDescription = "▶ " + m.name }) {
@@ -380,8 +382,8 @@ private fun MediaCell(m: MediaItem, selected: Boolean, onToggle: () -> Unit, onP
             }
         }
         if (selected) {
-            Box(Modifier.fillMaxSize().border(3.dp, MaterialTheme.colorScheme.primary).background(Color(0x331D4ED8)))
-            Surface(color = MaterialTheme.colorScheme.primary, contentColor = Color.White, shape = CircleShape,
+            Box(Modifier.fillMaxSize().border(FerryTokens.focusRing, MaterialTheme.colorScheme.primary).background(FerryTokens.scrim.copy(alpha = 0.25f)))
+            Surface(color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary, shape = CircleShape,
                 modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(24.dp)) {
                 Box(contentAlignment = Alignment.Center) { Text("✓", style = MaterialTheme.typography.labelLarge) }
             }
@@ -403,7 +405,7 @@ private fun AlbumList(albums: List<Album>, onOpen: (Album) -> Unit) {
                     contentDescription = null,
                     imageLoader = AppGraph.thumbnails,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(64.dp).background(Color(0xFFE5E7EB)),
+                    modifier = Modifier.size(64.dp).clip(FerryTokens.shapeS).background(MaterialTheme.colorScheme.surfaceContainer),
                 )
                 Column(Modifier.weight(1f)) {
                     Text(a.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

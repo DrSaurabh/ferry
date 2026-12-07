@@ -13,9 +13,8 @@ import androidx.compose.ui.unit.dp
 import app.ferry.AppGraph
 import app.ferry.R
 import app.ferry.net.ConnectionState
-import app.ferry.ui.theme.StatusGreen
-import app.ferry.ui.theme.StatusGrey
-import app.ferry.ui.theme.StatusRed
+import app.ferry.ui.theme.FerryPalette
+import app.ferry.ui.theme.FerryTokens
 
 /** The status line for Home and the TV header (plan §4.12). */
 @Composable
@@ -29,9 +28,9 @@ fun statusText(s: ConnectionState): String = when (s) {
 }
 
 fun statusColor(s: ConnectionState): Color = when (s) {
-    is ConnectionState.Connected -> StatusGreen
-    ConnectionState.Looking -> StatusGrey
-    else -> StatusRed
+    is ConnectionState.Connected -> FerryTokens.success
+    ConnectionState.Looking -> Color(FerryPalette.onSurfaceVariant)
+    else -> Color(FerryPalette.error)
 }
 
 @Composable

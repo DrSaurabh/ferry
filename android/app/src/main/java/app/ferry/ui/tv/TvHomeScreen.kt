@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -58,6 +59,7 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import app.ferry.ui.theme.FerryTokens
 
 /** What OK on a card does. */
 enum class CardKind { Video, Slideshow, Photo, Doc, Apk, Other }
@@ -289,13 +291,15 @@ private fun TvPhotoCard(id: String, modifier: Modifier, f: OutFile, conn: Connec
                     modifier = Modifier.fillMaxSize(),
                 )
             }
+            // M235 scrimTile: black 0 → 70 % over the bottom 45 % of the tile, behind the name.
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.45f).background(FerryTokens.scrimTile))
             Text(
                 f.name,
                 style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                color = Color.White,
-                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0x99000000)).padding(6.dp),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(8.dp),
             )
         }
     }
