@@ -283,6 +283,8 @@
   photo `IMG_20250104_150000.jpg` (`SHARE_FILE_NAME`, arg `shareFileName`) goes to PC-A.
 
 ## From Ph22a (for Ph22b and every later UI phase)
+- **Ph22a is not finished** (branch `ph22a`, resume there): phone `BackEverywhereTest` fails because Settings does
+  not scroll to "About Ferry" after Back from About (build-log Ph22a "What is left"). `main` was not fast-forwarded.
 - Theme: `FerryTheme(tv = …)` only (2.1 `TvTheme`, `FerryBlue`, `FerryAmber`, `Status*` are gone). Colours:
   `MaterialTheme.colorScheme.*` or `FerryTokens.*` (success, warning/onWarning, loop/onLoop, scrim, scrimStrong,
   `scrimTile` brush, `tvBackground` brush); a NEW colour = a `FerryPalette` constant + its pair in

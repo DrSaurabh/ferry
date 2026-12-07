@@ -91,11 +91,27 @@ object PhoneNav {
             else d.swipe(x, d.displayHeight * 3 / 10, x, d.displayHeight * 7 / 10, 40)
             Thread.sleep(500)
         }
+        // Last try: move keyboard focus down the screen (Compose brings the focused element into view).
+        repeat(25) {
+            if (d.hasObject(By.text(text))) return
+            d.pressDPadDown()
+            Thread.sleep(150)
+        }
+        if (d.wait(androidx.test.uiautomator.Until.hasObject(By.text(text)), 700) == true) return
+        runCatching { app.ferry.probe.Shots.take("scroll-miss") }
         check(d.hasObject(By.text(text))) {
+            val scrollable = runCatching { d.findObjects(By.scrollable(true)).map { it.visibleBounds.toShortString() } }.getOrDefault(emptyList())
+            val ime = runCatching { d.executeShellCommand("dumpsys input_method").lines().firstOrNull { "mInputShown" in it }?.trim() }.getOrNull()
+            "a11y scroll=$lastScroll scrollables=$scrollable ime=$ime display=${d.displayWidth}x${d.displayHeight}; " +
+                run {
             val seen = runCatching { d.findObjects(By.textStartsWith("")).mapNotNull { it.text }.joinToString(" | ") }.getOrDefault("?")
             "'$text' not found after scrolling; on screen: $seen"
+                }
         }
     }
+
+    /** Diagnostics for a miss: what the last accessibility scroll did (found / performed). */
+    @Volatile private var lastScroll = "none"
 
     /** ACTION_SCROLL_FORWARD on the first scrollable node of the active window (Compose `verticalScroll`). */
     private fun a11yScrollForward(): Boolean {
@@ -106,7 +122,10 @@ object PhoneNav {
             for (i in 0 until n.childCount) find(n.getChild(i))?.let { return it }
             return null
         }
-        return find(root)?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+        val node = find(root)
+        val ok = node?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+        lastScroll = if (node == null) "no_scrollable" else "performed=$ok class=${node.className}"
+        return ok
     }
 
     /** Settings › About (Ph19): Settings must be showing; taps "About Ferry" until the About screen shows. */
