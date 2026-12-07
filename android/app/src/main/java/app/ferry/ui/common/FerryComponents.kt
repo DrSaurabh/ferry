@@ -230,7 +230,7 @@ fun FerryListRow(
 ) {
     val shape = FerryTokens.shapeM
     val base = modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape).background(MaterialTheme.colorScheme.surfaceContainer, shape)
-    val m = if (onClick == null) base
+    val m = if (null == onClick) base
     else base.ferryFocus(shape, FocusKind.Button).clickable(onClick = onClick) // tap-id: caller
     Row(m.padding(horizontal = FerryTokens.space16, vertical = FerryTokens.space12), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(FerryTokens.space16)) {
