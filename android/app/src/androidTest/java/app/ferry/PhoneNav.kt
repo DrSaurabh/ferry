@@ -72,13 +72,16 @@ object PhoneNav {
     fun scrollToText(text: String) {
         val d = SendHelpers.device
         val x = d.displayWidth / 2
-        // Ph22a: the Ferry Night Settings screen is taller (48 dp buttons); first let UiAutomator scroll the screen's
-        // own scrollable in slow steps (no fling), then fall back to the B194 swipes below.
+        // Ph22a: the Ferry Night Settings screen is taller (48 dp buttons) and swipes missed "About Ferry" in most
+        // runs; first scroll the screen's own scrollable with the accessibility scroll action (no gesture, so no
+        // fling and no child taking the drag), then fall back to the B194 swipes below.
         d.waitForIdle()
         if (d.wait(androidx.test.uiautomator.Until.hasObject(By.text(text)), 700) == true) return
-        runCatching {
-            androidx.test.uiautomator.UiScrollable(UiSelector().scrollable(true)).setAsVerticalList()
-                .scrollIntoView(UiSelector().text(text))
+        repeat(12) {
+            if (!a11yScrollForward()) return@repeat
+            Thread.sleep(400)
+            d.waitForIdle()
+            if (d.wait(androidx.test.uiautomator.Until.hasObject(By.text(text)), 700) == true) return
         }
         repeat(14) { i ->
             d.waitForIdle()
@@ -88,7 +91,22 @@ object PhoneNav {
             else d.swipe(x, d.displayHeight * 3 / 10, x, d.displayHeight * 7 / 10, 40)
             Thread.sleep(500)
         }
-        check(d.hasObject(By.text(text))) { "'$text' not found after scrolling" }
+        check(d.hasObject(By.text(text))) {
+            val seen = runCatching { d.findObjects(By.textStartsWith("")).mapNotNull { it.text }.joinToString(" | ") }.getOrDefault("?")
+            "'$text' not found after scrolling; on screen: $seen"
+        }
+    }
+
+    /** ACTION_SCROLL_FORWARD on the first scrollable node of the active window (Compose `verticalScroll`). */
+    private fun a11yScrollForward(): Boolean {
+        val root = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow ?: return false
+        fun find(n: android.view.accessibility.AccessibilityNodeInfo?): android.view.accessibility.AccessibilityNodeInfo? {
+            if (n == null) return null
+            if (n.isScrollable) return n
+            for (i in 0 until n.childCount) find(n.getChild(i))?.let { return it }
+            return null
+        }
+        return find(root)?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
     }
 
     /** Settings › About (Ph19): Settings must be showing; taps "About Ferry" until the About screen shows. */
