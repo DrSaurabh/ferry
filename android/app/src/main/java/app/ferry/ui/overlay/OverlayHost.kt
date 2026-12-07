@@ -4,23 +4,18 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.focusGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import app.ferry.AppGraph
 import app.ferry.ui.common.logDialog
 import java.util.concurrent.CopyOnWriteArrayList
@@ -72,6 +67,15 @@ object OverlayHost {
     /** The name of the overlay on top (main thread), else null — `key focus=` (B20). */
     val topName: String? get() = hosts.lastOrNull { it.stack.isNotEmpty() }?.stack?.lastOrNull()?.name
 
+    /**
+     * +1 each time the last open overlay of a root closes (snapshot state). A screen with a focus memory reads it and
+     * gives the focus back to its remembered element (M215 (2); `TvHomeScreen`). A generic `focusRestorer` on the
+     * content was tried first: it does not see a focus taken by `requestFocus` and put the focus on the first
+     * element (B251).
+     */
+    var closedTick by mutableIntStateOf(0)
+        private set
+
     /** Tests (OverlayKeysTest, TvReachabilityTest): the tap id of the overlay button that has the focus, else null. */
     @Volatile var focusedButton: String? = null
 
@@ -102,7 +106,6 @@ object OverlayHost {
      * The root of a window's UI: [content] with the open overlay on top. While an overlay is open the content cannot
      * take focus (the card traps it); when the last one closes, focus goes back to where it was (M215 (2)).
      */
-    @OptIn(ExperimentalComposeUiApi::class)
     @Composable
     fun Host(content: @Composable () -> Unit) {
         val state = remember { OverlayHostState() }
@@ -110,21 +113,16 @@ object OverlayHost {
             hosts += state
             onDispose { hosts -= state }
         }
-        val back = remember { FocusRequester() }
         val open = state.stack.isNotEmpty()
         var wasOpen by remember { mutableStateOf(false) }
         LaunchedEffect(open) {
-            if (wasOpen && !open && AppGraph.isTv) {
-                withFrameNanos {}
-                runCatching { back.requestFocus() } // focusRestorer: the element focused before the overlay
-            }
+            if (wasOpen && !open) closedTick++ // the screen puts its focus back (TV home: its focus memory)
             if (!open) focusedButton = null
             wasOpen = open
         }
         CompositionLocalProvider(LocalOverlayHost provides state) {
             Box(Modifier.fillMaxSize()) {
-                val tv = AppGraph.isTv
-                Box(if (tv) Modifier.fillMaxSize().focusRequester(back).focusRestorer().focusGroup() else Modifier.fillMaxSize()) { content() }
+                Box(Modifier.fillMaxSize()) { content() }
                 state.stack.lastOrNull()?.let { e -> androidx.compose.runtime.key(e) { OverlayCard(state, e) } }
             }
         }
