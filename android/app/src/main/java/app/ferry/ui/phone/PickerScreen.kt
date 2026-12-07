@@ -86,6 +86,8 @@ import app.ferry.ui.common.MissingPermissionBanner
 import app.ferry.ui.common.PartialAccessBanner
 import app.ferry.ui.common.PhoneTopBar
 import app.ferry.ui.common.logDialog
+import app.ferry.ui.overlay.FerryOverlay
+import app.ferry.ui.overlay.OverlayButton
 import app.ferry.ui.common.rememberMediaGate
 import app.ferry.ui.common.mediaAccess
 import app.ferry.ui.common.rememberSendFlow
@@ -308,17 +310,17 @@ fun PickerScreen(nav: Navigator, mode: PickerMode, onCast: ((List<MediaPick>) ->
     }
     if (askDiscard) {
         // M233: Back / a tap outside keeps the picks.
-        app.ferry.ui.overlay.FerryOverlay(
+        FerryOverlay(
             name = "discard_picks",
             title = null,
             body = ctx.resources.getQuantityString(R.plurals.discard_picks, sel.size, sel.size),
             buttons = listOf(
-                app.ferry.ui.overlay.OverlayButton("discard_picks.discard", stringResource(R.string.discard), choice = "discard", tag = "discard-yes") {
+                OverlayButton("discard_picks.discard", stringResource(R.string.discard), choice = "discard", tag = "discard-yes") {
                     askDiscard = false
                     vm.reset()
                     nav.pop("discarded_picks")
                 },
-                app.ferry.ui.overlay.OverlayButton("discard_picks.keep", stringResource(R.string.keep_picking), choice = "keep", tag = "discard-keep") { askDiscard = false },
+                OverlayButton("discard_picks.keep", stringResource(R.string.keep_picking), choice = "keep", tag = "discard-keep") { askDiscard = false },
             ),
             dismiss = { askDiscard = false },
             tag = "discard-dialog",
