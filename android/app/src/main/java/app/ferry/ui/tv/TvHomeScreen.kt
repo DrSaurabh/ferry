@@ -128,17 +128,24 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
 
     // 2.2 (M215 (2)): an overlay over Home (download, "allow installs") closed: the focus goes back to the
     // remembered card, as after the player.
-    val overlayClosed = app.ferry.ui.overlay.OverlayHost.closedTick
-    LaunchedEffect(overlayClosed) {
-        if (overlayClosed == 0 || !placed) return@LaunchedEffect
-        val t = TvFocusLogic.target(vm.focus, counts) ?: return@LaunchedEffect
-        withFrameNanos {}
-        for (attempt in 1..5) {
-            val ok = runCatching { requesters.getValue(t).requestFocus() }.isSuccess
-            if (ok) break
-            withFrameNanos {}
-        }
-        AppGraph.log("tv", "focus back on ${t.row}/${t.index} after an overlay")
+    val countsNow = androidx.compose.runtime.rememberUpdatedState(counts)
+    LaunchedEffect(vm) {
+        androidx.compose.runtime.snapshotFlow { app.ferry.ui.overlay.OverlayHost.closedTick }
+            .collect { tick ->
+                if (tick == 0) return@collect
+                val t = TvFocusLogic.target(vm.focus, countsNow.value)
+                if (!placed || t == null) {
+                    AppGraph.log("tv", "overlay closed: focus not placed (placed=$placed target=$t)")
+                    return@collect
+                }
+                var ok = false
+                for (attempt in 1..10) {
+                    withFrameNanos {}
+                    ok = runCatching { requesters.getValue(t).requestFocus() }.isSuccess
+                    if (ok) break
+                }
+                AppGraph.log("tv", "focus back on ${t.row}/${t.index} after an overlay (ok=$ok)")
+            }
     }
 
     // The installer has returned (the activity resumes after a pause during which it was open): empty files/apk.

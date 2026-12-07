@@ -74,6 +74,7 @@ fun TvInstallDialog(file: OutFile, installer: InstallFlow, onClose: () -> Unit) 
                 return@LaunchedEffect
             }
             AppGraph.log("tv", "install: ${file.name} downloaded, handing it to the installer")
+            app.ferry.ui.common.logDialog("tv_install", "downloaded")
             onClose()
             installer.install(ApkInstaller.uriFor(ctx, apk))
         }

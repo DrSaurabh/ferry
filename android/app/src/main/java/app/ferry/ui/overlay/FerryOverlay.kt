@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
@@ -99,6 +100,7 @@ internal fun OverlayCard(h: OverlayHostState?, e: OverlayEntry) {
     Box(
         Modifier.fillMaxSize().background(FerryTokens.scrim)
             .pointerInput(e) { detectTapGestures { dismissOf(e) } } // the scrim takes every touch
+            .then(if (tv) Modifier else Modifier.navigationBarsPadding()) // phone: the card stays above the gesture bar
             .imePadding()
             .testTag("overlay-scrim"),
         contentAlignment = if (tv) Alignment.Center else Alignment.BottomCenter,
