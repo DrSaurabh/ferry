@@ -7,7 +7,6 @@ import app.ferry.ui.common.notificationsMissing
 import app.ferry.ui.common.MissingPermissionBanner
 import app.ferry.ui.common.MissingPermission
 import app.ferry.ui.common.PhoneTopBar
-import app.ferry.ui.common.LogDialog
 import app.ferry.ui.common.logDialog
 import app.ferry.ui.common.onClickLogged
 import androidx.activity.compose.BackHandler
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -117,18 +115,7 @@ fun TransferScreen(nav: Navigator, vm: TransferViewModel = viewModel()) {
     val wrongAsked by AppGraph.wrongFromNotification.collectAsState()
     if (wrongAsked) WrongDialog("send_notification") { AppGraph.wrongFromNotification.value = false }
     if (confirmCancel) {
-        LogDialog("cancel_confirm")
-        AlertDialog(
-            onDismissRequest = { confirmCancel = false },
-            title = { Text(stringResource(R.string.cancel_confirm_title)) },
-            text = { Text(stringResource(R.string.cancel_confirm_text)) },
-            confirmButton = {
-                TextButton(onClick = onClickLogged("cancel_confirm.yes") { logDialog("cancel_confirm", "yes"); confirmCancel = false; SendCoordinator.cancel(ctx) }, Modifier.testTag("cancel-confirm")) {
-                    Text(stringResource(R.string.cancel_confirm_yes))
-                }
-            },
-            dismissButton = { TextButton(onClick = onClickLogged("cancel_confirm.no") { logDialog("cancel_confirm", "no"); confirmCancel = false }) { Text(stringResource(R.string.cancel_confirm_no)) } },
-        )
+        app.ferry.ui.overlay.CancelConfirmOverlay(onYes = { SendCoordinator.cancel(ctx) }, onClose = { confirmCancel = false })
     }
 }
 

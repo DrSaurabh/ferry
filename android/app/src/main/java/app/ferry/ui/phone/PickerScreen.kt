@@ -34,7 +34,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -82,7 +81,6 @@ import app.ferry.media.PickerMode
 import app.ferry.media.SendRequest
 import app.ferry.ui.common.Format
 import app.ferry.ui.common.MediaAccess
-import app.ferry.ui.common.LogDialog
 import app.ferry.ui.common.MissingPermission
 import app.ferry.ui.common.MissingPermissionBanner
 import app.ferry.ui.common.PartialAccessBanner
@@ -309,23 +307,21 @@ fun PickerScreen(nav: Navigator, mode: PickerMode, onCast: ((List<MediaPick>) ->
         gate.Overlay()
     }
     if (askDiscard) {
-        LogDialog("discard_picks")
-        AlertDialog(
-            onDismissRequest = { logDialog("discard_picks", "dismiss"); askDiscard = false },
-            modifier = Modifier.testTag("discard-dialog"),
-            text = { Text(ctx.resources.getQuantityString(R.plurals.discard_picks, sel.size, sel.size), style = MaterialTheme.typography.titleMedium) },
-            confirmButton = {
-                TextButton(onClick = onClickLogged("discard_picks.discard") {
-                    logDialog("discard_picks", "discard")
+        // M233: Back / a tap outside keeps the picks.
+        app.ferry.ui.overlay.FerryOverlay(
+            name = "discard_picks",
+            title = null,
+            body = ctx.resources.getQuantityString(R.plurals.discard_picks, sel.size, sel.size),
+            buttons = listOf(
+                app.ferry.ui.overlay.OverlayButton("discard_picks.discard", stringResource(R.string.discard), choice = "discard", tag = "discard-yes") {
                     askDiscard = false
                     vm.reset()
                     nav.pop("discarded_picks")
-                }, Modifier.testTag("discard-yes")) { Text(stringResource(R.string.discard)) }
-            },
-            dismissButton = {
-                TextButton(onClick = onClickLogged("discard_picks.keep") { logDialog("discard_picks", "keep"); askDiscard = false },
-                    Modifier.testTag("discard-keep")) { Text(stringResource(R.string.keep_picking)) }
-            },
+                },
+                app.ferry.ui.overlay.OverlayButton("discard_picks.keep", stringResource(R.string.keep_picking), choice = "keep", tag = "discard-keep") { askDiscard = false },
+            ),
+            dismiss = { askDiscard = false },
+            tag = "discard-dialog",
         )
     }
 }

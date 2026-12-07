@@ -37,6 +37,37 @@ object TvKeys {
         }
     }
 
+    /** Repeats of the key being held (key code → repeat count of its last key-down), for the release line. */
+    private val held = HashMap<Int, Int>()
+
+    /** What has the keys now (`key focus=`, B20): the overlay on top, the Menu / About panel, else the screen. */
+    fun focusName(): String = app.ferry.ui.overlay.OverlayHost.topName
+        ?: when {
+            TvMenu.about.value -> "tv_about"
+            TvMenu.open.value != null -> "tv_menu"
+            else -> app.ferry.ui.common.TapLog.screen
+        }
+
+    /**
+     * B20, M215 (3): `key code= src= focus=` once per key-down (repeats are not logged one by one) and once at the
+     * release with `repeat=<n>`. Main thread (MainActivity.dispatchKeyEvent).
+     */
+    fun log(e: KeyEvent) {
+        val code = KeyEvent.keyCodeToString(e.keyCode).removePrefix("KEYCODE_").lowercase()
+        when (e.action) {
+            KeyEvent.ACTION_DOWN -> {
+                if (e.repeatCount == 0) {
+                    app.ferry.AppGraph.detailed("key", "code" to code, "src" to lastSource, "focus" to focusName())
+                }
+                held[e.keyCode] = e.repeatCount
+            }
+            KeyEvent.ACTION_UP -> {
+                val n = held.remove(e.keyCode) ?: 0
+                app.ferry.AppGraph.detailed("key", "code" to code, "src" to lastSource, "focus" to focusName(), "repeat" to n)
+            }
+        }
+    }
+
     /** OK on the remote / Enter on a keyboard. */
     fun isOk(code: Int) = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
 }

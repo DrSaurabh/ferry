@@ -77,10 +77,10 @@ class TvResumeTest {
             SendHelpers.waitUntil("home again", 10_000) { t.screen() is Screen.TvHome }
             t.waitFocus("focus back on big.mp4") { t.current == card }
 
-            // "Start over": Left from Resume, OK → from the start.
+            // "Start over": Down from Resume (2.2 overlays stack their buttons on the TV, design §1.8), OK → from the start.
             t.ok("player a third time") { it is Screen.TvPlayer }
             SendHelpers.waitUntil("resume offered again", 10_000) { TvPlayerState.resumeOffer != null && TvPlayerState.resumeFocused }
-            SendHelpers.device.pressDPadLeft()
+            SendHelpers.device.pressDPadDown()
             SendHelpers.waitUntil("Resume lost focus to Start over", 5_000) { !TvPlayerState.resumeFocused }
             SendHelpers.device.pressDPadCenter()
             val host3 = checkNotNull(TvPlayerState.host)

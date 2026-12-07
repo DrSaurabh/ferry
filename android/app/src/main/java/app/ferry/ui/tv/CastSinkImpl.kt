@@ -59,6 +59,7 @@ object CastSinkImpl : CastSink {
         snapshot = CastStateMapper.starting(req)
         note("cast ${req.kind} ×${req.items.size}")
         main.post {
+            if (AppGraph.isTv) app.ferry.ui.overlay.OverlayHost.closeAll("cast") // B13: the cast replaces what was on show
             show.value = s
             AppGraph.log("cast", "showing ${req.kind} ×${req.items.size} from '${req.from}' ($fromIp)")
             val from = req.from.ifBlank { fromIp }

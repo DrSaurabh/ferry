@@ -79,7 +79,7 @@ class ShareReceiverActivity : ComponentActivity() {
         }
         AppGraph.connection.start() // look for the PC while the files are prepared
         setContent {
-            FerryTheme {
+            FerryTheme { app.ferry.ui.overlay.OverlayHost.Host {
                 val flow = rememberSendFlow(
                     onStarted = { p ->
                         sendingToast(this, p.items.size)
@@ -89,7 +89,7 @@ class ShareReceiverActivity : ComponentActivity() {
                 )
                 flow.Overlay()
                 LaunchedEffect(Unit) { flow.send(SendRequest.Uris(uris, "share")) }
-            }
+            } }
         }
     }
 

@@ -7,6 +7,7 @@ import app.ferry.probe.Shots
 import app.ferry.ui.common.MediaGate
 import app.ferry.ui.common.rememberMediaGate
 import app.ferry.ui.phone.LocationChoiceDialog
+import app.ferry.ui.overlay.OverlayHost
 import app.ferry.ui.theme.FerryTheme
 import org.junit.Rule
 import org.junit.Test
@@ -31,14 +32,14 @@ class PhoneDialogsTour {
 
     @Test
     fun locationChoice() {
-        compose.setContent { FerryTheme { LocationChoiceDialog(onAllow = {}, onWithoutLocation = {}, onDismiss = {}) } }
+        compose.setContent { FerryTheme { OverlayHost.Host { LocationChoiceDialog(onAllow = {}, onWithoutLocation = {}, onDismiss = {}) } } }
         shoot("location-dialog")
     }
 
     @Test
     fun locationChoiceAfterAllowFailed() {
         compose.setContent {
-            FerryTheme { LocationChoiceDialog(onAllow = {}, onWithoutLocation = {}, onDismiss = {}, settings = true) }
+            FerryTheme { OverlayHost.Host { LocationChoiceDialog(onAllow = {}, onWithoutLocation = {}, onDismiss = {}, settings = true) } }
         }
         shoot("location-dialog-settings")
     }
@@ -47,9 +48,11 @@ class PhoneDialogsTour {
     fun mediaDenied() {
         compose.setContent {
             FerryTheme {
-                val gate = rememberMediaGate(onReady = {})
-                LaunchedEffect(Unit) { gate.ask = MediaGate.Ask.Settings }
-                gate.Overlay()
+                OverlayHost.Host {
+                    val gate = rememberMediaGate(onReady = {})
+                    LaunchedEffect(Unit) { gate.ask = MediaGate.Ask.Settings }
+                    gate.Overlay()
+                }
             }
         }
         shoot("media-denied")

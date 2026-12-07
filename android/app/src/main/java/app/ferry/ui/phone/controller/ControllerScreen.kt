@@ -475,20 +475,14 @@ private fun TextBtn(id: String, symbol: String?, desc: Int, modifier: Modifier, 
 fun TooLargeDialog(castVm: CastViewModel) {
     val big by castVm.tooLarge.collectAsState()
     if (big.isEmpty()) return
-    app.ferry.ui.common.LogDialog("too_large")
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = { castVm.cancelTooLarge() },
-        title = { Text(stringResource(R.string.cast_too_large)) },
-        text = { Text(stringResource(R.string.cast_too_large_text)) },
-        confirmButton = {
-            TextButton(onClick = onClickLogged("too_large.play_anyway") { app.ferry.ui.common.logDialog("too_large", "play_anyway"); castVm.playAnyway() }) {
-                Text(stringResource(R.string.cast_play_anyway))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onClickLogged("too_large.cancel") { app.ferry.ui.common.logDialog("too_large", "cancel"); castVm.cancelTooLarge() }) {
-                Text(stringResource(R.string.cancel))
-            }
-        },
+    app.ferry.ui.overlay.FerryOverlay(
+        name = "too_large",
+        title = stringResource(R.string.cast_too_large),
+        body = stringResource(R.string.cast_too_large_text),
+        buttons = listOf(
+            app.ferry.ui.overlay.OverlayButton("too_large.play_anyway", stringResource(R.string.cast_play_anyway), choice = "play_anyway") { castVm.playAnyway() },
+            app.ferry.ui.overlay.OverlayButton("too_large.cancel", stringResource(R.string.cancel), choice = "cancel") { castVm.cancelTooLarge() },
+        ),
+        dismiss = { castVm.cancelTooLarge() },
     )
 }

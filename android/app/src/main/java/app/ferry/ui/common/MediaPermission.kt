@@ -14,7 +14,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -107,32 +106,31 @@ fun rememberMediaGate(onReady: () -> Unit): MediaGate {
     }
     gate.overlay = {
         when (gate.ask) {
-            MediaGate.Ask.Rationale -> {
-              LogDialog("media_rationale")
-              AlertDialog(
-                onDismissRequest = { gate.ask = null },
-                text = { Text(stringResource(R.string.media_rationale), Modifier.testTag("media-rationale")) },
-                confirmButton = {
-                    TextButton(onClick = onClickLogged("media_rationale.continue") {
-                        logDialog("media_rationale", "continue")
+            MediaGate.Ask.Rationale -> app.ferry.ui.overlay.FerryOverlay(
+                name = "media_rationale",
+                title = null,
+                body = stringResource(R.string.media_rationale),
+                buttons = listOf(
+                    app.ferry.ui.overlay.OverlayButton("media_rationale.continue", stringResource(R.string.continue_), choice = "continue") {
                         AppGraph.event("perm", "name" to "media", "ask" to 1)
                         request.launch(perms.toTypedArray())
-                    }) { Text(stringResource(R.string.continue_)) }
-                },
-                dismissButton = { TextButton(onClick = onClickLogged("media_rationale.cancel") { logDialog("media_rationale", "cancel"); gate.ask = null }) { Text(stringResource(R.string.cancel)) } },
-              )
-            }
-            MediaGate.Ask.Settings -> {
-              LogDialog("media_denied")
-              AlertDialog(
-                onDismissRequest = { gate.ask = null },
-                text = { Text(stringResource(R.string.media_denied), Modifier.testTag("media-denied")) },
-                confirmButton = {
-                    TextButton(onClick = onClickLogged("media_denied.open_settings") { logDialog("media_denied", "open_settings"); gate.ask = null; openAppSettings(ctx) }) { Text(stringResource(R.string.open_settings)) }
-                },
-                dismissButton = { TextButton(onClick = onClickLogged("media_denied.cancel") { logDialog("media_denied", "cancel"); gate.ask = null }) { Text(stringResource(R.string.cancel)) } },
-              )
-            }
+                    },
+                    app.ferry.ui.overlay.OverlayButton("media_rationale.cancel", stringResource(R.string.cancel), choice = "cancel") { gate.ask = null },
+                ),
+                dismiss = { gate.ask = null },
+                tag = "media-rationale",
+            )
+            MediaGate.Ask.Settings -> app.ferry.ui.overlay.FerryOverlay(
+                name = "media_denied",
+                title = null,
+                body = stringResource(R.string.media_denied),
+                buttons = listOf(
+                    app.ferry.ui.overlay.OverlayButton("media_denied.open_settings", stringResource(R.string.open_settings), choice = "open_settings") { gate.ask = null; openAppSettings(ctx) },
+                    app.ferry.ui.overlay.OverlayButton("media_denied.cancel", stringResource(R.string.cancel), choice = "cancel") { gate.ask = null },
+                ),
+                dismiss = { gate.ask = null },
+                tag = "media-denied",
+            )
             null -> {}
         }
     }

@@ -4,6 +4,9 @@ app.ferry.TvLaunchAndFocusTest | | check_device_log T device_name,app.start
 app.ferry.TvLongPauseTest | |
 app.ferry.TvResumeTest | |
 app.ferry.TvSlideshowTest | |
+# Ph22b (B13, CP236): in-window overlays and the phone's keys; before TvInstallTest (installs not allowed yet).
+app.ferry.OverlayKeysTest | |
+app.ferry.TvReachabilityTest | |
 app.ferry.TvInstallTest | |
 app.ferry.TvInstallAllowedTest | allow_installs |
 app.ferry.TvPcNotFoundTest | |

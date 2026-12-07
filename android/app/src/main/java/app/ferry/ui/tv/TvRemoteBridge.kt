@@ -68,6 +68,7 @@ object TvRemoteBridge {
     }
 
     private fun home(a: MainActivity, why: String) {
+        app.ferry.ui.overlay.OverlayHost.closeAll("home") // B13
         CastSinkImpl.stop(why)
         val nav = a.nav ?: return
         if (nav.stack.size > 1 || nav.current != Screen.TvHome) nav.replaceAll(Screen.TvHome)
@@ -90,6 +91,7 @@ object TvRemoteBridge {
         }
         if (!AppGraph.isTv) return ControlResult.APPLIED // debug loopback on a phone (B184)
         main.post {
+            app.ferry.ui.overlay.OverlayHost.closeAll("open") // B13: the opened item replaces what was on show
             CastSinkImpl.stop("open from the phone")
             val nav = a.nav ?: return@post
             if (nav.stack.size > 1) nav.replaceAll(Screen.TvHome)

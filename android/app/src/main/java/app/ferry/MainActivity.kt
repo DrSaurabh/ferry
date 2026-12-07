@@ -98,27 +98,30 @@ class MainActivity : ComponentActivity() {
             // Decoder caps (M7): computed once and logged at start, off the main thread.
             AppGraph.scope.launch(kotlinx.coroutines.Dispatchers.IO) { TvCaps.info() }
             KeepScreenOn.poke(this) // opening Ferry counts as a key press (design §5.1 [A10])
-            setContent { FerryTheme(tv = true) { TvRoot(nav) } }
+            setContent { FerryTheme(tv = true) { app.ferry.ui.overlay.OverlayHost.Host { TvRoot(nav) } } }
         } else {
             // Ferry Night is dark: light status/navigation bar icons whatever the system theme (Ph22a).
             enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
-            setContent { FerryTheme { PhoneRoot(nav) } }
+            setContent { FerryTheme { app.ferry.ui.overlay.OverlayHost.Host { PhoneRoot(nav) } } }
         }
     }
 
     /** TV: every key press keeps the screen on for another 30 min on Home (design §5.1 [A10] [H24]). */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (AppGraph.isTv && event.action == KeyEvent.ACTION_DOWN) {
-            TvKeys.downs.incrementAndGet()
-            KeepScreenOn.poke(this)
-            if (event.repeatCount == 0) {
-                AppGraph.detailed("key", "code" to KeyEvent.keyCodeToString(event.keyCode).removePrefix("KEYCODE_").lowercase(), "src" to TvKeys.lastSource)
+        if (AppGraph.isTv) {
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                TvKeys.downs.incrementAndGet()
+                KeepScreenOn.poke(this)
             }
+            TvKeys.log(event) // B20 (M215 (3)): one line at key-down, one at release with repeat=, focus=<screen/overlay>
         }
+        // 2.2 (B13): an open overlay gets every key through the focused Compose node; the Menu and the screens'
+        // own key handlers stand aside until it closes.
+        val overlay = AppGraph.isTv && app.ferry.ui.overlay.OverlayHost.anyOpen
         // Ph17a (M22): the Menu key, and every key while the Menu is open, go to the Menu first.
-        if (AppGraph.isTv && app.ferry.ui.tv.TvMenu.dispatch(event)) return true
+        if (AppGraph.isTv && !overlay && app.ferry.ui.tv.TvMenu.dispatch(event)) return true
         // Player / Viewer keys go to the screen itself, whatever has focus (B74).
-        if (AppGraph.isTv && TvKeys.dispatch(event)) return true
+        if (AppGraph.isTv && !overlay && TvKeys.dispatch(event)) return true
         return super.dispatchKeyEvent(event)
     }
 

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -270,26 +269,24 @@ private fun removeSettings(v: PlayerView) {
     (b.parent as? ViewGroup)?.removeView(b)
 }
 
-/** "Resume from 12:34" (focused first) / "Start over" (design §5.2 [A12]). Back leaves the player. */
+/**
+ * "Resume from 12:34" (focused first) / "Start over" (design §5.2 [A12]). Back leaves the player (M233: back to the
+ * list, the saved position unchanged — `savePosition` keeps it while the question is open). In-window since 2.2.
+ */
 @Composable
 private fun ResumeDialog(posMs: Long, onResume: () -> Unit, onStartOver: () -> Unit, onDismiss: () -> Unit) {
-    val resume = remember { FocusRequester() }
-    LaunchedEffect(Unit) { requestFocusSoon(resume) { TvPlayerState.resumeFocused } }
-    val pill = RoundedCornerShape(50)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            FerryButton(
-                onClick = onClickLogged("tv_player.resume", onResume),
-                modifier = Modifier.tvFocusRing(pill) { TvPlayerState.resumeFocused = it }.focusRequester(resume).testTag("tv-resume"),
-            ) { Text(stringResource(R.string.resume_from, ResumeRule.clock(posMs))) }
-        },
-        dismissButton = {
-            FerryTonalButton(onClick = onClickLogged("tv_player.start_over", onStartOver), modifier = Modifier.tvFocusRing(pill).testTag("tv-start-over")) {
-                Text(stringResource(R.string.start_over))
-            }
-        },
-        modifier = Modifier.testTag("tv-resume-dialog"),
+    app.ferry.ui.overlay.FerryOverlay(
+        name = "tv_resume",
+        title = null,
+        body = null,
+        buttons = listOf(
+            app.ferry.ui.overlay.OverlayButton("tv_player.resume", stringResource(R.string.resume_from, ResumeRule.clock(posMs)), choice = "resume",
+                tag = "tv-resume", onFocus = { TvPlayerState.resumeFocused = it }, onClick = onResume), // tap-id: tv_player.resume (FerryOverlay logs it)
+            app.ferry.ui.overlay.OverlayButton("tv_player.start_over", stringResource(R.string.start_over), choice = "start_over", tag = "tv-start-over", onClick = onStartOver), // tap-id: tv_player.start_over
+        ),
+        dismiss = onDismiss,
+        dismissChoice = "back",
+        tag = "tv-resume-dialog",
     )
 }
 

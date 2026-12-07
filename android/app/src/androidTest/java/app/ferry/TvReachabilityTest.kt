@@ -1,0 +1,191 @@
+package app.ferry
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.ferry.player.ResumeRule
+import app.ferry.probe.Probe
+import app.ferry.ui.common.InstallFlow
+import app.ferry.ui.nav.Screen
+import app.ferry.ui.overlay.OverlayHost
+import app.ferry.ui.tv.CastSinkImpl
+import app.ferry.ui.tv.TvMenu
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * TV suite, CP236 [PO211/PO212] (H185), from Ph22b: one table, one row per TV screen and overlay. Each row opens its
+ * screen with the phone's control-API keys (as the phone sends them), presses the row's keys and checks that every
+ * focusable it lists got the focus at least once, that the keys were logged `key … src=phone focus=<name>`, and
+ * the Back result of that screen (M233). Later TV phases add their rows here.
+ *
+ * Not a row: "PC not found" (needs the PC gone: TvPcNotFoundTest) and the download overlay `tv_install`, which is
+ * only open while Test.apk downloads (about a second on CI); its key path is the same FerryOverlay as
+ * `install_allow`, and OverlayKeysTest checks that it was shown.
+ */
+@RunWith(AndroidJUnit4::class)
+class TvReachabilityTest {
+    /** What a row needs: the helpers and the phone. */
+    class Ctx(val t: TvHelpers, val phone: PhoneRemote, val resumeKey: String)
+
+    /**
+     * [open] shows the screen (from the TV home, the first card focused); [focus] = the `focus=` name its keys log;
+     * [keys] are pressed in order and [reached] (after each key) names what has the focus now; [expect] must all have
+     * been reached; [back] = the phone's Back result, checked by [backDone].
+     */
+    class Row(
+        val name: String,
+        val focus: String,
+        val keys: List<String>,
+        val expect: Set<String>,
+        val reached: (Ctx) -> String?,
+        val backResult: String,
+        val open: (Ctx) -> Unit,
+        val backDone: (Ctx) -> Boolean,
+    )
+
+    private fun onHome(c: Ctx) = c.t.screen() is Screen.TvHome && CastSinkImpl.show.value == null && c.phone.top() == null &&
+        TvMenu.open.value == null && !TvMenu.about.value
+
+    private fun toRow(c: Ctx, row: String, title: String? = null) {
+        val t = c.t
+        t.waitFocus("a card focused", 20_000) { t.current != null }
+        var n = 0
+        while (t.current?.row != row) {
+            check(n++ < 5) { "no $row row (${t.describe()})" }
+            val r = t.current?.row
+            c.phone.key("down")
+            t.waitFocus("below $r") { t.current?.row != r }
+        }
+        if (title != null) {
+            repeat(12) {
+                if (t.title == title) return
+                val i = t.current!!.index
+                c.phone.key("right")
+                t.waitFocus("right of $i") { t.current?.index != i }
+            }
+            check(t.title == title) { "no '$title' in $row" }
+        }
+    }
+
+    private fun rows(): List<Row> = listOf(
+        Row(
+            "tv_home", "tv_home", listOf("down", "down", "down", "up", "up", "up"), setOf("videos", "photos", "apps"),
+            reached = { it.t.current?.row }, backResult = "(last row: leaves Ferry — not pressed here)",
+            open = {}, backDone = { true },
+        ),
+        Row(
+            "tv_menu", "tv_menu", listOf("down", "up"), setOf("wrong", "about"),
+            reached = { TvMenu.openItems.getOrNull(TvMenu.selected.value) }, backResult = "menu closed, home",
+            open = { c -> c.phone.key("menu"); SendHelpers.waitUntil("menu", 5_000) { TvMenu.open.value != null } },
+            backDone = { c -> onHome(c) },
+        ),
+        Row(
+            "tv_about", "tv_about", listOf("right", "down"), setOf("about"),
+            reached = { if (TvMenu.about.value) "about" else null }, backResult = "About closed, home",
+            open = { c ->
+                c.phone.key("menu"); SendHelpers.waitUntil("menu", 5_000) { TvMenu.open.value != null }
+                c.phone.key("down"); c.phone.key("ok")
+                SendHelpers.waitUntil("About", 5_000) { TvMenu.about.value }
+            },
+            backDone = { c -> onHome(c) },
+        ),
+        Row(
+            "tv_resume", "tv_resume", listOf("down", "up"), setOf("tv_player.resume", "tv_player.start_over"),
+            reached = { OverlayHost.focusedButton }, backResult = "back to the list, saved position unchanged",
+            open = { c ->
+                AppGraph.resume.save(c.resumeKey, 45_000, 600_000)
+                toRow(c, "videos", "big.mp4")
+                c.phone.key("ok")
+                SendHelpers.waitUntil("Resume?", 15_000) { c.phone.top() == "tv_resume" && OverlayHost.focusedButton != null }
+            },
+            backDone = { c -> onHome(c) && AppGraph.resume.get(c.resumeKey)?.posMs == 45_000L },
+        ),
+        Row(
+            "tv_player", "tv_player", listOf("right"), emptySet(),
+            reached = { null }, backResult = "player closed, home",
+            open = { c ->
+                AppGraph.resume.remove(c.resumeKey)
+                toRow(c, "videos", "big.mp4")
+                c.phone.key("ok")
+                SendHelpers.waitUntil("player", 15_000) { c.t.screen() is Screen.TvPlayer && c.phone.top() == null }
+            },
+            backDone = { c -> onHome(c) },
+        ),
+        Row(
+            "tv_viewer", "tv_viewer", listOf("right", "left"), emptySet(),
+            reached = { null }, backResult = "viewer closed, home",
+            open = { c ->
+                toRow(c, "photos")
+                c.phone.key("ok")
+                SendHelpers.waitUntil("viewer", 15_000) { c.t.screen() is Screen.TvViewer }
+            },
+            backDone = { c -> onHome(c) },
+        ),
+        Row(
+            "install_allow", "install_allow", listOf("down", "up"), setOf("install_allow.open_settings", "install_allow.cancel"),
+            reached = { OverlayHost.focusedButton }, backResult = "overlay closed (nothing installed), home",
+            open = { c ->
+                toRow(c, "apps", "Test.apk")
+                c.phone.key("ok")
+                SendHelpers.waitUntil("allow installs", 120_000) { c.phone.top() == "install_allow" && InstallFlow.mainFocused }
+            },
+            backDone = { c -> onHome(c) },
+        ),
+        Row(
+            "tv_cast", "tv_cast", listOf("right"), emptySet(),
+            reached = { null }, backResult = "cast ended, home",
+            open = { c ->
+                c.phone.castPhoto()
+                SendHelpers.waitUntil("cast", 15_000) { CastSinkImpl.show.value != null }
+                Thread.sleep(1_000)
+            },
+            backDone = { c -> onHome(c) },
+        ),
+    )
+
+    @Test
+    fun everyTvScreenAndOverlayIsReachableWithThePhonesKeys() {
+        LaunchHelpers.cleanPrefs(welcomeDone = false)
+        TvHelpers.leaveTouchMode()
+        PhoneRemote.detailedLog(true)
+        val failures = mutableListOf<String>()
+        LaunchHelpers.launch().use { sc ->
+            SendHelpers.waitConnected()
+            val t = TvHelpers(sc)
+            val phone = PhoneRemote(t)
+            t.waitOutbox("big.mp4", "photo1.jpg", "Test.apk")
+            val big = t.vm.outbox.value!!.files.first { it.name == "big.mp4" }
+            val c = Ctx(t, phone, ResumeRule.key(big.name, big.size, big.mtime))
+            for (row in rows()) {
+                val r = runCatching {
+                    SendHelpers.waitUntil("on the TV home before ${row.name}", 15_000) { onHome(c) }
+                    row.open(c)
+                    val seen = linkedSetOf<String>()
+                    row.reached(c)?.let { seen += it }
+                    for (k in row.keys) {
+                        phone.key(k)
+                        row.reached(c)?.let { seen += it }
+                    }
+                    val logged = SendHelpers.logged("src=phone focus=${row.focus}")
+                    val missing = row.expect - seen
+                    if (row.name != "tv_home") {
+                        phone.key("back")
+                        SendHelpers.waitUntil("${row.name}: Back → ${row.backResult}", 10_000) { row.backDone(c) }
+                    }
+                    Probe.record("reach_${row.name}", "seen=$seen missing=$missing focus_logged=$logged back='${row.backResult}'")
+                    check(missing.isEmpty()) { "${row.name}: never focused $missing (seen $seen)" }
+                    check(logged) { "${row.name}: no `key … src=phone focus=${row.focus}` line" }
+                }
+                r.exceptionOrNull()?.let {
+                    failures += "${row.name}: ${it.message}"
+                    Probe.record("reach_${row.name}_failed", it)
+                    // Back to the home for the next row.
+                    phone.stopCast()
+                    repeat(3) { if (!onHome(c)) phone.key("back") }
+                    if (!onHome(c)) phone.key("home")
+                }
+            }
+        }
+        assertTrue("rows failed:\n" + failures.joinToString("\n"), failures.isEmpty())
+    }
+}

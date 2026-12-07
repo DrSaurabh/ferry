@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -80,47 +79,42 @@ fun TvInstallDialog(file: OutFile, installer: InstallFlow, onClose: () -> Unit) 
         }
     }
     val failed = st is DownloadStatus.Failed || st is DownloadStatus.Cancelled || notFerry
-    val button = remember { FocusRequester() }
-    var buttonFocused by remember { mutableStateOf(false) }
-    LaunchedEffect(failed) { requestFocusSoon(button) { buttonFocused } }
-    val ring = Modifier.tvFocusRing(RoundedCornerShape(50)) { buttonFocused = it }.focusRequester(button)
-    AlertDialog(
-        onDismissRequest = {
+    val line = when {
+        notFerry -> stringResource(R.string.apk_not_ferry)
+        st is DownloadStatus.Failed && st.message == DownloadFail.NOT_ENOUGH_SPACE ->
+            stringResource(R.string.tv_storage_full, Format.size(file.size))
+        st == null -> stringResource(R.string.dl_downloading, 0)
+        else -> downloadText(ctx.resources, st, file) ?: ""
+    }
+    // In-window overlay since 2.2 (B13): Back = Cancel while downloading (the download stops), OK once it failed.
+    app.ferry.ui.overlay.FerryOverlay(
+        name = "tv_install",
+        title = file.name,
+        body = null,
+        buttons = listOf(
+            if (failed) app.ferry.ui.overlay.OverlayButton("tv_install.ok", stringResource(R.string.ok), choice = "ok", tag = "tv-install-ok") { onClose() }
+            else app.ferry.ui.overlay.OverlayButton("tv_install.cancel", stringResource(R.string.cancel), choice = "cancel", tag = "tv-install-cancel") {
+                FromPcActions.cancel(ctx, file.id)
+                onClose()
+            },
+        ),
+        dismiss = {
             if (!failed) FromPcActions.cancel(ctx, file.id)
             onClose()
         },
-        title = { Text(file.name, maxLines = 2) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val line = when {
-                    notFerry -> stringResource(R.string.apk_not_ferry)
-                    st is DownloadStatus.Failed && st.message == DownloadFail.NOT_ENOUGH_SPACE ->
-                        stringResource(R.string.tv_storage_full, Format.size(file.size))
-                    st == null -> stringResource(R.string.dl_downloading, 0)
-                    else -> downloadText(ctx.resources, st, file) ?: ""
-                }
-                Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("tv-install-status"))
-                if (!failed) {
-                    val r = st as? DownloadStatus.Running
-                    LinearProgressIndicator(
-                        progress = { if (r != null && r.total > 0) r.got.toFloat() / r.total else 0f },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+        tag = "tv-install",
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(line, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag("tv-install-status"))
+            if (!failed) {
+                val r = st as? DownloadStatus.Running
+                LinearProgressIndicator(
+                    progress = { if (r != null && r.total > 0) r.got.toFloat() / r.total else 0f },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
-        },
-        confirmButton = {
-            if (failed) {
-                TextButton(onClick = onClickLogged("tv_install.ok", onClose), modifier = ring) { Text(stringResource(R.string.ok)) }
-            } else {
-                TextButton(onClick = onClickLogged("tv_install.cancel") {
-                    FromPcActions.cancel(ctx, file.id)
-                    onClose()
-                }, modifier = ring) { Text(stringResource(R.string.cancel)) }
-            }
-        },
-        modifier = Modifier.testTag("tv-install"),
-    )
+        }
+    }
 }
 
 /** `files/apk` is emptied after the installer returns (plan §4.8 [PB18]): a Fire TV Stick has little storage. */

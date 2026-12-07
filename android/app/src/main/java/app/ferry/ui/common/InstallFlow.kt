@@ -6,7 +6,6 @@ import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -107,34 +106,27 @@ class InstallFlow internal constructor(private val ctx: Context) {
     fun Overlay() {
         if (!askAllow) return
         val tv = AppGraph.isTv
-        // TV: the main button (Open Settings, or OK under the steps) has the focus first, so one OK press goes on
-        // (Ph10 carry note: Cancel used to be focused first). Visible cyan ring as on every TV button.
-        val main = remember { FocusRequester() }
-        val ring = if (tv) Modifier.tvFocusRing(RoundedCornerShape(50)) else Modifier
-        val mainRing = if (tv) Modifier.tvFocusRing(RoundedCornerShape(50)) { mainFocused = it }.focusRequester(main) else Modifier
-        if (tv) LaunchedEffect(showSteps) { requestFocusSoon(main) { mainFocused } }
-        AlertDialog(
-            onDismissRequest = { dismiss() },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(if (tv) R.string.install_allow_tv else R.string.install_allow))
-                    if (showSteps) Text(stringResource(stepsText()), Modifier.testTag("install-steps"))
-                }
+        // TV: the main button (Open Settings, or OK under the steps) is first, so it has the focus and one OK press
+        // goes on (Ph10 carry note). In-window overlay since 2.2 (B13).
+        val text = stringResource(if (tv) R.string.install_allow_tv else R.string.install_allow)
+        app.ferry.ui.overlay.FerryOverlay(
+            name = "install_allow",
+            title = null,
+            body = text,
+            buttons = if (showSteps) {
+                listOf(app.ferry.ui.overlay.OverlayButton("install_allow.ok", stringResource(R.string.ok), choice = "ok", onFocus = { mainFocused = it }) { dismiss() })
+            } else {
+                listOf(
+                    app.ferry.ui.overlay.OverlayButton("install_allow.open_settings", stringResource(R.string.open_settings), choice = "open_settings",
+                        tag = "install-open-settings", onFocus = { mainFocused = it }) { openSettings() },
+                    app.ferry.ui.overlay.OverlayButton("install_allow.cancel", stringResource(R.string.cancel), choice = "cancel") { away = false; dismiss() },
+                )
             },
-            confirmButton = {
-                if (showSteps) {
-                    TextButton(onClick = onClickLogged("install_allow.ok") { dismiss() }, mainRing) { Text(stringResource(R.string.ok)) }
-                } else {
-                    TextButton(onClick = onClickLogged("install_allow.open_settings") { openSettings() }, mainRing.testTag("install-open-settings")) {
-                        Text(stringResource(R.string.open_settings))
-                    }
-                }
-            },
-            dismissButton = {
-                if (!showSteps) TextButton(onClick = onClickLogged("install_allow.cancel") { away = false; dismiss() }, ring) { Text(stringResource(R.string.cancel)) }
-            },
-            modifier = Modifier.testTag("install-allow"),
-        )
+            dismiss = { dismiss() },
+            tag = "install-allow",
+        ) {
+            if (showSteps) Text(stringResource(stepsText()), Modifier.testTag("install-steps"), style = androidx.compose.material3.MaterialTheme.typography.bodyLarge)
+        }
     }
 
     private fun stepsText(): Int = when {
