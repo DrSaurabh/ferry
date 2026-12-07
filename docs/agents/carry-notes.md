@@ -264,3 +264,20 @@
 - `emulator-tv28` gates the verified zip (`EXPECTED_GATE_JOBS` in `test_ci_scripts.py`); Ph26b adds `package-win`
   there and to `package.needs`/the verified expression. M211 fallback (CP248) removes the job, the list entry and the
   needs/verified/guide entries in one commit. Ph29c/Ph30 add classes to `tv28.txt` (no tv_mode: real leanback image).
+
+## From Ph24b (for Ph22a/Ph23 and later)
+- Location loss is one rule: `core` `LocationLoss.lost(original, meta)` (phone `removed`, or sent without location by
+  choice) and `LocationLoss.pcSaysLost(phoneGps, reply.gps)` (PC `zeroed`, or `no` for a phone `yes`); the engine
+  lowers the row's `meta.gps` to `Removed` on such an answer. Any new row/finished text must use these, not
+  `!row.original`. `Summary.sharedWithoutLocation` drives the shared-photo hint (`TransferText.sharedHint`).
+- Ph22a/Ph23 restyle: the row text is still the 2.1 "Saved without location" (B242); design §6.2 wants the warning
+  colour (and "Sent · without location" wording if Ph23 renames rows to "Sent"); the finished title already appends
+  `· N without location` (`done_without_location`) and the hint line `shared_location_hint`.
+- `share.resolve` fields now: 2.1 ones + `uri_shape typed require_original direct gps` (B239); `result` may be
+  `original_direct` (the shared MediaStore URI opened with require-original). `step=typed_unavailable` is normal.
+- Photo GPS is read from raw EXIF attributes on the file descriptor (`ItemMetaRules.gpsRaw`); never use
+  `getLatLong()` for the yes/no decision (zeroed tags read as 0°, 0°).
+- PC `BatchSummary.completed(..., no_location)` and `ferry.without_location(meta, probe)`; a new upload path (Ph25b
+  `root`/`p` destinations) must pass `no_location` too.
+- phone.txt: `ShareGpsTest` sits after `ShareOriginalTest` (needs ACCESS_MEDIA_LOCATION; its host step grants it again);
+  photo `IMG_20250104_150000.jpg` (`SHARE_FILE_NAME`, arg `shareFileName`) goes to PC-A.
