@@ -247,7 +247,7 @@ private fun TvRow(
 /** A text card (video, slideshow, APK, other file) with the TV focus ring (plan §4.9). */
 @Composable
 fun TvCard(id: String, modifier: Modifier, title: String, sub: String, onFocus: (Boolean) -> Unit, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = FerryTokens.shapeM
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = shape,
@@ -267,7 +267,7 @@ fun TvCard(id: String, modifier: Modifier, title: String, sub: String, onFocus: 
 @Composable
 private fun TvPhotoCard(id: String, modifier: Modifier, f: OutFile, conn: ConnectionState.Connected, onFocus: (Boolean) -> Unit, onClick: () -> Unit) {
     val ctx = LocalContext.current
-    val shape = RoundedCornerShape(10.dp)
+    val shape = FerryTokens.shapeM
     var failed by remember(f.id) { mutableStateOf(false) }
     val request = remember(f.id, f.size, f.mtime) { TvThumbnails.request(ctx, conn.api.absoluteUrl(f.url), f) }
     Surface(

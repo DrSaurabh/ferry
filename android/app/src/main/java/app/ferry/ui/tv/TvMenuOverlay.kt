@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.ferry.AppGraph
 import app.ferry.R
 import app.ferry.ui.common.TapLog
@@ -262,7 +261,7 @@ object TvMenu {
                 }
                 Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                 Text(stringResource(R.string.about_notices), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(notices, style = MaterialTheme.typography.labelSmall.copy(fontSize = 15.sp, lineHeight = 19.sp), color = MaterialTheme.colorScheme.onSurface) // B244: fits one screen (B193)
+                Text(notices, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface)
             }
         }
     }

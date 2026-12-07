@@ -44,6 +44,7 @@ import app.ferry.ui.common.LogError
 import app.ferry.ui.common.tvFocusRing
 import app.ferry.ui.common.FerryButton
 import app.ferry.ui.common.FerryTonalButton
+import app.ferry.ui.theme.FerryTokens
 
 /**
  * Ph17b (T9, H73): now a card on the TV home without a PC ("Ready for your phone" above it, `TvRoot`).
@@ -113,7 +114,7 @@ fun TvPcNotFound(vm: TvViewModel, conn: ConnectionState) {
     // Ph17b (T9, H73): one card under "Ready for your phone" (TvRoot), not a full screen.
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = RoundedCornerShape(12.dp),
+        shape = FerryTokens.shapeL,
         modifier = Modifier.testTag("tv-pc-card"),
     ) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(24.dp).testTag("tv-pc-not-found")) {

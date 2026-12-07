@@ -20,7 +20,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -76,6 +75,7 @@ import app.ferry.ui.phone.TvChoice
 import kotlinx.coroutines.delay
 import app.ferry.ui.common.FerryButton
 import app.ferry.ui.common.FerryTonalButton
+import app.ferry.ui.common.FerryChip
 
 /**
  * The phone controller (design §2; M20, M21, M24, M25-C3/C5/C10; R1–R11): status line, touch pad, TV Back /
@@ -362,10 +362,10 @@ private fun PhotosCard(st: TvStateV2, send: (ControlRequest) -> Unit) {
         val now = CastStateMapper.intervalChoice(st.intervalMs)
         for (sec in CastStateMapper.INTERVALS_S) {
             val label = stringResource(R.string.remote_interval_s, sec)
-            FilterChip(
+            FerryChip(
                 selected = sec == now,
                 onClick = onClickLogged("controller.interval_$sec") { send(ControlRequest(ControlRequest.INTERVAL, intervalMs = sec * 1000L)) },
-                label = { Text(label) },
+                label = label,
                 modifier = Modifier.semantics { contentDescription = label },
             )
         }

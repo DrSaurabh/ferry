@@ -71,6 +71,7 @@ import app.ferry.ui.common.TransferWords
 import app.ferry.ui.nav.Navigator
 import app.ferry.ui.common.FerryButton
 import app.ferry.ui.common.FerryTonalButton
+import app.ferry.ui.theme.FerryTokens
 
 class TransferViewModel : ViewModel() {
     val state = AppGraph.transfers.state
@@ -184,7 +185,8 @@ private fun RowLine(row: ItemRow, words: TransferWords, finished: Boolean) {
         Column(Modifier.weight(1f)) {
             Text(row.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
             Text(Format.size(row.size) + " · " + words.row(row), Modifier.testTag("row-status-${row.id}"),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (TransferText.warnsWithoutLocation(row)) FerryTokens.warning else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (finished && TransferText.offersSendAnyway(row)) {
             TextButton(onClick = onClickLogged("transfer.send_anyway") { SendCoordinator.sendAnyway(ctx, listOf(row.id)) }) { Text(stringResource(R.string.send_anyway)) }
@@ -204,7 +206,7 @@ private fun RowThumb(row: ItemRow) {
     val t = row.meta?.thumb
     val thumb = t?.substringAfter(':')?.toLongOrNull()?.let { MediaThumb(it, t.startsWith("video:")) }
     Box(
-        Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+        Modifier.size(48.dp).clip(FerryTokens.shapeXs).background(MaterialTheme.colorScheme.surfaceContainer)
             .testTag("row-thumb-${row.id}"),
         contentAlignment = Alignment.Center,
     ) {

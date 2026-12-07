@@ -72,6 +72,14 @@ object PhoneNav {
     fun scrollToText(text: String) {
         val d = SendHelpers.device
         val x = d.displayWidth / 2
+        // Ph22a: the Ferry Night Settings screen is taller (48 dp buttons); first let UiAutomator scroll the screen's
+        // own scrollable in slow steps (no fling), then fall back to the B194 swipes below.
+        d.waitForIdle()
+        if (d.wait(androidx.test.uiautomator.Until.hasObject(By.text(text)), 700) == true) return
+        runCatching {
+            androidx.test.uiautomator.UiScrollable(UiSelector().scrollable(true)).setAsVerticalList()
+                .scrollIntoView(UiSelector().text(text))
+        }
         repeat(14) { i ->
             d.waitForIdle()
             if (d.wait(androidx.test.uiautomator.Until.hasObject(By.text(text)), 700) == true) return

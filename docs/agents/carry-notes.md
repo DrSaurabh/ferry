@@ -281,3 +281,24 @@
   `root`/`p` destinations) must pass `no_location` too.
 - phone.txt: `ShareGpsTest` sits after `ShareOriginalTest` (needs ACCESS_MEDIA_LOCATION; its host step grants it again);
   photo `IMG_20250104_150000.jpg` (`SHARE_FILE_NAME`, arg `shareFileName`) goes to PC-A.
+
+## From Ph22a (for Ph22b and every later UI phase)
+- Theme: `FerryTheme(tv = …)` only (2.1 `TvTheme`, `FerryBlue`, `FerryAmber`, `Status*` are gone). Colours:
+  `MaterialTheme.colorScheme.*` or `FerryTokens.*` (success, warning/onWarning, loop/onLoop, scrim, scrimStrong,
+  `scrimTile` brush, `tvBackground` brush); a NEW colour = a `FerryPalette` constant + its pair in
+  `FerryPalette.textPairs`/`uiPairs` (`TokenContrastTest`). `NoColorLiteralTest` fails on `Color(0x` outside
+  `ui/theme`. Violet (`secondary`) = only "the TV / TV volume"; the loop is amber (`FerryTokens.loop`) with A/B letters.
+- Components in `ui/common/FerryComponents.kt`: `FerryButton`, `FerryTonalButton` (TV: neutral until focused, then
+  cyan + 1.04, M235 — use them for every new TV button), `FerryIconButton(onClick, icon, desc, size, filled)`,
+  `FerryChip`, `FerrySegmented(options, selected, onSelect, tones = [SegmentTone.TvVolume…])`, `FerryCard`,
+  `FerryListRow`, `FerryBanner(kind)`, `Thumb(selected = null|false|true)`, `Modifier.ferryFocus(shape, FocusKind)`.
+  They log nothing: pass `onClickLogged("<id>") { … }` as before. `LocalFerryTv` tells TV from phone.
+- Shapes/spacing/sizes/motion: `FerryTokens.shapeXs…shapeXl`, `space4…space32`, `iconButton/Primary/Play`,
+  `springFast`, `enterOverlayMs`/`exitOverlayMs` (Ph22b `FerryOverlay`), `badgeHoldMs`.
+- Icons: `R.drawable.ic_<material name>` (47; list in `tools/icons/`). New icon: drop the Material Symbols Rounded
+  wght500 24px SVG (github google/material-design-icons `symbols/web/<n>/materialsymbolsrounded/<n>_wght500_24px.svg`)
+  into `tools/icons/` and run `python3 tools/make_icons.py`; commit both.
+- Still 2.1-styled on purpose (later phases): controller buttons with own padding/colours (`IconBtn`, `TextBtn`,
+  `TvKeyButton`, Stop) — Ph29b; dialogs (AlertDialog) — Ph22b; the "Saved without location" row is still plain text
+  colour (B242) — Ph23 should give it `FerryTokens.warning` when it restyles the rows.
+- B244: TV About notices stay 15 sp (fits one screen); any new TV text follows the 20 sp floor.

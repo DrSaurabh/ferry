@@ -31,6 +31,10 @@ class TransferTextTest {
         assertEquals(Saved.AsShared, TransferText.saved(row(saved, meta = ItemMeta(original = false, shared = true)), saved))
         assertEquals(Saved.AsSharedNote, TransferText.saved(row(saved, meta = ItemMeta(shared = true, locationNote = true)), saved))
         assertEquals("not a photo/video", Saved.Plain, TransferText.saved(row(saved, meta = ItemMeta(media = false, shared = true)), saved))
+        // Ph22a (B242): only a saved row without location is drawn in the warning colour.
+        org.junit.Assert.assertTrue(TransferText.warnsWithoutLocation(row(saved, original = false)))
+        org.junit.Assert.assertFalse(TransferText.warnsWithoutLocation(row(saved)))
+        org.junit.Assert.assertFalse(TransferText.warnsWithoutLocation(row(ItemStatus.Waiting, original = false)))
     }
 
     @Test fun sendAnywayOnce() { // U4

@@ -47,6 +47,10 @@ object TransferText {
         }
     }
 
+    /** 2.2 (design §6.2, B242 → Ph22a): a saved row that lost its location is drawn in the warning colour. */
+    fun warnsWithoutLocation(row: ItemRow): Boolean =
+        (row.status as? ItemStatus.Saved)?.let { saved(row, it) } == Saved.WithoutLocation
+
     /** 2.2 (B12): the "Photos shared from other apps can lose their location" line. */
     fun sharedHint(s: Summary): Boolean = s.sharedWithoutLocation > 0
 

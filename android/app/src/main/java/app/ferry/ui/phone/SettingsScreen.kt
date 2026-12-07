@@ -20,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -65,6 +64,7 @@ import app.ferry.ui.nav.Navigator
 import kotlinx.coroutines.launch
 import java.io.File
 import app.ferry.ui.common.FerryTonalButton
+import app.ferry.ui.common.FerryChip
 
 class SettingsViewModel : ViewModel() {
     private val prefs = AppGraph.prefs
@@ -203,7 +203,7 @@ fun SettingsScreen(nav: Navigator, vm: SettingsViewModel = viewModel()) {
         Text(stringResource(R.string.settings_slideshow), style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (s in listOf(3, 5, 10)) {
-                FilterChip(selected = vm.slideshow == s, onClick = onClickLogged("settings.slideshow_$s") { vm.setSlideshowSeconds(s) }, label = { Text("$s s") })
+                FerryChip(selected = vm.slideshow == s, onClick = onClickLogged("settings.slideshow_$s") { vm.setSlideshowSeconds(s) }, label = "$s s")
             }
         }
 
