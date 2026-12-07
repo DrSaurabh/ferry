@@ -309,3 +309,22 @@
   `PhoneNav.scrollToText` (accessibility scroll + `UiAutomation.clearCache()` before each check) for any phone screen
   that must scroll to reach a text; don't add D-pad presses or swipe-backs in a scroll helper (D-pad focused the
   Settings address field and opened the keyboard). If a text "is not on screen", check a shot before blaming the app.
+
+## From Ph22b (for Ph23 and every later UI phase)
+- Dialogs: use `FerryOverlay(name, title, body, buttons = listOf(OverlayButton(tapId, label, choice = …) { … }),
+  dismiss = { … })` from `ui/overlay/`; never `AlertDialog`/`Dialog` (NoDialogGrepTest; also no `Popup`/
+  `DropdownMenu`/`ModalBottomSheet` under `ui/tv/`). Show it by composing it, hide it by not composing it. The overlay
+  logs `dialog shown=1`, the button's tap id and `choice=`, and the dismiss choice itself: callers pass plain actions
+  (no `LogDialog`/`logDialog` around it). `content = { … }` slot for a text field / progress bar. Dismiss (Back,
+  scrim tap) must be the safe answer (M233).
+- Every window root is wrapped in `OverlayHost.Host { … }` (MainActivity phone + TV, ShareReceiverActivity); a new
+  root (Ph23's tab host lives inside PhoneRoot, so nothing to do) must keep it outermost.
+- TV: first button = default, focused; buttons stacked (Down/Up move, Left/Right stay); focus is trapped in the card
+  and goes back to the element focused before (focusRestorer on the content). While an overlay is open the Menu and
+  the screens' `TvKeys` handlers get no keys (MainActivity).
+- `OverlayHost.closeAll("cast"|"open"|"home")` runs before a cast / open / home replaces the screen; it also closes
+  the TV Menu and About panel. New screens that open from the phone should call it too.
+- Logs: `key code= src= focus=<overlay|tv_menu|tv_about|screen>` at key-down + one release line with `repeat=`.
+- Tests: `PhoneRemote(t)` (androidTest) sends control-API `key`s as the phone does (no emulator key loss) and casts
+  a photo; `OverlayHost.focusedButton` = tap id of the focused overlay button; `TvReachabilityTest.rows()` — each TV
+  phase adds its screen/overlay rows (Ph28a TV home/explorer, Ph29a player overlays, Ph30 reader, …).
