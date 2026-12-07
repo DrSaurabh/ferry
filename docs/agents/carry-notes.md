@@ -303,4 +303,9 @@
 - Still 2.1-styled on purpose (later phases): controller buttons with own padding/colours (`IconBtn`, `TextBtn`,
   `TvKeyButton`, Stop) — Ph29b; dialogs (AlertDialog) — Ph22b; the "Saved without location" row is still plain text
   colour (B242) — Ph23 should give it `FerryTokens.warning` when it restyles the rows.
-- B244: TV About notices stay 15 sp (fits one screen); any new TV text follows the 20 sp floor.
+- TV About notices fit one screen at 20 sp (an earlier draft note said 15 sp: wrong, no B-row); any new TV text
+  follows the 20 sp floor.
+- B244: UiAutomator can keep a stale view of a Compose screen after it scrolls (UiAutomation node cache). Use
+  `PhoneNav.scrollToText` (accessibility scroll + `UiAutomation.clearCache()` before each check) for any phone screen
+  that must scroll to reach a text; don't add D-pad presses or swipe-backs in a scroll helper (D-pad focused the
+  Settings address field and opened the keyboard). If a text "is not on screen", check a shot before blaming the app.
