@@ -65,67 +65,75 @@ object PhoneNav {
     }
 
     /**
-     * Swipes a scrolling screen (Settings) until a node with [text] is on screen (Ph19: Settings › About). B194: after
-     * the first 6 swipes up it also swipes back down (a fling may have overshot, or the list was already at the end),
-     * and every check waits for the UI to settle.
+     * Scrolls a scrolling screen (Settings) until a node with [text] is on screen (Ph19: Settings › About; B194).
+     * Ph22a (B244): phases, each recorded so a miss says which ones moved the screen: (1) the accessibility scroll
+     * action on the screen's scrollable (no gesture, no fling), each check also after dropping UiAutomation's node
+     * cache; (2) UiObject2.scroll on the scrollable; (3) slow swipes up only (no swipe back down: a miss must leave the
+     * screen where the scrolling got it, and no D-pad, which focused the address field and opened the keyboard).
      */
     fun scrollToText(text: String) {
         val d = SendHelpers.device
-        val x = d.displayWidth / 2
-        // Ph22a: the Ferry Night Settings screen is taller (48 dp buttons) and swipes missed "About Ferry" in most
-        // runs; first scroll the screen's own scrollable with the accessibility scroll action (no gesture, so no
-        // fling and no child taking the drag), then fall back to the B194 swipes below.
-        d.waitForIdle()
-        if (d.wait(androidx.test.uiautomator.Until.hasObject(By.text(text)), 700) == true) return
-        repeat(12) {
-            if (!a11yScrollForward()) return@repeat
-            Thread.sleep(400)
+        val notes = mutableListOf<String>()
+        fun seen(): Boolean {
             d.waitForIdle()
-            if (d.wait(androidx.test.uiautomator.Until.hasObject(By.text(text)), 700) == true) return
+            if (d.wait(androidx.test.uiautomator.Until.hasObject(By.text(text)), 700) == true) return true
+            if (android.os.Build.VERSION.SDK_INT >= 34) {
+                runCatching { androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.clearCache() }
+                if (d.wait(androidx.test.uiautomator.Until.hasObject(By.text(text)), 700) == true) {
+                    notes += "found only after clearCache"
+                    return true
+                }
+            }
+            return false
         }
-        repeat(14) { i ->
-            d.waitForIdle()
-            if (d.wait(androidx.test.uiautomator.Until.hasObject(By.text(text)), 700) == true) return
-            val up = i < 6 || i % 2 == 0
-            if (up) d.swipe(x, d.displayHeight * 7 / 10, x, d.displayHeight * 3 / 10, 40)
-            else d.swipe(x, d.displayHeight * 3 / 10, x, d.displayHeight * 7 / 10, 40)
+        fun texts() = runCatching { d.findObjects(By.textStartsWith("")).mapNotNull { it.text }.joinToString(" | ") }.getOrDefault("?")
+        fun done(phase: String): Boolean {
+            Probe.record("scroll_found", "$text by $phase ${notes.joinToString("; ")}")
+            return true
+        }
+        if (seen() && done("none")) return
+        val a11y = mutableListOf<String>()
+        repeat(6) {
+            a11y += a11yScrollForward()
             Thread.sleep(500)
+            if (seen() && done("a11y $a11y")) return
         }
-        // Last try: move keyboard focus down the screen (Compose brings the focused element into view).
-        repeat(25) {
-            if (d.hasObject(By.text(text))) return
-            d.pressDPadDown()
-            Thread.sleep(150)
+        notes += "after a11y $a11y: ${texts()}"
+        runCatching { app.ferry.probe.Shots.take("scroll-a11y") }
+        repeat(4) {
+            val ok = runCatching { d.findObject(By.scrollable(true))?.scroll(androidx.test.uiautomator.Direction.DOWN, 0.8f) }
+            notes += "uiobject2 scroll=${ok.getOrNull() ?: ok.exceptionOrNull()?.javaClass?.simpleName}"
+            Thread.sleep(500)
+            if (seen() && done("uiobject2")) return
         }
-        if (d.wait(androidx.test.uiautomator.Until.hasObject(By.text(text)), 700) == true) return
+        val x = d.displayWidth / 2
+        repeat(6) {
+            d.swipe(x, d.displayHeight * 7 / 10, x, d.displayHeight * 3 / 10, 40)
+            Thread.sleep(500)
+            if (seen() && done("swipe")) return
+        }
         runCatching { app.ferry.probe.Shots.take("scroll-miss") }
         check(d.hasObject(By.text(text))) {
             val scrollable = runCatching { d.findObjects(By.scrollable(true)).map { it.visibleBounds.toShortString() } }.getOrDefault(emptyList())
             val ime = runCatching { d.executeShellCommand("dumpsys input_method").lines().firstOrNull { "mInputShown" in it }?.trim() }.getOrNull()
-            "a11y scroll=$lastScroll scrollables=$scrollable ime=$ime display=${d.displayWidth}x${d.displayHeight}; " +
-                run {
-            val seen = runCatching { d.findObjects(By.textStartsWith("")).mapNotNull { it.text }.joinToString(" | ") }.getOrDefault("?")
-            "'$text' not found after scrolling; on screen: $seen"
-                }
+            "'$text' not found after scrolling; scrollables=$scrollable ime=$ime display=${d.displayWidth}x${d.displayHeight}; " +
+                notes.joinToString(" // ") + " // at the end on screen: ${texts()}"
         }
     }
 
-    /** Diagnostics for a miss: what the last accessibility scroll did (found / performed). */
-    @Volatile private var lastScroll = "none"
-
     /** ACTION_SCROLL_FORWARD on the first scrollable node of the active window (Compose `verticalScroll`). */
-    private fun a11yScrollForward(): Boolean {
-        val root = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow ?: return false
+    private fun a11yScrollForward(): String {
+        val root = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow ?: return "no_root"
         fun find(n: android.view.accessibility.AccessibilityNodeInfo?): android.view.accessibility.AccessibilityNodeInfo? {
             if (n == null) return null
             if (n.isScrollable) return n
             for (i in 0 until n.childCount) find(n.getChild(i))?.let { return it }
             return null
         }
-        val node = find(root)
-        val ok = node?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
-        lastScroll = if (node == null) "no_scrollable" else "performed=$ok class=${node.className}"
-        return ok
+        val node = find(root) ?: return "no_scrollable"
+        val r = android.graphics.Rect().also { node.getBoundsInScreen(it) }
+        val ok = node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+        return "${if (ok) "T" else "F"}${r.toShortString()}"
     }
 
     /** Settings › About (Ph19): Settings must be showing; taps "About Ferry" until the About screen shows. */
