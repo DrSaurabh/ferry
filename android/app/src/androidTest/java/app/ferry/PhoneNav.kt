@@ -56,6 +56,21 @@ object PhoneNav {
     )
 
     /**
+     * Ph23: the picker's Send button. "Send" is also the Send tab's title (top) and its bar label (bottom), so the
+     * lowest "Send" above the bottom bar is tapped.
+     */
+    fun tapPickerSend() {
+        val d = SendHelpers.device
+        val label = ctx.getString(R.string.picker_send)
+        SendHelpers.waitUntil("picker Send button", 10_000) {
+            d.findObjects(By.text(label)).any { runCatching { it.visibleBounds.centerY() }.getOrDefault(0) in (d.displayHeight / 5) until (d.displayHeight * 9 / 10) }
+        }
+        val r = d.findObjects(By.text(label)).mapNotNull { runCatching { it.visibleBounds }.getOrNull() }
+            .filter { it.centerY() in (d.displayHeight / 5) until (d.displayHeight * 9 / 10) }.maxBy { it.centerY() }
+        d.click(r.centerX(), r.centerY())
+    }
+
+    /**
      * Taps [t]'s label in the bottom bar (the lowest node with that text: the Send tab's title is "Send" too, the More
      * tab's "More") until that tab is current.
      */

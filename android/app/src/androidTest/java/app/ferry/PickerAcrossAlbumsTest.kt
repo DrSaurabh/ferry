@@ -62,7 +62,7 @@ class PickerAcrossAlbumsTest {
             SendHelpers.settle()
             Shots.take("picker-bottom-bar")
 
-            SendHelpers.tap("Send")
+            PhoneNav.tapPickerSend() // Ph23: "Send" is also the tab's title and bar label
             SendHelpers.waitTransfer("picked files saved", 90_000) { it?.phase == Phase.Finished && it.items.size == 3 }
             val s = AppGraph.transfers.state.value!!
             Probe.record("picker_sent", s.items.map { "${it.name}=${it.status}" })
