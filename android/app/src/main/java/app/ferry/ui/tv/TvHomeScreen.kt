@@ -130,6 +130,8 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
     // 2.2 (M215 (2)): an overlay over Home (download, "allow installs") closed: the focus goes back to the
     // remembered card, as after the player.
     val countsNow = androidx.compose.runtime.rememberUpdatedState(counts)
+    val rowKeysNow = androidx.compose.runtime.rememberUpdatedState(rows.map { it.key })
+    val firstRowItemNow = androidx.compose.runtime.rememberUpdatedState(firstRowItem)
     LaunchedEffect(vm) {
         val startTick = app.ferry.ui.overlay.OverlayHost.closedTick
         androidx.compose.runtime.snapshotFlow { app.ferry.ui.overlay.OverlayHost.closedTick }
@@ -144,16 +146,29 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
                     return@collect
                 }
                 var ok = false
+                var err: String? = null
                 for (attempt in 1..10) {
                     withFrameNanos {}
                     // The next overlay opened meanwhile (download → "allow installs"): it keeps the focus; the
                     // memory stays held and this runs again when that one closes (B252).
                     if (app.ferry.ui.overlay.OverlayHost.anyOpen) break
-                    ok = runCatching { requesters.getValue(t).requestFocus() }.isSuccess
+                    if (attempt == 2) {
+                        // B252: while the overlays swapped, Compose's default focus visited the first card and the
+                        // list scrolled to it, so the remembered card may be scrolled out (requester detached):
+                        // scroll it back in, as the placement above does after the player.
+                        val ri = rowKeysNow.value.indexOf(t.row)
+                        if (ri >= 0) runCatching { column.scrollToItem(firstRowItemNow.value + ri) }
+                        withFrameNanos {}
+                        runCatching { rowStates[t.row]?.scrollToItem(t.index) }
+                        withFrameNanos {}
+                    }
+                    val r = runCatching { requesters.getValue(t).requestFocus() }
+                    ok = r.isSuccess
+                    err = r.exceptionOrNull()?.javaClass?.simpleName
                     if (ok) break
                 }
                 app.ferry.ui.overlay.OverlayHost.releaseFocusMemory()
-                AppGraph.log("tv", "focus back on ${t.row}/${t.index} after an overlay (ok=$ok)")
+                AppGraph.log("tv", "focus back on ${t.row}/${t.index} after an overlay (ok=$ok${if (ok) "" else " last=$err"})")
             }
     }
 

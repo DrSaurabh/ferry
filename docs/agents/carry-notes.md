@@ -320,8 +320,14 @@
 - Every window root is wrapped in `OverlayHost.Host { … }` (MainActivity phone + TV, ShareReceiverActivity); a new
   root (Ph23's tab host lives inside PhoneRoot, so nothing to do) must keep it outermost.
 - TV: first button = default, focused; buttons stacked (Down/Up move, Left/Right stay); focus is trapped in the card
-  and goes back to the element focused before (focusRestorer on the content). While an overlay is open the Menu and
-  the screens' `TvKeys` handlers get no keys (MainActivity).
+  and goes back to the screen's remembered element on close (`OverlayHost.closedTick`; the TV home re-places its
+  focus memory, B251 — not a focusRestorer). The TV home's memory is held while an overlay is open and ≤ 1.5 s after
+  (`OverlayHost.holdFocusMemory`, B252): a screen with its own focus memory should skip memory updates while it
+  holds and call `releaseFocusMemory()` once it has placed its focus. While an overlay is open the Menu and the
+  screens' `TvKeys` handlers get no keys (MainActivity).
+- Any TV text field that opens the keyboard must take it down when its card/screen goes away while typing (B253:
+  a keyboard left up over Home eats the remote's D-pad keys; the likely cause of the old emulator-tv "key loss" B164 after
+  TvPcNotFoundTest). `key_lost` records now include `dumpsys input_method`.
 - `OverlayHost.closeAll("cast"|"open"|"home")` runs before a cast / open / home replaces the screen; it also closes
   the TV Menu and About panel. New screens that open from the phone should call it too.
 - Logs: `key code= src= focus=<overlay|tv_menu|tv_about|screen>` at key-down + one release line with `repeat=`.
