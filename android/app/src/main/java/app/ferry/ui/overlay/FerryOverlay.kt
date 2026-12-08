@@ -72,8 +72,7 @@ fun FerryOverlay(
     }
     DisposableEffect(entry, host) {
         host?.stack?.add(entry)
-        if (host != null) OverlayHost.holdFocusMemory = true // B252: at once, before any default focus placement
-        onDispose { host?.stack?.remove(entry) }
+        onDispose { OverlayHost.left(host, entry) } // B252: holds the TV home's focus memory a little longer
     }
     LaunchedEffect(entry) { AppGraph.event("dialog", "name" to name, "shown" to 1) }
     if (host == null) OverlayCard(null, entry) // no host above (should not happen): drawn where it is called

@@ -136,6 +136,7 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
                 val t = TvFocusLogic.target(vm.focus, countsNow.value)
                 if (!placed || t == null) {
                     AppGraph.log("tv", "overlay closed: focus not placed (placed=$placed target=$t)")
+                    app.ferry.ui.overlay.OverlayHost.releaseFocusMemory()
                     return@collect
                 }
                 var ok = false
@@ -147,7 +148,7 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
                     ok = runCatching { requesters.getValue(t).requestFocus() }.isSuccess
                     if (ok) break
                 }
-                if (!app.ferry.ui.overlay.OverlayHost.anyOpen) app.ferry.ui.overlay.OverlayHost.holdFocusMemory = false
+                app.ferry.ui.overlay.OverlayHost.releaseFocusMemory()
                 AppGraph.log("tv", "focus back on ${t.row}/${t.index} after an overlay (ok=$ok)")
             }
     }

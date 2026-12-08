@@ -77,12 +77,22 @@ object OverlayHost {
         private set
 
     /**
-     * B252: true from the moment an overlay opens until the screen has given its focus back after the last one closed
-     * (or [HOLD_AFTER_CLOSE_MS] later). While it is set, a card that gets the focus by Compose's default placement
-     * (the overlay's node went away, the next overlay is not open yet) does not overwrite the TV home's focus memory.
+     * B252: true while an overlay is open and for [HOLD_AFTER_CLOSE_MS] after the last one left (or until the screen
+     * has given its focus back, [releaseFocusMemory]). While it is true, a card that gets the focus by Compose's
+     * default placement (the overlay's node went away, the next overlay is not open yet) does not overwrite the TV
+     * home's focus memory. Time-bounded, so an activity that goes away meanwhile cannot leave it stuck. Main thread.
      */
-    @Volatile var holdFocusMemory = false
+    val holdFocusMemory: Boolean get() = anyOpen || android.os.SystemClock.uptimeMillis() < releaseAt
+    @Volatile private var releaseAt = 0L
     private const val HOLD_AFTER_CLOSE_MS = 1_500L
+
+    /** The screen has put its focus back after the last overlay closed: the memory follows the user again. */
+    fun releaseFocusMemory() { if (!anyOpen) releaseAt = 0L }
+
+    /** An overlay left its host's stack: when it was the last one, hold the memory a little longer. */
+    internal fun left(h: OverlayHostState?, e: OverlayEntry) {
+        if (h?.stack?.remove(e) == true && !anyOpen) releaseAt = android.os.SystemClock.uptimeMillis() + HOLD_AFTER_CLOSE_MS
+    }
 
     /** Tests (OverlayKeysTest, TvReachabilityTest): the tap id of the overlay button that has the focus, else null. */
     @Volatile var focusedButton: String? = null
@@ -106,7 +116,7 @@ object OverlayHost {
         if (e.closed) return
         e.closed = true
         if (choice != null) logDialog(e.name, choice)
-        h?.stack?.remove(e)
+        left(h, e)
         action()
     }
 
@@ -124,16 +134,9 @@ object OverlayHost {
         val open = state.stack.isNotEmpty()
         var wasOpen by remember { mutableStateOf(false) }
         LaunchedEffect(open) {
-            if (open) holdFocusMemory = true
-            val closed = wasOpen && !open
+            if (wasOpen && !open) closedTick++ // the screen puts its focus back (TV home: its focus memory)
+            if (!open) focusedButton = null
             wasOpen = open
-            if (closed) closedTick++ // the screen puts its focus back (TV home: its focus memory)
-            if (!open) {
-                focusedButton = null
-                // No screen took the focus back (not the TV home): let the memory follow the user again. Cancelled
-                // when the next overlay opens first.
-                if (closed) { kotlinx.coroutines.delay(HOLD_AFTER_CLOSE_MS); if (!anyOpen) holdFocusMemory = false }
-            }
         }
         CompositionLocalProvider(LocalOverlayHost provides state) {
             Box(Modifier.fillMaxSize()) {
