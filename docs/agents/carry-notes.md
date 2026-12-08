@@ -328,3 +328,6 @@
 - Tests: `PhoneRemote(t)` (androidTest) sends control-API `key`s as the phone does (no emulator key loss) and casts
   a photo; `OverlayHost.focusedButton` = tap id of the focused overlay button; `TvReachabilityTest.rows()` — each TV
   phase adds its screen/overlay rows (Ph28a TV home/explorer, Ph29a player overlays, Ph30 reader, …).
+- Ph22b is NOT finished (see build log §Ph22b "What is left"): the next agent resumes branch `ph22b` (rebase on
+  main), fixes the TV-home focus memory after overlays and the remote-key loss in TvCastReceiveTest/KeyInjectionTest,
+  then `[emu]` + fast-forward. Ph23 must not start before Ph22b is on main.
