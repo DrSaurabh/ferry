@@ -36,8 +36,7 @@ class PickerAcrossAlbumsTest {
         }
         recordBuckets()
         LaunchHelpers.launch().use { sc ->
-            SendHelpers.waitConnected()
-            SendHelpers.tap("Send photos & videos")
+            SendHelpers.waitConnected() // Ph23: the picker is the Send tab's root
             SendHelpers.clickDesc("PICK_A1.jpg")
             SendHelpers.clickDesc("PICK_A2.jpg")
             waitSelection(sc, "PICK_A1.jpg", "PICK_A2.jpg")

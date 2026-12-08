@@ -31,6 +31,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -64,17 +65,34 @@ class CastViewModel : ViewModel() {
         finding.value = true
         findJob = viewModelScope.launch {
             try {
-                val last = AppGraph.prefs.lastTv
-                if (last != null && answers(last)) {
-                    chosen.value = TvChoice(last, AppGraph.prefs.lastTvName ?: last.host)
-                    AppGraph.log("cast", "remembered TV $last answers")
-                    return@launch
+                // B19 (design §6.3): "TV not found" only when the remembered TV and the broadcast failed for 10 s in
+                // a row; until then the screen keeps "Connecting to the TV…" (finding) and asks again every second.
+                val unreachable = app.ferry.core.net.UnreachableTimer(
+                    { android.os.SystemClock.elapsedRealtime() },
+                    AppGraph.debugUnreachableMs.takeIf { it > 0 } ?: app.ferry.core.net.UnreachableTimer.LIMIT_MS,
+                )
+                while (true) {
+                    val last = AppGraph.prefs.lastTv
+                    if (last != null && answers(last)) {
+                        chosen.value = TvChoice(last, AppGraph.prefs.lastTvName ?: last.host)
+                        AppGraph.log("cast", "remembered TV $last answers")
+                        return@launch
+                    }
+                    if (last != null) AppGraph.log("cast", "remembered TV $last does not answer: broadcast")
+                    val tvs = AppGraph.connection.discoverTvs().map { TvChoice(HostPort(it.host, it.port), it.name) }.distinctBy { it.hp }
+                    AppGraph.log("cast", "TVs found: ${tvs.map { "${it.name} at ${it.hp}" }}")
+                    if (tvs.isNotEmpty() || unreachable.probe(false) == app.ferry.core.net.Reach.NotFound) {
+                        if (tvs.isEmpty()) {
+                            // B20: the TV actually tried (the remembered one), or "any" when only the broadcast was tried.
+                            val name = if (last != null) AppGraph.prefs.lastTvName ?: last.host else "any"
+                            AppGraph.event("not_found", "kind" to "tv", "name" to name, "unreachable_s" to unreachable.unreachableS())
+                        }
+                        found.value = tvs
+                        if (tvs.size == 1) chosen.value = tvs[0]
+                        return@launch
+                    }
+                    delay(1_000)
                 }
-                if (last != null) AppGraph.log("cast", "remembered TV $last does not answer: broadcast")
-                val tvs = AppGraph.connection.discoverTvs().map { TvChoice(HostPort(it.host, it.port), it.name) }.distinctBy { it.hp }
-                AppGraph.log("cast", "TVs found: ${tvs.map { "${it.name} at ${it.hp}" }}")
-                found.value = tvs
-                if (tvs.size == 1) chosen.value = tvs[0]
             } finally {
                 finding.value = false
                 findsDone++

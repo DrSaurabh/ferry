@@ -25,13 +25,12 @@ class PartialAccessBannerTest {
         assertEquals("host must grant only READ_MEDIA_VISUAL_USER_SELECTED", MediaAccess.Partial, access)
         LaunchHelpers.launch().use {
             SendHelpers.waitConnected()
-            SendHelpers.waitText("Ferry can only see some photos") // Home banner
-            SendHelpers.tap("Send photos & videos")
+            // Ph23 (N1): the app starts on the Send tab, whose root is the picker (the 2.1 Home banner is gone).
             SendHelpers.waitText("Albums")
             SendHelpers.waitText("Ferry can only see some photos") // picker banner
             SendHelpers.settle()
             Shots.take("picker-partial-access")
-            Probe.record("partial_banner", "shown on Home and in the picker")
+            Probe.record("partial_banner", "shown in the picker (the Send tab)")
         }
     }
 }

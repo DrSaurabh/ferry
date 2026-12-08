@@ -344,3 +344,30 @@
   unless that run is green.
 - Ph22b-fix DONE: [emu] 48137552580 green (emulator-tv attempt 1); main = 6b1cb4e, main run 48141525221 (run 222)
   started 19:24 UTC — the next phase confirms it green with a verified Ferry-2.2.222 zip. Next free B-id **B257**.
+
+## From Ph23 (for Ph24a and every later phone phase)
+- Phone navigation = `MainActivity.tabs: TabNavigator` (`ui/nav/TabNavigator.kt`): `Tab { Send, Pc, Tv, More }`, one
+  2.1 `Navigator` per tab, `select(tab, from)`, `back(result)`, `barVisible`. `MainActivity.nav` is now the **current
+  tab's** navigator (tests' `it.nav!!.push(…)` push onto the current tab). Tab roots: `TabNavigator.root(tab)` — Send =
+  `Screen.Picker(Send)` (Ph24a replaces it with the Send tab), PC = `Screen.FromPc` (Ph27a: explorer root), TV =
+  `Screen.Controller`, More = `Screen.More`. `Screen.Home` is gone.
+- Back: a screen's own `BackHandler(enabled = nav.stack.size > 1) { nav.pop() }` pops inside a tab; at a tab root the
+  `PhoneRoot` handler (registered first, lowest priority) does other tab → Send, Send root → `finish()`. A screen that
+  always handles Back itself (the picker) must call `nav.back(result)` instead of `nav.pop()` when it leaves.
+  Tab roots show no top Back (`showBack = nav.stack.size > 1`).
+- The bar is hidden on Welcome, Transfer and Preview (`TabNavigator.barVisible`); Ph24a's preview overlay and any new
+  full-screen layer must be added there. Per-tab saved state: `rememberSaveableStateHolder` keyed tab/depth/screen.
+- Send header (`ui/phone/SendHeader.kt`): status line (tag `status`), waiting banner, running-send card, stop card;
+  "Other files" (B257) is in the picker's top bar for `PickerMode.Send` — Ph24a must keep both in the new Send tab.
+- More (`ui/phone/more/MoreScreen.kt`): Something's wrong · UpdateBanner (when available; dot on the More tab) ·
+  Settings · Guide (PC `/guide` or "Connect to your PC to open the guide") · About. Ph32 adds "Set up another device".
+- Tests: `PhoneNav.sendRoot`, `waitSend(sc)`, `tab(sc)`, `select(sc, tab)` (no tap), `tapTab(sc, tab)` (taps the
+  lowest node with the label: the Send/More titles have the same text), `tabLabel(tab)`. `TabsBackTest` is in
+  phone.txt after PickerDiscardTest. The tour shot names `tour-home-*` are kept until Ph34 rewrites the guide (the
+  guide's captions still say "Home": Ph34).
+- B19: `core` `net/UnreachableTimer` (PC: `AppGraph.connection.unreachable`; TV controller: its own). "not found" only
+  after 10 s of failed probes; held failures show `ConnectionState.Looking` ("Looking for <PC>…", pref `last_pc_name`).
+  Debug extra `app.ferry.debug.UNREACHABLE_S` (seconds). `not_found kind=pc|tv name= unreachable_s=` is written once
+  per change to "not found"; `review_logs` flags one with `unreachable_s` < 10 (G12).
+- M232: `ConnectionState.NotHome(base, name)` (from `LocateResult.NotHome`, `FerryException.NotHome`); any new
+  exhaustive `when (ConnectionState)` must handle it. The TV shows its PC-not-found screen for it (unchanged).
