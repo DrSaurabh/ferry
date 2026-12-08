@@ -77,8 +77,19 @@ fun TvPcNotFound(vm: TvViewModel, conn: ConnectionState) {
         editing = false
         AppGraph.connection.refresh()
     }
+    val view = androidx.compose.ui.platform.LocalView.current
     DisposableEffect(Unit) {
         onDispose {
+            // B253: the PC was found (by itself, every 10 s) while the address keyboard was up: this card goes away
+            // with its field, so take the keyboard down too, or it would stay over Home and take the remote's keys.
+            if (editing) {
+                keyboard?.hide()
+                runCatching {
+                    view.context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                        ?.hideSoftInputFromWindow(view.windowToken, 0)
+                }
+                AppGraph.log("tv", "address keyboard hidden: the card closed while typing")
+            }
             vm.pcNotFoundFocus = null
             vm.addressDraft = null
             vm.addressFieldFocused = false

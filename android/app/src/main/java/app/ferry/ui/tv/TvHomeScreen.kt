@@ -123,6 +123,7 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
             withFrameNanos {}
         }
         placed = true
+        app.ferry.ui.overlay.OverlayHost.releaseFocusMemory() // B252: Home placed its own focus
         AppGraph.log("tv", "focus placed on ${t.row}/${t.index}")
     }
 
@@ -130,9 +131,12 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
     // remembered card, as after the player.
     val countsNow = androidx.compose.runtime.rememberUpdatedState(counts)
     LaunchedEffect(vm) {
+        val startTick = app.ferry.ui.overlay.OverlayHost.closedTick
         androidx.compose.runtime.snapshotFlow { app.ferry.ui.overlay.OverlayHost.closedTick }
             .collect { tick ->
-                if (tick == 0) return@collect
+                // The first value is the old count (Home just came back, e.g. after the player's Resume?): the
+                // placement above handles that; the memory follows the user again.
+                if (tick == startTick) { app.ferry.ui.overlay.OverlayHost.releaseFocusMemory(); return@collect }
                 val t = TvFocusLogic.target(vm.focus, countsNow.value)
                 if (!placed || t == null) {
                     AppGraph.log("tv", "overlay closed: focus not placed (placed=$placed target=$t)")
