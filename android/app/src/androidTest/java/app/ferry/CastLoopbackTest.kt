@@ -75,7 +75,7 @@ class CastLoopbackTest {
         val i = Intent(ctx, MainActivity::class.java).putExtra(DeviceMode.EXTRA_CAST_RECEIVER, true)
         ActivityScenario.launch<MainActivity>(i).use { sc ->
             SendHelpers.waitUntil("cast receiver listening", 15_000) { CastReceiverHost.listening }
-            SendHelpers.waitUntil("Home", 10_000) { screen(sc) == Screen.Home }
+            SendHelpers.waitUntil("Send tab", 10_000) { screen(sc) == PhoneNav.sendRoot } // Ph23: no Home
 
             // ---- Play on TV: the remembered TV answers and is used at once.
             val vm = castVm(sc)
@@ -95,7 +95,7 @@ class CastLoopbackTest {
             assertEquals(loopback, vm.chosen.value!!.hp)
             assertEquals("remembered at once", loopback, AppGraph.prefs.lastTv)
             assertEquals(null, vm.addressProblem)
-            SendHelpers.tap(str(R.string.btn_tv))
+            PhoneNav.tapTab(sc, app.ferry.ui.nav.Tab.Tv)
             SendHelpers.waitUntil("controller with the remembered TV", 15_000) { screen(sc) == Screen.Controller && vm.chosen.value != null }
             assertEquals(loopback, vm.chosen.value!!.hp)
             SendHelpers.waitText(str(R.string.cast_videos)) // the TV is idle: Browse is open (M21)
@@ -139,8 +139,8 @@ class CastLoopbackTest {
             record("seeked_and_playing")
 
             // ---- The casting notification opens the controller [A24, PS17].
-            sc.onActivity { it.nav!!.replaceAll(Screen.Home) }
-            SendHelpers.waitUntil("Home again", 5_000) { screen(sc) == Screen.Home }
+            PhoneNav.select(sc, app.ferry.ui.nav.Tab.Send)
+            SendHelpers.waitUntil("Send tab again", 5_000) { screen(sc) == PhoneNav.sendRoot }
             val d = SendHelpers.device
             d.openNotification()
             val n = d.wait(Until.findObject(By.pkg("com.android.systemui").textContains(str(R.string.cast_playing_on).substringBefore("%"))), 10_000)
@@ -164,8 +164,8 @@ class CastLoopbackTest {
             record("stopped")
 
             // ---- Photos ×3 → slideshow (3 s from the phone's setting) advances; Next and 10 s reach the TV.
-            sc.onActivity { it.nav!!.replaceAll(Screen.Home) }
-            SendHelpers.tap(str(R.string.btn_tv))
+            PhoneNav.select(sc, app.ferry.ui.nav.Tab.Send)
+            PhoneNav.tapTab(sc, app.ferry.ui.nav.Tab.Tv)
             SendHelpers.waitUntil("controller again", 15_000) { screen(sc) == Screen.Controller && vm.chosen.value != null }
             SendHelpers.tap(str(R.string.cast_photos)) // Browse is open again (the TV is idle)
             SendHelpers.waitUntil("photo picker", 10_000) { screen(sc) == Screen.Picker(PickerMode.CastPhotos) }

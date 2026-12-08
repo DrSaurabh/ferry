@@ -98,7 +98,7 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
     val tv: TvChoice? = session?.takeIf { casting }?.let { TvChoice(it.tv, it.tvName) } ?: chosen
     val st: TvStateV2? = if (casting) session?.tvV2 ?: own else own
 
-    BackHandler { nav.pop() }
+    BackHandler(enabled = nav.stack.size > 1) { nav.pop() } // 2.2: at the TV tab's root Back goes to Send (PhoneRoot)
     // The cast service polls every second while this shows. A7 (CO20, M17): "shows" = the activity is started, not
     // only composed, so a phone locked on the controller falls back to the 10 s poll.
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -161,7 +161,7 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
             .testTag("controller"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        PhoneTopBar(stringResource(R.string.controller_title), showBack = true)
+        PhoneTopBar(stringResource(R.string.controller_title), showBack = nav.stack.size > 1)
         StatusLine(tv?.name, view, st, finding && tv == null)
         // How the phone's cast seen on this screen ended (2.0 Remote's line): "Stopped on the TV.", "Lost connection…".
         var seenCast by remember { mutableStateOf<Int?>(null) }

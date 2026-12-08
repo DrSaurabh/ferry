@@ -1,58 +1,150 @@
 package app.ferry.ui.phone
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarDefaults
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.ferry.AppGraph
+import app.ferry.R
 import app.ferry.media.PickerMode
+import app.ferry.net.UpdateState
+import app.ferry.ui.common.onClickLogged
 import app.ferry.ui.nav.Navigator
 import app.ferry.ui.nav.Screen
+import app.ferry.ui.nav.Tab
+import app.ferry.ui.nav.TabNavigator
+import app.ferry.ui.phone.more.MoreScreen
 import app.ferry.ui.tv.CastSinkImpl
 import app.ferry.ui.tv.TvCastScreen
 
-/** Phone layout root (plan §4.2): the screen on top of the back stack. */
+/**
+ * Phone layout root (2.2 N1, design §2.1): the current tab's top screen above the bottom bar Send · PC · TV · More.
+ * Each tab keeps its stack ([TabNavigator]) and its screens' saved state ([rememberSaveableStateHolder]: grid scroll,
+ * typed text), so switching tabs never loses place. Welcome, Transfer and the preview hide the bar.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun PhoneRoot(nav: Navigator) {
+fun PhoneRoot(tabs: TabNavigator, onLeave: () -> Unit) {
     val ctx = LocalContext.current
     val castVm: CastViewModel = viewModel() // shared by the controller, Browse and the cast pickers
+    tabs.onLeave = onLeave
+    // Back at a tab root (the screens' own handlers pop inside a tab): other tab → Send; Send root → leave Ferry.
+    // Registered before the screens' handlers, so a screen that handles Back itself wins.
+    BackHandler { tabs.back() }
+    val saved = rememberSaveableStateHolder()
+    val tab = tabs.current
+    val nav = tabs.nav
     Surface(Modifier.fillMaxSize().testTag("phone-root"), color = MaterialTheme.colorScheme.background) {
-        Box(Modifier.fillMaxSize()) {
-            when (val s = nav.current) {
-                Screen.Welcome -> WelcomeScreen(onDone = { nav.replaceAll(Screen.Home) })
-                Screen.Settings -> SettingsScreen(nav)
-                Screen.About -> AboutScreen(nav)
-                Screen.Transfer -> TransferScreen(nav)
-                Screen.FromPc -> FromPcScreen(nav)
-                Screen.Controller -> app.ferry.ui.phone.controller.ControllerScreen(nav, castVm)
-                is Screen.Preview -> PreviewScreen(nav, s.item)
-                is Screen.Picker -> PickerScreen(
-                    nav, s.mode,
-                    onCast = if (s.mode == PickerMode.Send) null else { picks ->
-                        castVm.start(ctx, s.mode, picks) {
-                            nav.popTo(Screen.Controller) // the picker → the controller (Browse opened it)
-                        }
-                    },
-                )
-                else -> HomeScreen(nav)
+        Column(Modifier.fillMaxSize()) {
+            // With the bar shown, the bar takes the system navigation inset; the screens' safeDrawing padding skips it.
+            val content = if (tabs.barVisible) Modifier.consumeWindowInsets(NavigationBarDefaults.windowInsets) else Modifier
+            Box(Modifier.weight(1f).fillMaxWidth().then(content)) {
+                val s = nav.current
+                // One saved-state slot per tab and stack depth (a screen keeps its scroll when it is shown again).
+                key(tab, nav.stack.size) {
+                    saved.SaveableStateProvider("${tab.name}/${nav.stack.size}/${s.logName}") {
+                        TabScreen(tabs, nav, s, castVm, ctx)
+                    }
+                }
+                app.ferry.ui.phone.controller.TooLargeDialog(castVm) // U7, over the picker
+                if (AppGraph.castReceiverOn) LoopbackTv()
             }
-            app.ferry.ui.phone.controller.TooLargeDialog(castVm) // U7, over the picker
-            if (AppGraph.castReceiverOn) LoopbackTv()
+            if (tabs.barVisible) BottomBar(tabs)
+        }
+    }
+}
+
+@Composable
+private fun TabScreen(tabs: TabNavigator, nav: Navigator, s: Screen, castVm: CastViewModel, ctx: android.content.Context) {
+    when (s) {
+        Screen.Welcome -> WelcomeScreen(onDone = { tabs.welcomeDone() })
+        Screen.Settings -> SettingsScreen(nav)
+        Screen.About -> AboutScreen(nav)
+        Screen.Transfer -> TransferScreen(nav)
+        Screen.FromPc -> FromPcScreen(nav)
+        Screen.More -> MoreScreen(nav)
+        Screen.Controller -> app.ferry.ui.phone.controller.ControllerScreen(nav, castVm)
+        is Screen.Preview -> PreviewScreen(nav, s.item)
+        is Screen.Picker -> PickerScreen(
+            nav, s.mode,
+            onCast = if (s.mode == PickerMode.Send) null else { picks ->
+                castVm.start(ctx, s.mode, picks) {
+                    nav.popTo(Screen.Controller) // the picker → the controller (Browse opened it)
+                }
+            },
+            header = if (s.mode == PickerMode.Send && nav.stack.size == 1) { { SendHeader(nav) } } else null,
+        )
+        else -> Unit // TV screens never reach the phone root
+    }
+}
+
+/** Send · PC · TV · More (N1, mockups `phone-send`, `phone-more`); a dot on More when an update is ready (§2.1). */
+@Composable
+private fun BottomBar(tabs: TabNavigator) {
+    val update by AppGraph.update.collectAsState()
+    NavigationBar(Modifier.testTag("bottom-bar"), containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        for (t in Tab.entries) {
+            val label = stringResource(
+                when (t) {
+                    Tab.Send -> R.string.tab_send
+                    Tab.Pc -> R.string.tab_pc
+                    Tab.Tv -> R.string.tab_tv
+                    Tab.More -> R.string.tab_more
+                },
+            )
+            val icon = when (t) {
+                Tab.Send -> R.drawable.ic_send
+                Tab.Pc -> R.drawable.ic_desktop_windows
+                Tab.Tv -> R.drawable.ic_tv
+                Tab.More -> R.drawable.ic_more_horiz
+            }
+            NavigationBarItem(
+                selected = tabs.current == t,
+                onClick = onClickLogged("tab." + t.logName) { tabs.select(t) },
+                icon = {
+                    if (t == Tab.More && update is UpdateState.Available) {
+                        BadgedBox(badge = { Badge(Modifier.testTag("more-dot")) }) { Icon(painterResource(icon), contentDescription = null) }
+                    } else {
+                        Icon(painterResource(icon), contentDescription = null)
+                    }
+                },
+                label = { Text(label) },
+                colors = NavigationBarItemDefaults.colors(
+                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+                modifier = Modifier.testTag("tab-" + t.logName),
+            )
         }
     }
 }

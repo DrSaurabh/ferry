@@ -7,6 +7,11 @@
     <!-- Connection status (plan §4.12) -->
     <string name="status_connected">Connected to %1$s</string>
     <string name="status_looking">Looking for your PC…</string>
+    <!-- 2.2 (Ph23, B19): the PC's last known name -->
+    <string name="status_looking_name">Looking for %1$s…</string>
+    <!-- 2.2 (Ph23, M232): the PC answered 403 not_home_network -->
+    <string name="status_not_home">%1$s answered, but this phone is on a different network (guest Wi-Fi?). Connect the phone to the same Wi-Fi as the PC.</string>
+    <string name="status_not_home_tv">%1$s answered, but this TV is on a different network (guest Wi-Fi?). Connect the TV to the same Wi-Fi as the PC.</string>
     <string name="status_not_found">PC not found. Is Ferry open on the PC, and is this phone on the same Wi-Fi?</string>
     <string name="status_no_wifi">This phone is not on Wi-Fi. Connect to your home Wi-Fi.</string>
     <string name="status_old_pc">Your PC has an older Ferry. Unzip the new Ferry zip on the PC and start it again.</string>
@@ -391,4 +396,16 @@
     <string name="about_notices">Third-party notices</string>
     <string name="tv_menu_about">About</string>
     <string name="tv_about_back">Press Back to close</string>
+    <!-- 2.2 (Ph23, N1): bottom bar and More tab (design §2, mockup phone-more) -->
+    <string name="tab_send">Send</string>
+    <string name="tab_pc">PC</string>
+    <string name="tab_tv">TV</string>
+    <string name="tab_more">More</string>
+    <string name="btn_other_files">Other files</string>
+    <string name="more_wrong_sub">Marks this moment so the problem can be found in Ferry\'s logs</string>
+    <string name="more_settings_sub">Device name, location, logging</string>
+    <string name="more_guide">Guide</string>
+    <string name="more_guide_sub">How Ferry works, with pictures</string>
+    <string name="more_guide_offline">Connect to your PC to open the guide</string>
+    <string name="more_about_sub">Ferry %1$s · MIT licence</string>
 </resources>

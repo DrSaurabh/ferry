@@ -7,7 +7,7 @@ Host-driven, runs as the `after` step of the last suite class `HostUpdateStep` (
          its setup by `uiautomator dump` + taps (media and notifications allowed, battery and updates skipped, name
          Done), type PC-A's address in Settings, wait until Home names PC-A; then `adb install -r` this run's release
          Ferry.apk, start it and assert: install OK (same key, higher code), no FATAL in logcat, the first screen is
-         not setup (2.1 Home until Ph23, CP243) and names PC-A, the 2.1 runtime grants are kept.
+         not setup and is the Send tab, whose PC tab names PC-A (CP243, from Ph23), the 2.1 runtime grants are kept.
   tv:    reduced (CP226(4)): install 2.1.185, start, `install -r` the run's APK, start; no FATAL, TV home shows.
 
 Usage: update_from_21.py --mode phone|tv --new-apk PATH --out DIR [--pc-addr 10.0.2.2:18765 --pc-name NAME]
@@ -41,6 +41,10 @@ T_HOME = "Send photos & videos"
 T_SETTINGS = "Settings"
 T_ADDRESS = "PC address (e.g. 192.168.1.5)"
 T_SAVE = "Save"
+# 2.2 wording (Ph23, N1): the bottom bar; the Send tab's title is "Send" too.
+T22_TABS = ("Send", "PC", "TV", "More")
+T22_SEND = "Send"
+T22_PC = "PC"
 SYSTEM_ALLOW_IDS = ("permission_allow_all_button", "permission_allow_button", "permission_allow_foreground_only_button")
 
 
@@ -264,6 +268,11 @@ def install_trace():
         say("  logcat: " + ln[:220])
 
 
+def is_send_tab(nodes):
+    """2.2 (Ph23, CP243): the bottom bar shows, and the Send tab is current (its title "Send" + the bar's label)."""
+    return all(find_text(nodes, t) for t in T22_TABS) and sum(1 for n in nodes if n["text"] == T22_SEND) >= 2
+
+
 def names_pc(nodes, name):
     return any(name in t for t in texts(nodes))
 
@@ -339,15 +348,19 @@ def main(argv=None):
     launch()
     time.sleep(6)
     if a.mode == "phone":
-        nodes = wait_for(lambda ns: find_text(ns, T_HOME) is not None or is_setup(ns), 30, "first screen after the update")
+        nodes = wait_for(lambda ns: is_send_tab(ns) or is_setup(ns), 30, "first screen after the update")
         nodes = nodes or []
         check(not is_setup(nodes), "after the update the setup screen is not shown")
-        # CP243: Ph21d–Ph22b the first screen is the 2.1 Home (from Ph23 the Send tab).
-        check(find_text(nodes, T_HOME) is not None, "first screen after the update is Home")
+        # CP243: from Ph23 the first screen is the Send tab (Ph21d–Ph22b: the 2.1 Home) and the PC tab names PC-A.
+        check(is_send_tab(nodes), "first screen after the update is the Send tab (%s)" % texts(nodes)[:10])
+        screenshot(a.out, "22-send")
         if named21:
-            check(wait_for(lambda ns: names_pc(ns, a.pc_name), 45, "Home naming PC-A after the update") is not None,
-                  "after the update Home names PC-A (%s)" % a.pc_name)
-        screenshot(a.out, "22-home")
+            pc = find_text(nodes, T22_PC)
+            if pc is not None:
+                tap(pc)
+            check(wait_for(lambda ns: names_pc(ns, a.pc_name), 45, "PC tab naming PC-A after the update") is not None,
+                  "after the update the PC tab names PC-A (%s)" % a.pc_name)
+            screenshot(a.out, "22-pc")
     else:
         nodes = dump()
         check(PKG in {n["pkg"] for n in nodes}, "TV home shows after the update (%s)" % texts(nodes)[:8])

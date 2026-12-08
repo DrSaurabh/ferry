@@ -19,12 +19,14 @@ import app.ferry.ui.theme.FerryTokens
 /** The status line for Home and the TV header (plan §4.12). */
 @Composable
 fun statusText(s: ConnectionState): String = when (s) {
-    ConnectionState.Looking -> stringResource(R.string.status_looking)
+    // B19: "Looking for <PC>…" (the PC found last) until the PC was unreachable for 10 s.
+    ConnectionState.Looking -> AppGraph.prefs.lastPcName?.let { stringResource(R.string.status_looking_name, it) } ?: stringResource(R.string.status_looking)
     is ConnectionState.Connected -> stringResource(R.string.status_connected, s.name)
     // The TV says "this TV", the phone "this phone" (Ph10 carry note).
     is ConnectionState.NotFound -> stringResource(if (AppGraph.isTv) R.string.status_not_found_tv else R.string.status_not_found)
     ConnectionState.NoWifi -> stringResource(if (AppGraph.isTv) R.string.status_no_wifi_tv else R.string.status_no_wifi)
     is ConnectionState.OldPc -> stringResource(R.string.status_old_pc)
+    is ConnectionState.NotHome -> stringResource(if (AppGraph.isTv) R.string.status_not_home_tv else R.string.status_not_home, s.name)
 }
 
 fun statusColor(s: ConnectionState): Color = when (s) {

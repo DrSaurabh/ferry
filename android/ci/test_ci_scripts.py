@@ -576,6 +576,18 @@ def test_walk_decisions_follow_the_21_setup():
     assert upd.decide([])[0] == "wait"
 
 
+def test_update_from_21_send_tab_after_the_update():
+    """CP243 (Ph23): after the update the Send tab shows (title "Send" + the bar Send · PC · TV · More)."""
+    def node(text):
+        return {"text": text, "desc": "", "res": "", "pkg": "app.ferry", "center": (1, 1)}
+    send_tab = [node(t) for t in ("Send", "Other files", "Send", "PC", "TV", "More")]
+    assert upd.is_send_tab(send_tab)
+    more_tab = [node(t) for t in ("More", "Something's wrong", "Send", "PC", "TV", "More")]
+    assert not upd.is_send_tab(more_tab)
+    home21 = [node(t) for t in ("Ferry", "Send photos & videos", "From PC", "TV")]
+    assert not upd.is_send_tab(home21)
+
+
 def test_address_field_prefers_the_labelled_edit_text():
     F = "app.ferry"
     ns = upd.parse_nodes(_ui(("other", F, "", "android.widget.EditText"),

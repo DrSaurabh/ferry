@@ -26,9 +26,8 @@ class PreviewTest {
     fun previewVideoAndPhotoKeepPicks() {
         LaunchHelpers.cleanPrefs(welcomeDone = true)
         LaunchHelpers.launch().use { sc ->
-            PhoneNav.waitScreen(sc, Screen.Home)
+            PhoneNav.waitSend(sc) // Ph23: the picker is the Send tab's root
             val picker = Screen.Picker(PickerMode.Send)
-            SendHelpers.tap(ctx.getString(R.string.btn_send_photos))
             PhoneNav.waitScreen(sc, picker)
             SendHelpers.clickDesc("CAST_1.jpg")
             SendHelpers.clickDesc("CAST_2.jpg")

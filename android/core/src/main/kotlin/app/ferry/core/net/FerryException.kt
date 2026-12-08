@@ -14,6 +14,8 @@ sealed class FerryException(message: String, cause: Throwable? = null) : java.io
     }
     /** 2.2 (S2): `422 {"reason":"hash_mismatch"}` — the PC got other bytes than the phone sent; nothing was kept. */
     class HashMismatch : FerryException("hash mismatch")
+    /** 2.2 (M232): `403 {"reason":"not_home_network"}` — the PC answered but refuses this phone's network (guest Wi-Fi). */
+    class NotHome : FerryException("the PC refuses this network (not the home network)")
     /** 507 */
     class DiskFull : FerryException("PC disk is full")
     class BadReply(detail: String) : FerryException("unexpected reply: $detail")

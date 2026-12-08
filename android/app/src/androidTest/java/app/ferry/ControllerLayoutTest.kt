@@ -37,8 +37,8 @@ class ControllerLayoutTest {
         AppGraph.prefs.lastTv = CastHelpers.loopback
         AppGraph.prefs.lastTvName = "Loopback TV"
         CastHelpers.launchLoopback().use { sc ->
-            PhoneNav.waitScreen(sc, Screen.Home)
-            SendHelpers.tap(str(R.string.btn_tv))
+            PhoneNav.waitSend(sc)
+            PhoneNav.tapTab(sc, app.ferry.ui.nav.Tab.Tv) // Ph23: the TV tab
             PhoneNav.waitScreen(sc, Screen.Controller)
             SendHelpers.waitText(str(R.string.browse_from_phone), 15_000)
             d.pressBack() // Browse closes
@@ -61,7 +61,7 @@ class ControllerLayoutTest {
             }
             // The phone's Back: leaves the controller, the TV keeps playing, nothing is sent.
             d.pressBack()
-            PhoneNav.waitScreen(sc, Screen.Home, "phone Back leaves the controller")
+            PhoneNav.waitSend(sc, "phone Back leaves the controller (→ Send, Ph23)")
             Thread.sleep(1_500)
             assertTrue("TV still playing", CastHelpers.tv.playing)
             assertTrue("no back key sent", CastSinkImpl.received.none { it.startsWith("control key") || it == "control stop" })

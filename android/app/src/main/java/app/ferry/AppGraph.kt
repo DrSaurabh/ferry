@@ -89,6 +89,9 @@ object AppGraph {
     /** Debug only (Ph18, plan §4.10): `app.ferry.debug.CAST_IDLE_MS`, the cast idle limit; 0 = product 10 min. */
     @Volatile var debugCastIdleMs = 0L
 
+    /** Debug only (CP223, Ph23): the B19 "not found" window in ms (`app.ferry.debug.UNREACHABLE_S`); 0 = 10 s. */
+    @Volatile var debugUnreachableMs = 0L
+
     /** The decoder caps of the TV last talked to (Ph18, U7 [PO12]: preview warning, "Play anyway"); null = unknown. */
     @Volatile var lastTvCaps: app.ferry.core.model.CapsInfo? = null
 
@@ -190,12 +193,16 @@ object AppGraph {
             update = update,
             log = { log("conn", it) },
             fixedRetry = { isTv },
+            unreachable = app.ferry.core.net.UnreachableTimer({ android.os.SystemClock.elapsedRealtime() }),
+            onNotFound = { name, s -> event("not_found", "kind" to "pc", "name" to name, "unreachable_s" to s) },
+            lastName = { prefs.lastPcName ?: prefs.chosenName },
             onLocate = { result, ms, changed, retry ->
                 // M8/M19: quiet back-off retries are logged only when something changed or as the first of a series.
                 if (retry <= 1 || changed) detailed("disc", "target" to "pc", "result" to result, "ms" to ms, "retry" to retry)
                 if (changed) event("conn", "peer" to "pc", "result" to result)
             },
             onConnected = { info ->
+                if (info.name.isNotBlank() && prefs.lastPcName != info.name) prefs.lastPcName = info.name
                 info.timeMs?.let(::pcTime)
                 shipper.afterPcCall()
             },

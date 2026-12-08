@@ -20,7 +20,7 @@ import java.util.Collections
 
 /**
  * Phone suite class 8 (plan §4.14) [C3]: PC-U carries this debug APK under a json with `version_code 2000000000`.
- * Home shows "Ferry … is available → Update"; tap → download into `files/update/Ferry.apk`, size + sha256 checked;
+ * The More tab (Ph23; 2.1: Home) shows "Ferry … is available → Update"; tap → download into `files/update/Ferry.apk`, size + sha256 checked;
  * then, as an adb-installed app may not install apps yet, "Allow Ferry to install apps." → **Open Settings** opens
  * `MANAGE_UNKNOWN_APP_SOURCES` for `package:app.ferry`; the test allows it (`appops`), goes Home and back, and on
  * that return Ferry offers the install again by itself: `ACTION_VIEW` of the FileProvider URI with the APK MIME type
@@ -51,12 +51,14 @@ class UpdateBannerTest {
         val rec = Recorder()
         Probe.instrumentation.addMonitor(rec)
         try {
-            LaunchHelpers.launch().use {
+            LaunchHelpers.launch().use { sc ->
                 SendHelpers.waitConnected()
                 SendHelpers.waitUntil("update offered", 30_000) { AppGraph.update.value is UpdateState.Available }
                 val info = (AppGraph.update.value as UpdateState.Available).info
                 Probe.record("update_offered", "${info.versionName} code=${info.versionCode} size=${info.size} installed=${BuildConfig.VERSION_CODE}")
                 val bannerText = ctx.getString(R.string.update_available, info.versionName)
+                // Ph23 (N1, design §2.1): the update banner moved to the More tab (dot on the tab).
+                PhoneNav.tapTab(sc, app.ferry.ui.nav.Tab.More)
                 SendHelpers.waitText(bannerText)
                 SendHelpers.settle()
                 Shots.take("update-banner")

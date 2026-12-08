@@ -36,8 +36,12 @@ import app.ferry.ui.tv.TvRoot
  * `app.ferry.debug.CAST_RECEIVER = true` (the TV's cast receiver in phone mode, for the loopback test) [B27].
  */
 class MainActivity : ComponentActivity() {
-    /** The back stack (tests read the top screen). */
-    var nav: Navigator? = null
+    /** The back stack shown now: the TV's, or the current phone tab's (tests read the top screen). */
+    val nav: Navigator? get() = tabs?.nav ?: tvNav
+    private var tvNav: Navigator? = null
+
+    /** 2.2 (N1): the phone's tabs (null on the TV). */
+    var tabs: app.ferry.ui.nav.TabNavigator? = null
         private set
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,27 +51,31 @@ class MainActivity : ComponentActivity() {
         }
         if (BuildConfig.DEBUG) intent?.getLongExtra(EXTRA_WAIT_LIMIT_MS, 0L)?.takeIf { it > 0 }?.let { AppGraph.debugWaitLimitMs = it }
         if (BuildConfig.DEBUG) intent?.getLongExtra(EXTRA_CAST_IDLE_MS, 0L)?.takeIf { it > 0 }?.let { AppGraph.debugCastIdleMs = it }
+        if (BuildConfig.DEBUG) intent?.getIntExtra(EXTRA_UNREACHABLE_S, 0)?.takeIf { it > 0 }?.let {
+            AppGraph.debugUnreachableMs = it * 1000L // CP223: the B19 window (PC and TV)
+            AppGraph.connection.unreachable.limitMs = it * 1000L
+        }
         if (BuildConfig.DEBUG && intent?.getBooleanExtra(EXTRA_TREAT_LOOPBACK_AS_FOREIGN, false) == true) {
             AppGraph.homeNetworks.treatLoopbackAsForeign = true // CP207/CP223: refusal tests through loopback
         }
         val override = if (BuildConfig.DEBUG) intent?.getStringExtra(DeviceMode.EXTRA_UI) else null
         val tv = DeviceMode.isTv(this, override)
         AppGraph.isTv = tv
-        val start = when {
-            tv -> Screen.TvHome
-            AppGraph.prefs.welcomeDone -> Screen.Home
-            else -> Screen.Welcome
-        }
         AppGraph.names.refresh() // the layout may have changed (debug override): TV vs phone name chain
-        val nav = Navigator(
-            start,
-            onScreen = {
-                TapLog.screen = it
-                AppGraph.event("screen", "name" to it)
-            },
-            onBack = { s, r -> AppGraph.event("back", "screen" to s, "result" to r) },
-        )
-        this.nav = nav
+        val onScreen: (String) -> Unit = { name ->
+            TapLog.screen = name
+            AppGraph.event("screen", "name" to name)
+        }
+        val onBack: (String, String) -> Unit = { s, r -> AppGraph.event("back", "screen" to s, "result" to r) }
+        if (tv) {
+            tvNav = Navigator(Screen.TvHome, onScreen = onScreen, onBack = onBack)
+        } else {
+            // 2.2 (N1, design §2.1): the app starts on Send (Welcome first until setup is done).
+            tabs = app.ferry.ui.nav.TabNavigator(
+                welcome = !AppGraph.prefs.welcomeDone, onScreen = onScreen, onBack = onBack,
+                onTab = { name, from -> AppGraph.event("tab", "name" to name, "from" to from) },
+            )
+        }
         // Receiving casts (design §5.5): TV mode; on a phone only with the debug extra (emulator loopback test, B27).
         val receiver = tv || (BuildConfig.DEBUG && intent?.getBooleanExtra(DeviceMode.EXTRA_CAST_RECEIVER, false) == true)
         AppGraph.castReceiverOn = receiver
@@ -98,11 +106,15 @@ class MainActivity : ComponentActivity() {
             // Decoder caps (M7): computed once and logged at start, off the main thread.
             AppGraph.scope.launch(kotlinx.coroutines.Dispatchers.IO) { TvCaps.info() }
             KeepScreenOn.poke(this) // opening Ferry counts as a key press (design §5.1 [A10])
+            val nav = checkNotNull(tvNav)
             setContent { FerryTheme(tv = true) { app.ferry.ui.overlay.OverlayHost.Host { TvRoot(nav) } } }
         } else {
             // Ferry Night is dark: light status/navigation bar icons whatever the system theme (Ph22a).
             enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
-            setContent { FerryTheme { app.ferry.ui.overlay.OverlayHost.Host { PhoneRoot(nav) } } }
+            val phoneTabs = checkNotNull(tabs)
+            // Design §2.1: a send running when Ferry opens → its Transfer screen (over Send).
+            if (savedInstanceState == null && AppGraph.prefs.welcomeDone && AppGraph.transfers.busy) phoneTabs.nav.show(Screen.Transfer)
+            setContent { FerryTheme { app.ferry.ui.overlay.OverlayHost.Host { PhoneRoot(phoneTabs, onLeave = { finish() }) } } }
         }
     }
 
@@ -170,8 +182,9 @@ class MainActivity : ComponentActivity() {
                 if (i.getBooleanExtra(EXTRA_RESUME, false) && !fromHistory) resumeFromNotification()
                 nav?.show(Screen.Transfer)
             }
-            OPEN_FROM_PC -> nav?.show(Screen.FromPc)
-            OPEN_REMOTE -> nav?.show(Screen.Controller) // 2.0 name kept as an alias: the cast notification opens the controller [PS17]
+            // 2.2 (N1): the PC tab / the TV tab (2.0 name `remote` kept: the cast notification opens the controller [PS17]).
+            OPEN_FROM_PC -> tabs?.select(app.ferry.ui.nav.Tab.Pc, from = "open")
+            OPEN_REMOTE -> tabs?.select(app.ferry.ui.nav.Tab.Tv, from = "open")
         }
     }
 
@@ -269,6 +282,8 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_CAST_IDLE_MS = "app.ferry.debug.CAST_IDLE_MS"
         /** Debug only (CP207, CP223, Ph21b): the phone/TV servers refuse 127.0.0.1 like a foreign peer. */
         const val EXTRA_TREAT_LOOPBACK_AS_FOREIGN = "app.ferry.debug.TREAT_LOOPBACK_AS_FOREIGN"
+        /** Debug only (CP223, Ph23): the B19 "not found" window in seconds (default 10). */
+        const val EXTRA_UNREACHABLE_S = "app.ferry.debug.UNREACHABLE_S"
         const val OPEN_FROM_PC = "fromPc"
         const val OPEN_REMOTE = "remote"
     }

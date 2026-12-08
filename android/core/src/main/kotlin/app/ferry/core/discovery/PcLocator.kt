@@ -24,6 +24,8 @@ sealed interface LocateResult {
     data class Found(val api: FerryApi, val info: PcInfo) : LocateResult
     data class OldPc(val base: HostPort, val protocol: Int) : LocateResult
     data class NotFound(val candidates: List<Peer>) : LocateResult
+    /** 2.2 (M232): the PC at [base] answered `403 not_home_network` (this phone is on another network). */
+    data class NotHome(val base: HostPort) : LocateResult
     object NoNetwork : LocateResult
 }
 
@@ -39,6 +41,8 @@ sealed interface LocateResult {
  * - [discovery] null means there is no Wi-Fi/Ethernet network to broadcast on: if neither stored address
  *   answers, the result is [LocateResult.NoNetwork].
  * - `/info` with protocol < 2 → [LocateResult.OldPc] [B15] (not stored).
+ * - 2.2 (M232): an address that answers `403 not_home_network` is remembered; when no PC is found, the result is
+ *   [LocateResult.NotHome] (the phone says at once that it is on another network) instead of NotFound.
  */
 class PcLocator(
     private val clientFor: (HostPort) -> FerryApi,
@@ -51,10 +55,12 @@ class PcLocator(
     suspend fun locate(): LocateResult {
         val manual = store.manual
         var manualDead = false
+        var notHome: LocateResult.NotHome? = null
         if (manual != null) {
             when (val r = verify(manual, quickTimeoutMs)) {
                 is LocateResult.Found -> return found(manual, r)
                 is LocateResult.OldPc -> return r
+                is LocateResult.NotHome -> notHome = r
                 else -> {
                     manualDead = true
                     log("locate: typed address $manual does not answer")
@@ -66,10 +72,11 @@ class PcLocator(
             when (val r = verify(last, quickTimeoutMs)) {
                 is LocateResult.Found -> return found(last, r)
                 is LocateResult.OldPc -> return r
+                is LocateResult.NotHome -> if (notHome == null) notHome = r
                 else -> log("locate: last-known $last does not answer")
             }
         }
-        if (discovery == null) return LocateResult.NoNetwork
+        if (discovery == null) return notHome ?: LocateResult.NoNetwork
         val pcs = broadcast("pc")
         val chosen = store.chosenName
         val ordered = if (chosen == null) pcs else pcs.sortedBy { if (it.name == chosen) 0 else 1 } // stable
@@ -85,19 +92,23 @@ class PcLocator(
                     return found(hp, r)
                 }
                 is LocateResult.OldPc -> if (old == null) old = r
+                is LocateResult.NotHome -> if (notHome == null) notHome = r
                 else -> log("locate: ${p.name} at $hp answered the broadcast but not /info")
             }
         }
-        return old ?: LocateResult.NotFound(pcs)
+        return old ?: notHome ?: LocateResult.NotFound(pcs)
     }
 
-    /** One `/info` call: Found, OldPc or NotFound(empty). Stores nothing. */
+    /** One `/info` call: Found, OldPc, NotHome (M232) or NotFound(empty). Stores nothing. */
     suspend fun verify(hp: HostPort, timeoutMs: Long = quickTimeoutMs): LocateResult {
         val api = clientFor(hp)
         return try {
             LocateResult.Found(api, api.info(timeoutMs))
         } catch (e: FerryException.OldPc) {
             LocateResult.OldPc(hp, e.protocol)
+        } catch (e: FerryException.NotHome) {
+            log("locate: $hp answered but refuses this network (not_home_network)")
+            LocateResult.NotHome(hp)
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) { // every FerryException is one

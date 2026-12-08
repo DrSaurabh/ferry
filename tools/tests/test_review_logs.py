@@ -544,6 +544,22 @@ def test_g17_not_for_unreadable_or_older(tmp_path):
     assert not [s for s in sigs if s.rule == "G17"]
 
 
+# ------------------------------------------------------------------ 2.2 no false "not found" (Ph23, B19, CP235)
+
+def test_b19_not_found_after_10_s_is_no_signal(tmp_path):
+    ph = Dev().at(1, "tab name=pc from=send").at(12, "not_found kind=pc name=Family-PC unreachable_s=10") \
+        .at(30, "not_found kind=tv name=Fire-TV unreachable_s=11")
+    _, sigs = run(tmp_path, {"vivo (a3f9)": ph}, [])
+    assert not [s for s in sigs if "not found" in s.what]
+
+
+def test_b19_not_found_too_early_is_g12(tmp_path):
+    ph = Dev().at(1, "not_found kind=tv name=Fire-TV unreachable_s=3")
+    _, sigs = run(tmp_path, {"vivo (a3f9)": ph}, [])
+    g12 = [s for s in sigs if s.rule == "G12" and "not found" in s.what]
+    assert len(g12) == 1 and "Fire-TV" in g12[0].what and "3 s" in g12[0].what
+
+
 # ------------------------------------------------------------------ 2.2 shared photos and location (Ph24b, CP235)
 
 def test_b11_gps_removed_counted_in_summary_and_facts(tmp_path):

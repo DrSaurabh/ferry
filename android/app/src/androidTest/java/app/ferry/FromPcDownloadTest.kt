@@ -93,6 +93,8 @@ class FromPcDownloadTest {
         Probe.instrumentation.addMonitor(rec)
         try {
             LaunchHelpers.launch(open = MainActivity.OPEN_FROM_PC).use { sc ->
+                // Ph23 (N1): "From PC" is the PC tab's root now; the notification's `open=fromPc` selects that tab.
+                SendHelpers.waitUntil("PC tab", 10_000) { PhoneNav.tab(sc) == app.ferry.ui.nav.Tab.Pc && PhoneNav.screen(sc) == app.ferry.ui.nav.Screen.FromPc }
                 SendHelpers.waitConnected()
                 val pc = AppGraph.connection.state.value as ConnectionState.Connected
                 assertEquals(SendHelpers.pcB, pc.api.base.toString())

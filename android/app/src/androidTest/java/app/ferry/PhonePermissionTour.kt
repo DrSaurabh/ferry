@@ -31,7 +31,7 @@ class PhonePermissionTour {
         LaunchHelpers.cleanPrefs(welcomeDone = true)
         LaunchHelpers.launch().use {
             // No wait for the PC: this class is about the permission dialogs (run 1: the PC once didn't answer here).
-            SendHelpers.tap(ctx.getString(R.string.btn_send_photos))
+            // Ph23: the app starts on the Send tab, whose root is the picker.
             // Ph13 (U2, H72): no pop-up by itself — the picker opens with the banner; its Fix starts the flow.
             SendHelpers.waitText(ctx.getString(R.string.missing_media))
             SendHelpers.settle()

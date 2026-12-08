@@ -275,6 +275,7 @@ class FerryClient(
             null
         }
         if (resp.code == 422 && err?.reason == "hash_mismatch") return FerryException.HashMismatch()
+        if (resp.code == 403 && err?.reason == "not_home_network") return FerryException.NotHome()
         return FerryException.Http(resp.code, err?.message)
     }
 

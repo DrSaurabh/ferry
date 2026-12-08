@@ -6,7 +6,8 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 /** The app's screens (Picker, Transfer, FromPc, Controller, TV player…). */
 sealed interface Screen {
     object Welcome : Screen
-    object Home : Screen
+    /** 2.2 (Ph23, N1): the More tab's root (design §2.2); the 2.1 Home screen is gone (CP216). */
+    object More : Screen
     object Settings : Screen
     /** Settings › About (Ph19, A2, CP145). */
     object About : Screen
@@ -38,7 +39,7 @@ sealed interface Screen {
 val Screen.logName: String
     get() = when (this) {
         Screen.Welcome -> "welcome"
-        Screen.Home -> "home"
+        Screen.More -> "more"
         Screen.Settings -> "settings"
         Screen.About -> "about"
         Screen.Transfer -> "transfer"
@@ -84,19 +85,22 @@ class Navigator(
         return true
     }
 
+    /** 2.2 (N1): what Back does at this stack's root (the phone's tabs: switch to Send or leave Ferry). */
+    var rootBack: (result: String) -> Unit = {}
+
+    /** A screen's Back: pops, or at the root hands over to [rootBack] (design §2.1). */
+    fun back(result: String = "popped") {
+        if (!pop(result)) rootBack(result)
+    }
+
     /** Shows [s] on top, unless it is already the top screen (notification tap while it is open). */
     fun show(s: Screen) {
         if (current != s) push(s)
     }
 
-    /** "Done" on the Transfer screen (U3, Ph14): back down to Home (`back result=done`), or Home as the only screen. */
+    /** "Done" on the Transfer screen (U3, Ph14): 2.2 (N1) back down to the tab's root (`back result=done`). */
     fun home() {
-        val i = stack.indexOfFirst { it == Screen.Home }
-        if (i < 0) {
-            replaceAll(Screen.Home)
-            return
-        }
-        while (stack.size > i + 1) pop("done")
+        while (stack.size > 1) pop("done")
     }
 
     /** Back down to [s] if it is on the stack (popping what is above it), else [s] on top. */

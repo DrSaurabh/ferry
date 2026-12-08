@@ -24,11 +24,9 @@ class PickerDiscardTest {
     @Test
     fun leavingWithPicksAsksFirst() {
         LaunchHelpers.cleanPrefs(welcomeDone = true)
+        val picker = Screen.Picker(PickerMode.Send)
         LaunchHelpers.launch().use { sc ->
-            val picker = Screen.Picker(PickerMode.Send)
-            PhoneNav.waitScreen(sc, Screen.Home)
-            SendHelpers.tap(ctx.getString(R.string.btn_send_photos))
-            PhoneNav.waitScreen(sc, picker)
+            PhoneNav.waitSend(sc)
             SendHelpers.clickDesc("PICK_A2.jpg")
             SendHelpers.clickDesc("PICK_A3.jpg")
             PhoneNav.waitSelection(sc, "PICK_A2.jpg", "PICK_A3.jpg")
@@ -43,18 +41,19 @@ class PickerDiscardTest {
             assertEquals(picker, PhoneNav.screen(sc))
             PhoneNav.waitSelection(sc, "PICK_A2.jpg", "PICK_A3.jpg")
 
-            PhoneNav.tapTopBack { d.hasObject(By.text(PhoneNav.discardText(2))) }
+            d.pressBack()
             SendHelpers.waitText(PhoneNav.discardText(2))
             SendHelpers.tap(ctx.getString(R.string.discard))
-            PhoneNav.waitScreen(sc, Screen.Home, "Discard → Home")
             SendHelpers.waitUntil("discarded_picks logged", 5_000) { SendHelpers.logged("back screen=picker_send result=discarded_picks") }
-
-            // Next visit starts empty; Back without picks leaves at once (no dialog).
-            SendHelpers.tap(ctx.getString(R.string.btn_send_photos))
-            PhoneNav.waitScreen(sc, picker)
+            SendHelpers.waitUntil("Discard at the Send root leaves Ferry", 10_000) { sc.state != androidx.lifecycle.Lifecycle.State.RESUMED }
+        }
+        // Next start begins empty; Back without picks leaves at once (no dialog).
+        LaunchHelpers.launch().use { sc ->
+            PhoneNav.waitSend(sc)
             assertTrue("next visit starts empty", PhoneNav.picker(sc).selection.value.isEmpty())
             d.pressBack()
-            PhoneNav.waitScreen(sc, Screen.Home, "Back without picks → Home")
+            SendHelpers.waitUntil("Back without picks leaves Ferry", 10_000) { sc.state != androidx.lifecycle.Lifecycle.State.RESUMED }
+            assertTrue("no dialog", !d.hasObject(By.text(PhoneNav.discardText(2))))
             Probe.record("picker_discard", "ok")
         }
     }

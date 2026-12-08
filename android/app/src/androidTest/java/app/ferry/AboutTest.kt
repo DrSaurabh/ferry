@@ -21,7 +21,8 @@ class AboutTest {
     fun aboutFromSettings() {
         LaunchHelpers.cleanPrefs(welcomeDone = true)
         LaunchHelpers.launch().use { sc ->
-            PhoneNav.waitScreen(sc, Screen.Home)
+            PhoneNav.waitSend(sc)
+            PhoneNav.select(sc, app.ferry.ui.nav.Tab.More) // Ph23: Settings lives on the More tab
             sc.onActivity { it.nav!!.push(Screen.Settings) }
             PhoneNav.waitScreen(sc, Screen.Settings)
             PhoneNav.openAbout(sc)

@@ -127,12 +127,11 @@ class SetupFlowTest {
 
             // Name screen → Done → Home; setup is finished and forgotten.
             SendHelpers.tap(ctx.getString(R.string.setup_done))
-            PhoneNav.waitScreen(sc, Screen.Home, "Home after setup")
+            PhoneNav.waitSend(sc, "the Send tab after setup (Ph23)")
             assertTrue(AppGraph.prefs.welcomeDone)
             assertNull(AppGraph.prefs.firstSetupStep)
 
-            // Media was refused: the picker shows the banner with Fix (U2), no permission pop-up.
-            SendHelpers.tap(ctx.getString(R.string.btn_send_photos))
+            // Media was refused: the picker (the Send tab's root) shows the banner with Fix (U2), no permission pop-up.
             PhoneNav.waitScreen(sc, Screen.Picker(PickerMode.Send))
             SendHelpers.waitText(ctx.getString(R.string.missing_media))
             assertTrue("no system dialog by itself", !d.hasObject(By.pkg(system)))

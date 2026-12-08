@@ -11,6 +11,8 @@ import app.ferry.core.model.PcInfo
 import app.ferry.core.model.Peer
 import app.ferry.core.net.FerryApi
 import app.ferry.core.net.FerryClient
+import app.ferry.core.net.Reach
+import app.ferry.core.net.UnreachableTimer
 import app.ferry.core.update.AppUpdate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +35,8 @@ sealed interface ConnectionState {
     data class NotFound(val candidates: List<Peer>) : ConnectionState
     object NoWifi : ConnectionState
     data class OldPc(val base: HostPort) : ConnectionState
+    /** 2.2 (M232): the PC at [base] answered but refuses this phone's network; [name] = the PC's last known name. */
+    data class NotHome(val base: HostPort, val name: String) : ConnectionState
 }
 
 /** The update banner's source (plan §4.8, design §4.6): set after each successful locate. */
@@ -61,6 +65,12 @@ class ConnectionManager(
     private val clock: () -> Long = { android.os.SystemClock.elapsedRealtime() },
     /** A locate found the PC (its `/info` answered): clock offset, log shipping (CP137). */
     private val onConnected: (PcInfo) -> Unit = {},
+    /** B19 (design §6.3): "PC not found" only after 10 s of failed locates in a row (debug `UNREACHABLE_S`). */
+    val unreachable: UnreachableTimer = UnreachableTimer(clock),
+    /** B19/B20: "not found" is shown now after [unreachableS] s; [name] = the PC tried (last known name). */
+    private val onNotFound: (name: String, unreachableS: Long) -> Unit = { _, _ -> },
+    /** The PC's name as last remembered (null: never found), for NotHome and the `not_found` line. */
+    private val lastName: () -> String? = { null },
 ) {
     private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Looking)
     val state: StateFlow<ConnectionState> = _state
@@ -106,8 +116,15 @@ class ConnectionManager(
      */
     suspend fun retryIfNotFound() {
         val s = _state.value
-        if (heldForTest || (s !is ConnectionState.NotFound && s != ConnectionState.NoWifi)) return
+        // B19: while a failed locate is held as "Looking" (< 10 s unreachable), keep probing; once the window is over,
+        // probe at once so "not found" shows without waiting for the next back-off step.
+        val holding = s == ConnectionState.Looking && unreachable.failingSince != null
+        if (heldForTest || (s !is ConnectionState.NotFound && s != ConnectionState.NoWifi && s !is ConnectionState.NotHome && !holding)) return
         val now = clock()
+        if (holding && unreachable.windowOver()) {
+            relocate(quiet = true, retryNo = retry.fired(now))
+            return
+        }
         if (!retry.due(now)) return
         relocate(quiet = true, retryNo = retry.fired(now))
     }
@@ -145,11 +162,19 @@ class ConnectionManager(
                 log("locate failed: $e")
                 LocateResult.NotFound(emptyList())
             }
-            val s = when (r) {
+            val found = when (r) {
                 is LocateResult.Found -> ConnectionState.Connected(r.api, r.info)
                 is LocateResult.OldPc -> ConnectionState.OldPc(r.base)
+                is LocateResult.NotHome -> ConnectionState.NotHome(r.base, lastName() ?: r.base.host)
                 is LocateResult.NotFound -> ConnectionState.NotFound(r.candidates)
                 LocateResult.NoNetwork -> ConnectionState.NoWifi
+            }
+            // B19: a PC that answered (found, older, refusing this network) ends the streak; "not found" waits
+            // until every locate of the last 10 s failed — until then the screen keeps "Looking for <PC>…".
+            val reach = unreachable.probe(found !is ConnectionState.NotFound)
+            val s = if (found is ConnectionState.NotFound && reach == Reach.Looking) ConnectionState.Looking else found
+            if (found is ConnectionState.NotFound && reach == Reach.NotFound && _state.value !is ConnectionState.NotFound) {
+                onNotFound(lastName() ?: "unknown", unreachable.unreachableS())
             }
             // A quiet retry that finds nothing again says so once, not every 10 s.
             val changed = !(quiet && s == _state.value)
@@ -158,8 +183,9 @@ class ConnectionManager(
                     is ConnectionState.Connected -> "connected"
                     is ConnectionState.NotFound -> "not_found"
                     is ConnectionState.OldPc -> "old_pc"
+                    is ConnectionState.NotHome -> "not_home_network"
                     ConnectionState.NoWifi -> "no_wifi"
-                    ConnectionState.Looking -> "looking"
+                    ConnectionState.Looking -> "looking" // B19: a held failure (< 10 s) is not "not found" yet
                 },
                 System.currentTimeMillis() - t0, changed, retryNo,
             )
@@ -167,6 +193,8 @@ class ConnectionManager(
                 is ConnectionState.Connected -> "connected to ${s.name} at ${s.api.base} (Ferry ${s.info.version})"
                 is ConnectionState.NotFound -> "not found (${s.candidates.size} answered the broadcast)"
                 is ConnectionState.OldPc -> "older Ferry at ${s.base}"
+                is ConnectionState.NotHome -> "${s.base} answered but refuses this network (not_home_network)"
+                ConnectionState.Looking -> "not found yet (${unreachable.unreachableS()} s); still looking"
                 else -> s.javaClass.simpleName
             })
             _state.value = s

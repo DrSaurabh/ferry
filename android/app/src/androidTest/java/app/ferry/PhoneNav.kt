@@ -27,6 +27,51 @@ object PhoneNav {
     fun waitScreen(sc: ActivityScenario<MainActivity>, want: Screen, what: String = "screen $want") =
         SendHelpers.waitUntil(what, 10_000) { screen(sc) == want }
 
+    /** 2.2 (Ph23, N1): the Send tab's root (the 2.1 Home is gone; the app starts here). */
+    val sendRoot: Screen = Screen.Picker(PickerMode.Send)
+
+    fun tab(sc: ActivityScenario<MainActivity>): app.ferry.ui.nav.Tab? {
+        var t: app.ferry.ui.nav.Tab? = null
+        sc.onActivity { t = it.tabs?.current }
+        return t
+    }
+
+    /** The Send tab's root is showing (the 2.1 tests' "Home"). */
+    fun waitSend(sc: ActivityScenario<MainActivity>, what: String = "Send tab root") =
+        SendHelpers.waitUntil(what, 10_000) { tab(sc) == app.ferry.ui.nav.Tab.Send && screen(sc) == sendRoot }
+
+    /** Selects [t] in the app (no tap): tests that only need to be on a tab. */
+    fun select(sc: ActivityScenario<MainActivity>, t: app.ferry.ui.nav.Tab) {
+        sc.onActivity { it.tabs!!.select(t, from = "test") }
+        SendHelpers.waitUntil("tab $t", 10_000) { tab(sc) == t }
+    }
+
+    fun tabLabel(t: app.ferry.ui.nav.Tab): String = ctx.getString(
+        when (t) {
+            app.ferry.ui.nav.Tab.Send -> R.string.tab_send
+            app.ferry.ui.nav.Tab.Pc -> R.string.tab_pc
+            app.ferry.ui.nav.Tab.Tv -> R.string.tab_tv
+            app.ferry.ui.nav.Tab.More -> R.string.tab_more
+        },
+    )
+
+    /**
+     * Taps [t]'s label in the bottom bar (the lowest node with that text: the Send tab's title is "Send" too, the More
+     * tab's "More") until that tab is current.
+     */
+    fun tapTab(sc: ActivityScenario<MainActivity>, t: app.ferry.ui.nav.Tab) {
+        val label = tabLabel(t)
+        val d = SendHelpers.device
+        repeat(4) { i ->
+            SendHelpers.settle()
+            val nodes = runCatching { d.findObjects(By.text(label)) }.getOrDefault(emptyList())
+            val r = nodes.mapNotNull { runCatching { it.visibleBounds }.getOrNull() }.maxByOrNull { it.centerY() }
+            if (r != null) d.click(r.centerX(), r.centerY())
+            if (runCatching { SendHelpers.waitUntil("tab $t after tap ${i + 1}", 3_000) { tab(sc) == t } }.isSuccess) return
+        }
+        SendHelpers.waitUntil("tab $t", 1_000) { tab(sc) == t }
+    }
+
     fun picker(sc: ActivityScenario<MainActivity>, mode: PickerMode = PickerMode.Send): PickerViewModel {
         var vm: PickerViewModel? = null
         sc.onActivity { a -> vm = ViewModelProvider(a)["picker-$mode", PickerViewModel::class.java] }

@@ -23,6 +23,11 @@ class Prefs(ctx: Context) : PcStore {
         get() = sp.getString(K_CHOSEN, null)
         set(v) = sp.edit().putString(K_CHOSEN, v).apply()
 
+    /** 2.2 (Ph23, B19/M232): the name of the PC found last, for "Looking for <PC>…" and the `not_found` line. */
+    var lastPcName: String?
+        get() = sp.getString(K_LAST_PC_NAME, null)
+        set(v) = sp.edit().putString(K_LAST_PC_NAME, v).apply()
+
     /** The TV used last for Play on TV [A24] (Ph9). */
     var lastTv: HostPort?
         get() = host(K_LAST_TV)
@@ -119,6 +124,7 @@ class Prefs(ctx: Context) : PcStore {
         const val K_DEVICE_NAME = "device_name_override"
         const val K_WAITING_SINCE = "waiting_since"
         const val K_CHECKS_STOPPED = "checks_stopped"
+        const val K_LAST_PC_NAME = "last_pc_name" // 2.2 (Ph23), default null
 
         fun newInstallId(): String = String.format(java.util.Locale.US, "%04x", java.security.SecureRandom().nextInt(0x10000))
     }

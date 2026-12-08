@@ -79,7 +79,7 @@ class TransferDoneTest {
 
             // U3: Done → Home.
             SendHelpers.tap(ctx.getString(R.string.done))
-            PhoneNav.waitScreen(sc, Screen.Home, "Done → Home")
+            PhoneNav.waitScreen(sc, PhoneNav.sendRoot, "Done → the Send tab (Ph23)")
             SendHelpers.waitUntil("back result=done", 5_000) { SendHelpers.logged("back screen=transfer result=done") }
         }
     }

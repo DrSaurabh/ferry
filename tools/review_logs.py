@@ -639,11 +639,15 @@ def rule_pc_22(pc_lines):
     return sigs
 
 
+NOT_FOUND_MIN_S = 10  # B19 (design §6.3): "not found" only after 10 s unreachable; the log has whole seconds
+
+
 def rule_device_22(devices):
     """2.2 phone/TV event rows (Ph21b): G14 more than 20 ``refused`` lines in an hour from one home-network peer
     on one device's servers (TV 8766, phone cast server, discovery); ``count=`` honoured; ``not_home_network`` and
     ``ipv6`` peers are by definition not on the home network. Ph21c: G13 ``verify result=mismatch`` twice for one
-    item (same device, ``dir`` and ``name``); G17 ``update.apk signature=mismatch`` (an APK that isn't Ferry)."""
+    item (same device, ``dir`` and ``name``); G17 ``update.apk signature=mismatch`` (an APK that isn't Ferry).
+    Ph23 (B19): ``not_found kind= name= unreachable_s=`` before 10 s of failure is a G12 failure (the rule is broken)."""
     sigs = []
     for dev in devices:
         refused, fired, mism = defaultdict(list), set(), Counter()
@@ -654,6 +658,12 @@ def rule_device_22(devices):
                 if mism[key] == 2:
                     sigs.append(Signal("G13", ln, "file %s arrived damaged twice (%s, %s)"
                                        % (ln.f.get("name"), dev.name, ln.f.get("dir"))))
+                continue
+            if ln.event == "not_found":
+                u = ln.f.get("unreachable_s") or ""
+                if u.isdigit() and int(u) < NOT_FOUND_MIN_S:
+                    sigs.append(Signal("G12", ln, "%s %s shown as not found after only %s s on %s (B19: 10 s)"
+                                       % (ln.f.get("kind") or "device", ln.f.get("name") or "?", u, dev.name)))
                 continue
             if ln.event == "update.apk" and ln.f.get("signature") == "mismatch":
                 sigs.append(Signal("G17", ln, "an app file that isn't Ferry was offered as an update on %s%s"

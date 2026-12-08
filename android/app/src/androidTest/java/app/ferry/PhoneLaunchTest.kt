@@ -33,9 +33,13 @@ class PhoneLaunchTest {
             Probe.record("phone_launch", "connected name=${c.name} base=${c.api.base} network=${AppGraph.network.chosen.value?.kind}")
             assertTrue(LaunchHelpers.hasTag(compose, "phone-root"))
             assertFalse(LaunchHelpers.hasTag(compose, "tv-root"))
-            compose.onNodeWithText("Send photos & videos").assertExists()
+            // Ph23 (N1): the app starts on the Send tab (the picker) with the bottom bar; Settings is on the More tab.
+            compose.onNodeWithTag("picker").assertExists()
+            compose.onNodeWithTag("bottom-bar").assertExists()
             LaunchHelpers.settle(compose)
             Shots.take("home-connected")
+            compose.onNodeWithTag("tab-more").performClick()
+            LaunchHelpers.waitFor("more", compose, 10_000) { LaunchHelpers.hasTag(compose, "more") }
             compose.onNodeWithText("Settings").performClick()
             compose.onNodeWithTag("settings").assertExists()
             LaunchHelpers.settle(compose)
@@ -60,7 +64,7 @@ class PhoneLaunchTest {
                 compose.waitForIdle()
             }
             compose.onNodeWithTag("setup-done").performClick()
-            LaunchHelpers.waitFor("home", compose, 10_000) { LaunchHelpers.hasTag(compose, "home") }
+            LaunchHelpers.waitFor("the Send tab", compose, 10_000) { LaunchHelpers.hasTag(compose, "picker") && LaunchHelpers.hasTag(compose, "bottom-bar") }
             assertTrue(AppGraph.prefs.welcomeDone)
             assertTrue(compose.onAllNodesWithText("Welcome to Ferry").fetchSemanticsNodes().isEmpty())
         }

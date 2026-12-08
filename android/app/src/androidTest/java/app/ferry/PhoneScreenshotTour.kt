@@ -13,6 +13,7 @@ import app.ferry.net.ConnectionState
 import app.ferry.probe.Probe
 import app.ferry.probe.Shots
 import app.ferry.ui.nav.Screen
+import app.ferry.ui.nav.TabNavigator
 import app.ferry.ui.phone.CastViewModel
 import app.ferry.ui.phone.TvChoice
 import org.junit.Assert.assertTrue
@@ -40,8 +41,15 @@ class PhoneScreenshotTour {
         return s
     }
 
+    /** Ph23 (N1): [s] on its own tab (Settings on More, the controller on TV, From PC on PC, the picker on Send). */
     private fun go(sc: ActivityScenario<MainActivity>, s: Screen) {
-        sc.onActivity { it.nav!!.replaceAll(Screen.Home); if (s != Screen.Home) it.nav!!.push(s) }
+        sc.onActivity { a ->
+            val tabs = a.tabs!!
+            tabs.select(TabNavigator.tabOf(s), from = "test")
+            val n = tabs.nav
+            while (n.stack.size > 1) n.pop()
+            if (n.current != s) n.push(s)
+        }
         SendHelpers.waitUntil("screen $s", 10_000) { screen(sc) == s }
     }
 
@@ -57,15 +65,21 @@ class PhoneScreenshotTour {
         AppGraph.casting.showForTest(null)
         LaunchHelpers.launch().use { sc ->
             SendHelpers.waitConnected()
-            SendHelpers.waitUntil("Home", 10_000) { screen(sc) == Screen.Home }
-            shot("home-connected")
+            SendHelpers.waitUntil("Send tab", 10_000) { screen(sc) == PhoneNav.sendRoot }
+            shot("home-connected") // Ph23: the Send tab (name kept for the guide until Ph34)
+            go(sc, Screen.More)
+            shot("more")
+            go(sc, Screen.FromPc)
+            shot("pc-tab")
 
-            // ---- Home: the three "not connected" states.
+            // ---- The PC tab (2.1 Home's status card, Ph23): the "not connected" states, M232's other network.
             val conn = AppGraph.connection
             val states = listOf(
                 "home-not-found" to ConnectionState.NotFound(emptyList()),
                 "home-no-wifi" to ConnectionState.NoWifi,
                 "home-old-pc" to ConnectionState.OldPc(HostPort.parse(Probe.pc)!!),
+                "pc-not-home" to ConnectionState.NotHome(HostPort.parse(Probe.pc)!!, "Family-PC"),
+                "send-looking" to ConnectionState.Looking,
             )
             for ((name, s) in states) {
                 Probe.instrumentation.runOnMainSync { conn.showForTest(s) }
@@ -75,7 +89,8 @@ class PhoneScreenshotTour {
             conn.refresh()
             SendHelpers.waitConnected()
 
-            // ---- Home after vivo stopped a transfer (interrupted card with the vivo steps) [A8].
+            // ---- The Send tab after vivo stopped a transfer (interrupted card with the vivo steps) [A8].
+            go(sc, PhoneNav.sendRoot)
             AppGraph.interrupted.value = 3
             shot("home-interrupted")
             AppGraph.interrupted.value = 0
@@ -98,18 +113,18 @@ class PhoneScreenshotTour {
             assertTrue("Trial logging is on by default (H55)", AppGraph.prefs.logDetailed)
             shot("settings-logging")
 
-            // ---- Ph11b (L4): Home ⋮ → "Something's wrong" → the dialog; Skip writes the marker.
-            go(sc, Screen.Home)
-            // Ph13: Settings has a ⋮ too now, so the find can catch it while Home replaces it (stale) → tapUntil.
+            // ---- Ph11b (L4): the Send tab's ⋮ → "Something's wrong" → the dialog; Skip writes the marker.
+            go(sc, PhoneNav.sendRoot)
+            // Ph13: Settings has a ⋮ too now, so the find can catch it while Send replaces it (stale) → tapUntil.
             SendHelpers.settle()
             SendHelpers.tapUntil("⋮", By.desc("More"), androidx.test.uiautomator.UiSelector().description("More")) { SendHelpers.device.hasObject(By.text(ctx.getString(R.string.wrong_menu))) }
             SendHelpers.tap(ctx.getString(R.string.wrong_menu))
             SendHelpers.waitText(ctx.getString(R.string.wrong_title))
             shot("wrong-dialog")
             SendHelpers.tap(ctx.getString(R.string.wrong_skip))
-            SendHelpers.waitUntil("wrong marker logged", 5_000) { AppGraph.events.snapshot().any { it.contains(" wrong screen=home") } }
+            SendHelpers.waitUntil("wrong marker logged", 5_000) { AppGraph.events.snapshot().any { it.contains(" wrong screen=picker_send") } }
 
-            // ---- The controller (Ph18, M21/M25-C3: Home's TV button): no TV answers (real), then several TVs.
+            // ---- The controller (Ph18, M21/M25-C3; Ph23: the TV tab): no TV answers (real), then several TVs.
             var vm: CastViewModel? = null
             sc.onActivity { vm = ViewModelProvider(it)[CastViewModel::class.java] }
             val cast = checkNotNull(vm)
@@ -150,7 +165,7 @@ class PhoneScreenshotTour {
                 shot(name)
             }
             Probe.instrumentation.runOnMainSync { AppGraph.casting.showForTest(null) }
-            go(sc, Screen.Home)
+            go(sc, PhoneNav.sendRoot)
         }
     }
 }

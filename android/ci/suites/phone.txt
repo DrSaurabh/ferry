@@ -62,6 +62,8 @@ app.ferry.PreviewTest | push_cast_media |
 app.ferry.AboutTest | |
 app.ferry.BackEverywhereTest | |
 app.ferry.PickerDiscardTest | |
+# 2.2 Ph23 (N1): the bottom bar's tabs and Back rules (design §2.1); PICK_ photos from above.
+app.ferry.TabsBackTest | |
 # Ph10: screenshot tour (states the other classes do not reach; dialogs drawn on their own).
 app.ferry.PhoneScreenshotTour | |
 app.ferry.PhoneDialogsTour | |

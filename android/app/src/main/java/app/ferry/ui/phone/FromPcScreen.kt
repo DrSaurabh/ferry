@@ -73,6 +73,7 @@ import app.ferry.ui.common.InstallFlow
 import app.ferry.ui.common.rememberInstallFlow
 import app.ferry.ui.common.statusText
 import app.ferry.ui.nav.Navigator
+import app.ferry.ui.nav.Screen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
@@ -199,7 +200,21 @@ fun FromPcScreen(nav: Navigator, vm: OutboxViewModel = viewModel()) {
             TextButton(onClick = onClickLogged("from_pc.refresh") { scope.launch { vm.refresh() } }) { Text(stringResource(R.string.refresh)) }
         })
         if (connected == null) {
-            Text(statusText(conn), style = MaterialTheme.typography.bodyLarge)
+            // 2.2 (N1): the 2.1 Home's status card lives on the PC tab: "Looking for <PC>…" (B19), "not found" with
+            // Try again / Enter address, the M232 other-network message.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                app.ferry.ui.common.StatusDot(conn)
+                Text(statusText(conn), Modifier.padding(start = 12.dp).testTag("status"), style = MaterialTheme.typography.bodyLarge)
+            }
+            if (conn !is ConnectionState.Looking) {
+                app.ferry.ui.common.LogError(statusText(conn))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FerryTonalButton(onClick = onClickLogged("pc.try_again") { AppGraph.connection.refresh() }) { Text(stringResource(R.string.try_again)) }
+                    if (conn !is ConnectionState.OldPc) {
+                        FerryTonalButton(onClick = onClickLogged("pc.enter_address") { nav.push(Screen.Settings) }) { Text(stringResource(R.string.enter_address)) }
+                    }
+                }
+            }
         } else if (canDownload) {
             Text(stringResource(R.string.from_pc_where, connected.name), style = MaterialTheme.typography.bodyMedium)
         }

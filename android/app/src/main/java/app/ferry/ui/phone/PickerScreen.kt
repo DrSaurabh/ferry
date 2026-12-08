@@ -216,7 +216,13 @@ class PickerViewModel(private val app: Application, val mode: PickerMode) : View
  * Partial access shows the "Allow all" banner [A15]. Cast modes (Ph9) filter the kinds and use [onCast].
  */
 @Composable
-fun PickerScreen(nav: Navigator, mode: PickerMode, onCast: ((List<MediaPick>) -> Unit)? = null) {
+fun PickerScreen(
+    nav: Navigator,
+    mode: PickerMode,
+    onCast: ((List<MediaPick>) -> Unit)? = null,
+    /** 2.2 (N1): the Send tab's root shows the send banners here (design §2.1); null elsewhere. */
+    header: (@Composable () -> Unit)? = null,
+) {
     val ctx = LocalContext.current
     val app = ctx.applicationContext as Application
     val vm: PickerViewModel = viewModel(key = "picker-$mode") { PickerViewModel(app, mode) }
@@ -236,22 +242,33 @@ fun PickerScreen(nav: Navigator, mode: PickerMode, onCast: ((List<MediaPick>) ->
         when (PickerLogic.back(openAlbum != null, sel.size)) {
             PickerBack.CloseAlbum -> { vm.openAlbum.value = null }
             PickerBack.AskDiscard -> { askDiscard = true }
-            PickerBack.Leave -> { nav.pop() }
+            PickerBack.Leave -> { nav.back() } // 2.2: at the Send tab's root → leaves Ferry (design §2.1)
         }
     }
     // Refused at setup (U2): a banner with Fix runs the permission flow; never a pop-up by itself.
     val gate = rememberMediaGate(onReady = { vm.onResume() })
-    val flow = rememberSendFlow(onStarted = { nav.pop(); nav.push(Screen.Transfer) })
+    // Send started: the picks are done (design §3.1); at the Send tab's root the picker stays under Transfer.
+    val flow = rememberSendFlow(onStarted = { if (!nav.pop()) vm.reset(); nav.push(Screen.Transfer) })
+    val root = nav.stack.size == 1
+    val otherFiles = rememberOtherFiles(onStarted = { nav.push(Screen.Transfer) })
     val album = openAlbum?.let { id -> lib.albums.firstOrNull { it.bucketId == id } }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).testTag("picker")) {
             val title = when (mode) {
-                PickerMode.Send -> R.string.btn_send_photos
+                PickerMode.Send -> if (root) R.string.tab_send else R.string.btn_send_photos
                 PickerMode.CastVideo -> R.string.picker_title_video
                 PickerMode.CastPhotos -> R.string.picker_title_photos
             }
-            PhoneTopBar(stringResource(title), showBack = true, modifier = Modifier.padding(start = 8.dp, end = 4.dp, top = 4.dp))
+            PhoneTopBar(stringResource(title), showBack = !root || openAlbum != null, modifier = Modifier.padding(start = 8.dp, end = 4.dp, top = 4.dp), actions = {
+                // 2.2 (N1): "Send other files" moved here from the 2.1 Home (B257): the system chooser, any type.
+                if (mode == PickerMode.Send) {
+                    TextButton(onClick = onClickLogged("send.send_files") { otherFiles.second() }, Modifier.testTag("send-files")) {
+                        Text(stringResource(R.string.btn_other_files))
+                    }
+                }
+            })
+            header?.invoke()
             TabRow(selectedTabIndex = if (albumsTab) 1 else 0) {
                 Tab(selected = !albumsTab, onClick = onClickLogged("picker.recent") { vm.albumsTab.value = false; vm.openAlbum.value = null },
                     text = { Text(stringResource(R.string.picker_recent)) })
@@ -306,6 +323,7 @@ fun PickerScreen(nav: Navigator, mode: PickerMode, onCast: ((List<MediaPick>) ->
             }
         }
         flow.Overlay()
+        otherFiles.first.Overlay()
         gate.Overlay()
     }
     if (askDiscard) {
@@ -318,7 +336,7 @@ fun PickerScreen(nav: Navigator, mode: PickerMode, onCast: ((List<MediaPick>) ->
                 OverlayButton("discard_picks.discard", stringResource(R.string.discard), choice = "discard", tag = "discard-yes") {
                     askDiscard = false
                     vm.reset()
-                    nav.pop("discarded_picks")
+                    nav.back("discarded_picks")
                 },
                 OverlayButton("discard_picks.keep", stringResource(R.string.keep_picking), choice = "keep", tag = "discard-keep") { askDiscard = false },
             ),
@@ -413,4 +431,17 @@ private fun AlbumList(albums: List<Album>, onOpen: (Album) -> Unit) {
             }
         }
     }
+}
+
+/** "Other files" (2.1 Home's "Send other files", A19): documents, APKs… through the system chooser. */
+@Composable
+private fun rememberOtherFiles(onStarted: () -> Unit): Pair<app.ferry.ui.common.SendFlow, () -> Unit> {
+    val flow = rememberSendFlow(onStarted = { onStarted() })
+    val choose = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        AppGraph.log("send", "documents chosen: ${uris.size}")
+        if (uris.isNotEmpty()) flow.send(SendRequest.Uris(uris, "documents"))
+    }
+    return flow to { choose.launch(arrayOf("*/*")) }
 }

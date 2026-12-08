@@ -59,10 +59,10 @@ class ControllerTest {
         return checkNotNull(vm)
     }
 
-    /** Home → TV button → the controller with the loopback TV answering. */
+    /** Ph23: the TV tab → the controller with the loopback TV answering. */
     private fun openController(sc: ActivityScenario<MainActivity>) {
-        PhoneNav.waitScreen(sc, Screen.Home)
-        SendHelpers.tap(str(R.string.btn_tv))
+        PhoneNav.waitSend(sc)
+        PhoneNav.tapTab(sc, app.ferry.ui.nav.Tab.Tv)
         PhoneNav.waitScreen(sc, Screen.Controller)
         val vm = ctrlVm(sc)
         SendHelpers.waitUntil("controller connected", 15_000) { vm.state.value?.api == 2 }
@@ -209,7 +209,7 @@ class ControllerTest {
             val vm = ctrlVm(sc)
             CastReceiverHost.stopForTest()
             SendHelpers.waitUntil("receiver off", 10_000) { !CastReceiverHost.listening }
-            SendHelpers.waitText(str(R.string.ctl_not_found), 15_000)
+            SendHelpers.waitText(str(R.string.ctl_not_found), 30_000) // Ph23 (B19): only after 10 s unreachable
             assertTrue("Try again offered", d.hasObject(By.text(str(R.string.try_again))))
             SendHelpers.settle()
             Shots.take("controller-tv-not-found")
