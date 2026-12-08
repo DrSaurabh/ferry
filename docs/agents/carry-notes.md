@@ -342,3 +342,5 @@
   ends on the update banner). Rows that need a card focused must not assume the Documents row is there unless they
   wait for a doc in the outbox. Branch `ph22b-fix` (94de43d, android 48137552580 [emu]); main not fast-forwarded
   unless that run is green.
+- Ph22b-fix DONE: [emu] 48137552580 green (emulator-tv attempt 1); main = 6b1cb4e, main run 48141525221 (run 222)
+  started 19:24 UTC — the next phase confirms it green with a verified Ferry-2.2.222 zip. Next free B-id **B257**.
