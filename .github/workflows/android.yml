@@ -240,7 +240,16 @@ jobs:
           path: ~/big-video
           key: big-video-${{ hashFiles('android/ci/make_big_video.sh') }}
       - name: Big video
-        run: bash android/ci/make_big_video.sh ~/big-video/big.mp4
+        # B255: a cached file (key = the script's hash; size and duration were checked when it was made) needs no
+        # ffmpeg: apt-get hung for 30-45 min on 2026-12-08 and timed the jobs out. A real build is time-boxed.
+        run: |
+          f=~/big-video/big.mp4
+          if [ -s "$f" ] && ! command -v ffprobe >/dev/null; then
+            size=$(stat -c %s "$f"); echo "big video from the cache: $size bytes (duration checked when it was made)"
+            [ "$size" -ge 200000000 ]
+          else
+            timeout 1200 bash android/ci/make_big_video.sh "$f"
+          fi
       - name: AVD cache
         uses: actions/cache@v4
         id: avd-cache
@@ -332,7 +341,16 @@ jobs:
           path: ~/big-video
           key: big-video-${{ hashFiles('android/ci/make_big_video.sh') }}
       - name: Big video
-        run: bash android/ci/make_big_video.sh ~/big-video/big.mp4
+        # B255: a cached file (key = the script's hash; size and duration were checked when it was made) needs no
+        # ffmpeg: apt-get hung for 30-45 min on 2026-12-08 and timed the jobs out. A real build is time-boxed.
+        run: |
+          f=~/big-video/big.mp4
+          if [ -s "$f" ] && ! command -v ffprobe >/dev/null; then
+            size=$(stat -c %s "$f"); echo "big video from the cache: $size bytes (duration checked when it was made)"
+            [ "$size" -ge 200000000 ]
+          else
+            timeout 1200 bash android/ci/make_big_video.sh "$f"
+          fi
       - name: API 25 suite (attempt 1)
         id: try1
         continue-on-error: true
@@ -399,7 +417,16 @@ jobs:
           path: ~/big-video
           key: big-video-${{ hashFiles('android/ci/make_big_video.sh') }}
       - name: Big video
-        run: bash android/ci/make_big_video.sh ~/big-video/big.mp4
+        # B255: a cached file (key = the script's hash; size and duration were checked when it was made) needs no
+        # ffmpeg: apt-get hung for 30-45 min on 2026-12-08 and timed the jobs out. A real build is time-boxed.
+        run: |
+          f=~/big-video/big.mp4
+          if [ -s "$f" ] && ! command -v ffprobe >/dev/null; then
+            size=$(stat -c %s "$f"); echo "big video from the cache: $size bytes (duration checked when it was made)"
+            [ "$size" -ge 200000000 ]
+          else
+            timeout 1200 bash android/ci/make_big_video.sh "$f"
+          fi
       - name: API 28 TV suite (attempt 1)
         id: try1
         continue-on-error: true

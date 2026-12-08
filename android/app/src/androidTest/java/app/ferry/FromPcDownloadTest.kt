@@ -142,11 +142,21 @@ class FromPcDownloadTest {
                 // B86: UiAutomator's copy of Compose's tree can miss the new "Open" button although it is on screen
                 // (Ph10 run 2, both attempts; same lag as B57/B82). Tap it when UiAutomator sees it; otherwise run the
                 // button's own action (FromPcActions.open), so the intent and its read grant are still checked.
-                val open = SendHelpers.device.wait(Until.findObject(By.text(ctx.getString(R.string.open))), 10_000)
-                Probe.record("uiautomator_sees_open", open != null)
-                if (open != null) {
-                    open.click()
-                } else {
+                // B254: the row recomposes while it is found (StaleObjectException, Ph19 and Ph22b both attempts):
+                // find + click again, up to 3 times (B149's pattern), then the button's own action as above.
+                var clicked = false
+                for (attempt in 1..3) {
+                    val open = SendHelpers.device.wait(Until.findObject(By.text(ctx.getString(R.string.open))), 10_000) ?: break
+                    try {
+                        open.click()
+                        clicked = true
+                        break
+                    } catch (e: androidx.test.uiautomator.StaleObjectException) {
+                        Probe.record("open_stale", "attempt $attempt")
+                    }
+                }
+                Probe.record("uiautomator_sees_open", clicked)
+                if (!clicked) {
                     sc.onActivity { a -> FromPcActions.open(a, f, d2.openUri, InstallFlow(a)) }
                 }
                 SendHelpers.waitUntil("ACTION_VIEW", 10_000) { rec.intents.isNotEmpty() }
