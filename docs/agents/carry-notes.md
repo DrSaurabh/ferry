@@ -338,3 +338,7 @@
   phase first confirms that run green with a verified Ferry-2.2.220 zip (fix it first if red, PO219).
 - Watch: TvReachabilityTest attempt 1 of 48121988092 — update banner kept the focus after the About row when the
   Documents row arrived late (build log §Ph22b). CI "Big video" no longer installs ffmpeg for a cached file (B255).
+- Ph22b-fix (B256): the TvReachabilityTest banner "watch" item was the test itself (3 Downs/3 Ups with only 3 rows
+  ends on the update banner). Rows that need a card focused must not assume the Documents row is there unless they
+  wait for a doc in the outbox. Branch `ph22b-fix` (94de43d, android 48137552580 [emu]); main not fast-forwarded
+  unless that run is green.
