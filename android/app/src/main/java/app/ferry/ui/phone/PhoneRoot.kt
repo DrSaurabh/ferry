@@ -40,6 +40,7 @@ import app.ferry.media.PickerMode
 import app.ferry.net.UpdateState
 import app.ferry.ui.common.onClickLogged
 import app.ferry.ui.nav.Navigator
+import app.ferry.ui.nav.logName
 import app.ferry.ui.nav.Screen
 import app.ferry.ui.nav.Tab
 import app.ferry.ui.nav.TabNavigator

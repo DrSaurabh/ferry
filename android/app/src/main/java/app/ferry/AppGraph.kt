@@ -1,5 +1,6 @@
 package app.ferry
 
+import app.ferry.core.net.UnreachableTimer
 import android.app.Application
 import android.os.Build
 import android.util.Log
@@ -193,7 +194,7 @@ object AppGraph {
             update = update,
             log = { log("conn", it) },
             fixedRetry = { isTv },
-            unreachable = app.ferry.core.net.UnreachableTimer({ android.os.SystemClock.elapsedRealtime() }),
+            unreachable = UnreachableTimer({ android.os.SystemClock.elapsedRealtime() }),
             onNotFound = { name, s -> event("not_found", "kind" to "pc", "name" to name, "unreachable_s" to s) },
             lastName = { prefs.lastPcName ?: prefs.chosenName },
             onLocate = { result, ms, changed, retry ->
