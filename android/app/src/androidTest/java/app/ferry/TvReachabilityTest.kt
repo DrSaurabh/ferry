@@ -69,7 +69,10 @@ class TvReachabilityTest {
 
     private fun rows(): List<Row> = listOf(
         Row(
-            "tv_home", "tv_home", listOf("down", "down", "down", "up", "up", "up"), setOf("videos", "photos", "apps"),
+            // B256: as many Ups as Downs that can move. With 3 rows (the Documents row may not have arrived yet) a
+            // third Down stays on Apps and a third Up left the list for the update banner above it, so every later
+            // row's "a card focused" timed out. Two each way ends on the first card with 3 or more rows.
+            "tv_home", "tv_home", listOf("down", "down", "up", "up"), setOf("videos", "photos", "apps"),
             reached = { it.t.current?.row }, backResult = "(last row: leaves Ferry — not pressed here)",
             open = {}, backDone = { true },
         ),
@@ -171,6 +174,10 @@ class TvReachabilityTest {
                     if (row.name != "tv_home") {
                         phone.key("back")
                         SendHelpers.waitUntil("${row.name}: Back → ${row.backResult}", 10_000) { row.backDone(c) }
+                    }
+                    // B256: the next rows start from a card; say so here if the Ups left the list.
+                    if (row.name == "tv_home") c.t.waitFocus("tv_home: back on the first row", 5_000) {
+                        c.t.current?.row == "videos" && !c.t.vm.bannerFocused
                     }
                     Probe.record("reach_${row.name}", "seen=$seen missing=$missing focus_logged=$logged back='${row.backResult}'")
                     check(missing.isEmpty()) { "${row.name}: never focused $missing (seen $seen)" }
