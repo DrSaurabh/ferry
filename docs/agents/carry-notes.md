@@ -371,3 +371,6 @@
   per change to "not found"; `review_logs` flags one with `unreachable_s` < 10 (G12).
 - M232: `ConnectionState.NotHome(base, name)` (from `LocateResult.NotHome`, `FerryException.NotHome`); any new
   exhaustive `when (ConnectionState)` must handle it. The TV shows its PC-not-found screen for it (unchanged).
+- Ph23 DONE: branch `ph23` [emu] 48173364800 green; main fast-forwarded (main run id in `docs/v2.2-progress.md`).
+  The next phase confirms that main run green with a verified zip first. Next free B-id **B260**. Watch:
+  emulator-api25 attempt 1 once hung 43 min in adb before any test (re-run green).
