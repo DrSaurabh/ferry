@@ -72,6 +72,7 @@ fun FerryOverlay(
     }
     DisposableEffect(entry, host) {
         host?.stack?.add(entry)
+        if (host != null) OverlayHost.holdFocusMemory = true // B252: at once, before any default focus placement
         onDispose { host?.stack?.remove(entry) }
     }
     LaunchedEffect(entry) { AppGraph.event("dialog", "name" to name, "shown" to 1) }

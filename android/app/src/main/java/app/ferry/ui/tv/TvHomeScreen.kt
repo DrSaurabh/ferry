@@ -141,9 +141,13 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
                 var ok = false
                 for (attempt in 1..10) {
                     withFrameNanos {}
+                    // The next overlay opened meanwhile (download → "allow installs"): it keeps the focus; the
+                    // memory stays held and this runs again when that one closes (B252).
+                    if (app.ferry.ui.overlay.OverlayHost.anyOpen) break
                     ok = runCatching { requesters.getValue(t).requestFocus() }.isSuccess
                     if (ok) break
                 }
+                if (!app.ferry.ui.overlay.OverlayHost.anyOpen) app.ferry.ui.overlay.OverlayHost.holdFocusMemory = false
                 AppGraph.log("tv", "focus back on ${t.row}/${t.index} after an overlay (ok=$ok)")
             }
     }

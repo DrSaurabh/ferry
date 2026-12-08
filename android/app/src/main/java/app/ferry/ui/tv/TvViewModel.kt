@@ -38,7 +38,9 @@ class TvViewModel : ViewModel() {
 
     fun onCardFocus(f: RowFocus, title: String, has: Boolean) {
         if (has) {
-            focus = f
+            // B252: while an overlay is open (and until the screen has put its focus back after the last one closed)
+            // a card can get the focus only by Compose's default placement, not by the user: keep the memory.
+            if (!app.ferry.ui.overlay.OverlayHost.holdFocusMemory) focus = f
             current = f
             currentTitle = title
         } else if (current == f) {
