@@ -186,7 +186,8 @@ def win_drives(windll=None) -> List[Root]:
 def build_roots(inbox: str, outbox: str, is_win: bool = IS_WIN, known: Optional[Callable] = None,
                 drives: Optional[Callable] = None, test_root: Optional[str] = None) -> List[Root]:
     """The roots table: quick links (Windows known folders), Ferry inbox and outbox, then the drives. Off Windows
-    only the inbox, the outbox and (CI) a configured test root as drive "T" (design §8.2 "Non-Windows")."""
+    only the inbox, the outbox and (CI) a configured test root as drive "T" (design §8.2 "Non-Windows"); the CI
+    test root is added on Windows too (B272)."""
     roots: List[Root] = []
     if is_win and known is not None:
         for rid, label in LINK_LABELS:
@@ -195,9 +196,10 @@ def build_roots(inbox: str, outbox: str, is_win: bool = IS_WIN, known: Optional[
                 roots.append(Root(rid, label, "link", _real(p)))
     roots.append(Root("inbox", "Ferry inbox", "inbox", _real(inbox)))
     roots.append(Root("outbox", "Ferry outbox", "outbox", _real(outbox)))
-    if is_win:
-        roots.extend((drives or win_drives)())
-    elif test_root and os.path.isdir(test_root):
+    test = test_root and os.path.isdir(test_root)
+    if is_win:                     # CI only (--fs-test-root): the test root replaces a real drive T: [B272]
+        roots.extend(r for r in (drives or win_drives)() if not (test and r.id == "T"))
+    if test:
         roots.append(Root("T", "Test disk (T:)", "drive", _real(test_root)))
     return roots
 

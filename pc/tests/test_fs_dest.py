@@ -98,7 +98,7 @@ def test_check_dest_refused(g, root, parts):
 
 
 def test_check_dest_refuses_system_drive_root(g):
-    g.system_drive = str(g.root)
+    g.system_drive = os.path.realpath(str(g.root))
     with pytest.raises(FsError):
         g.check_dest("T", [])
     g.forget_dest()

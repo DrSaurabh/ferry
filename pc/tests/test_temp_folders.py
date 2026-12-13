@@ -2,7 +2,10 @@
 there after the next start; the folder list lives in data/temp-folders.json; nothing else is touched."""
 import json
 import os
+import pathlib
+import shutil
 import socket
+import tempfile
 import time
 
 import pytest
@@ -47,9 +50,24 @@ def test_bad_list_file_is_harmless(tmp_path, bad):
     tf.cleanup()
 
 
-def test_crash_mid_upload_then_restart(tmp_path, monkeypatch):
+@pytest.fixture
+def tree_dir(tmp_path):
+    """The fixture folder. On Windows the pytest temp folder is inside the profile's AppData, which Ferry refuses as a
+    destination (rule 0), so the tree goes into the CI workspace there."""
+    if os.name != "nt":
+        yield tmp_path / "tree"
+        return
+    ws = os.environ.get("GITHUB_WORKSPACE")
+    if not ws:
+        pytest.skip("Windows: needs a folder outside AppData (CI workspace)")
+    d = tempfile.mkdtemp(prefix="ferry-tree-", dir=ws)
+    yield pathlib.Path(d) / "tree"
+    shutil.rmtree(d, ignore_errors=True)
+
+
+def test_crash_mid_upload_then_restart(tmp_path, tree_dir, monkeypatch):
     monkeypatch.setenv("FERRY_CI", "1")
-    tree = tmp_path / "tree"
+    tree = tree_dir
     photos = tree / "Photos"
     photos.mkdir(parents=True)
     (photos / "old.jpg").write_bytes(b"old photo")
