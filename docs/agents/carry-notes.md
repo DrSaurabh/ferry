@@ -394,9 +394,12 @@
 - B262: "Play on TV" is not in the Send tab's selection bar / preview yet (only the cast pickers have it).
 - Ph24a DONE: branch `ph24a` [emu] 49141780720 green (attempt 1) after a red first main run (Undo-bar timing in
   tests, fixed with the B263 `UndoTime.ms` hook); main fast-forwarded again (main run id in `docs/v2.2-progress.md`).
-  Next phase confirms that main run green with a verified zip first. Next free B-id **B264**.
+  Next phase confirms that main run green with a verified zip first. Next free B-id **B265**.
 - Tests that tap "Undo" set `app.ferry.ui.phone.send.UndoTime.ms` (60 s) in `@Before` and reset it in `@After` (B263).
   Watch: `ControllerTest` attempt 1 once hit a StaleObjectException in `setText` on the TV text field (attempt 2 green).
 - Open: after a send from the preview overlay, `PreviewProbe.open` stayed true (build log Ph24a) — check the overlay
   and its player are disposed when Transfer replaces the Send screen (Ph27a reuses the overlay; diag lines
   `diag preview overlay shown|disposed` exist since a6380f1).
+- Ph24a final: main = 82004f4 (pc test fix B264 on top); android main run **49145530131 (run 235)** was pending behind
+  run 233 (9599e2f, same Android tree) at 18:15 UTC; pc main run 49145530108. The next phase confirms run 235 (or the
+  newest main run) green with a verified Ferry-2.2.<run> zip. The windows-latest image has no `unzip` any more (B264).
