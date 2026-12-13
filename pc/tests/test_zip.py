@@ -1,6 +1,7 @@
 import io
 import os
 import struct
+import shutil
 import subprocess
 import sys
 import zipfile
@@ -62,6 +63,9 @@ def test_length_matches_small(tmp_path):
     assert zf.getinfo("old.txt").date_time[0] == 1980
 
 
+# B264 (Ph24a): the windows-latest runner image no longer has `unzip` on PATH (main pc run 49136922304, all three
+# Windows jobs: FileNotFoundError); the independent unzip check runs where the tool exists (ubuntu jobs).
+@pytest.mark.skipif(shutil.which("unzip") is None, reason="no unzip tool on this runner")
 def test_unzip_t(tmp_path):
     files = make(tmp_path, [("a.txt", 100, None), ("b न.jpg", 200000, None)])
     p = tmp_path / "out.zip"
