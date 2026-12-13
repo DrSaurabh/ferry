@@ -128,8 +128,12 @@ fun PickerGrid(
     val edge = with(density) { 64.dp.toPx() }
     val maxStep = with(density) { 20.dp.toPx() }
 
+    // The detector below is started once (pointerInput(Unit)): it must read the grid state shown *now* — each album
+    // has its own LazyGridState (B15), and a stale one maps the finger to the old album's cells.
+    val grid by rememberUpdatedState(state)
+
     /** The cell under [p] (grid coordinates): its key, or null over a header, a gap or outside. */
-    fun hit(p: Offset): String? = state.layoutInfo.visibleItemsInfo.firstOrNull {
+    fun hit(p: Offset): String? = grid.layoutInfo.visibleItemsInfo.firstOrNull {
         p.x >= it.offset.x && p.x < it.offset.x + it.size.width && p.y >= it.offset.y && p.y < it.offset.y + it.size.height
     }?.key as? String
 
@@ -139,14 +143,14 @@ fun PickerGrid(
         while (isActive) {
             withFrameNanos { }
             val f = finger ?: continue
-            val h = state.layoutInfo.viewportSize.height.toFloat()
+            val h = grid.layoutInfo.viewportSize.height.toFloat()
             val step = when {
                 f.y < edge -> -maxStep * ((edge - f.y) / edge).coerceIn(0f, 1f)
                 f.y > h - edge -> maxStep * ((f.y - (h - edge)) / edge).coerceIn(0f, 1f)
                 else -> 0f
             }
             if (step != 0f) {
-                state.scrollBy(step)
+                grid.scrollBy(step)
                 hit(f)?.let { k -> cur.second[k]?.second }?.let { move(it) }
             }
         }

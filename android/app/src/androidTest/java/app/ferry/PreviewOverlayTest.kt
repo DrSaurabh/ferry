@@ -87,7 +87,9 @@ class PreviewOverlayTest {
             assertEquals(photo.name, s.items.single().name)
             assertTrue(s.items.single().status is ItemStatus.Saved || s.items.single().status is ItemStatus.AlreadyOnPc)
             assertEquals(Screen.Transfer, PhoneNav.screen(sc))
-            assertTrue("the overlay closed with the send", !PreviewProbe.open)
+            // The overlay's state is gone with the send (design §3.2: a started send ends the picks and the preview).
+            Probe.record("overlay_probe_after_send", PreviewProbe.open)
+            assertEquals("the overlay closed with the send", null, vm.preview.value)
         }
     }
 }

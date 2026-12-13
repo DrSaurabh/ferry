@@ -374,3 +374,21 @@
 - Ph23 DONE: branch `ph23` [emu] 48173364800 green; main fast-forwarded (main run id in `docs/v2.2-progress.md`).
   The next phase confirms that main run green with a verified zip first. Next free B-id **B260**. Watch:
   emulator-api25 attempt 1 once hung 43 min in adb before any test (re-run green).
+
+## From Ph24a (for Ph27a/Ph27b and every later phone phase)
+- The Send tab is `ui/phone/send/SendScreen.kt` (also the cast pickers, `Screen.Picker(mode)`); state in
+  `PickerViewModel` (`ui/phone/send/SendState.kt`, activity-scoped, key `picker-<mode>`): `selection` (PickSet =
+  library order, not pick order), `album` (null = All photos), `preview` (open item id), `undo`. `PickerScreen` /
+  `PreviewScreen` / `Screen.Preview` are gone.
+- Gestures: one detector on the grid (`PickerGrid`, M216): tap = preview (toggle in selection mode), long-press =
+  select + range drag. Tests pick cells with `SendHelpers.pick(name)` (long-press outside selection mode, tap inside;
+  `SendProbe.selecting`); a plain `clickDesc` on a cell now opens the preview. `PhoneNav.tapPickerSend()` taps
+  "Send N"; `PhoneNav.waitSelection` compares as a set. Compose drags: see `PickerGestureTest`.
+- Preview overlay (`PreviewOverlay(items, startIndex, sel, dayLabel, onToggle, actionLabel, actionTap, onAction,
+  onClose)`) is a layer, not a screen: `PreviewProbe.open/page/videoPlaying/photoScale`; it hides the bar through
+  `TabNavigator.setLayer(tab, open)` (`SendScreen(onLayer = …)`). Ph27a's PC-URL preview (M236b) should reuse it
+  (it takes `MediaItem`s from MediaStore today: generalise the item source, keep one player).
+- Back in selection mode clears with a 5 s Undo (M233, `pick op=clear src=back` / `op=undo`); the "Discard N picks?"
+  overlay is gone from the picker (B261). The album chip stays in selection mode (B260).
+- Ph27b: the destination chip goes into the row with the album chip (`SendScreen`, `Row` under the top bar).
+- B262: "Play on TV" is not in the Send tab's selection bar / preview yet (only the cast pickers have it).
