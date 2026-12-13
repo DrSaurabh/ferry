@@ -400,3 +400,19 @@
 - Open: after a send from the preview overlay, `PreviewProbe.open` stayed true (build log Ph24a) — check the overlay
   and its player are disposed when Transfer replaces the Send screen (Ph27a reuses the overlay; diag lines
   `diag preview overlay shown|disposed` exist since a6380f1).
+
+## From Ph25a (for Ph25b, Ph26a, Ph27a, Ph28a)
+- `pc/fsguard.py` + `pc/fsapi.py` exist; `app.fsguard = FsGuard(RootsTable(builder), default_blocked(HERE))` in
+  `make_app`. Tests swap it: `srv.app.fsguard = fs_tree.guard_for(tmp, root)` (`pc/tests/fs_tree.py` makes a generated
+  tree with hidden/blocked/profile/symlink/junction entries and an `outside/` that must never be served).
+- Only `FsGuard.resolve_entry(root, parts)` → `(Root, Entry|None, real path)` leads to a path; `Entry.allowed` holds
+  every §8.2 rule. Ph25b's `check_dest`/`dest_rule`/`mkdir`/`search` must go through it (search: walk with
+  `_listing(...)` and skip `not e.allowed`). New fs modules/handlers must keep `test_fs_readonly_grep.py` green: mkdir
+  and the upload `.part` are the only writers allowed, so Ph25b will need to extend that test deliberately (mkdir in
+  `fsapi.py` only, listed in the build log).
+- Ph25b wires `--fs-test-root` (CI-only, CP237) into `build_roots(test_root=…)`: the test root appears as drive `T`
+  ("Test disk (T:)"); off Windows the other roots are only inbox and outbox (B265). Dot-names are hidden off Windows.
+- Error body: `{"result":"error","reason","message"}`; `not_found` body is byte-identical for every refusal (B266);
+  `fs/list` entries have `thumb:false` until Ph25b's `fs/thumb` sets it.
+- Routes live in `ROUTES_EXACT` (GET/HEAD); `test_routes_v22.py` and `test_fuzz.py` cover them automatically.
+- Watch: Windows `test_routes_v22` WinError 10053 flake — the row count grew by 12 (4 fs routes × 3 methods).
