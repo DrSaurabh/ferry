@@ -119,7 +119,9 @@ fun PreviewOverlay(
     }
     DisposableEffect(Unit) {
         PreviewProbe.open = true
+        AppGraph.log("preview", "overlay shown")
         onDispose {
+            AppGraph.log("preview", "overlay disposed")
             PreviewProbe.open = false
             PreviewProbe.page = -1
             PreviewProbe.videoPlaying = false
