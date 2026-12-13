@@ -392,3 +392,8 @@
   overlay is gone from the picker (B261). The album chip stays in selection mode (B260).
 - Ph27b: the destination chip goes into the row with the album chip (`SendScreen`, `Row` under the top bar).
 - B262: "Play on TV" is not in the Send tab's selection bar / preview yet (only the cast pickers have it).
+- Ph24a DONE: branch `ph24a` [emu] 49133781952 green (attempt 1); main fast-forwarded (main run id in
+  `docs/v2.2-progress.md`). Next phase confirms that main run green with a verified zip first. Next free B-id **B263**.
+  Watch: `ControllerTest` attempt 1 once hit a StaleObjectException in `setText` on the TV text field (attempt 2 green).
+- Open: after a send from the preview overlay, `PreviewProbe.open` stayed true (build log Ph24a) — check the overlay
+  and its player are disposed when Transfer replaces the Send screen (Ph27a reuses the overlay).
