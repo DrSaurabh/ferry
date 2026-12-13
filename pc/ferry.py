@@ -46,6 +46,8 @@ from typing import Callable, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # 2.2 (M247, CP205): modules next to ferry.py
+import fsapi  # noqa: E402
+import fsguard  # noqa: E402
 import guard  # noqa: E402
 import homenet  # noqa: E402
 
@@ -61,7 +63,8 @@ except Exception:  # missing, or incompatible: run without a QR code
 VERSION = "2.2.0"
 VERSION_JSON = "version.json"    # 2.2 (CP203): package.py writes {"version":"2.2.<run>"} next to ferry.py
 PROTOCOL = 2
-CAPABILITIES = ["receive", "outbox", "check_batch", "app_update", "discovery", "logs", "sha256_trailer"]
+CAPABILITIES = ["receive", "outbox", "check_batch", "app_update", "discovery", "logs", "sha256_trailer",
+                "fs"]                                       # 2.2: explorer read side (Ph25a)
 DEFAULT_PORT = 8765
 CHUNK = 1 << 20                  # 1 MiB
 SOCKET_TIMEOUT = 60              # seconds of silence before a connection is dropped
@@ -452,6 +455,15 @@ def win_known_folder(guid: str, windll=None) -> Optional[str]:
             dll.ole32.CoTaskMemFree(p)
     except Exception:
         return None
+
+
+def win_no_error_boxes(windll=None) -> bool:
+    """M221: SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX, so an empty drive never pops up a Windows box."""
+    try:
+        _get_windll(windll).kernel32.SetErrorMode(0x0001 | 0x8000)
+        return True
+    except Exception:
+        return False
 
 
 def win_keep_awake(on: bool, windll=None) -> bool:
@@ -2643,6 +2655,8 @@ ROUTES_EXACT = {
     "/api/v1/upload": "api_upload", "/api/v1/outbox": "api_outbox", "/api/v1/outbox.zip": "send_zip",
     "/api/v1/logs": "api_logs",
     TV_PATH: "tv_redirect", "/guide": "send_guide",                 # 2.1 (M11, A3)
+    "/api/v1/fs/roots": "fs_roots", "/api/v1/fs/list": "fs_list",      # 2.2 explorer, read only (§8.4, S3)
+    "/api/v1/fs/file": "fs_file", "/api/v1/fs/hash": "fs_hash",
 }
 POST_ROUTES = {"api_upload", "api_check_batch", "api_logs"}
 RX_OUTBOX = re.compile(r"^/api/v1/outbox/(\d{1,9})(?:/(.*))?$", re.DOTALL)
@@ -3127,6 +3141,19 @@ class FerryHandler(BaseHTTPRequestHandler):
             app.console.error_once("log line: %s: %s" % (type(e).__name__, e))
         self.send_json(200, res)
 
+    # -- 2.2 explorer (design §8.4, S3): read only; every path comes from FsGuard.resolve -----------------------
+    def fs_roots(self) -> None:
+        fsapi.roots(self)
+
+    def fs_list(self) -> None:
+        fsapi.listing(self)
+
+    def fs_file(self) -> None:
+        fsapi.file(self, guess_type)
+
+    def fs_hash(self) -> None:
+        fsapi.hash_(self)
+
     def api_outbox(self) -> None:
         files = self.app.outbox.snapshot()
         self.send_json(200, {"files": [o.to_json() for o in files],
@@ -3165,13 +3192,15 @@ class FerryHandler(BaseHTTPRequestHandler):
         self.send_file(of.path, of.name, guess_type(of.name), of.size, of.mtime_ns, of.name, gone, ("outbox", of.id))
 
     def send_file(self, path: str, name: str, ctype: str, expect_size: int, expect_mtime_ns: int,
-                  log_name: str, gone_message: str, play_key) -> None:
-        """Shared sender for outbox files and the app (Range, If-Range, HEAD, inline)."""
+                  log_name: str, gone_message: str, play_key, f=None) -> None:
+        """Shared sender for outbox files, the app and explorer files (Range, If-Range, HEAD, inline). `f`: a file
+        the caller already opened read-only (2.2 fs/file)."""
         app = self.app
-        try:
-            f = open(path, "rb")
-        except OSError:
-            return self.not_found(gone_message)
+        if f is None:
+            try:
+                f = open(path, "rb")
+            except OSError:
+                return self.not_found(gone_message)
         with f:
             st = os.fstat(f.fileno())
             if st.st_size != expect_size or st.st_mtime_ns != expect_mtime_ns:
@@ -3541,6 +3570,10 @@ def make_app(cfg: Config, console: Console, primary: Optional[str], is_win: bool
     app.bundle = AppBundle(app_dir or APP_DIR)
     app.devlogs = DeviceLogStore(logs_dir or os.path.join(DATA_DIR, LOGS_DIR_NAME), is_win, note=console.note)
     app.logs_dir = logs_dir or os.path.join(DATA_DIR, LOGS_DIR_NAME)
+    win = is_win and IS_WIN
+    app.fsguard = fsguard.FsGuard(                                  # 2.2 explorer (§8.1-§8.2)
+        fsguard.RootsTable(lambda: fsguard.build_roots(cfg.inbox, cfg.outbox, is_win=win, known=win_known_folder)),
+        fsguard.default_blocked(HERE))
     return app
 
 
@@ -3655,6 +3688,8 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
     if args.selftest:
         return selftest(args)
     modes = setup_stdout()
+    if IS_WIN:
+        win_no_error_boxes()                     # 2.2 (M221)
     console = Console(ansi=modes["ansi"])
     install_hooks(console)
     state = State.load(data_path(STATE_NAME))
