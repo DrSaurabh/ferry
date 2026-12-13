@@ -416,3 +416,29 @@
   `fs/list` entries have `thumb:false` until Ph25b's `fs/thumb` sets it.
 - Routes live in `ROUTES_EXACT` (GET/HEAD); `test_routes_v22.py` and `test_fuzz.py` cover them automatically.
 - Watch: Windows `test_routes_v22` WinError 10053 flake — the row count grew by 12 (4 fs routes × 3 methods).
+
+## From Ph25b (for Ph26a, Ph27a, Ph27b, Ph28a, Ph31, Ph32, Ph33)
+- PC capability `dest`. Upload/check-batch take `root` + repeated `p` (no root = Ferry inbox, 2.1). Answers:
+  409 `{"reason":"bad_destination","message"}` (unknown/refused/missing folder, or its `.part` can't be made — never a
+  redirect, nothing written) and 409 `{"reason":"bad_name","message","text"}` (M206: programs/scripts outside the
+  inbox/outbox — exact text "Ferry only puts programs and scripts into the Ferry inbox."; desktop.ini/autorun.inf
+  everywhere). Ph27b's "Send to Ferry inbox instead" re-sends without `root`.
+- `POST /api/v1/fs/mkdir {root, parts, name}` → `{"parts","existed"}`; 400 `bad_name` (syntax, sanitize change,
+  Startup/PowerShell/dot names), 409 `bad_destination` (parent), 409 `bad_name` (a file has that name), 413 > 4 KB.
+  M3 per-phone folder = mkdir in `{root:"inbox", parts:[]}` then send with `root=inbox&p=<phone>`.
+- `GET fs/search?root&p…&q` → `{"results":[{"parts","name","kind","size","mtime_ms"}],"truncated"}`; q 1–100 chars,
+  ≤ 200 results / 5 000 folders / 5 s. `GET fs/thumb?root&p…` → `image/jpeg` EXIF thumbnail or 404 (show the type
+  icon); fs/list `thumb` is true for every on-disk JPEG (B269), so a 404 on a `thumb:true` entry is normal.
+- `fsguard.dest_rule(path, …)` returns plain words or None — Ph26a's `load_config(path, dest_check=fsguard.dest_rule)`
+  can show the string as is (M244(2)). `fsguard.SHELL_THUMB_EXT` is the M205 constant for the Ph33 worker.
+- `paths.data_dir()` exists (Ph26a imports it); `ferry.DATA_DIR` follows it and `--data-dir`. `data/temp-folders.json`
+  lists chosen folders; start-up cleans their `.ferry-*.part` (`ferry.TempFolders`).
+- `/api/v1/pc-bundle` serves `Ferry-PC.zip` beside ferry.py or in its parent (install folder) (B270) — Ph26c/Ph31
+  must put the release zip there under that name for Ph32.
+- **PC-F** (port 18771, `-e pcF 10.0.2.2:18771`) runs in the phone and TV suites with drive `T` = a generated tree
+  (`make_fixtures.py fs-tree`): `Photos/Holiday 600/IMG_0001..0600.jpg` (320×240, EXIF thumbnail 160×120, taken
+  2024-06-…), `Photos/2024/Beach 1..5.jpg`, `Videos/clip.mp4`, `Documents/report.pdf`, `Documents/notes.txt`,
+  `Books/Sample book.epub`, `Apps/Test.apk` (fake), `Shortcut to notes.lnk`, `Send here/`, `Empty folder/`, plus hidden
+  `.hidden-file.txt` and `.config/` (never listed). Its roots: inbox, outbox, T.
+- Tests that need a chosen folder on the Windows pytest cells must not use the pytest temp folder (it is inside
+  AppData → refused, correctly); use `fs_tree.guard_for` (own profiles_dir) or the CI workspace (B272).
