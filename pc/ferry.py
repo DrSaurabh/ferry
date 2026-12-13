@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 import argparse
+import collections
 import errno
 import hashlib
 import io
@@ -50,6 +51,7 @@ import fsapi  # noqa: E402
 import fsguard  # noqa: E402
 import guard  # noqa: E402
 import homenet  # noqa: E402
+import paths  # noqa: E402
 
 try:  # bundled QR generator (optional)
     import qrcodegen  # type: ignore
@@ -64,7 +66,7 @@ VERSION = "2.2.0"
 VERSION_JSON = "version.json"    # 2.2 (CP203): package.py writes {"version":"2.2.<run>"} next to ferry.py
 PROTOCOL = 2
 CAPABILITIES = ["receive", "outbox", "check_batch", "app_update", "discovery", "logs", "sha256_trailer",
-                "fs"]                                       # 2.2: explorer read side (Ph25a)
+                "fs", "dest"]                               # 2.2: explorer (Ph25a), send to any folder (Ph25b, X3)
 DEFAULT_PORT = 8765
 CHUNK = 1 << 20                  # 1 MiB
 SOCKET_TIMEOUT = 60              # seconds of silence before a connection is dropped
@@ -96,11 +98,14 @@ def _version_json(default: str, folder: str = HERE) -> str:
 
 
 VERSION = _version_json(VERSION)
-DATA_DIR = HERE                  # ferry-state.json, ferry-error.log, ferry-selftest.txt, logs/ (2.1);
-                                 # set once by main() from the hidden --data-dir flag
+DATA_DIR = paths.data_dir()      # ferry-state.json, ferry-error.log, ferry-selftest.txt, logs/ (2.1), temp-folders.json
+                                 # (2.2 CP229); beside ferry.py unless installed (paths.py); main() applies --data-dir
 STATE_NAME = "ferry-state.json"
 ERROR_LOG_NAME = "ferry-error.log"
 SELFTEST_NAME = "ferry-selftest.txt"
+TEMP_FOLDERS_NAME = "temp-folders.json"   # 2.2 (CP229): chosen folders that may hold a .ferry-*.part
+DEST_INBOXES = 16                # 2.2 (§8.3): one Inbox object per destination folder, LRU
+PC_BUNDLE_NAME = "Ferry-PC.zip"  # 2.2 (M1): the PC's own release zip, served by /api/v1/pc-bundle when present
 
 DISCOVERY_PORT = 8765            # UDP; independent of --port (the app always asks on 8765)
 DISCOVERY_MAX_DATAGRAM = 512
@@ -201,6 +206,10 @@ class WriteError(Exception):
     def __init__(self, message: str, remaining: int):
         super().__init__(message)
         self.remaining = remaining
+
+
+class TempCreateError(WriteError):
+    """2.2 (M212): the upload's .part file could not be created - for a chosen folder that means 409 bad_destination."""
 
 
 class HashMismatch(Exception):
@@ -835,8 +844,11 @@ WIN_RENAME_DELAYS = (0.2, 0.3, 0.5, 1.0, 2.0, 4.0)   # about 8 s in total
 
 class Inbox:
     def __init__(self, path: str, log: Optional[Callable] = None, is_win: bool = IS_WIN,
-                 umask: Optional[int] = None, free_override: Optional[int] = None):
+                 umask: Optional[int] = None, free_override: Optional[int] = None,
+                 before_temp: Optional[Callable[[str], None]] = None, recreate: bool = True):
         self.path = path
+        self.before_temp = before_temp              # 2.2 (CP229): a chosen folder is listed before its first .part
+        self.recreate = recreate                    # only the Ferry inbox is re-created when it went missing
         self.free_override = free_override          # hidden --test-free-bytes [B11]
         self.log = log or (lambda *a, **k: None)
         self.is_win = is_win
@@ -854,6 +866,8 @@ class Inbox:
                 for e in it:
                     if e.name.startswith(TEMP_PREFIX) and e.name.endswith(TEMP_SUFFIX):
                         try:
+                            if not e.is_file(follow_symlinks=False):
+                                continue
                             os.unlink(e.path)
                             n += 1
                         except OSError:
@@ -987,12 +1001,14 @@ class Inbox:
         if trailer:
             length -= TRAILER_LEN
         try:
-            if not os.path.isdir(self.path):         # moved or deleted while Ferry was running
+            if self.recreate and not os.path.isdir(self.path):   # moved or deleted while Ferry was running
                 os.makedirs(self.path, exist_ok=True)
                 self.log("inbox", "", "", "Inbox folder was missing - recreated")
+            if self.before_temp is not None:
+                self.before_temp(self.path)
             fd, tmp = tempfile.mkstemp(prefix=TEMP_PREFIX, suffix=TEMP_SUFFIX, dir=self.path)
         except OSError as e:                         # nothing read yet: the caller drains the body
-            raise WriteError(e.strerror or str(e), length) from e
+            raise TempCreateError(e.strerror or str(e), length) from e
         h = hashlib.sha256()
         f = os.fdopen(fd, "wb", buffering=0)
         try:
@@ -1719,7 +1735,8 @@ def fmt_seconds(s: float) -> str:
 
 
 def readable_saved(name: str, nbytes: int, seconds: float, device: str, meta: dict,
-                   probe: Optional[dict], verified: Optional[bool] = None) -> Tuple[str, Optional[str]]:
+                   probe: Optional[dict], verified: Optional[bool] = None,
+                   dest: Optional[str] = None) -> Tuple[str, Optional[str]]:
     """(line, warning or None) for a saved file (plan §2.7); 2.2: ``· verified`` / ``· NOT verified (old phone)``
     before ``from`` (design §11) when ``verified`` is given."""
     parts = ["saved %s" % name, "%s in %s" % (fmt_size(nbytes), fmt_seconds(seconds))]
@@ -1741,6 +1758,8 @@ def readable_saved(name: str, nbytes: int, seconds: float, device: str, meta: di
         parts.append("not original")
     if verified is not None:
         parts.append("verified" if verified else "NOT verified (old phone)")
+    if dest:                                        # 2.2 (§2.5): a chosen folder, not the Ferry inbox
+        parts.append("to %s" % dest)
     parts.append("from %s" % device)
     warning = None
     if probe is not None and phone_gps == "yes" and probe["gps"] in ("no", "zeroed"):
@@ -2657,8 +2676,11 @@ ROUTES_EXACT = {
     TV_PATH: "tv_redirect", "/guide": "send_guide",                 # 2.1 (M11, A3)
     "/api/v1/fs/roots": "fs_roots", "/api/v1/fs/list": "fs_list",      # 2.2 explorer, read only (§8.4, S3)
     "/api/v1/fs/file": "fs_file", "/api/v1/fs/hash": "fs_hash",
+    "/api/v1/fs/thumb": "fs_thumb", "/api/v1/fs/search": "fs_search",  # 2.2 Ph25b (§8.4, M205, X5)
+    "/api/v1/fs/mkdir": "fs_mkdir",                                    # 2.2 Ph25b (§8.3, X3): the only fs writer
+    "/api/v1/pc-bundle": "api_pc_bundle",                              # 2.2 (M1)
 }
-POST_ROUTES = {"api_upload", "api_check_batch", "api_logs"}
+POST_ROUTES = {"api_upload", "api_check_batch", "api_logs", "fs_mkdir"}
 RX_OUTBOX = re.compile(r"^/api/v1/outbox/(\d{1,9})(?:/(.*))?$", re.DOTALL)
 RX_OUTBOX_HASH = re.compile(r"^/api/v1/outbox/(\d{1,9})/hash$")    # 2.2 (S2, M209(2))
 RX_HOST = re.compile(r"^\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5})?$")
@@ -3039,7 +3061,10 @@ class FerryHandler(BaseHTTPRequestHandler):
             if not (isinstance(n, str) and n and _is_int(s) and s >= 0 and (mt is None or _is_int(mt))):
                 return self.send_json(400, bad)
             items.append((n, s, mt))
-        res = self.app.inbox.check_batch(items)
+        dest = self._destination(0)
+        if dest is None:
+            return
+        res = dest[0].check_batch(items)
         dups = sum(1 for r in res["results"] if r["duplicate"])
         batch = parse_batch(self.headers.get(BATCH_HEADER))
         if batch is not None:
@@ -3048,6 +3073,26 @@ class FerryHandler(BaseHTTPRequestHandler):
         self.activity("from " + self.device, "checked", "%d file%s" % (len(items), "" if len(items) == 1 else "s"),
                       "%d already on PC" % dups)
         self.send_json(200, res)
+
+    def _destination(self, drain: int):
+        """2.2 (§8.3, X3): (Inbox, root kind, folder label or None) for the request's root/p; no root = the Ferry
+        inbox (2.1). An unknown or refused destination is answered 409 bad_destination (never a silent redirect)
+        after draining ``drain`` body bytes, and None is returned."""
+        try:
+            root, parts = fsapi.location(self)
+            if not root and not parts:
+                return self.app.inbox, "inbox", None
+            g = self.app.fsguard
+            real = g.check_dest(root, parts)
+            r = g.roots.get(root)
+        except fsguard.FsError as e:
+            msg = e.message if e.reason == "bad_destination" else fsguard.MSG_BAD_DEST
+            self.activity("from " + self.device, "FAILED", "", "destination refused: %s" % msg)
+            self.drain(drain)
+            self.send_json(409, {"result": "error", "reason": "bad_destination", "message": msg})
+            return None
+        label = None if (r.kind == "inbox" and not parts) else " › ".join([r.label] + list(parts))
+        return dest_inbox(self.app, real), r.kind, label
 
     def api_upload(self) -> None:
         app = self.app
@@ -3075,10 +3120,25 @@ class FerryHandler(BaseHTTPRequestHandler):
             return self.send_json(400, {"result": "error", "message": "bad upload request"})
         if trailer:
             length = size
-        free = app.inbox.free_bytes()
+        body_len = length + (TRAILER_LEN if trailer else 0)
+        dest = self._destination(body_len)
+        if dest is None:
+            batch_done("failed")
+            return
+        inbox, kind, dest_label = dest
+        try:                                                       # 2.2 (M206(a)(b), M244(1))
+            fsguard.FsGuard.check_dest_name(kind, name)
+            fsguard.FsGuard.check_dest_name(kind, sanitize_name(name, inbox.path, inbox.is_win))
+        except fsguard.FsError as e:
+            self.activity(who, "FAILED", sanitize_name(name), e.message)
+            batch_done("failed")
+            self.drain(body_len)
+            return self.send_json(409, {"result": "error", "reason": "bad_name", "message": e.message,
+                                        "text": e.message})
+        free = inbox.free_bytes()
         if free is not None and free < length + DISK_MARGIN:      # refuse early [CP3]
-            sname = sanitize_name(name, app.inbox.path, app.inbox.is_win)
-            if not any(st.st_size == length for _n, _p, st in app.inbox.family(sname)):   # likely resend [PB4]
+            sname = sanitize_name(name, inbox.path, inbox.is_win)
+            if not any(st.st_size == length for _n, _p, st in inbox.family(sname)):   # likely resend [PB4]
                 self.activity(who, "FAILED", sname, "PC disk is full")
                 batch_done("failed")
                 self.drain(length)
@@ -3086,10 +3146,9 @@ class FerryHandler(BaseHTTPRequestHandler):
         app.tracker.begin()
         t0 = time.monotonic()
         try:
-            res = app.inbox.receive(_CountingReader(self.rfile, self), length + (TRAILER_LEN if trailer else 0),
-                                    name, mtime, trailer=trailer)
+            res = inbox.receive(_CountingReader(self.rfile, self), body_len, name, mtime, trailer=trailer)
         except HashMismatch:
-            sname = sanitize_name(name, app.inbox.path, app.inbox.is_win)
+            sname = sanitize_name(name, inbox.path, inbox.is_win)
             self.activity(who, "FAILED", sname, "arrived damaged - not kept")
             self.readable("verify dir=up result=mismatch name=%s size=%d · from %s" % (log_field(sname), length, self.device))
             batch_done("failed")
@@ -3105,6 +3164,16 @@ class FerryHandler(BaseHTTPRequestHandler):
             batch_done("failed")
             self.drain(e.remaining)
             return self.send_json(507, {"result": "error", "reason": "disk_full", "message": "PC disk is full"})
+        except TempCreateError as e:
+            batch_done("failed")
+            self.drain(e.remaining)
+            if inbox is not app.inbox:                             # M212: the .part file is the writable test
+                app.fsguard.forget_dest()
+                self.activity(who, "FAILED", sanitize_name(name), "can't write into %s: %s" % (dest_label, e))
+                return self.send_json(409, {"result": "error", "reason": "bad_destination",
+                                            "message": "Ferry can't write into that folder any more."})
+            self.activity(who, "FAILED", sanitize_name(name), "can't save: %s" % e)
+            return self.send_json(500, {"result": "error", "message": "The PC couldn't save the file: %s" % e})
         except WriteError as e:
             self.activity(who, "FAILED", sanitize_name(name), "can't save: %s" % e)
             batch_done("failed")
@@ -3119,11 +3188,12 @@ class FerryHandler(BaseHTTPRequestHandler):
         elif r == "renamed":
             self.activity(who, "renamed", "%s -> %s" % (sanitize_name(name), res["saved_as"]), fmt_size(length))
         else:
-            self.activity(who, "saved", res["saved_as"], ("%s  %s" % (fmt_size(length), fmt_speed(length, dt))).strip())
+            self.activity(who, "saved", res["saved_as"], ("%s  %s" % (fmt_size(length), fmt_speed(length, dt))).strip()
+                          + (" to %s" % dest_label if dest_label else ""))
         res["verified"] = trailer                                  # 2.2 (S2): the PC compared the phone's hash
         res["gps"] = "unknown"                                     # 2.2 (B12): what the saved file holds
         try:                                                       # 2.1 readable line + batch (L5, M10)
-            probe = probe_file(os.path.join(app.inbox.path, res["saved_as"]))
+            probe = probe_file(os.path.join(inbox.path, res["saved_as"]))
             if probe is not None:
                 res["gps"] = probe["gps"]
             if r == "skipped":
@@ -3132,7 +3202,7 @@ class FerryHandler(BaseHTTPRequestHandler):
             else:
                 meta = phone_meta(self.headers)
                 line, warning = readable_saved(res["saved_as"], length, dt, self.device, meta, probe,
-                                               verified=trailer)
+                                               verified=trailer, dest=dest_label)
                 self.readable(line)
                 if warning:
                     self.readable(warning)
@@ -3153,6 +3223,29 @@ class FerryHandler(BaseHTTPRequestHandler):
 
     def fs_hash(self) -> None:
         fsapi.hash_(self)
+
+    def fs_thumb(self) -> None:
+        fsapi.thumb(self)
+
+    def fs_search(self) -> None:
+        fsapi.search(self)
+
+    def fs_mkdir(self) -> None:
+        fsapi.mkdir(self, sanitize_name)
+
+    def api_pc_bundle(self) -> None:
+        """2.2 (M1, design §6.5): the PC's own release zip (Ferry-PC.zip in its install folder or beside ferry.py)
+        for the phone's setup server; 404 when there is none."""
+        for folder in self.app.bundle_dirs:
+            path = os.path.join(folder, PC_BUNDLE_NAME)
+            try:
+                st = os.stat(path)
+            except OSError:
+                continue
+            if os.path.isfile(path):
+                return self.send_file(path, PC_BUNDLE_NAME, "application/zip", st.st_size, st.st_mtime_ns,
+                                      PC_BUNDLE_NAME, "There is no PC program to share.", ("bundle", path))
+        self.not_found("There is no PC program to share.")
 
     def api_outbox(self) -> None:
         files = self.app.outbox.snapshot()
@@ -3537,11 +3630,85 @@ def page_url(primary: Optional[str], port: int) -> Optional[str]:
     return "http://%s:%d/" % (primary, port) if primary else None
 
 
+class TempFolders:
+    """2.2 (CP229, H181): chosen folders that may hold a leftover .ferry-*.part. A folder is added (atomic write of
+    data/temp-folders.json) before the first temp file Ferry makes in it; at every start each listed folder gets the
+    inbox's cleanup_temps and the list is emptied."""
+
+    def __init__(self, path: str):
+        self.path = path
+        self.lock = threading.Lock()
+        self.folders: List[str] = self._read()
+
+    def _read(self) -> List[str]:
+        try:
+            with open(self.path, encoding="utf-8") as f:
+                data = json.load(f)
+            folders = data.get("folders") if isinstance(data, dict) else None
+            return [x for x in folders if isinstance(x, str)] if isinstance(folders, list) else []
+        except (OSError, ValueError):
+            return []
+
+    def _write(self) -> None:
+        tmp = self.path + ".tmp"
+        try:
+            os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump({"folders": self.folders}, f)
+                f.flush()
+                try:
+                    os.fsync(f.fileno())
+                except OSError:
+                    pass
+            os.replace(tmp, self.path)
+        except OSError:
+            unlink_quiet(tmp)
+
+    def add(self, folder: str) -> None:
+        with self.lock:
+            if folder in self.folders:
+                return
+            self.folders.append(folder)
+            self._write()
+
+    def cleanup(self, is_win: bool = IS_WIN) -> int:
+        """Start-up: remove .ferry-*.part files (regular files only) from each listed folder; empty the list."""
+        with self.lock:
+            folders, self.folders = list(self.folders), []
+            n = 0
+            for folder in folders:
+                if os.path.isdir(folder):
+                    n += Inbox(folder, is_win=is_win, recreate=False).cleanup_temps()
+            if folders or os.path.exists(self.path):
+                self._write()
+            return n
+
+
+def dest_inbox(app: "AppContext", real: str) -> "Inbox":
+    """2.2 (§8.3): one Inbox per destination folder (LRU of 16), so dedup, family, never-overwrite and the per-folder
+    lock work per folder; the Ferry inbox itself is always app.inbox."""
+    key = os.path.normcase(os.path.realpath(real))
+    if key == os.path.normcase(os.path.realpath(app.inbox.path)):
+        return app.inbox
+    with app.dest_lock:
+        ib = app.dest_inboxes.get(key)
+        if ib is None:
+            ib = Inbox(real, app.inbox.log, app.inbox.is_win, umask=app.inbox.umask,
+                       free_override=app.inbox.free_override, before_temp=app.temp_folders.add, recreate=False)
+            app.dest_inboxes[key] = ib
+            while len(app.dest_inboxes) > DEST_INBOXES:
+                app.dest_inboxes.popitem(last=False)
+        else:
+            app.dest_inboxes.move_to_end(key)
+        return ib
+
+
 def make_app(cfg: Config, console: Console, primary: Optional[str], is_win: bool = IS_WIN,
              app_dir: Optional[str] = None, free_override: Optional[int] = None,
              reqlog: Optional[RequestLog] = None, logs_dir: Optional[str] = None,
              state: Optional[State] = None, guide_path: Optional[str] = None,
-             homenets: Optional["homenet.HomeNets"] = None) -> AppContext:
+             homenets: Optional["homenet.HomeNets"] = None, data_dir: Optional[str] = None,
+             fs_test_root: Optional[str] = None) -> AppContext:
     pc_name = socket.gethostname().split(".")[0] or "PC"
     app = AppContext(cfg=cfg, console=console, primary=primary, primary_url=page_url(primary, cfg.port),
                      pc_name=pc_name, reqlog=reqlog, state=state, guide_path=guide_path or os.path.join(HERE, GUIDE_NAME),
@@ -3572,8 +3739,13 @@ def make_app(cfg: Config, console: Console, primary: Optional[str], is_win: bool
     app.logs_dir = logs_dir or os.path.join(DATA_DIR, LOGS_DIR_NAME)
     win = is_win and IS_WIN
     app.fsguard = fsguard.FsGuard(                                  # 2.2 explorer (§8.1-§8.2)
-        fsguard.RootsTable(lambda: fsguard.build_roots(cfg.inbox, cfg.outbox, is_win=win, known=win_known_folder)),
+        fsguard.RootsTable(lambda: fsguard.build_roots(cfg.inbox, cfg.outbox, is_win=win, known=win_known_folder,
+                                                       test_root=fs_test_root)),
         fsguard.default_blocked(HERE))
+    app.temp_folders = TempFolders(os.path.join(data_dir or DATA_DIR, TEMP_FOLDERS_NAME))   # 2.2 (CP229)
+    app.dest_inboxes = collections.OrderedDict()
+    app.dest_lock = threading.Lock()
+    app.bundle_dirs = [HERE, os.path.dirname(HERE)]                 # 2.2 (M1): install folder or beside ferry.py
     return app
 
 
@@ -3634,11 +3806,12 @@ def parse_args(argv=None):
     # 2.2 CI-only flags (CP237, CP250): refused unless FERRY_CI=1, and always in a packaged copy (version.json).
     p.add_argument("--test-adapters", choices=["none"], default=None, help=argparse.SUPPRESS)
     p.add_argument("--test-flip-hash", type=int, choices=[1, 2], default=None, help=argparse.SUPPRESS)
+    p.add_argument("--fs-test-root", default=None, help=argparse.SUPPRESS)      # Ph25b (CP217): explorer drive "T"
     a = p.parse_args(argv)
     if not (0 <= a.port <= 65535):
         p.error("port must be 1-65535")
-    used = [f for f, v in (("--test-adapters", a.test_adapters), ("--test-flip-hash", a.test_flip_hash))
-            if v is not None]
+    used = [f for f, v in (("--test-adapters", a.test_adapters), ("--test-flip-hash", a.test_flip_hash),
+                           ("--fs-test-root", a.fs_test_root)) if v is not None]
     if used and not ci_flags_allowed():
         p.error("%s is a test switch for Ferry's own checks only" % ", ".join(used))
     return a
@@ -3678,7 +3851,8 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
     global DATA_DIR
     args = parse_args(argv)
     if args.data_dir:
-        DATA_DIR = os.path.abspath(args.data_dir)
+        paths.set_data_dir(args.data_dir)
+        DATA_DIR = paths.data_dir()
         try:
             os.makedirs(DATA_DIR, exist_ok=True)
         except OSError:
@@ -3701,7 +3875,8 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
         reqlog = RequestLog(migrate_old_logs(DATA_DIR, console.note), console.note)   # 2.1: into logs/ [CP110]
         homenets = homenet.HomeNets(adapters=[] if args.test_adapters == "none" else None)   # 2.2 (S1)
         app = make_app(cfg, console, primary, app_dir=args.app_dir, free_override=args.test_free_bytes,
-                       reqlog=reqlog, logs_dir=logs_dir, state=state, homenets=homenets)
+                       reqlog=reqlog, logs_dir=logs_dir, state=state, homenets=homenets, data_dir=DATA_DIR,
+                       fs_test_root=os.path.abspath(args.fs_test_root) if args.fs_test_root else None)
         app.inbox.flip_hash = args.test_flip_hash or 0      # CI only (CP223)
         server = bind_server(cfg.port, app)
     except FatalError as e:
@@ -3720,6 +3895,9 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
         reqlog.event(line)
     app.homenets.log = reqlog.event
     app.inbox.cleanup_temps()                    # only after we own the port [T1]
+    n_temps = app.temp_folders.cleanup()         # 2.2 (CP229): leftovers in chosen folders
+    if n_temps:
+        reqlog.event("removed %d unfinished file%s from chosen folders" % (n_temps, "" if n_temps == 1 else "s"))
     app.outbox.start_scan()
     show_qr = not state.data.get("first_phone_seen")
     keys = KeyListener.available()

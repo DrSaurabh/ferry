@@ -20,7 +20,7 @@ import ferry  # noqa: E402
 
 FIXED = (2026, 11, 14, 12, 0, 0)
 USER_FILES = ["Ferry.bat", "Ferry self-test.bat", "ferry.sh", "ferry.py", "fsapi.py", "fsguard.py",   # 2.2 (CP205)
-              "guard.py", "homenet.py", "qrcodegen.py", "ferry-icon.svg", "README.txt", "LICENSE.txt", "LICENSE-qrcodegen.txt"]
+              "guard.py", "homenet.py", "paths.py", "qrcodegen.py", "ferry-icon.svg", "README.txt", "LICENSE.txt", "LICENSE-qrcodegen.txt"]
 CRLF = {"README.txt", "LICENSE.txt", "LICENSE-qrcodegen.txt", "Ferry.bat", "Ferry self-test.bat",
         "LICENSE"}
 REPO_LICENSE = os.path.join(os.path.dirname(ROOT), "LICENSE")

@@ -46,7 +46,8 @@ alive() { [ "$(timeout 15 adb get-state 2>/dev/null | tr -d '\r')" = device ]; }
 
 # ---------- host PCs ----------
 # start_pc NAME PORT [outbox seed files…]   (env APPDIR: the PC's --app-dir, Ph7 update test; env FLIP: the CI-only
-# --test-flip-hash=<n>, Ph21c IntegrityTest — CI-only flags need FERRY_CI=1, CP237)
+# --test-flip-hash=<n>, Ph21c IntegrityTest; env FSROOT: the CI-only --fs-test-root <dir>, Ph25b PC-F — CI-only flags
+# need FERRY_CI=1, CP237)
 start_pc() {
   local name=$1 port=$2; shift 2
   local d=$TMP/$name extra=()
@@ -57,6 +58,7 @@ start_pc() {
   mkdir -p "$d/data"
   if [ -n "${APPDIR:-}" ]; then extra=(--app-dir "$APPDIR"); fi
   if [ -n "${FLIP:-}" ]; then extra+=(--test-flip-hash="$FLIP"); fi
+  if [ -n "${FSROOT:-}" ]; then extra+=(--fs-test-root "$FSROOT"); fi
   (cd "$d/pc" && FERRY_CI=1 exec "$PY" -u ferry.py --no-open --port "$port" --discovery-port off \
       --inbox "$d/inbox" --outbox "$d/outbox" --data-dir "$d/data" "${extra[@]}") > "$OUT/console-$name.txt" 2>&1 &
   PIDS+=($!)
@@ -88,6 +90,11 @@ make_app_dir() {
 }
 # PC-U (plan §4.14, phone): only the update bundle.
 start_pc_update() { make_app_dir "$TMP/U-app" && APPDIR=$TMP/U-app start_pc U 18767; }
+# Ph25b (CP217, CP238): PC-F serves a GENERATED explorer tree as its test drive "T" (phone + TV suites, arg pcF).
+start_pc_fs() {
+  "$PY" "$CI/make_fixtures.py" fs-tree "$TMP/F-tree" || return 1
+  FSROOT=$TMP/F-tree start_pc F 18771
+}
 # PC-T (plan §4.14, TV, Ph8a): update bundle [PB20]; outbox big.mp4, small.mp4, 5 photos + broken.jpg,
 # Test.apk (copy of the debug APK), notes.txt, old.avi (kind "video": Other files [A12]).
 # start_pc_tv [PORT]: 18765 in the TV suite; the API 25 suite runs it next to PC-A on 18769 (Stage 7, audit O6).
@@ -439,13 +446,13 @@ SDK=$(adbs getprop ro.build.version.sdk)
 cat "$OUT/device.txt" >> "$RESULTS"
 
 case $suite in
-  tv) { start_pc_tv && start_pc E 18768 &&   # PC-E: empty outbox (Ph10 tour: empty TV home)
+  tv) { start_pc_tv && start_pc E 18768 && start_pc_fs &&   # PC-E: empty outbox (Ph10 tour: empty TV home); PC-F explorer tree
         start_pc D 18770 "$CI/fixtures/portrait.mp4" "$CI/fixtures/report.pdf" "$CI/fixtures/three-pages.pdf" \
           "$CI/fixtures/notes-long.txt" "$CI/fixtures/broken.pdf"; } || exit 1 ;;   # PC-D (Ph17a/b, CP135): the new TV fixtures
 
   phone) { start_pc A 18765 &&
            start_pc B 18766 "$CI/fixtures/report.pdf" "$CI/fixtures/small.mp4" "$CI/fixtures/photo1.jpg" &&
-           start_pc_update &&
+           start_pc_update && start_pc_fs &&
            FLIP=1 start_pc I1 18772 && FLIP=2 start_pc I2 18773; } || exit 1 ;;   # Ph21c: PC-I1/PC-I2 flip 1/2 trailers
   *)  { start_pc A 18765 "$CI/fixtures/report.pdf" && start_pc_tv 18769; } || exit 1 ;;   # PC-T: TV layout on API 25 (O6); tv28 the same PCs
 esac
@@ -458,7 +465,7 @@ GPS_SHA=$(sha256sum "$CI/fixtures/gps.jpg" | cut -d' ' -f1)
 # Where the app keeps screenshots/probe files [CP16]: the shell can't read Android/data on API 30 TV (Ph0b).
 # tv28 (Ph21d, CP208): API 28 still lets the shell read Android/data, like API 25.
 case $suite in tv) STORE=internal ;; *) STORE=external ;; esac
-INST_ARGS=(-e pcA 10.0.2.2:18765 -e pcB 10.0.2.2:18766 -e pcU 10.0.2.2:18767 -e pcE 10.0.2.2:18768 -e pcD 10.0.2.2:18770 -e pcI1 10.0.2.2:18772 -e pcI2 10.0.2.2:18773 -e suite "$suite" -e store "$STORE" -e gpsName "$GPS_NAME" -e shareGpsName "$SHARE_GPS_NAME" -e shareOrigName "$SHARE_ORIG_NAME" -e shareFileName "$SHARE_FILE_NAME" -e gpsSha "$GPS_SHA" -e bigName BIG_300MB.jpg -e screenOffName SCREENOFF_280MB.jpg)
+INST_ARGS=(-e pcA 10.0.2.2:18765 -e pcB 10.0.2.2:18766 -e pcU 10.0.2.2:18767 -e pcE 10.0.2.2:18768 -e pcD 10.0.2.2:18770 -e pcF 10.0.2.2:18771 -e pcI1 10.0.2.2:18772 -e pcI2 10.0.2.2:18773 -e suite "$suite" -e store "$STORE" -e gpsName "$GPS_NAME" -e shareGpsName "$SHARE_GPS_NAME" -e shareOrigName "$SHARE_ORIG_NAME" -e shareFileName "$SHARE_FILE_NAME" -e gpsSha "$GPS_SHA" -e bigName BIG_300MB.jpg -e screenOffName SCREENOFF_280MB.jpg)
 # API 25 image: its only network is reported as cellular, so the app uses the debug NET=any override [PR2].
 if [ "$suite" = api25 ]; then INST_ARGS+=(-e app.ferry.debug.NET any); fi
 

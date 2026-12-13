@@ -35,7 +35,8 @@ class Srv:
         self.logs = self.data / ferry.LOGS_DIR_NAME          # 2.1: the request log lives in <data>/logs [CP110]
         self.reqlog = ferry.RequestLog(str(self.logs), self.console.note) if reqlog else None
         self.app = ferry.make_app(cfg, self.console, "127.0.0.1", is_win=is_win, app_dir=str(self.app_dir),
-                                  free_override=free_override, reqlog=self.reqlog, logs_dir=str(self.logs))
+                                  free_override=free_override, reqlog=self.reqlog, logs_dir=str(self.logs),
+                                  data_dir=str(self.data))
         self.app.outbox.start_scan()
         self.server = ferry.FerryServer(("127.0.0.1", 0), ferry.FerryHandler, app=self.app, exclusive=False)
         self.port = self.server.server_address[1]

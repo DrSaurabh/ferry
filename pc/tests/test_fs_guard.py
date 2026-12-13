@@ -365,7 +365,7 @@ def test_listing_order_kinds_and_paging(tree):
     ph = tree.guard.listing("T", ["Photos"])
     assert [(e["name"], e["kind"]) for e in ph["entries"]] == [("2024", "folder"), ("b.mp4", "video")]
     e = tree.guard.listing("T", ["Photos", "2024"])["entries"][0]
-    assert e["kind"] == "photo" and e["size"] == 11 and e["thumb"] is False and e["online_only"] is False
+    assert e["kind"] == "photo" and e["size"] == 11 and e["thumb"] is True and e["online_only"] is False   # Ph25b: JPEG
     p2 = tree.guard.listing("T", [], offset=1, limit=2)
     assert [x["name"] for x in p2["entries"]] == ["Photos", "Users"] and p2["total"] == 5
     assert len(tree.guard.listing("T", [], limit=10 ** 6)["entries"]) == 5

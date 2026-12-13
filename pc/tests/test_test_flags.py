@@ -57,3 +57,22 @@ def test_version_json_wins(tmp_path):
     (tmp_path / "version.json").write_text('{"version":"evil<script>"}')
     assert ferry._version_json("2.2.0", str(tmp_path)) == "2.2.0"
     assert ferry._version_json("2.2.0", str(tmp_path / "nowhere")) == "2.2.0"
+
+
+def test_fs_test_root_needs_ferry_ci(monkeypatch, tmp_path):
+    """Ph25b (CP217, CP237): --fs-test-root (PC-F's explorer drive "T") is a CI-only switch."""
+    monkeypatch.delenv("FERRY_CI", raising=False)
+    with pytest.raises(SystemExit):
+        ferry.parse_args(["--fs-test-root", str(tmp_path)])
+    monkeypatch.setenv("FERRY_CI", "1")
+    assert ferry.parse_args(["--fs-test-root", str(tmp_path)]).fs_test_root == str(tmp_path)
+
+
+def test_fs_test_root_hidden_and_refused_in_a_real_start(tmp_path):
+    out = subprocess.run([sys.executable, os.path.join(ROOT, "ferry.py"), "--help"], capture_output=True, text=True)
+    assert "--fs-test-root" not in out.stdout
+    env = dict(os.environ)
+    env.pop("FERRY_CI", None)
+    out = subprocess.run([sys.executable, os.path.join(ROOT, "ferry.py"), "--fs-test-root", str(tmp_path),
+                          "--data-dir", str(tmp_path / "d")], capture_output=True, text=True, env=env, timeout=30)
+    assert out.returncode != 0 and "test switch" in out.stderr

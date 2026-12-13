@@ -105,6 +105,29 @@ def test_fixture_gps_jpeg_has_gps():
         assert ferry.exif_gps_status(f.read(65536)) == "present"
 
 
+def test_fs_tree_fixture(tmp_path):
+    """Ph25b (CP217): the generated PC-F tree has every kind the explorer tests need, and the photos carry an EXIF
+    thumbnail that fs/thumb serves; PC-F is started in the phone and TV suites with --fs-test-root and pcF."""
+    import fsapi
+    import fsguard
+    import make_fixtures
+    root = make_fixtures.fs_tree(str(tmp_path / "t"))
+    photos = os.listdir(os.path.join(root, "Photos", "Holiday 600"))
+    assert len(photos) == 600
+    with open(os.path.join(root, "Photos", "Holiday 600", "IMG_0600.jpg"), "rb") as f:
+        assert fsapi.jpeg_size(fsapi.exif_thumbnail(f.read())) == (160, 120)
+    for rel in ("Videos/clip.mp4", "Documents/report.pdf", "Books/Sample book.epub", "Apps/Test.apk",
+                ".hidden-file.txt", "Shortcut to notes.lnk", ".config/settings.txt", "Send here"):
+        assert os.path.exists(os.path.join(root, *rel.split("/"))), rel
+    g = fsguard.FsGuard(fsguard.RootsTable(lambda: fsguard.build_roots(str(tmp_path), str(tmp_path), is_win=False,
+                                                                     test_root=root)), [])
+    names = [e["name"] for e in g.listing("T", [])["entries"]]
+    assert ".config" not in names and ".hidden-file.txt" not in names and "Shortcut to notes.lnk" in names
+    sh = open(os.path.join(HERE, "run_instrumented.sh"), encoding="utf-8").read()
+    assert 'FSROOT=$TMP/F-tree start_pc F 18771' in sh and "-e pcF 10.0.2.2:18771" in sh
+    assert sh.count("start_pc_fs &&") == 2 and '--fs-test-root "$FSROOT"' in sh
+
+
 def test_fixtures_present():
     for name in ["gps.jpg", "broken.jpg", "small.mp4"] + ["photo%d.jpg" % n for n in range(1, 6)]:
         assert os.path.getsize(os.path.join(FIX, name)) > 1000

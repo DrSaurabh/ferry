@@ -1,9 +1,11 @@
-"""Ferry 2.2 PC explorer endpoints, read side (design §8.4; requirements X1, X2, S3): fs/roots, fs/list, fs/file,
-fs/hash. Every path comes from fsguard.FsGuard.resolve; files are opened read-only and only streamed, never
-executed or shell-opened. Nothing here writes, renames or deletes (test_fs_readonly_grep.py)."""
+"""Ferry 2.2 PC explorer endpoints (design §8.3-§8.4; requirements X1-X3, X5, S3): fs/roots, fs/list, fs/file,
+fs/hash, fs/thumb (EXIF thumbnails, M205), fs/search and POST fs/mkdir. Every path comes from fsguard.FsGuard;
+files are opened read-only and only streamed, never executed or shell-opened. The one writer here is `mkdir`
+(os.mkdir of one new folder inside a checked destination); nothing renames or deletes (test_fs_readonly_grep.py)."""
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import shutil
 import stat
@@ -134,3 +136,229 @@ def hash_(handler) -> None:
     if fd >= 0:
         os.close(fd)
     handler.send_json(200, {"sha256": digest, "size": st.st_size, "mtime_ns": st.st_mtime_ns})
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# fs/search (X5)
+# ---------------------------------------------------------------------------------------------------------------
+
+def search(handler) -> None:
+    try:
+        root, parts = location(handler)
+        q = handler.q.get("q", "")
+        res = handler.app.fsguard.search(root, parts, q)
+    except FsError as e:
+        return send_error(handler, e)
+    handler._outcome = "fs search %s (%d parts) %d results%s" % (root, len(parts), len(res["results"]),
+                                                                  " truncated" if res["truncated"] else "")
+    handler.send_json(200, res)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# POST fs/mkdir (§8.3): one new folder inside a checked destination; an existing folder is returned
+# ---------------------------------------------------------------------------------------------------------------
+
+MKDIR_MAX_BODY = 4096                      # guard.LIMITS["json_mkdir"]
+MSG_MKDIR_NAME = "A folder name can't use these characters: < > : \" / \\ | ? * or end with a dot or a space."
+MSG_MKDIR_FILE = "There is already a file with that name here."
+
+
+def _read_json(handler, limit: int):
+    length = handler.content_length()
+    if length is None or length < 0:
+        handler.close_connection = True
+        raise FsError(411 if length is None else 400, "bad_request", "That request isn't right.")
+    if length > limit:
+        handler.drain(length)
+        raise FsError(413, "too_large", "That request is too big.")
+    body = b""
+    while len(body) < length:
+        b = handler.rfile.read(length - len(body))
+        if not b:
+            break
+        body += b
+    handler._nbytes += len(body)
+    if len(body) < length:
+        handler.close_connection = True
+        raise FsError(400, "bad_request", "That request isn't right.")
+    try:
+        req = json.loads(body.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        raise FsError(400, "bad_request", "That request isn't right.")
+    if not isinstance(req, dict):
+        raise FsError(400, "bad_request", "That request isn't right.")
+    return req
+
+
+def mkdir(handler, sanitize) -> None:
+    """{root, parts, name} → {"parts": [...], "existed": bool}. The parent must pass check_dest (§8.3); the name
+    must pass the §8.2.1 syntax rule, come out of ``sanitize`` (ferry.sanitize_name) unchanged, and not make a
+    refused destination (Startup, PowerShell, dot-folders: M206(c)). Never creates parents or anything else."""
+    g = handler.app.fsguard
+    try:
+        req = _read_json(handler, MKDIR_MAX_BODY)
+        root, parts, name = req.get("root"), req.get("parts", []), req.get("name")
+        if not isinstance(root, str) or not isinstance(parts, list):
+            raise FsError(400, "bad_request", "That request isn't right.")
+        parent = g.check_dest(root, parts)
+        if not isinstance(name, str) or not fsguard.part_syntax_ok(name) or sanitize(name, parent) != name:
+            raise FsError(400, "bad_name", MSG_MKDIR_NAME)
+        target = os.path.join(parent, name)
+        why = g.dest_rule(target)
+        if why:
+            raise FsError(400, "bad_name", why)
+        existed = False
+        try:
+            os.mkdir(target)
+        except FileExistsError:
+            existed = True
+        except OSError:
+            raise FsError(409, "bad_destination", "Windows doesn't let Ferry make a folder here.")
+        g.forget_dest()
+        try:
+            _r, entry, _real = g.resolve_entry(root, list(parts) + [name])
+        except FsError:
+            entry = None
+        if entry is None or not entry.is_dir:          # a file, a hidden or a refused entry already has that name
+            raise FsError(409, "bad_name", MSG_MKDIR_FILE)
+    except FsError as e:
+        return send_error(handler, e)
+    handler._outcome = "fs mkdir %s (%d parts) %s" % (root, len(parts) + 1, "existed" if existed else "made")
+    handler.send_json(200, {"parts": list(parts) + [name], "existed": existed})
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# fs/thumb (§8.4 (1), M205): the EXIF IFD1 thumbnail of a JPEG, from its first 128 KB; anything else 404
+# ---------------------------------------------------------------------------------------------------------------
+
+THUMB_READ = 128 << 10
+THUMB_MIN_PX = 120
+THUMB_MAX_BYTES = 64 << 10
+
+
+def exif_thumbnail(data: bytes) -> Optional[bytes]:
+    """The JPEG thumbnail embedded in a JPEG's EXIF (IFD1 tags 0x0201/0x0202) when its larger side is at least
+    120 px, else None. Bounds-checked everywhere; never raises (S5, test_exif_fuzz.py)."""
+    try:
+        return _exif_thumbnail(data)
+    except Exception:
+        return None
+
+
+def _exif_thumbnail(data: bytes) -> Optional[bytes]:
+    if not isinstance(data, (bytes, bytearray)) or data[:2] != b"\xff\xd8":
+        return None
+    i, n = 2, len(data)
+    while i + 4 <= n:
+        if data[i] != 0xFF:
+            return None
+        marker = data[i + 1]
+        if marker in (0xD9, 0xDA):
+            return None
+        seglen = int.from_bytes(data[i + 2:i + 4], "big")
+        if seglen < 2:
+            return None
+        if marker == 0xE1 and data[i + 4:i + 10] == b"Exif\x00\x00":
+            return _tiff_thumbnail(bytes(data[i + 10:i + 2 + seglen]))
+        i += 2 + seglen
+    return None
+
+
+def _tiff_thumbnail(t: bytes) -> Optional[bytes]:
+    if t[:4] not in (b"II*\x00", b"MM\x00*"):
+        return None
+    bo = "little" if t[:2] == b"II" else "big"
+    n = len(t)
+
+    def u16(o: int) -> int:
+        if o < 0 or o + 2 > n:
+            raise ValueError("out of range")
+        return int.from_bytes(t[o:o + 2], bo)
+
+    def u32(o: int) -> int:
+        if o < 0 or o + 4 > n:
+            raise ValueError("out of range")
+        return int.from_bytes(t[o:o + 4], bo)
+
+    ifd0 = u32(4)
+    count0 = u16(ifd0)
+    if count0 > 1000:
+        return None
+    ifd1 = u32(ifd0 + 2 + 12 * count0)
+    if ifd1 == 0 or ifd1 == ifd0:
+        return None
+    count1 = u16(ifd1)
+    if count1 > 1000:
+        return None
+    off = length = None
+    for k in range(count1):
+        e = ifd1 + 2 + 12 * k
+        tag = u16(e)
+        if tag in (0x0201, 0x0202):
+            typ = u16(e + 2)
+            v = u32(e + 8) if typ == 4 else (u16(e + 8) if typ == 3 else None)
+            if tag == 0x0201:
+                off = v
+            else:
+                length = v
+    if off is None or not length or length > THUMB_MAX_BYTES or off < 8 or off + length > n:
+        return None
+    thumb = t[off:off + length]
+    size = jpeg_size(thumb)
+    if size is None or max(size) < THUMB_MIN_PX:
+        return None
+    return thumb
+
+
+def jpeg_size(data: bytes) -> Optional[Tuple[int, int]]:
+    """(width, height) from a JPEG's SOF marker, or None. Never raises."""
+    try:
+        if data[:2] != b"\xff\xd8":
+            return None
+        i, n = 2, len(data)
+        while i + 4 <= n:
+            if data[i] != 0xFF:
+                return None
+            marker = data[i + 1]
+            if marker == 0xFF:                  # fill byte
+                i += 1
+                continue
+            if marker in (0xD9, 0xDA):
+                return None
+            seglen = int.from_bytes(data[i + 2:i + 4], "big")
+            if seglen < 2:
+                return None
+            if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                if i + 9 > n:
+                    return None
+                h = int.from_bytes(data[i + 5:i + 7], "big")
+                w = int.from_bytes(data[i + 7:i + 9], "big")
+                return (w, h) if w and h else None
+            i += 2 + seglen
+        return None
+    except Exception:
+        return None
+
+
+def thumb(handler) -> None:
+    try:
+        root, parts = location(handler)
+        _r, entry, real = handler.app.fsguard.resolve_entry(root, parts)
+        if entry is None or not fsguard.thumb_possible(entry):
+            raise fsguard.not_found()
+        try:
+            fd = os.open(real, O_READ)
+        except OSError:
+            raise fsguard.not_found()
+        try:
+            with os.fdopen(fd, "rb") as f:
+                data = f.read(THUMB_READ)
+        except OSError:
+            raise fsguard.not_found()
+        img = exif_thumbnail(data)
+        if img is None:
+            raise fsguard.not_found()
+    except FsError as e:
+        return send_error(handler, e)
+    handler._outcome = "fs thumb exif %d bytes" % len(img)
+    handler.send_bytes(200, img, "image/jpeg", {"Cache-Control": "max-age=300"})

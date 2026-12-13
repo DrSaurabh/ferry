@@ -7,6 +7,10 @@ Writes: gps.jpg (EXIF with GPS, checked with ferry.exif_gps_status == "present")
 photo1..5.jpg, broken.jpg, small.mp4, report.pdf (Ph7: the From PC download test), cast.mp4 (Ph9: 60 s,
 for the cast loopback test), portrait.mp4 (Ph17a: rotation tag 90, CP120), three-pages.pdf, notes-long.txt,
 broken.pdf (Ph17b, CP121: the TV's document screen; `--docs` writes only these three, no Pillow/ffmpeg needed).
+
+2.2 Ph25b (CP217): `python3 make_fixtures.py fs-tree <dir>` GENERATES the explorer tree that PC-F serves as its test
+drive "T" (run by run_instrumented.sh in CI, stdlib only, nothing committed): folders, a 600-photo folder (small
+JPEGs with an EXIF thumbnail), a video, a PDF, an EPUB, an APK, a hidden file, a .lnk and a dot-folder.
 """
 import os
 import subprocess
@@ -119,6 +123,128 @@ def portrait_mp4(path):
     os.remove(tmp)
 
 
+# 2.2 Ph25b fs-tree: a 320x240 JPEG and its 160x120 EXIF thumbnail (made once with Pillow, embedded as base64 so CI
+# needs no Pillow).
+FS_MAIN_JPEG_B64 = (
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABQODxIPDRQSEBIXFRQYHjIhHhwcHj0sLiQySUBMS0dARkVQWnNiUFVtVkVGZIhlbXd7"
+    "gYKBTmCNl4x9lnN+gXz/2wBDARUXFx4aHjshITt8U0ZTfHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8"
+    "fHx8fHx8fHz/wAARCADwAUADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUF"
+    "BAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVW"
+    "V1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi"
+    "4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAEC"
+    "AxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVm"
+    "Z2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq"
+    "8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDNooor0jjCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKK"
+    "KKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAC"
+    "iiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiig"
+    "AooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAorT/sj/AKb/APjn/wBe"
+    "j+yP+m//AI5/9euP69h/5vwf+Rt9XqdjMorT/sj/AKb/APjn/wBej+yP+m//AI5/9ej69h/5vwf+QfV6nYzKK0/7I/6b/wDjn/16"
+    "P7I/6b/+Of8A16Pr2H/m/B/5B9XqdjMorT/sj/pv/wCOf/Xo/sj/AKb/APjn/wBej69h/wCb8H/kH1ep2MyitP8Asj/pv/45/wDX"
+    "o/sj/pv/AOOf/Xo+vYf+b8H/AJB9XqdjMorT/sj/AKb/APjn/wBej+yP+m//AI5/9ej69h/5vwf+QfV6nYzKK0/7I/6b/wDjn/16"
+    "P7I/6b/+Of8A16Pr2H/m/B/5B9XqdjMorT/sj/pv/wCOf/Xo/sj/AKb/APjn/wBej69h/wCb8H/kH1ep2MyitP8Asj/pv/45/wDX"
+    "o/sj/pv/AOOf/Xo+vYf+b8H/AJB9XqdjMorT/sj/AKb/APjn/wBej+yP+m//AI5/9ej69h/5vwf+QfV6nYzKKfKnlyumc7WIzTK7"
+    "E7q6MXoFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAdNRRRXx57QUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUU"
+    "UAFFFFABRRRQBz1z/wAfU3++f51FUtz/AMfU3++f51FX1tP4F6HjS3YUUUVYgooooAKKKKACiiigAooooAKKKKACiiigAooooAKK"
+    "KKAOmooor489oKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooA565/wCPqb/fP86iqW5/4+pv98/zqKvrafwL0PGl"
+    "uwoooqxBRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAdNRRRXx57QUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFF"
+    "FABRRRQBz1z/AMfU3++f51FUtz/x9Tf75/nUVfW0/gXoeNLdhRRRViCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooA6ai"
+    "iivjz2gooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigDnrn/j6m/3z/Ooqluf+Pqb/fP86ir62n8C9DxpbsKKKKsQ"
+    "UUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFAHTUUUV8ee0FFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUA"
+    "c9c/8fU3++f51FUtz/x9Tf75/nUVfW0/gXoeNLdhRRRViCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooA6aiiivjz2goo"
+    "ooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigDnrn/j6m/3z/Ooqluf+Pqb/AHz/ADqKvrafwL0PGluwoooqxBRRRQAU"
+    "UUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAdNRRRXx57QUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQBz1z/x9"
+    "Tf75/nUVS3P/AB9Tf75/nUVfW0/gXoeNLdhRRRViCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooA2P7Vg/uSfkP8AGj+1"
+    "YP7kn5D/ABrHorg/s+h5nR9ZqGx/asH9yT8h/jR/asH9yT8h/jWPRR/Z9DzD6zUNj+1YP7kn5D/Gj+1YP7kn5D/Gseij+z6HmH1m"
+    "obH9qwf3JPyH+NH9qwf3JPyH+NY9FH9n0PMPrNQ2P7Vg/uSfkP8AGj+1YP7kn5D/ABrHoo/s+h5h9ZqGx/asH9yT8h/jR/asH9yT"
+    "8h/jWPRR/Z9DzD6zUNj+1YP7kn5D/Gj+1YP7kn5D/Gseij+z6HmH1mobH9qwf3JPyH+NH9qwf3JPyH+NY9FH9n0PMPrNQ2P7Vg/u"
+    "SfkP8aP7Vg/uSfkP8ax6KP7PoeYfWahsf2rB/ck/If40f2rB/ck/If41j0Uf2fQ8w+s1B8ziSZ3GcMxIz9aZRRXclZWRzt31Ciii"
+    "mAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUU"
+    "UUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAF"
+    "FFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFA"
+    "BRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQB//2Q==")
+FS_THUMB_JPEG_B64 = (
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABQODxIPDRQSEBIXFRQYHjIhHhwcHj0sLiQySUBMS0dARkVQWnNiUFVtVkVGZIhlbXd7"
+    "gYKBTmCNl4x9lnN+gXz/2wBDARUXFx4aHjshITt8U0ZTfHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8"
+    "fHx8fHx8fHz/wAARCAB4AKADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUF"
+    "BAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVW"
+    "V1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi"
+    "4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAEC"
+    "AxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVm"
+    "Z2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq"
+    "8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDNooor0jjCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKK"
+    "Ktf2fdf88v8Ax4f41EqkIfE0hqLlsirRVr+z7r/nl/48P8aP7Puv+eX/AI8P8aj6xS/nX3or2c+zKtFWv7Puv+eX/jw/xo/s+6/5"
+    "5f8Ajw/xo+sUv5196D2c+zKtFWv7Puv+eX/jw/xo/s+6/wCeX/jw/wAaPrFL+dfeg9nPsyrRVr+z7r/nl/48P8aP7Puv+eX/AI8P"
+    "8aPrFL+dfeg9nPsyrRVr+z7r/nl/48P8arspRirDBBwRVxqQn8LTE4yjuhtFFFWSFFFFABRRRQAUUUUAFdNXM101ePmn2Pn+h24T"
+    "qFFFFeOdoUUUUAFFFFABRRRQAVz1z/x9Tf75/nXQ1z1z/wAfU3++f516uWfHL0OPFbIiooor2zhCiiigAooooAKKKKACumrma6av"
+    "HzT7Hz/Q7cJ1CiiivHO0KKKKACiiigAooooAK565/wCPqb/fP866Gueuf+Pqb/fP869XLPjl6HHitkRUUUV7ZwhRRRQAUUUUAFFF"
+    "FABXTVzNdNXj5p9j5/oduE6hRRRXjnaFFFFABRRRQAUUUUAFc9c/8fU3++f510Nc9c/8fU3++f516uWfHL0OPFbIiooor2zhCiii"
+    "gAooooAKKKKACumrmav/ANqz/wByP8j/AI15+Ow863LydL/odNCpGne5r0Vkf2rP/cj/ACP+NH9qz/3I/wAj/jXnf2fX8jp+s0zX"
+    "orI/tWf+5H+R/wAaP7Vn/uR/kf8AGj+z6/kH1mma9FZH9qz/ANyP8j/jR/as/wDcj/I/40f2fX8g+s0zXorI/tWf+5H+R/xo/tWf"
+    "+5H+R/xo/s+v5B9ZpmvXPXP/AB9Tf75/nVr+1Z/7kf5H/GqUjmSRnOMsSTiu/BYapRk3M569WM0khtFFFekcoUUUUAFFFFABRRRQ"
+    "AUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQB//Z")
+
+
+def fs_photo(n):
+    """The 320x240 JPEG with an APP1 Exif segment whose IFD1 holds the 160x120 thumbnail (fs/thumb, M205)."""
+    import base64
+    import struct
+    main = base64.b64decode(FS_MAIN_JPEG_B64)
+    thumb = base64.b64decode(FS_THUMB_JPEG_B64)
+    dt = ("2024:06:%02d 12:%02d:00" % (1 + n % 28, n % 60)).encode() + b"\x00"
+    ifd0_off, ifd0_n = 8, 1
+    dt_off = ifd0_off + 2 + 12 * ifd0_n + 4
+    ifd1_off = dt_off + len(dt)
+    thumb_off = ifd1_off + 2 + 12 * 2 + 4
+    t = b"II*\x00" + struct.pack("<I", ifd0_off)
+    t += struct.pack("<H", ifd0_n) + struct.pack("<HHII", 0x0132, 2, len(dt), dt_off) + struct.pack("<I", ifd1_off)
+    t += dt
+    t += struct.pack("<H", 2) + struct.pack("<HHII", 0x0201, 4, 1, thumb_off)
+    t += struct.pack("<HHII", 0x0202, 4, 1, len(thumb)) + struct.pack("<I", 0) + thumb
+    app1 = b"Exif\x00\x00" + t
+    return main[:2] + b"\xff\xe1" + struct.pack(">H", len(app1) + 2) + app1 + main[2:]
+
+
+def fs_tree(dest, photos=600):
+    """Generated tree for PC-F (CP217). Only made-up content (PO218)."""
+    import shutil
+    import zipfile
+    j = os.path.join
+
+    def write(rel, data):
+        p = j(dest, *rel.split("/"))
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "wb") as f:
+            f.write(data)
+    for d in ("Send here", "Photos/2024", "Empty folder"):
+        os.makedirs(j(dest, *d.split("/")), exist_ok=True)
+    for n in range(1, photos + 1):
+        write("Photos/Holiday 600/IMG_%04d.jpg" % n, fs_photo(n))
+    for n in range(1, 6):
+        write("Photos/2024/Beach %d.jpg" % n, fs_photo(1000 + n))
+    os.makedirs(j(dest, "Videos"), exist_ok=True)
+    shutil.copyfile(j(OUT, "small.mp4"), j(dest, "Videos", "clip.mp4"))
+    os.makedirs(j(dest, "Documents"), exist_ok=True)
+    shutil.copyfile(j(OUT, "report.pdf"), j(dest, "Documents", "report.pdf"))
+    write("Documents/notes.txt", b"Ferry test notes\n")
+    epub = j(dest, "Books", "Sample book.epub")
+    os.makedirs(os.path.dirname(epub), exist_ok=True)
+    with zipfile.ZipFile(epub, "w") as z:
+        z.writestr(zipfile.ZipInfo("mimetype"), "application/epub+zip")
+        z.writestr("META-INF/container.xml", '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:'
+                   'tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book.opf" media-type="application/'
+                   'oebps-package+xml"/></rootfiles></container>')
+        z.writestr("book.opf", '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="2.0">'
+                   '<metadata><title xmlns="http://purl.org/dc/elements/1.1/">Sample</title></metadata><manifest>'
+                   '<item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest><spine>'
+                   '<itemref idref="c1"/></spine></package>')
+        z.writestr("c1.xhtml", '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Chapter one.</p></body></html>')
+    write("Apps/Test.apk", b"PK\x03\x04 not a real apk")
+    write(".hidden-file.txt", b"hidden")                     # off Windows a dot-name counts as hidden (B265)
+    write("Shortcut to notes.lnk", b"L\x00\x00\x00 fake shortcut")
+    write(".config/settings.txt", b"dot-folder")
+    return dest
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     gps_jpeg(os.path.join(OUT, "gps.jpg"))
@@ -151,7 +277,9 @@ def main():
 
 
 if __name__ == "__main__":
-    if "--docs" in sys.argv:
+    if len(sys.argv) == 3 and sys.argv[1] == "fs-tree":
+        fs_tree(sys.argv[2])
+    elif "--docs" in sys.argv:
         docs()
     else:
         main()

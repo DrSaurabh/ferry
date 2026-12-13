@@ -1,13 +1,16 @@
-"""Ferry 2.2 PC explorer guard (design §8.1-§8.2, M212, M221, M226, M250(2); requirement S3).
+"""Ferry 2.2 PC explorer guard (design §8.1-§8.3, M206, M212, M221, M226, M244, M250(2); requirements S3, X3, X5).
 
 A location is {root, parts}: a root id from the roots table and the names, exactly as Ferry listed them, from the
 root down. `FsGuard.resolve` is the only way from a location to a real path. Everything the guard would refuse is
 answered with the same 404 `not_found` (hidden, blocked, missing, symlink/junction) or 400 `bad_name` (syntax).
-This module only reads: it never writes, renames or deletes anything (test_fs_readonly_grep.py).
+This module only reads: it never writes, renames or deletes anything (test_fs_readonly_grep.py). Destinations for
+sending (§8.3) are checked here too (`dest_rule`, `FsGuard.check_dest`, `FsGuard.check_dest_name`); the writing
+itself is done by ferry.py (upload) and fsapi.mkdir.
 """
 from __future__ import annotations
 
 import os
+import re
 import stat
 import threading
 import time
@@ -40,16 +43,33 @@ MSG_BAD_NAME = "That name can't be used."
 MSG_TOO_LONG = "That folder path is too long."
 MSG_NO_ROOT = "That place isn't on this PC."
 MSG_NO_ACCESS = "Windows doesn't let Ferry open this folder"        # M221 (exact words)
+MSG_PROGRAMS = "Ferry only puts programs and scripts into the Ferry inbox."   # M206(a) / M244(3) (exact words)
+MSG_NEVER_NAME = "Ferry never puts a file with this name on the PC."        # M206(b)
+MSG_BAD_DEST = "Ferry can't put files in that folder."
+
+DEST_CACHE_S = 30.0            # M212: destination checks cached 30 s per (root, parts)
+SEARCH_MAX_RESULTS = 200       # fs/search (design §8.4, X5): limits of one search
+SEARCH_MAX_FOLDERS = 5000
+SEARCH_MAX_S = 5.0
+SEARCH_MAX_QUERY = 100
+
+# M206(a) + M244(1): program and script files go only into the Ferry inbox or outbox.
+PROGRAM_EXT = {".exe", ".dll", ".sys", ".scr", ".com", ".pif", ".cpl", ".msi", ".msp", ".bat", ".cmd", ".ps1",
+               ".psm1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".hta", ".reg", ".inf", ".lnk", ".url", ".scf",
+               ".py", ".pyw", ".jar", ".appx", ".msix", ".application", ".appref-ms", ".psd1", ".ws", ".wsc"}
+NEVER_NAMES = {"desktop.ini", "autorun.inf"}                                # M206(b): refused everywhere
+REFUSED_FOLDER_NAMES = {"startup", "windowspowershell", "powershell"}       # M206(c)
 
 PHOTO_EXT = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif", ".dng", ".bmp"}
 VIDEO_EXT = {".mp4", ".m4v", ".webm", ".mkv", ".mov", ".avi", ".3gp", ".ts", ".wmv", ".flv"}
 
 
 class FsError(Exception):
-    """404 not_found | 404 no_such_root | 400 bad_name | 400 path_too_long | 403 no_access (| 409 Ph25b)."""
+    """404 not_found | 404 no_such_root | 400 bad_name | 400 path_too_long | 403 no_access | 409 bad_destination |
+    409 bad_name (M206 write rules)."""
 
     MESSAGES = {"not_found": MSG_NOT_FOUND, "bad_name": MSG_BAD_NAME, "path_too_long": MSG_TOO_LONG,
-                "no_such_root": MSG_NO_ROOT, "no_access": MSG_NO_ACCESS}
+                "no_such_root": MSG_NO_ROOT, "no_access": MSG_NO_ACCESS, "bad_destination": MSG_BAD_DEST}
 
     def __init__(self, status: int, reason: str, message: Optional[str] = None):
         super().__init__(reason)
@@ -253,6 +273,70 @@ def default_profiles_dir(env=None) -> Optional[str]:
 
 
 # ---------------------------------------------------------------------------------------------------------------
+# Destination rule (§8.3, M206(c), M244(2); CP246): on a real path, without the roots table
+# ---------------------------------------------------------------------------------------------------------------
+
+def default_system_drive(env=None) -> Optional[str]:
+    env = os.environ if env is None else env
+    if not IS_WIN:
+        return os.sep
+    d = env.get("SystemDrive") or "C:"
+    return d.rstrip("\\/") + "\\"
+
+
+def _home(env=None) -> Optional[str]:
+    env = os.environ if env is None else env
+    h = env.get("USERPROFILE") if IS_WIN else env.get("HOME")
+    return os.path.normpath(h) if h else None
+
+
+def dest_rule(path: str, blocked: Optional[List[str]] = None, profiles_dir: Optional[str] = "default",
+              system_drive: Optional[str] = "default", home: Optional[str] = "default") -> Optional[str]:
+    """Why ``path`` (a real folder path) can't be a place Ferry writes into, in plain words; None = allowed.
+    Refused: the system drive's root, inside %SystemRoot% / Program Files / ProgramData / Ferry's own folder, a
+    user profile folder itself (its subfolders are fine), inside a profile's AppData, and any folder on the way
+    named Startup, WindowsPowerShell or PowerShell or starting with "." (M206(c)). Used by FsGuard.check_dest
+    (phone destinations), fsapi.mkdir and, from Ph26a, the inbox/outbox choice in the PC window (M244(2))."""
+    if blocked is None:
+        blocked = default_blocked(os.path.dirname(os.path.abspath(__file__)))
+    if profiles_dir == "default":
+        profiles_dir = default_profiles_dir()
+    if system_drive == "default":
+        system_drive = default_system_drive()
+    if home == "default":
+        home = _home()
+    try:
+        p = os.path.normpath(os.path.abspath(path))
+    except (TypeError, ValueError):
+        return "That isn't a folder Ferry can use."
+    n = os.path.normcase(p)
+    if system_drive and n == os.path.normcase(os.path.normpath(system_drive)):
+        return "Ferry doesn't put files straight into the main drive (%s). Choose a folder on it." % system_drive
+    for b in blocked:
+        if b and inside(n, os.path.normcase(os.path.normpath(b))):
+            return "That folder belongs to Windows or to programs. Choose one of your own folders."
+    if profiles_dir:
+        pd = os.path.normcase(os.path.normpath(profiles_dir))
+        if os.path.normcase(os.path.dirname(p)) == pd:
+            return "Ferry doesn't put files straight into a user folder. Choose a folder inside it."
+        if inside(n, pd):
+            rel = os.path.relpath(n, pd).split(os.sep)
+            if len(rel) >= 2 and rel[1] == os.path.normcase("appdata"):
+                return "That folder belongs to programs. Choose one of your own folders."
+    if home and n == os.path.normcase(home):
+        return "Ferry doesn't put files straight into a user folder. Choose a folder inside it."
+    drive, rest = os.path.splitdrive(p)
+    for name in re.split(r"[\\/]", rest):
+        if not name:
+            continue
+        if name.lower() in REFUSED_FOLDER_NAMES:
+            return "Ferry doesn't put files into a folder called %s (Windows could run them)." % name
+        if name.startswith("."):
+            return "Ferry doesn't put files into folders whose name starts with a dot."
+    return None
+
+
+# ---------------------------------------------------------------------------------------------------------------
 # The guard
 # ---------------------------------------------------------------------------------------------------------------
 
@@ -266,12 +350,29 @@ class Entry(NamedTuple):
     allowed: bool      # every §8.2 rule on the entry itself (syntax, reparse, hidden/system, blocked)
 
 
+# M205: thumbnails for media files only. Ph25b serves the EXIF thumbnail embedded in JPEGs; the Windows shell
+# worker (Ph33) is called only for SHELL_THUMB_EXT. Every other file: thumb false and a type icon on the phone/TV.
+EXIF_THUMB_EXT = {".jpg", ".jpeg"}
+SHELL_THUMB_EXT = (".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".heic", ".heif", ".mp4", ".m4v", ".mov",
+                   ".mkv", ".webm", ".avi", ".3gp")
+
+
+def thumb_possible(e: "Entry") -> bool:
+    """fs/list `thumb`: a JPEG that is on the disk (not online-only: opening one downloads it, §8.2.3). The EXIF
+    thumbnail may still be missing; fs/thumb then answers 404 and the client shows the type icon."""
+    return (not e.is_dir and not e.online_only and e.allowed
+            and os.path.splitext(e.name)[1].lower() in EXIF_THUMB_EXT)
+
+
 class FsGuard:
     def __init__(self, roots: RootsTable, blocked: List[str], clock=time.monotonic):
         self.roots = roots
         self.clock = clock
         self.is_win = IS_WIN
         self.profiles_dir: Optional[str] = default_profiles_dir()
+        self.system_drive: Optional[str] = default_system_drive()
+        self.home: Optional[str] = _home()
+        self._dest_cache: Dict[tuple, tuple] = {}
         self._blocked = set()
         for p in blocked or []:
             if p:
@@ -429,5 +530,108 @@ class FsGuard:
         return {"path": [head] + list(parts),
                 "entries": [{"name": e.name, "kind": "folder" if e.is_dir else entry_kind(e.name),
                              "size": e.size, "mtime_ms": e.mtime_ns // 1_000_000,
-                             "thumb": False, "online_only": e.online_only} for e in page],
+                             "thumb": thumb_possible(e), "online_only": e.online_only} for e in page],
                 "total": len(ordered)}
+
+    # -- destinations (§8.3, M206, M212, M244) -------------------------------------------------------------------
+    def dest_rule(self, real: str) -> Optional[str]:
+        return dest_rule(real, blocked=sorted(self._blocked), profiles_dir=self.profiles_dir,
+                         system_drive=self.system_drive, home=self.home)
+
+    def check_dest(self, root, parts) -> str:
+        """The real folder path of a destination for sending, or FsError 409 bad_destination (unknown root, not
+        listed, not a folder, or refused by dest_rule). Cached 30 s per (root, parts) (M212); the upload's .part
+        file is the writable test."""
+        try:
+            key = (root, tuple(parts)) if isinstance(parts, (list, tuple)) else None
+        except TypeError:
+            key = None
+        now = self.clock()
+        if key is not None:
+            with self._lock:
+                hit = self._dest_cache.get(key)
+            if hit is not None and now - hit[0] < DEST_CACHE_S:
+                if isinstance(hit[1], FsError):
+                    raise hit[1]
+                return hit[1]
+        try:
+            r, entry, real = self.resolve_entry(root, parts)
+            if entry is not None and not entry.is_dir:
+                raise FsError(409, "bad_destination")
+            why = self.dest_rule(real)
+            if why:
+                raise FsError(409, "bad_destination", why)
+            result = real
+        except FsError as e:
+            result = e if e.status == 409 else FsError(409, "bad_destination")
+        if key is not None:
+            with self._lock:
+                if len(self._dest_cache) > 256:
+                    self._dest_cache.clear()
+                self._dest_cache[key] = (now, result)
+        if isinstance(result, FsError):
+            raise result
+        return result
+
+    def forget_dest(self) -> None:
+        with self._lock:
+            self._dest_cache.clear()
+
+    @staticmethod
+    def check_dest_name(dest_root_kind: str, filename: str) -> None:
+        """M206(a)/(b), M244(1): desktop.ini and autorun.inf never; program and script files only into the Ferry
+        inbox or outbox (and their subfolders). FsError 409 bad_name with the sentence the phone shows."""
+        if not isinstance(filename, str):
+            raise FsError(400, "bad_name")
+        name = filename.strip().rstrip(". ").lower()
+        if name in NEVER_NAMES:
+            raise FsError(409, "bad_name", MSG_NEVER_NAME)
+        if dest_root_kind not in ("inbox", "outbox"):
+            ext = os.path.splitext(name)[1]
+            if ext in PROGRAM_EXT:
+                raise FsError(409, "bad_name", MSG_PROGRAMS)
+
+    # -- fs/search (design §8.4, X5) ------------------------------------------------------------------------------
+    def search(self, root, parts, q, max_results: int = SEARCH_MAX_RESULTS, max_folders: int = SEARCH_MAX_FOLDERS,
+               max_s: float = SEARCH_MAX_S) -> dict:
+        """Case-insensitive substring match on names below a folder. The walk only goes through entries the guard
+        allows (so hidden, blocked, symlinked and junction folders are skipped exactly as in fs/list), breadth
+        first, and stops at max_results / max_folders / max_s with "truncated": true. Folders Windows won't open
+        are skipped."""
+        if not isinstance(q, str) or not q.strip() or len(q) > SEARCH_MAX_QUERY:
+            raise FsError(400, "bad_request", "Type what to look for (up to %d letters)." % SEARCH_MAX_QUERY)
+        needle = q.strip().casefold()
+        r, entry, real = self.resolve_entry(root, parts)
+        if entry is not None and not entry.is_dir:
+            raise not_found()
+        start = time.monotonic()
+        base = list(parts)
+        queue = [(real, base)]
+        results: List[dict] = []
+        folders = 0
+        truncated = False
+        while queue:
+            if folders >= max_folders or time.monotonic() - start > max_s:
+                truncated = True
+                break
+            folder, fparts = queue.pop(0)
+            folders += 1
+            try:
+                entries = self._listing(folder)
+            except FsError:
+                continue
+            for e in sorted(entries.values(), key=lambda x: (x.name.casefold(), x.name)):
+                if not e.allowed:
+                    continue
+                eparts = fparts + [e.name]
+                if needle in e.name.casefold():
+                    if len(results) >= max_results:
+                        truncated = True
+                        queue = []
+                        break
+                    results.append({"parts": eparts, "name": e.name,
+                                    "kind": "folder" if e.is_dir else entry_kind(e.name),
+                                    "size": e.size, "mtime_ms": e.mtime_ns // 1_000_000})
+                if e.is_dir and len(eparts) < MAX_PARTS:
+                    queue.append((e.path, eparts))
+        return {"results": results, "truncated": truncated}
