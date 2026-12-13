@@ -161,7 +161,18 @@ object SendHelpers {
      * mode opens the preview instead (2.1 tests that tapped to pick use this).
      */
     fun pick(desc: String) {
-        if (app.ferry.ui.phone.send.SendProbe.selecting) clickDesc(desc) else longClickDesc(desc)
+        // Main run 49136922238: once a long-press picked nothing (CastLoopbackTest, attempt 1). The pick count must
+        // change; otherwise the gesture is tried once more (as a tap or long-press for the mode shown then).
+        repeat(2) { i ->
+            val before = app.ferry.ui.phone.send.SendProbe.picks
+            if (app.ferry.ui.phone.send.SendProbe.selecting) clickDesc(desc) else longClickDesc(desc)
+            val end = System.currentTimeMillis() + 3_000
+            while (System.currentTimeMillis() < end) {
+                if (app.ferry.ui.phone.send.SendProbe.picks != before) return
+                Thread.sleep(100)
+            }
+            Probe.record("pick_retry", "$desc #${i + 1} picks=$before")
+        }
     }
 
     /** Ph14 (U3): the finished Transfer title for the current state, "Done — N sent to <PC> (· M already on the PC)". */

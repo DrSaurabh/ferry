@@ -22,6 +22,10 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class TabsBackTest {
+    // B263: the 5 s Undo is lengthened for UiAutomator (it can need longer to see and tap it); reset afterwards.
+    @org.junit.Before fun longUndo() { app.ferry.ui.phone.send.UndoTime.ms = 60_000 }
+    @org.junit.After fun resetUndo() { app.ferry.ui.phone.send.UndoTime.ms = app.ferry.ui.phone.send.UndoTime.DEFAULT_MS }
+
     private val ctx get() = Probe.context
     private val d get() = SendHelpers.device
 

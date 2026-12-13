@@ -38,8 +38,17 @@ data class Library(
     val rank: Map<Long, Int> = emptyMap(),
 )
 
-/** "7 picks cleared · Undo" (M233): the picks before the clear, shown for 5 s. */
+/** "7 picks cleared · Undo" (M233): the picks before the clear, shown for [UndoTime.ms]. */
 data class Undo(val picks: Set<Long>)
+
+/**
+ * How long "N picks cleared · Undo" stays (M233: 5 s). B263: instrumented tests lengthen it ([ms] is a test hook,
+ * like `homeNetworks.treatLoopbackAsForeign`; reset in `@After`): UiAutomator can need more than 5 s to see and tap it.
+ */
+object UndoTime {
+    const val DEFAULT_MS = 5_000L
+    @Volatile var ms = DEFAULT_MS
+}
 
 /**
  * The Send tab's state holder (design §3.1–§3.3, P21, B15; also the cast pickers'): the library (paged MediaStore

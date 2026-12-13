@@ -225,7 +225,7 @@ fun SendScreen(
         }
         LaunchedEffect(undo) {
             if (undo != null) {
-                delay(5_000)
+                delay(UndoTime.ms)
                 vm.undo.value = null
             }
         }

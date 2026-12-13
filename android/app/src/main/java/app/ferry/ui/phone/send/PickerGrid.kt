@@ -70,6 +70,8 @@ object SendProbe {
     @Volatile var dragging = false
     /** The shown picker is in selection mode (a tap toggles instead of opening the preview). */
     @Volatile var selecting = false
+    /** The shown picker's pick count. */
+    @Volatile var picks = 0
 }
 
 /**
@@ -115,7 +117,10 @@ fun PickerGrid(
             key?.let { m[it] = ids }
         }
     }
-    androidx.compose.runtime.SideEffect { SendProbe.selecting = selecting }
+    androidx.compose.runtime.SideEffect {
+        SendProbe.selecting = selecting
+        SendProbe.picks = sel.size
+    }
     val cur by rememberUpdatedState(Triple(cells, byKey, selecting))
     val tap by rememberUpdatedState(onTap)
     val start by rememberUpdatedState(onRangeStart)

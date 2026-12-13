@@ -19,6 +19,10 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class PickerDiscardTest {
+    // B263: the 5 s Undo is lengthened for UiAutomator (it can need longer to see and tap it); reset afterwards.
+    @org.junit.Before fun longUndo() { app.ferry.ui.phone.send.UndoTime.ms = 60_000 }
+    @org.junit.After fun resetUndo() { app.ferry.ui.phone.send.UndoTime.ms = app.ferry.ui.phone.send.UndoTime.DEFAULT_MS }
+
     private val ctx get() = Probe.context
     private val d get() = SendHelpers.device
     private fun cleared(n: Int) = ctx.resources.getQuantityString(R.plurals.picks_cleared, n, n)
@@ -47,10 +51,11 @@ class PickerDiscardTest {
             assertEquals(picker, PhoneNav.screen(sc))
             assertEquals(androidx.lifecycle.Lifecycle.State.RESUMED, sc.state)
 
-            // Without Undo the picks stay cleared once the 5 s are over; the next Back leaves Ferry.
+            // Without Undo the picks stay cleared once the 5 s are over (the real time again); the next Back leaves Ferry.
+            app.ferry.ui.phone.send.UndoTime.ms = app.ferry.ui.phone.send.UndoTime.DEFAULT_MS
             d.pressBack()
             SendHelpers.waitUntil("Back cleared the picks again", 5_000) { PhoneNav.selection(sc).isEmpty() }
-            SendHelpers.waitUntil("Undo gone after 5 s", 10_000) { !d.hasObject(By.text(cleared(2))) }
+            SendHelpers.waitUntil("Undo gone after 5 s", 10_000) { PhoneNav.picker(sc).undo.value == null }
             assertTrue("still cleared", PhoneNav.selection(sc).isEmpty())
             assertEquals(androidx.lifecycle.Lifecycle.State.RESUMED, sc.state)
             d.pressBack()
