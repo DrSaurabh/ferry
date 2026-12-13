@@ -64,6 +64,10 @@ app.ferry.BackEverywhereTest | |
 app.ferry.PickerDiscardTest | |
 # 2.2 Ph23 (N1): the bottom bar's tabs and Back rules (design §2.1); PICK_ photos from above.
 app.ferry.TabsBackTest | |
+# 2.2 Ph24a (P21, U1, B15, M216, M233, M236c): the Send tab's Gallery gestures (Compose touch input) and the preview
+# overlay (pager, one player, tick, "Send" this item → PC-A); media of the classes above.
+app.ferry.PickerGestureTest | push_cast_media |
+app.ferry.PreviewOverlayTest | push_cast_media |
 # Ph10: screenshot tour (states the other classes do not reach; dialogs drawn on their own).
 app.ferry.PhoneScreenshotTour | |
 app.ferry.PhoneDialogsTour | |

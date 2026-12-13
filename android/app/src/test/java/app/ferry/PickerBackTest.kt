@@ -5,29 +5,37 @@ import app.ferry.media.PickerLogic
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** B1/U1 (H59, H69): Back in the picker — album → album list → leave, asking before picks are thrown away. */
+/**
+ * Back in the picker. 2.2 (M233, adapted from the 2.1 B1/H59 "Discard N picks?" rule): selection mode first clears
+ * the picks (with Undo), then an open album → All photos, then leave.
+ */
 class PickerBackTest {
-    @Test fun openAlbumClosesToTheListAndKeepsPicks() {
-        assertEquals(PickerBack.CloseAlbum, PickerLogic.back(albumOpen = true, picks = 0))
-        assertEquals(PickerBack.CloseAlbum, PickerLogic.back(albumOpen = true, picks = 7))
+    @Test fun selectionModeClearsFirst() {
+        assertEquals(PickerBack.ClearPicks, PickerLogic.back(selecting = true, albumOpen = false))
+        assertEquals(PickerBack.ClearPicks, PickerLogic.back(selecting = true, albumOpen = true))
     }
 
-    @Test fun leavingWithPicksAsks() {
-        assertEquals(PickerBack.AskDiscard, PickerLogic.back(albumOpen = false, picks = 1))
-        assertEquals(PickerBack.AskDiscard, PickerLogic.back(albumOpen = false, picks = 7))
+    @Test fun openAlbumGoesToAllPhotos() {
+        assertEquals(PickerBack.CloseAlbum, PickerLogic.back(selecting = false, albumOpen = true))
     }
 
-    @Test fun leavingWithoutPicksLeaves() {
-        assertEquals(PickerBack.Leave, PickerLogic.back(albumOpen = false, picks = 0))
+    @Test fun nothingPickedLeaves() {
+        assertEquals(PickerBack.Leave, PickerLogic.back(selecting = false, albumOpen = false))
     }
 
-    @Test fun backTwiceFromAnAlbumWithPicks() {
-        // album grid → album list (picks kept) → "Discard N picks?"
+    @Test fun backThreeTimesFromAnAlbumWithPicks() {
+        var selecting = true
         var albumOpen = true
-        val picks = 3
-        val first = PickerLogic.back(albumOpen, picks)
-        if (first == PickerBack.CloseAlbum) albumOpen = false
-        assertEquals(PickerBack.CloseAlbum, first)
-        assertEquals(PickerBack.AskDiscard, PickerLogic.back(albumOpen, picks))
+        val seen = ArrayList<PickerBack>()
+        repeat(3) {
+            val b = PickerLogic.back(selecting, albumOpen)
+            seen.add(b)
+            when (b) {
+                PickerBack.ClearPicks -> selecting = false
+                PickerBack.CloseAlbum -> albumOpen = false
+                PickerBack.Leave -> Unit
+            }
+        }
+        assertEquals(listOf(PickerBack.ClearPicks, PickerBack.CloseAlbum, PickerBack.Leave), seen)
     }
 }

@@ -60,19 +60,20 @@ class PagedStream(private val pageSize: Int, private val fetch: (offset: Int, li
     }
 }
 
-/** What Back does in the picker (B1, U1, H59; PickerBackTest). */
-enum class PickerBack { CloseAlbum, AskDiscard, Leave }
+/** What Back does in the picker (2.2 M233, design §3.2; PickerBackTest). */
+enum class PickerBack { ClearPicks, CloseAlbum, Leave }
 
 object PickerLogic {
     const val PAGE = 500
 
     /**
-     * Back in the picker — top Back and system Back are the same path (H69): an open album → the album list;
-     * otherwise leaving, which asks "Discard N picks?" first when something is picked.
+     * Back in the picker — top Back and system Back are the same path (H69). 2.2 (M233): in selection mode Back
+     * leaves it and clears the picks (a 5 s "N picks cleared · Undo", no question); then an open album → All photos;
+     * then leaving (the Send root leaves Ferry, a cast picker goes back to the controller).
      */
-    fun back(albumOpen: Boolean, picks: Int): PickerBack = when {
+    fun back(selecting: Boolean, albumOpen: Boolean): PickerBack = when {
+        selecting -> PickerBack.ClearPicks
         albumOpen -> PickerBack.CloseAlbum
-        picks > 0 -> PickerBack.AskDiscard
         else -> PickerBack.Leave
     }
 
@@ -128,22 +129,6 @@ object PickerLogic {
         }
         return out
     }
-
-    /** Tap toggles; the selection is an ordered set (pick order = send order) [A17]. Single mode keeps one. */
-    fun toggle(sel: Set<Long>, id: Long, single: Boolean): Set<Long> {
-        if (single) return if (id in sel) LinkedHashSet() else linkedSetOf(id)
-        val out = LinkedHashSet(sel)
-        if (!out.remove(id)) out.add(id)
-        return out
-    }
-
-    /** "Select all" of an album: adds the ones not yet selected, in the album's order. */
-    fun selectAll(sel: Set<Long>, ids: List<Long>): Set<Long> = LinkedHashSet(sel).apply { addAll(ids) }
-
-    fun unselectAll(sel: Set<Long>, ids: List<Long>): Set<Long> = LinkedHashSet(sel).apply { removeAll(ids.toHashSet()) }
-
-    /** After a reload: drops ids that are gone, keeps the order of the rest. */
-    fun prune(sel: Set<Long>, present: Map<Long, MediaItem>): Set<Long> = sel.filterTo(LinkedHashSet()) { it in present }
 
     fun bytes(sel: Set<Long>, byId: Map<Long, MediaItem>): Long = sel.sumOf { byId[it]?.size ?: 0L }
 

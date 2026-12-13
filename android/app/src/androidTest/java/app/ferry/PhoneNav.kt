@@ -7,7 +7,7 @@ import androidx.test.uiautomator.UiSelector
 import app.ferry.media.PickerMode
 import app.ferry.probe.Probe
 import app.ferry.ui.nav.Screen
-import app.ferry.ui.phone.PickerViewModel
+import app.ferry.ui.phone.send.PickerViewModel
 
 /**
  * Ph13 helpers for the Back tests: the top screen and the picker's state read from the app (B57: UiAutomator's view of
@@ -56,17 +56,14 @@ object PhoneNav {
     )
 
     /**
-     * Ph23: the picker's Send button. "Send" is also the Send tab's title (top) and its bar label (bottom), so the
-     * lowest "Send" above the bottom bar is tapped.
+     * The picker's big "Send N" button (2.2 Ph24a, design §3.1; Ph23 tapped the lowest "Send", which is also the tab
+     * title and the bar label). "Send N" is the only text of that form on the screen.
      */
     fun tapPickerSend() {
         val d = SendHelpers.device
-        val label = ctx.getString(R.string.picker_send)
-        SendHelpers.waitUntil("picker Send button", 10_000) {
-            d.findObjects(By.text(label)).any { runCatching { it.visibleBounds.centerY() }.getOrDefault(0) in (d.displayHeight / 5) until (d.displayHeight * 9 / 10) }
-        }
-        val r = d.findObjects(By.text(label)).mapNotNull { runCatching { it.visibleBounds }.getOrNull() }
-            .filter { it.centerY() in (d.displayHeight / 5) until (d.displayHeight * 9 / 10) }.maxBy { it.centerY() }
+        val label = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(ctx.getString(R.string.picker_send_n, 0)).replace("0", "\\E\\d+\\Q"))
+        SendHelpers.waitUntil("picker Send N button", 10_000) { d.hasObject(By.text(label)) }
+        val r = d.findObjects(By.text(label)).mapNotNull { runCatching { it.visibleBounds }.getOrNull() }.maxBy { it.centerY() }
         d.click(r.centerX(), r.centerY())
     }
 
@@ -93,7 +90,7 @@ object PhoneNav {
         return checkNotNull(vm)
     }
 
-    /** The picked file names, in pick order. */
+    /** The picked file names, in library order (2.2 PickSet, design §3.2). */
     fun selection(sc: ActivityScenario<MainActivity>): List<String?> {
         val vm = picker(sc)
         return vm.selection.value.map { vm.library.value.byId[it]?.name }
@@ -101,7 +98,8 @@ object PhoneNav {
 
     fun waitSelection(sc: ActivityScenario<MainActivity>, vararg want: String) {
         try {
-            SendHelpers.waitUntil("selection ${want.toList()}", 15_000) { selection(sc) == want.toList() }
+            // 2.2: picks are kept in library order (PickSet), not pick order: compared as a set here.
+            SendHelpers.waitUntil("selection ${want.toList()}", 15_000) { selection(sc).toSet() == want.toSet() && selection(sc).size == want.size }
         } finally {
             Probe.record("picker_selection", selection(sc))
         }

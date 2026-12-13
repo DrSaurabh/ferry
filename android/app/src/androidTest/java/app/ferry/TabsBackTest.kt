@@ -70,7 +70,7 @@ class TabsBackTest {
             PhoneNav.waitSend(sc, "Back from More's root → Send")
 
             // ---- Picks survive a tab switch; the bar hides on Transfer and Done returns to the tab.
-            SendHelpers.clickDesc("PICK_A1.jpg")
+            SendHelpers.pick("PICK_A1.jpg")
             PhoneNav.waitSelection(sc, "PICK_A1.jpg")
             PhoneNav.tapTab(sc, Tab.Tv)
             PhoneNav.tapTab(sc, Tab.Send)
@@ -84,11 +84,12 @@ class TabsBackTest {
             PhoneNav.waitSend(sc, "Back from Transfer → Send")
             PhoneNav.waitSelection(sc, "PICK_A1.jpg")
 
-            // ---- Back at the Send root with a pick asks first (keep), then the pick stays.
+            // ---- 2.2 (Ph24a, M233; adapted from the 2.1 "Discard 1 pick?" question): Back at the Send root in
+            // selection mode clears the pick with "1 pick cleared · Undo"; Undo brings it back; Ferry stays open.
             d.pressBack()
-            SendHelpers.waitText(PhoneNav.discardText(1))
-            SendHelpers.tap(ctx.getString(R.string.keep_picking))
-            SendHelpers.waitUntil("dialog closed", 5_000) { !d.hasObject(By.text(PhoneNav.discardText(1))) }
+            SendHelpers.waitUntil("Back cleared the pick", 5_000) { PhoneNav.selection(sc).isEmpty() }
+            SendHelpers.waitText(ctx.resources.getQuantityString(R.plurals.picks_cleared, 1, 1))
+            SendHelpers.tap(ctx.getString(R.string.undo))
             PhoneNav.waitSelection(sc, "PICK_A1.jpg")
             assertEquals(Lifecycle.State.RESUMED, sc.state)
             PhoneNav.picker(sc).reset()

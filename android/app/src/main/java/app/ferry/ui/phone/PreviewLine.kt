@@ -1,6 +1,6 @@
 package app.ferry.ui.phone
 
-/** The preview's top line (M24): "4K · 0:42" — resolution class + length, no codec names. Pure (`ZoomMathTest`). */
+/** The preview's info line (2.1 M24, 2.2 M236c): sizes, length, resolution class, no codec names. Pure (`ZoomMathTest`). */
 object PreviewLine {
     /** By the short side, so portrait videos get the same class: 8K, 4K, 1440p, 1080p, 720p, else "<short>p". */
     fun resolution(w: Int, h: Int): String? {
@@ -25,8 +25,13 @@ object PreviewLine {
         return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
     }
 
-    /** Videos "4K · 0:42"; photos "4000 × 3000". */
-    fun of(w: Int, h: Int, durationMs: Long, isVideo: Boolean): String =
-        if (isVideo) listOfNotNull(resolution(w, h), length(durationMs)).joinToString(" · ")
-        else if (w > 0 && h > 0) "$w × $h" else ""
+    /**
+     * 2.2 info line (M236c): videos "3840×2160 · 0:42 · 4K"; photos "4000×3000 · 3.1 MB · Today 18:04" ([size] and
+     * [taken] are the caller's formatted texts; empty parts are left out).
+     */
+    fun of(w: Int, h: Int, durationMs: Long, isVideo: Boolean, size: String? = null, taken: String? = null): String {
+        val dims = if (w > 0 && h > 0) "$w×$h" else null
+        val parts = if (isVideo) listOf(dims, length(durationMs), resolution(w, h)) else listOf(dims, size, taken)
+        return parts.filterNot { it.isNullOrEmpty() }.joinToString(" · ")
+    }
 }

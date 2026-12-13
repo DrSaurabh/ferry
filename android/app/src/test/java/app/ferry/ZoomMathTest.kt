@@ -33,12 +33,14 @@ class ZoomMathTest {
     }
 
     @Test fun previewLine() { // M24: "4K · 0:42", no codec names
-        assertEquals("4K · 0:42", PreviewLine.of(3840, 2160, 42_000, true))
-        assertEquals("4K · 0:42", PreviewLine.of(2160, 3840, 41_600, true)) // portrait
-        assertEquals("1080p · 1:02:03", PreviewLine.of(1920, 1080, 3_723_000, true))
-        assertEquals("360p · 0:03", PreviewLine.of(640, 360, 3_000, true))
+        // 2.2 M236c (adapted from the 2.1 "4K · 0:42"): dimensions · length · class; photos dimensions · size · date.
+        assertEquals("3840×2160 · 0:42 · 4K", PreviewLine.of(3840, 2160, 42_000, true))
+        assertEquals("2160×3840 · 0:42 · 4K", PreviewLine.of(2160, 3840, 41_600, true)) // portrait
+        assertEquals("1920×1080 · 1:02:03 · 1080p", PreviewLine.of(1920, 1080, 3_723_000, true))
+        assertEquals("640×360 · 0:03 · 360p", PreviewLine.of(640, 360, 3_000, true))
         assertEquals("0:05", PreviewLine.of(0, 0, 5_000, true))
-        assertEquals("4000 × 3000", PreviewLine.of(4000, 3000, 0, false))
+        assertEquals("4000×3000 · 3.1 MB · Today 18:04", PreviewLine.of(4000, 3000, 0, false, "3.1 MB", "Today 18:04"))
+        assertEquals("3.1 MB", PreviewLine.of(0, 0, 0, false, "3.1 MB", ""))
         assertNull(PreviewLine.resolution(0, 10))
     }
 }

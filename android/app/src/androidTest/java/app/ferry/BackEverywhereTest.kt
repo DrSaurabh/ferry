@@ -66,53 +66,61 @@ class BackEverywhereTest {
             d.pressBack()
             PhoneNav.waitScreen(sc, PhoneNav.sendRoot, "Back from settings → Send")
 
-            // ---- The picker (the Send tab's root): album → album list (both Backs), Albums tab in an album → list; picks survive.
+            // ---- The picker (the Send tab's root). 2.2 (Ph24a, M233; adapted): Back in selection mode clears the
+            // picks with Undo, then an album → All photos, then Ferry is left. Albums come from the chip (design §3.1).
             val picker = Screen.Picker(PickerMode.Send)
             PhoneNav.waitScreen(sc, picker)
             PhoneNav.waitOverflow("picker")
             val vm = PhoneNav.picker(sc)
-            SendHelpers.clickDesc("PICK_A1.jpg")
+            val all = ctx.getString(R.string.picker_all_photos)
+            SendHelpers.pick("PICK_A1.jpg")
             PhoneNav.waitSelection(sc, "PICK_A1.jpg")
-            SendHelpers.tap(ctx.getString(R.string.picker_albums))
-            SendHelpers.tapUntil("AlbumB", By.text("AlbumB"), UiSelector().text("AlbumB")) { vm.openAlbum.value != null } // B151
-            SendHelpers.waitUntil("AlbumB open", 10_000) { vm.openAlbum.value != null }
-            SendHelpers.clickDesc("PICK_B1.jpg")
+            PhoneNav.waitOverflow("picker selection mode") // L4: the selection bar keeps the ⋮
+            SendHelpers.tap("$all ▾")
+            SendHelpers.tapUntil("AlbumB", By.text("AlbumB"), UiSelector().text("AlbumB")) { vm.album.value != null } // B151
+            SendHelpers.pick("PICK_B1.jpg")
             PhoneNav.waitSelection(sc, "PICK_A1.jpg", "PICK_B1.jpg")
 
-            PhoneNav.tapTopBack { vm.openAlbum.value == null } // album → album list
-            SendHelpers.waitUntil("top Back: album list", 10_000) { vm.openAlbum.value == null && vm.albumsTab.value }
+            d.pressBack() // selection mode → cleared, Undo offered, still in the album
+            SendHelpers.waitUntil("system Back cleared the picks", 10_000) { vm.selection.value.isEmpty() }
+            assertTrue("still in AlbumB", vm.album.value != null)
+            SendHelpers.tap(ctx.getString(R.string.undo))
+            PhoneNav.waitSelection(sc, "PICK_A1.jpg", "PICK_B1.jpg")
             assertEquals(picker, PhoneNav.screen(sc))
-            PhoneNav.waitSelection(sc, "PICK_A1.jpg", "PICK_B1.jpg")
 
-            SendHelpers.tapUntil("AlbumA", By.text("AlbumA"), UiSelector().text("AlbumA")) { vm.openAlbum.value != null } // B151
-            SendHelpers.waitUntil("AlbumA open", 10_000) { vm.openAlbum.value != null }
-            SendHelpers.tap(ctx.getString(R.string.picker_albums)) // Albums tab inside an album → the list
-            SendHelpers.waitUntil("Albums tab: album list", 10_000) { vm.openAlbum.value == null && vm.albumsTab.value }
-
-            SendHelpers.tapUntil("AlbumB", By.text("AlbumB"), UiSelector().text("AlbumB")) { vm.openAlbum.value != null } // B151
-            SendHelpers.waitUntil("AlbumB open again", 10_000) { vm.openAlbum.value != null }
-            d.pressBack() // system Back: album → album list, as the top Back
-            SendHelpers.waitUntil("system Back: album list", 10_000) { vm.openAlbum.value == null && vm.albumsTab.value }
+            val clear = ctx.getString(R.string.picker_clear)
+            SendHelpers.tapUntil("✕", By.desc(clear), UiSelector().description(clear)) { vm.selection.value.isEmpty() } // ✕: no question
+            PhoneNav.tapTopBack { vm.album.value == null } // album → All photos
+            SendHelpers.waitUntil("top Back: All photos", 10_000) { vm.album.value == null }
             assertEquals(picker, PhoneNav.screen(sc))
-            PhoneNav.waitSelection(sc, "PICK_A1.jpg", "PICK_B1.jpg")
 
-            // ---- Ph14 (P12, PO9): Preview (long-press a cell) — top Back and system Back return to the same album,
-            // picks intact, and the long-press itself picks nothing.
-            SendHelpers.tapUntil("AlbumA", By.text("AlbumA"), UiSelector().text("AlbumA")) { vm.openAlbum.value != null } // B151
-            SendHelpers.waitUntil("AlbumA open for the preview", 10_000) { vm.openAlbum.value != null }
+            SendHelpers.tap("$all ▾")
+            SendHelpers.tapUntil("AlbumA", By.text("AlbumA"), UiSelector().text("AlbumA")) { vm.album.value != null } // B151
+            SendHelpers.tap("AlbumA ▾")
+            SendHelpers.waitText(all)
+            d.pressBack() // the album list closes, the album stays
+            SendHelpers.waitUntil("album list closed", 10_000) { !d.hasObject(By.text(all)) }
+            assertTrue("still in AlbumA", vm.album.value != null)
+
+            // ---- Preview overlay (tap a cell, U1): the top ← and system Back return to the same album; the tap picks nothing.
             for (how in listOf("top", "system")) {
-                SendHelpers.longClickDesc("PICK_A2.jpg")
-                SendHelpers.waitUntil("preview open ($how)", 10_000) { PhoneNav.screen(sc) is Screen.Preview }
+                SendHelpers.clickDesc("PICK_A2.jpg")
+                SendHelpers.waitUntil("preview open ($how)", 10_000) { app.ferry.ui.phone.send.PreviewProbe.open }
                 SendHelpers.settle()
-                PhoneNav.waitOverflow("preview")
-                if (how == "top") PhoneNav.tapTopBack { PhoneNav.screen(sc) == picker } else d.pressBack()
-                PhoneNav.waitScreen(sc, picker, "$how Back from preview → picker")
-                assertTrue("still in the album after the preview", vm.openAlbum.value != null)
-                PhoneNav.waitSelection(sc, "PICK_A1.jpg", "PICK_B1.jpg")
-                Probe.record("back_ok", "$how preview → picker")
+                val back = ctx.getString(R.string.back)
+                if (how == "top") {
+                    SendHelpers.tapUntil("preview ←", By.desc(back), UiSelector().description(back)) { !app.ferry.ui.phone.send.PreviewProbe.open }
+                } else {
+                    d.pressBack()
+                }
+                SendHelpers.waitUntil("$how Back from preview → grid", 10_000) { !app.ferry.ui.phone.send.PreviewProbe.open }
+                assertEquals(picker, PhoneNav.screen(sc))
+                assertTrue("still in the album after the preview", vm.album.value != null)
+                assertTrue("the tap picked nothing", vm.selection.value.isEmpty())
+                Probe.record("back_ok", "$how preview → grid")
             }
-            PhoneNav.tapTopBack { vm.openAlbum.value == null } // album → album list again
-            SendHelpers.waitUntil("album list after the preview", 10_000) { vm.openAlbum.value == null && vm.albumsTab.value }
+            d.pressBack() // album → All photos (system Back, as the top Back)
+            SendHelpers.waitUntil("system Back: All photos", 10_000) { vm.album.value == null }
 
             // ---- ⋮ → Something's wrong in the picker: one marker with the picker's screen name (L4, PO5).
             PhoneNav.tapMore()
@@ -121,20 +129,15 @@ class BackEverywhereTest {
             SendHelpers.tap(ctx.getString(R.string.wrong_skip))
             SendHelpers.waitUntil("wrong marker from the picker", 5_000) { SendHelpers.logged(" wrong screen=picker_send") }
 
-            // ---- Leaving with picks asks; Keep picking keeps them; Discard at the Send root leaves Ferry (Ph23).
+            // ---- With a pick: Back clears it (no question), the next Back at the Send root leaves Ferry (Ph23).
+            SendHelpers.pick("PICK_A1.jpg")
+            PhoneNav.waitSelection(sc, "PICK_A1.jpg")
             d.pressBack()
-            SendHelpers.waitText(PhoneNav.discardText(2))
-            SendHelpers.tap(ctx.getString(R.string.keep_picking))
-            SendHelpers.waitUntil("dialog closed", 5_000) { !d.hasObject(By.text(PhoneNav.discardText(2))) }
-            assertEquals(picker, PhoneNav.screen(sc))
-            PhoneNav.waitSelection(sc, "PICK_A1.jpg", "PICK_B1.jpg")
-            assertFalse("no top Back on the album list at the Send root", d.hasObject(By.text(PhoneNav.topBack)))
+            SendHelpers.waitUntil("Back cleared the pick", 10_000) { vm.selection.value.isEmpty() }
+            assertEquals(Lifecycle.State.RESUMED, sc.state)
+            assertFalse("no top Back on All photos at the Send root", d.hasObject(By.text(PhoneNav.topBack)))
             d.pressBack()
-            SendHelpers.waitText(PhoneNav.discardText(2))
-            SendHelpers.tap(ctx.getString(R.string.discard))
-            SendHelpers.waitUntil("back result=discarded_picks", 5_000) { SendHelpers.logged("back screen=picker_send result=discarded_picks") }
-            assertTrue("picks discarded", vm.selection.value.isEmpty())
-            SendHelpers.waitUntil("Ferry left after Discard at the Send root", 10_000) { sc.state != Lifecycle.State.RESUMED }
+            SendHelpers.waitUntil("Ferry left by Back at the Send root", 10_000) { sc.state != Lifecycle.State.RESUMED }
             Probe.record("back_on_send_root", sc.state)
         }
     }

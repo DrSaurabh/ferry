@@ -103,6 +103,18 @@ class TabNavigatorTest {
         t.nav.home() // "Done" → back to the tab it came from
         assertEquals(send, t.screen)
         assertTrue(t.barVisible)
+        // Ph24a: the preview overlay is a layer over the Send tab's grid (design §3.3), not a screen.
+        assertEquals(Tab.Send, t.tabOfNav(t.nav))
+        t.setLayer(Tab.Send, true)
+        assertFalse(t.barVisible)
+        t.select(Tab.Pc, from = "open") // a notification opens another tab: its bar shows
+        assertTrue(t.barVisible)
+        t.select(Tab.Send)
+        assertFalse(t.barVisible)
+        t.setLayer(Tab.Pc, false) // another tab's "closed" leaves the Send layer alone
+        assertFalse(t.barVisible)
+        t.setLayer(Tab.Send, false)
+        assertTrue(t.barVisible)
     }
 
     @Test fun tabLines() {

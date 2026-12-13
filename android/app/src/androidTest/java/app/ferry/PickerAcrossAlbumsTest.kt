@@ -6,7 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import app.ferry.core.upload.ItemStatus
 import app.ferry.media.PickerMode
-import app.ferry.ui.phone.PickerViewModel
+import app.ferry.ui.phone.send.PickerViewModel
 import app.ferry.core.upload.Phase
 import app.ferry.probe.Probe
 import app.ferry.probe.Shots
@@ -19,13 +19,15 @@ import org.junit.runner.RunWith
 
 /**
  * Phone suite class 3 (plan §4.14) [P3] [A17]: six photos made by the shell in `DCIM/AlbumA` (PICK_A1–3) and
- * `Pictures/AlbumB` (PICK_B1–3). In the real picker: select A1, A2 in Recent, open Albums → AlbumB → select B1, Back,
- * Recent again → the picker's selection is still [A1, A2, B1] (read from its ViewModel, B57); Send → the Transfer screen, all 3 saved on PC-A in pick order
- * (host check: exactly these 3 PICK_ names in the inbox). UiAutomator only (no Compose test rule, B50).
+ * `Pictures/AlbumB` (PICK_B1–3). In the real picker: select A1, A2 in All photos (2.2: long-press, then tap), the
+ * album chip → AlbumB → select B1, the chip → All photos again → the picker's selection is still [A1, A2, B1] (read
+ * from its ViewModel, B57); Send 3 → the Transfer screen, all 3 saved on PC-A in library order (2.2 PickSet; was pick
+ * order) (host check: exactly these 3 PICK_ names in the inbox). UiAutomator only (no Compose test rule, B50).
  */
 @RunWith(AndroidJUnit4::class)
 class PickerAcrossAlbumsTest {
-    private val picked = listOf("PICK_A1.jpg", "PICK_A2.jpg", "PICK_B1.jpg") // pick order = send order
+    private val picked = listOf("PICK_A1.jpg", "PICK_A2.jpg", "PICK_B1.jpg") // 2.2: sent in library order (PickSet)
+    private val ctx get() = Probe.context
 
     @Test
     fun selectionSurvivesAlbumAndTabSwitches() {
@@ -37,36 +39,39 @@ class PickerAcrossAlbumsTest {
         recordBuckets()
         LaunchHelpers.launch().use { sc ->
             SendHelpers.waitConnected() // Ph23: the picker is the Send tab's root
-            SendHelpers.clickDesc("PICK_A1.jpg")
-            SendHelpers.clickDesc("PICK_A2.jpg")
+            SendHelpers.pick("PICK_A1.jpg") // 2.2 (P21): long-press starts selection mode, then taps toggle
+            SendHelpers.pick("PICK_A2.jpg")
             waitSelection(sc, "PICK_A1.jpg", "PICK_A2.jpg")
             SendHelpers.settle()
             Shots.take("picker-recent")
 
-            SendHelpers.tap("Albums")
+            // 2.2 (design §3.1): the album chip → the album list (was the Albums tab).
+            val all = ctx.getString(R.string.picker_all_photos)
+            SendHelpers.tap("$all ▾")
             SendHelpers.waitText("AlbumB")
             SendHelpers.settle()
             Shots.take("picker-albums")
             SendHelpers.tap("AlbumB")
-            SendHelpers.clickDesc("PICK_B1.jpg")
+            SendHelpers.pick("PICK_B1.jpg")
             waitSelection(sc, "PICK_A1.jpg", "PICK_A2.jpg", "PICK_B1.jpg")
             SendHelpers.waitText("Select all")
             SendHelpers.settle()
             Shots.take("picker-album-grid")
 
-            SendHelpers.device.pressBack() // album grid → album list
-            SendHelpers.waitText("AlbumA")
-            SendHelpers.tap("Recent")
+            SendHelpers.tap("AlbumB ▾") // album → All photos (Back in selection mode would clear the picks, M233)
+            SendHelpers.waitText(all)
+            SendHelpers.tap(all)
             SendHelpers.findDesc("PICK_A1.jpg")
-            waitSelection(sc, "PICK_A1.jpg", "PICK_A2.jpg", "PICK_B1.jpg") // kept across the album and tab switch
+            waitSelection(sc, "PICK_A1.jpg", "PICK_A2.jpg", "PICK_B1.jpg") // kept across the album switches
             SendHelpers.settle()
             Shots.take("picker-bottom-bar")
+            val order = libraryOrder(sc, picked)
 
             PhoneNav.tapPickerSend() // Ph23: "Send" is also the tab's title and bar label
             SendHelpers.waitTransfer("picked files saved", 90_000) { it?.phase == Phase.Finished && it.items.size == 3 }
             val s = AppGraph.transfers.state.value!!
             Probe.record("picker_sent", s.items.map { "${it.name}=${it.status}" })
-            assertEquals("sent in pick order", picked, s.items.map { it.name })
+            assertEquals("sent in library order (2.2 PickSet, design §3.2)", order, s.items.map { it.name })
             assertTrue(s.items.all { it.status is ItemStatus.Saved })
             assertTrue(SendHelpers.doneTitle(), SendHelpers.doneTitle().startsWith("Done — 3 sent to ")) // U3 (Ph14)
             SendHelpers.waitText(SendHelpers.doneTitle())
@@ -90,10 +95,22 @@ class PickerAcrossAlbumsTest {
 
     private fun waitSelection(sc: ActivityScenario<MainActivity>, vararg want: String) {
         try {
-            SendHelpers.waitUntil("selection ${want.toList()}", 15_000) { selection(sc) == want.toList() }
+            // 2.2: the picks are in library order (PickSet), compared as a set; the send order is checked at the end.
+            SendHelpers.waitUntil("selection ${want.toList()}", 15_000) { selection(sc).toSet() == want.toSet() && selection(sc).size == want.size }
         } finally {
             Probe.record("picker_selection", selection(sc))
         }
+    }
+
+    /** [names] in the picker's library order (newest first), the order PickSet sends them in. */
+    private fun libraryOrder(sc: ActivityScenario<MainActivity>, names: List<String>): List<String> {
+        var out: List<String> = emptyList()
+        sc.onActivity { a ->
+            val vm = ViewModelProvider(a)["picker-${PickerMode.Send}", PickerViewModel::class.java]
+            out = vm.library.value.items.map { it.name }.filter { it in names }
+        }
+        Probe.record("picker_library_order", out)
+        return out
     }
 
     /** Which albums MediaStore put the six photos in (evidence for the job log). */

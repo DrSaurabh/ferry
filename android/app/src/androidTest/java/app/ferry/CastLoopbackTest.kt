@@ -105,7 +105,7 @@ class CastLoopbackTest {
             // ---- Videos → picker (videos only, one) → Play on TV → Remote.
             SendHelpers.tap(str(R.string.cast_videos))
             SendHelpers.waitUntil("video picker", 10_000) { screen(sc) == Screen.Picker(PickerMode.CastVideo) }
-            SendHelpers.clickDesc("CAST_60s.mp4")
+            SendHelpers.pick("CAST_60s.mp4")
             SendHelpers.tap(str(R.string.picker_play), 20_000)
             SendHelpers.waitUntil("controller on screen", 15_000) { screen(sc) == Screen.Controller }
             SendHelpers.waitUntil("TV plays the video (kind video, playing)", 10_000) { tv.kind == "video" && tv.playing }
@@ -169,7 +169,7 @@ class CastLoopbackTest {
             SendHelpers.waitUntil("controller again", 15_000) { screen(sc) == Screen.Controller && vm.chosen.value != null }
             SendHelpers.tap(str(R.string.cast_photos)) // Browse is open again (the TV is idle)
             SendHelpers.waitUntil("photo picker", 10_000) { screen(sc) == Screen.Picker(PickerMode.CastPhotos) }
-            for (name in listOf("CAST_1.jpg", "CAST_2.jpg", "CAST_3.jpg")) SendHelpers.clickDesc(name)
+            for (name in listOf("CAST_1.jpg", "CAST_2.jpg", "CAST_3.jpg")) SendHelpers.pick(name)
             SendHelpers.tap(str(R.string.picker_play))
             SendHelpers.waitUntil("controller on screen", 15_000) { screen(sc) == Screen.Controller }
             SendHelpers.waitUntil("TV shows the slideshow", 10_000) { tv.kind == "photos" && tv.count == 3 && tv.playing }

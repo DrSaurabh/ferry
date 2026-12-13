@@ -40,6 +40,8 @@ EXIT_FAILED = {"crash", "crash_native", "anr", "low_memory", "init_failure"}
 REPEATABLE_TAP = re.compile(r"^controller\.(volume_|back10|fwd10|next|prev|zoom_|page_|pan_|seek)")
 # G3 (A7, CO15): a quick look that comes back on purpose (long-press preview → Back).
 LOOK_SCREENS = {"preview"}
+# G5 (2.2 M233): Back in selection mode clears the picks; "Undo" is offered for 5 s (+1 s for the log clock).
+UNDO_WINDOW_S = 6
 CONTEXT_MAX_LINES = 40
 
 
@@ -527,6 +529,12 @@ def rule_device(dev, params):
     for ln in L:
         if ln.event == "back" and ln.f.get("result") == "discarded_picks":
             sigs.append(Signal("G5", ln, "Back discarded picks on %s" % ln.f.get("screen")))
+        # 2.2 (Ph24a, M233): Back in selection mode clears the picks with a 5 s Undo; G5 when no Undo followed.
+        if ln.event == "pick" and ln.f.get("op") == "clear" and ln.f.get("src") == "back":
+            undone = any(o.event == "pick" and o.f.get("op") == "undo" and 0 <= (o.t - ln.t).total_seconds() <= UNDO_WINDOW_S
+                         for o in L if o.t >= ln.t)
+            if not undone:
+                sigs.append(Signal("G5", ln, "Back cleared %s picks (no Undo)" % (ln.f.get("n") or "the")))
         if ln.event == "perm" and ln.f.get("result") == "denied":
             sigs.append(Signal("G10", ln, "permission %s refused" % ln.f.get("name")))
         if ln.event == "wrong":

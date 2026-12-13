@@ -16,8 +16,6 @@ sealed interface Screen {
     data class Picker(val mode: app.ferry.media.PickerMode) : Screen
     /** The phone controller (Ph18, design §2, M21): the one TV screen (Browse, remote pad, what the TV shows). */
     object Controller : Screen
-    /** Phone preview of one picker item before sending (Ph14, P12). */
-    data class Preview(val item: app.ferry.media.MediaItem) : Screen
     object TvHome : Screen
     /** The TV video player (Ph8b); [url] is absolute; [resumeKey] = `name|size|mtime` (null: no resume). */
     data class TvPlayer(val name: String, val url: String, val resumeKey: String? = null) : Screen
@@ -46,7 +44,6 @@ val Screen.logName: String
         Screen.FromPc -> "from_pc"
         is Screen.Picker -> "picker_" + mode.name.lowercase(java.util.Locale.US)
         Screen.Controller -> "controller"
-        is Screen.Preview -> "preview"
         Screen.TvHome -> "tv_home"
         is Screen.TvPlayer -> "tv_player"
         is Screen.TvViewer -> if (slideshow) "tv_slideshow" else "tv_viewer"

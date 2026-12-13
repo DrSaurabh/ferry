@@ -155,6 +155,15 @@ object SendHelpers {
         throw AssertionError("'$desc' kept going stale")
     }
 
+    /**
+     * 2.2 (Ph24a, P21/U1): picks a picker cell the Gallery way — a long-press when the picker is not in selection
+     * mode (it selects the cell and starts the mode), a tap when it is (taps toggle). A plain tap outside selection
+     * mode opens the preview instead (2.1 tests that tapped to pick use this).
+     */
+    fun pick(desc: String) {
+        if (app.ferry.ui.phone.send.SendProbe.selecting) clickDesc(desc) else longClickDesc(desc)
+    }
+
     /** Ph14 (U3): the finished Transfer title for the current state, "Done — N sent to <PC> (· M already on the PC)". */
     fun doneTitle(): String {
         val s = AppGraph.transfers.state.value!!
@@ -162,7 +171,7 @@ object SendHelpers {
         return w.summary(s.summary!!, w.pcName(s))
     }
 
-    /** Long-press on a picker cell (Ph14: opens the preview); stale nodes are looked up again. */
+    /** Long-press on a picker cell (2.2: selects it, P21); stale nodes are looked up again. */
     fun longClickDesc(desc: String) {
         repeat(3) { i ->
             try {

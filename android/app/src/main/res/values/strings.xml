@@ -408,4 +408,18 @@
     <string name="more_guide_sub">How Ferry works, with pictures</string>
     <string name="more_guide_offline">Connect to your PC to open the guide</string>
     <string name="more_about_sub">Ferry %1$s · MIT licence</string>
+    <!-- 2.2 (Ph24a, P21): Gallery-style Send tab and preview overlay (design §3, mockups phone-send/-select/-preview) -->
+    <string name="picker_all_photos">All photos</string>
+    <string name="picker_day_select">Select</string>
+    <string name="picker_clear_day">Clear day</string>
+    <string name="picker_count">%1$d selected</string>
+    <string name="picker_send_n">Send %1$d</string>
+    <string name="picker_clear">Clear the picks</string>
+    <string name="undo">Undo</string>
+    <plurals name="picks_cleared">
+        <item quantity="one">%d pick cleared</item>
+        <item quantity="other">%d picks cleared</item>
+    </plurals>
+    <string name="preview_select">Select</string>
+    <string name="preview_selected">Selected</string>
 </resources>

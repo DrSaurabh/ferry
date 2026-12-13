@@ -51,7 +51,7 @@ import app.ferry.ui.tv.TvCastScreen
 /**
  * Phone layout root (2.2 N1, design §2.1): the current tab's top screen above the bottom bar Send · PC · TV · More.
  * Each tab keeps its stack ([TabNavigator]) and its screens' saved state ([rememberSaveableStateHolder]: grid scroll,
- * typed text), so switching tabs never loses place. Welcome, Transfer and the preview hide the bar.
+ * typed text), so switching tabs never loses place. Welcome, Transfer and the preview overlay (Ph24a, [TabNavigator.layer]) hide the bar.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -95,8 +95,7 @@ private fun TabScreen(tabs: TabNavigator, nav: Navigator, s: Screen, castVm: Cas
         Screen.FromPc -> FromPcScreen(nav)
         Screen.More -> MoreScreen(nav)
         Screen.Controller -> app.ferry.ui.phone.controller.ControllerScreen(nav, castVm)
-        is Screen.Preview -> PreviewScreen(nav, s.item)
-        is Screen.Picker -> PickerScreen(
+        is Screen.Picker -> app.ferry.ui.phone.send.SendScreen(
             nav, s.mode,
             onCast = if (s.mode == PickerMode.Send) null else { picks ->
                 castVm.start(ctx, s.mode, picks) {
@@ -104,6 +103,7 @@ private fun TabScreen(tabs: TabNavigator, nav: Navigator, s: Screen, castVm: Cas
                 }
             },
             header = if (s.mode == PickerMode.Send && nav.stack.size == 1) { { SendHeader(nav) } } else null,
+            onLayer = { open -> tabs.setLayer(tabs.tabOfNav(nav), open) },
         )
         else -> Unit // TV screens never reach the phone root
     }

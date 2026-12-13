@@ -26,7 +26,7 @@ class PartialAccessBannerTest {
         LaunchHelpers.launch().use {
             SendHelpers.waitConnected()
             // Ph23 (N1): the app starts on the Send tab, whose root is the picker (the 2.1 Home banner is gone).
-            SendHelpers.waitText("Albums")
+            SendHelpers.waitText(Probe.context.getString(R.string.picker_all_photos) + " ▾") // Ph24a: the album chip (was the Albums tab)
             SendHelpers.waitText("Ferry can only see some photos") // picker banner
             SendHelpers.settle()
             Shots.take("picker-partial-access")

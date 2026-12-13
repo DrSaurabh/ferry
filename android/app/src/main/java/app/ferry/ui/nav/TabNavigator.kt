@@ -40,14 +40,28 @@ class TabNavigator(
     /** The navigator of [tab] (created on first use). */
     fun navFor(tab: Tab): Navigator = navs.getOrPut(tab) { newNav(root(tab)) }
 
+    /** The tab [n] belongs to (the current tab if it is none of them). */
+    fun tabOfNav(n: Navigator): Tab = navs.entries.firstOrNull { it.value === n }?.key ?: current
+
     /** The current tab's navigator. */
     val nav: Navigator get() = navFor(current)
 
     /** The top screen of the current tab. */
     val screen: Screen get() = nav.current
 
-    /** Welcome / setup and the full-screen layers (Transfer, Preview) hide the bottom bar (design §2.1). */
-    val barVisible: Boolean get() = screen.let { it != Screen.Welcome && it != Screen.Transfer && it !is Screen.Preview }
+    /**
+     * The tab that shows a full-screen layer over its screen now (2.2 Ph24a: the Send tab's preview overlay, design
+     * §3.3), or null. Set by the screen ([setLayer]); only that tab's bar is hidden by it.
+     */
+    var layer: Tab? by mutableStateOf(null)
+        private set
+
+    fun setLayer(tab: Tab, open: Boolean) {
+        if (open) layer = tab else if (layer == tab) layer = null
+    }
+
+    /** Welcome / setup, Transfer and the full-screen layers (the preview overlay) hide the bottom bar (design §2.1). */
+    val barVisible: Boolean get() = screen.let { it != Screen.Welcome && it != Screen.Transfer } && layer != current
 
     /**
      * The bottom bar (or a notification) selects [tab]. Tapping the current tab again goes back to its root

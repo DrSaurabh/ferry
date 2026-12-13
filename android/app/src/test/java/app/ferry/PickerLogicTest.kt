@@ -95,27 +95,10 @@ class PickerLogicTest {
     }
 
     @Test
-    fun selectionKeepsPickOrderAndSurvivesUnrelatedChanges() {
-        var sel: Set<Long> = emptySet()
-        sel = PickerLogic.toggle(sel, 5, single = false)
-        sel = PickerLogic.toggle(sel, 2, single = false)
-        sel = PickerLogic.selectAll(sel, listOf(7, 2, 9))
-        assertEquals(listOf(5L, 2L, 7L, 9L), sel.toList())
-        sel = PickerLogic.toggle(sel, 2, single = false)
-        assertEquals(listOf(5L, 7L, 9L), sel.toList())
-        sel = PickerLogic.unselectAll(sel, listOf(7, 9))
-        assertEquals(listOf(5L), sel.toList())
+    fun bytesOfThePicks() {
+        // 2.2: the selection rules moved to PickSet (PickSetTest, design §3.2: library order instead of pick order).
         val byId = mapOf(5L to item(5, 1, size = 1500), 8L to item(8, 1))
-        assertEquals(1500L, PickerLogic.bytes(sel, byId))
-        assertEquals(listOf(5L), PickerLogic.prune(linkedSetOf(9L, 5L), byId).toList())
-    }
-
-    @Test
-    fun singleModeKeepsOne() {
-        var sel = PickerLogic.toggle(emptySet(), 1, single = true)
-        sel = PickerLogic.toggle(sel, 2, single = true)
-        assertEquals(setOf(2L), sel)
-        assertTrue(PickerLogic.toggle(sel, 2, single = true).isEmpty())
+        assertEquals(1500L, PickerLogic.bytes(setOf(5L), byId))
     }
 
     @Test

@@ -595,3 +595,25 @@ def test_no_location_lines_without_loss(tmp_path):
     ph = Dev().at(1, "share.resolve step=1 result=original typed=image require_original=ok gps=yes")
     report, _ = run(tmp_path, {"vivo (a3f9)": ph}, [pc_row(2, "batch 1: 1 file · 1 saved · 0 already on PC · 1 B in 1.00 s")])
     assert "without location (B11)" not in report and "files without location (B12)" not in report
+
+
+# ------------------------------------------------------------------ 2.2 Send tab picks (Ph24a, CP235)
+
+def test_ph24a_back_clear_without_undo_is_g5(tmp_path):
+    """M233: Back in selection mode clears the picks with a 5 s Undo. No Undo → G5 (picks thrown away by Back);
+    an Undo within the window, ✕ (src=clear) and a started send (src=send) are no signal. select.mode / preview
+    lines are plain facts (no rule)."""
+    lost = (Dev().at(1, "select.mode state=on via=longpress").at(1, "pick op=add count=1 n=1 src=grid")
+            .at(3, "pick op=range count=7 n=6 src=grid").at(5, "preview event=open index=3 kind=photo")
+            .at(8, "preview event=close index=4").at(10, "pick op=clear count=0 n=7 src=back")
+            .at(10, "select.mode state=off via=back"))
+    _, sigs = run(tmp_path / "a", {"vivo (a3f9)": lost}, [])
+    g5 = [s for s in sigs if s.rule == "G5"]
+    assert len(g5) == 1 and "7 picks" in g5[0].what
+
+    kept = (Dev().at(1, "pick op=add count=2 n=1 src=grid").at(10, "pick op=clear count=0 n=2 src=back")
+            .at(13, "pick op=undo count=2 n=2 src=back").at(20, "pick op=clear count=0 n=2 src=clear")
+            .at(30, "pick op=add count=1 n=1 src=preview").at(31, "pick op=clear count=0 n=1 src=send"))
+    _, sigs = run(tmp_path / "b", {"vivo (a3f9)": kept}, [])
+    assert not [s for s in sigs if s.rule == "G5"]
+    assert not [s for s in sigs if s.rule == "G3"]
