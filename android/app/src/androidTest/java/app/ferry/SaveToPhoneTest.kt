@@ -55,7 +55,17 @@ class SaveToPhoneTest {
         return out
     }
 
-    private fun names(i: Int) = query(places[i].first, places[i].second).map { it.second }.sorted()
+    /** Rows this run added (rows of an earlier install can't be deleted by this one: RecoverableSecurityException). */
+    private var before: List<Set<String>> = emptyList()
+
+    private fun clearOwn() {
+        for ((uri, path) in places) for ((id, _) in query(uri, path)) {
+            runCatching { cr.delete(android.content.ContentUris.withAppendedId(uri, id), null, null) }
+        }
+        before = places.indices.map { i -> query(places[i].first, places[i].second).map { it.second }.toSet() }
+    }
+
+    private fun names(i: Int) = query(places[i].first, places[i].second).map { it.second }.filter { it !in before[i] }.sorted()
 
     private fun bytes(uri: String): ByteArray = cr.openInputStream(Uri.parse(uri))!!.use { it.readBytes() }
 
@@ -80,7 +90,7 @@ class SaveToPhoneTest {
     @Test
     fun photosVideoAndDocumentAreSavedVerified() {
         // Earlier runs' files of this app in the three folders are removed first (never-overwrite would rename).
-        for ((uri, path) in places) for ((id, _) in query(uri, path)) cr.delete(android.content.ContentUris.withAppendedId(uri, id), null, null)
+        clearOwn()
         LaunchHelpers.cleanPrefs(welcomeDone = true)
         AppGraph.prefs.manual = HostPort.parse(pcF)
         LaunchHelpers.launch().use { sc ->
@@ -104,10 +114,10 @@ class SaveToPhoneTest {
             for (n in listOf("Beach 1.jpg", "Beach 2.jpg")) {
                 val loc = y.child(n)
                 val s = done(loc)
-                assertEquals(n, s.savedAs)
+                assertTrue("${s.savedAs} for $n", s.savedAs.startsWith(n.substringBeforeLast('.')))
                 assertArrayEquals(n, direct(loc), bytes(s.openUri))
             }
-            assertEquals(listOf("Beach 1.jpg", "Beach 2.jpg"), names(0))
+            assertEquals(2, names(0).size)
 
             // ---- A video from the preview overlay's action → Movies/Ferry.
             sc.onActivity { a -> a.nav!!.popTo(Screen.PcFolder(t)) }
@@ -121,7 +131,7 @@ class SaveToPhoneTest {
             val v = t.child("Videos").child("clip.mp4")
             val vs = done(v)
             assertArrayEquals("clip.mp4", direct(v), bytes(vs.openUri))
-            assertEquals(listOf("clip.mp4"), names(1))
+            assertEquals(listOf(vs.savedAs), names(1))
             d.pressBack()
             SendHelpers.waitUntil("preview closed", 10_000) { !PreviewProbe.open }
 
@@ -136,8 +146,8 @@ class SaveToPhoneTest {
             val n = t.child("Documents").child("notes.txt")
             val ns = done(n)
             assertArrayEquals("notes.txt", direct(n), bytes(ns.openUri))
-            assertEquals(listOf("notes.txt"), names(2))
-            SendHelpers.waitText(ctx.getString(R.string.pc_saved_as, "notes.txt"), 10_000)
+            assertEquals(listOf(ns.savedAs), names(2))
+            SendHelpers.waitText(ctx.getString(R.string.pc_saved_as, ns.savedAs), 10_000)
             SendHelpers.settle()
             Shots.take("pc-saved")
 
@@ -153,7 +163,7 @@ class SaveToPhoneTest {
 
     @Test
     fun twoWrongHashesKeepNothing() {
-        for ((uri, path) in places) for ((id, _) in query(uri, path)) cr.delete(android.content.ContentUris.withAppendedId(uri, id), null, null)
+        clearOwn()
         val pcI2 = Probe.arg("pcI2", "10.0.2.2:18773")
         val name = "flip-" + System.currentTimeMillis() + ".txt"
         val body = "Ferry Ph27a: two wrong hashes, nothing kept\n".repeat(200).toByteArray()

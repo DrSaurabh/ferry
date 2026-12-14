@@ -260,7 +260,10 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit) {
                         LazyVerticalGrid(GridCells.Adaptive(104.dp), Modifier.fillMaxSize().padding(horizontal = 8.dp).testTag("pc-grid"),
                             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             items(entries, key = { it.name }) { e ->
-                                GridCell(api, loc, e, if (selected.isEmpty() || e.isFolder) null else e.name in selected,
+                                val gid = app.ferry.service.Downloads.fsId(loc.child(e.name))
+                                val gf = AppGraph.downloads.file(gid)
+                                val status = if (gf != null) PcExplorer.statusText(ctx.resources, downloads[gid], gf) else null
+                                GridCell(api, loc, e, if (selected.isEmpty() || e.isFolder) null else e.name in selected, status,
                                     Modifier.combinedClickable(onClick = onClickLogged(if (e.isFolder && selected.isEmpty()) "fs_folder" else "pc.file") { tap(e) }, // tap-id: fs_folder|pc.file
                                         onLongClick = onClickLogged("pc.select") { long(e) }))
                             }
@@ -339,18 +342,23 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun GridCell(api: FerryApi?, loc: FsLoc, e: FsEntry, selected: Boolean?, click: Modifier) {
+private fun GridCell(api: FerryApi?, loc: FsLoc, e: FsEntry, selected: Boolean?, status: String?, click: Modifier) {
     Column(click.testTag("pc-entry-" + e.name)) {
         Thumb(Modifier.fillMaxWidth().aspectRatio(1f), selected = selected) {
             if (e.thumb && api != null) {
+                // No EXIF thumbnail (404) → the type icon (design §8.4).
                 AsyncImage(model = api.absoluteUrl(api.fsThumbUrl(loc.child(e.name))), contentDescription = e.name,
-                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                    error = painterResource(PcExplorer.icon(e.kind)))
             } else {
                 Icon(painterResource(PcExplorer.icon(e.kind)), contentDescription = e.name,
                     modifier = Modifier.align(Alignment.Center).size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Text(e.name, Modifier.padding(4.dp), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // A Save to phone of this file: its line (Saving… / Checking… / Saved on the phone as … / Couldn't …).
+        if (status != null) Text(status, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -84,8 +84,17 @@ object SendHelpers {
     fun waitConnected() = waitUntil("connected", 30_000) { AppGraph.connection.state.value is ConnectionState.Connected }
 
     /** Text on screen (UiAutomator; substring). */
-    fun waitText(text: String, timeoutMs: Long = 30_000) =
-        waitUntil("text '$text'", timeoutMs) { device.hasObject(By.textContains(text)) }
+    fun waitText(text: String, timeoutMs: Long = 30_000): Unit {
+        // Ph27a (B280): a Compose text that changed in place can stay stale in UiAutomation's node cache (API 34);
+        // after 3 s the cache is dropped before each look (the text must still really be on screen).
+        val start = System.currentTimeMillis()
+        waitUntil("text '$text'", timeoutMs) {
+            if (System.currentTimeMillis() - start > 3_000 && android.os.Build.VERSION.SDK_INT >= 34) {
+                runCatching { androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.clearCache() }
+            }
+            device.hasObject(By.textContains(text))
+        }
+    }
 
     /** Lets the last frame reach the screen before a screenshot. */
     fun settle() {

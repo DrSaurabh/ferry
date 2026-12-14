@@ -79,11 +79,15 @@ class PcExplorerTest {
 
             // ---- Sort chips (remembered, M236g): Date ↓, then Name ↑ again.
             val lists = AppGraph.ringLog.snapshot().count { it.contains(" fs.list ") }
-            SendHelpers.tap(ctx.getString(R.string.pc_sort_date))
+            // tapUntil (fresh node, tap by bounds): the grid's thumbnails arriving made the chip's node go stale
+            // three times in a row for tap() (run 49387429363).
+            val dateChip = ctx.getString(R.string.pc_sort_date)
+            SendHelpers.tapUntil("Date chip", By.text(dateChip), UiSelector().text(dateChip)) { AppGraph.prefs.fsSort == "date" }
             SendHelpers.waitUntil("date sort", 10_000) { AppGraph.prefs.fsSort == "date" && AppGraph.ringLog.snapshot().count { it.contains(" fs.list ") } > lists }
             SendHelpers.waitUntil("date listing", 10_000) { PcProbe.listing?.entries?.size == 500 }
             Probe.record("pc_date_first", names().take(3))
-            SendHelpers.tap(ctx.getString(R.string.pc_sort_name))
+            val nameChip = ctx.getString(R.string.pc_sort_name)
+            SendHelpers.tapUntil("Name chip", By.text(nameChip), UiSelector().text(nameChip)) { AppGraph.prefs.fsSort == "name" }
             SendHelpers.waitUntil("name sort", 10_000) { AppGraph.prefs.fsSort == "name" && names().firstOrNull() == "IMG_0001.jpg" }
 
             // ---- Back = up one folder: system Back, then the top Back.
