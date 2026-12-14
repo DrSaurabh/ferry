@@ -58,7 +58,7 @@ class TabsBackTest {
             SendHelpers.tapUntil("Settings row", By.text(settings), UiSelector().text(settings)) { PhoneNav.screen(sc) == Screen.Settings }
             PhoneNav.waitScreen(sc, Screen.Settings)
             PhoneNav.tapTab(sc, Tab.Pc)
-            PhoneNav.waitScreen(sc, Screen.FromPc)
+            PhoneNav.waitScreen(sc, Screen.PcRoot) // Ph27a: the explorer's root (was From PC)
             PhoneNav.tapTab(sc, Tab.More)
             assertEquals("the More tab kept its stack", Screen.Settings, PhoneNav.screen(sc))
             d.pressBack()

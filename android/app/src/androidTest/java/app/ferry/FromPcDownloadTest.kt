@@ -40,6 +40,7 @@ import java.util.Collections
 class FromPcDownloadTest {
     private val ctx get() = Probe.context
     private val cr get() = ctx.contentResolver
+    private val d get() = SendHelpers.device
 
     /** Records activity starts and blocks them (no PDF viewer is needed): API 26+ `onStartActivity`. */
     private class Recorder : Instrumentation.ActivityMonitor() {
@@ -93,39 +94,47 @@ class FromPcDownloadTest {
         Probe.instrumentation.addMonitor(rec)
         try {
             LaunchHelpers.launch(open = MainActivity.OPEN_FROM_PC).use { sc ->
-                // Ph23 (N1): "From PC" is the PC tab's root now; the notification's `open=fromPc` selects that tab.
-                SendHelpers.waitUntil("PC tab", 10_000) { PhoneNav.tab(sc) == app.ferry.ui.nav.Tab.Pc && PhoneNav.screen(sc) == app.ferry.ui.nav.Screen.FromPc }
+                // Ph23 (N1): the notification's `open=fromPc` selects the PC tab. Ph27a (adapted, design §4.1/§4.2):
+                // its root is the explorer; the outbox is the "Ferry outbox" quick link and a file is saved with the
+                // action sheet's "Save to phone" (verified, S2), into Download/Ferry for a document.
+                SendHelpers.waitUntil("PC tab", 10_000) { PhoneNav.tab(sc) == app.ferry.ui.nav.Tab.Pc && PhoneNav.screen(sc) == app.ferry.ui.nav.Screen.PcRoot }
                 SendHelpers.waitConnected()
                 val pc = AppGraph.connection.state.value as ConnectionState.Connected
                 assertEquals(SendHelpers.pcB, pc.api.base.toString())
+                val outbox = app.ferry.core.fs.FsLoc("outbox")
+                SendHelpers.tapUntil("Ferry outbox", By.text("Ferry outbox"),
+                    androidx.test.uiautomator.UiSelector().text("Ferry outbox")) { PhoneNav.screen(sc) == app.ferry.ui.nav.Screen.PcFolder(outbox) }
                 SendHelpers.waitText("report.pdf", 30_000)
-                val f = AppGraph.outbox.value!!.files.first { it.name == "report.pdf" }
-                val direct = Probe.http.newCall(Request.Builder().url(pc.api.absoluteUrl(f.url)).build()).execute().use {
+                val loc = outbox.child("report.pdf")
+                val id = app.ferry.service.Downloads.fsId(loc)
+                val direct = Probe.http.newCall(Request.Builder().url(pc.api.absoluteUrl(pc.api.fsFileUrl(loc))).build()).execute().use {
                     check(it.code == 200) { "direct GET → ${it.code}" }
                     it.body!!.bytes()
                 }
-                assertEquals(f.size, direct.size.toLong())
                 SendHelpers.settle()
                 Shots.take("from-pc-list")
+                val save = ctx.getString(R.string.pc_save)
 
                 // 1st download
                 SendHelpers.tap("report.pdf")
-                SendHelpers.waitUntil("first download done", 60_000) { status(f.id) is DownloadStatus.Done }
-                val d1 = status(f.id) as DownloadStatus.Done
+                SendHelpers.tap(save)
+                SendHelpers.waitUntil("first download done", 60_000) { status(id) is DownloadStatus.Done }
+                val d1 = status(id) as DownloadStatus.Done
                 Probe.record("download_1", "${d1.savedAs} ${d1.openUri}")
                 assertEquals("report.pdf", d1.savedAs)
                 assertArrayEquals("first download bytes", direct, bytes(d1.openUri))
-                SendHelpers.waitText("Saved in Download/Ferry as report.pdf", 10_000)
+                SendHelpers.waitText(ctx.getString(R.string.pc_saved_as, "report.pdf"), 10_000)
                 SendHelpers.settle()
                 Shots.take("from-pc-downloaded")
 
                 // 2nd download of the same file: a new entry, the first is untouched
                 SendHelpers.tap("report.pdf")
+                SendHelpers.tap(save)
                 SendHelpers.waitUntil("second download done", 60_000) {
-                    val s = status(f.id)
+                    val s = status(id)
                     s is DownloadStatus.Done && s.openUri != d1.openUri
                 }
-                val d2 = status(f.id) as DownloadStatus.Done
+                val d2 = status(id) as DownloadStatus.Done
                 Probe.record("download_2", "${d2.savedAs} ${d2.openUri}")
                 assertEquals("report (1).pdf", d2.savedAs)
                 assertArrayEquals("second download bytes", direct, bytes(d2.openUri))
@@ -133,12 +142,13 @@ class FromPcDownloadTest {
                 val names = rows()
                 Probe.record("download_rows", names)
                 assertEquals(listOf("report (1).pdf", "report.pdf"), names)
-                // B82: the row's "Saved … as report (1).pdf" is proven from app state above (`savedAs`); UiAutomator's
-                // copy of Compose text lagged twice (main run 75, Ph9 run 4) while the screen showed it, so it is only recorded.
-                Probe.record("uiautomator_sees_saved_as", SendHelpers.device.hasObject(androidx.test.uiautomator.By.textContains("as report (1).pdf")))
+                SendHelpers.waitUntil("fs.save logged", 5_000) { SendHelpers.logged("fs.save kind=pdf size=${direct.size} result=ok verified=yes") }
                 Thread.sleep(1_000)
                 SendHelpers.settle()
                 Shots.take("from-pc-downloaded-twice")
+                val f = AppGraph.downloads.file(id)!!
+                d.pressBack() // the folder → the PC tab's root with its "Saved to phone" rows
+                PhoneNav.waitScreen(sc, app.ferry.ui.nav.Screen.PcRoot)
 
                 // Open → the system viewer gets the content URI with a read grant [A16]
                 // B86: UiAutomator's copy of Compose's tree can miss the new "Open" button although it is on screen

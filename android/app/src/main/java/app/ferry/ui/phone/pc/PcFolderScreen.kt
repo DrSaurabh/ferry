@@ -199,6 +199,10 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit) {
                     placeholder = { Text(stringResource(R.string.pc_search_hint, title)) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { app.ferry.ui.common.TapLog.tap("fs_search"); api?.let { search(it) } }),
+                    trailingIcon = {
+                        FerryIconButton(onClickLogged("fs_search") { api?.let { search(it) } }, R.drawable.ic_search,
+                            stringResource(R.string.pc_search), modifier = Modifier.testTag("pc-search-go"))
+                    },
                     modifier = Modifier.weight(1f).padding(start = 8.dp).testTag("pc-search-field"),
                 )
             }
