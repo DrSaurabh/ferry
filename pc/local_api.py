@@ -1,0 +1,315 @@
+"""Ferry 2.2: the Ferry window's own routes /local/* (design §9.2, plan §2.4, M202, M239, M244(2), M245).
+
+The window is a page served by Ferry itself (pc/window/page.html, app.js, style.css) and shown in an app-style Edge
+window. Rules (rule 0: another web page in the person's browser is an outsider): only the peer 127.0.0.1, only
+``Host: 127.0.0.1:<port>`` or ``localhost:<port>`` (DNS rebinding), an ``Origin`` only when it is the window's own
+(checked before routing, guard.host_origin_refusal), and every POST except /local/open and /local/quit carries the
+per-run token in ``X-Ferry-Local``. Python standard library only.
+"""
+from __future__ import annotations
+
+import hmac
+import json
+import os
+import secrets
+import threading
+import time
+from typing import Callable, Dict, List, Optional
+
+import fsapi
+import fsguard
+
+WINDOW_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "window")
+TOKEN_HEADER = "X-Ferry-Local"
+STATIC = {"/local/app.js": ("app.js", "text/javascript; charset=utf-8"),
+          "/local/style.css": ("style.css", "text/css; charset=utf-8")}
+GET_ROUTES = {"/local/", "/local/status", "/local/folders"} | set(STATIC)
+POST_NO_TOKEN = {"/local/open", "/local/quit"}            # M202/M248: loopback + Host + Origin rules only
+POST_TOKEN = {"/local/settings", "/local/folder", "/local/zip-logs", "/local/open-folder", "/local/check-network",
+              "/local/restart"}
+BODY_MAX = 4096
+RECENT_MAX = 20
+NO_HOME_NET_TEXT = ("Ferry can't tell which network is your home Wi-Fi. Connect the PC to your home Wi-Fi or cable "
+                    "and click Check again")
+
+
+def local_refusal(peer: str, host: Optional[str], port: int, method: str, path: str, token: str,
+                  sent_token: Optional[str]) -> Optional[str]:
+    """None = answer; else the reason: "not_local" (peer not 127.0.0.1), "host", "token"."""
+    if peer != "127.0.0.1":
+        return "not_local"
+    h = (host or "").strip().lower()
+    if h not in ("127.0.0.1:%d" % port, "localhost:%d" % port):
+        return "host"
+    if method == "POST" and path in POST_TOKEN:
+        if not sent_token or not hmac.compare_digest(sent_token.encode("utf-8", "replace"), token.encode("ascii")):
+            return "token"
+    return None
+
+
+def qr_svg(matrix: Optional[List[List[bool]]], border: int = 4) -> str:
+    """The 2.1 QR matrix as one SVG path (dark modules), with a quiet zone; "" when there is no matrix."""
+    if not matrix:
+        return ""
+    n = len(matrix)
+    size = n + 2 * border
+    d = []
+    for y, row in enumerate(matrix):
+        x = 0
+        while x < n:
+            if row[x]:
+                start = x
+                while x < n and row[x]:
+                    x += 1
+                d.append("M%d %dh%dv1h-%dz" % (start + border, y + border, x - start, x - start))
+            else:
+                x += 1
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" shape-rendering="crispEdges">'
+            '<rect width="%d" height="%d" fill="#fff"/><path fill="#000" d="%s"/></svg>'
+            % (size, size, size, size, "".join(d)))
+
+
+def tv_address(primary: Optional[str], port: int) -> Optional[str]:
+    """M231/M250(1): what the person types into Downloader on the TV (≤ 23 characters)."""
+    return "%s:%d/tv" % (primary, port) if primary else None
+
+
+class Recent:
+    """The last transfers for the Status section (console activity lines of the transfer kinds)."""
+    VERBS = {"saved", "renamed", "skipped", "FAILED", "sent", "stopped"}
+
+    def __init__(self, clock=time.time):
+        self.clock = clock
+        self.items: List[dict] = []
+        self.lock = threading.Lock()
+
+    def add(self, who: str, verb: str, name: str, detail: str) -> None:
+        if verb not in self.VERBS:
+            return
+        with self.lock:
+            self.items.append({"t": int(self.clock() * 1000), "who": who, "verb": verb, "name": name,
+                               "detail": detail})
+            del self.items[:-RECENT_MAX]
+
+    def list(self) -> List[dict]:
+        with self.lock:
+            return list(reversed(self.items))
+
+
+class LocalWindow:
+    """State and actions of the Ferry window. ``hooks``: callables provided by ferry.py —
+    open_window(), quit(), restart() -> bool, zip_logs() -> path, open_folder(path), change_folder(which, real),
+    save_settings(new_cfg, changed), check_network(), qr_matrix(url), status_extra() -> dict."""
+
+    def __init__(self, app, hooks: Dict[str, Callable], token: Optional[str] = None):
+        self.app = app
+        self.hooks = hooks
+        self.token = token or secrets.token_hex(16)
+        self.lock = threading.Lock()
+        self._qr = (None, "")
+
+    # -- helpers --------------------------------------------------------------------------------------------
+    def origin(self, port: int) -> str:
+        return "http://127.0.0.1:%d" % port
+
+    def qr(self, url: Optional[str]) -> str:
+        if not url:
+            return ""
+        if self._qr[0] != url:
+            self._qr = (url, qr_svg(self.hooks["qr_matrix"](url)))
+        return self._qr[1]
+
+    def status(self) -> dict:
+        app = self.app
+        extra = self.hooks["status_extra"]()          # first: it rereads a hand-edited ferry-config.json
+        cfg = app.cfg
+        net = app.homenets.status()
+        net["message"] = NO_HOME_NET_TEXT if net.get("reason") == "none" else ""
+        now = time.time()
+        devices = [{"name": label, "ip": ip, "ago_s": int(max(0, now - t))}
+                   for ip, (label, t) in sorted(app.tracker.last_seen_copy().items(), key=lambda kv: -kv[1][1])
+                   if ip != "127.0.0.1"]
+        conf = getattr(app, "config", None) or {}
+        out = {
+            "version": app.version, "pc_name": app.pc_name, "port": cfg.port,
+            "address": app.primary_url, "tv_address": tv_address(app.primary, cfg.port), "qr_svg": self.qr(app.primary_url),
+            "net": net, "devices": devices[:20], "recent": app.recent.list(), "active": app.tracker.active,
+            "folders": {"inbox": cfg.inbox, "outbox": cfg.outbox},
+            "settings": {"start_with_windows": bool(conf.get("start_with_windows", True)),
+                         "port": conf.get("port", cfg.port)},
+            "problems": list(getattr(app, "config_problems", [])),
+        }
+        out.update(extra)
+        return out
+
+    # -- dispatch -------------------------------------------------------------------------------------------
+    def handle(self, h, method: str, path: str) -> None:
+        port = h.server.server_port
+        why = local_refusal(h.client_address[0], h.headers.get("Host"), port, method, path, self.token,
+                            h.headers.get(TOKEN_HEADER))
+        if why == "not_local":
+            return h.not_found()
+        if why:
+            h.server.note_refused(h.client_address[0], "local_" + why)
+            return h.send_json(403, {"reason": why})
+        if path == "/local":
+            return h.send_redirect("/local/")
+        if method in ("GET", "HEAD"):
+            if path not in GET_ROUTES:
+                return h.not_found()
+            if path == "/local/":
+                return self.page(h)
+            if path in STATIC:
+                return self.static(h, *STATIC[path])
+            if path == "/local/status":
+                return h.send_json(200, self.status())
+            return self.folders(h)
+        if method != "POST" or path not in POST_TOKEN | POST_NO_TOKEN:
+            if path in GET_ROUTES:
+                return h.send_json(405, {"result": "error", "message": "method not allowed"})
+            return h.not_found()
+        body = self.read_body(h)
+        if body is None:
+            return
+        return getattr(self, "post_" + path[len("/local/"):].replace("-", "_"))(h, body)
+
+    def read_body(self, h) -> Optional[dict]:
+        n = h.content_length()
+        if n is None or n == 0:
+            return {}
+        if n > BODY_MAX:
+            h.too_large(n)
+            return None
+        raw = h.rfile.read(n)
+        try:
+            data = json.loads(raw.decode("utf-8")) if raw.strip() else {}
+        except (ValueError, UnicodeDecodeError):
+            h.send_json(400, {"result": "error", "message": "bad request"})
+            return None
+        if not isinstance(data, dict):
+            h.send_json(400, {"result": "error", "message": "bad request"})
+            return None
+        return data
+
+    def page(self, h) -> None:
+        with open(os.path.join(WINDOW_DIR, "page.html"), "r", encoding="utf-8") as f:
+            html = f.read()
+        html = html.replace("{{TOKEN}}", self.token).replace("{{VERSION}}", self.app.version)
+        self.app.reqlog_event("window action=page")
+        h.send_bytes(200, html.encode("utf-8"), "text/html; charset=utf-8",
+                     {"Cache-Control": "no-store", "X-Frame-Options": "DENY",
+                      "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; "
+                                                 "script-src 'self'; frame-ancestors 'none'"})
+
+    def static(self, h, name: str, ctype: str) -> None:
+        with open(os.path.join(WINDOW_DIR, name), "rb") as f:
+            data = f.read()
+        h.send_bytes(200, data, ctype, {"Cache-Control": "no-store"})
+
+    def folders(self, h) -> None:
+        """Folder chooser (design §9.2): the explorer API's roots and folders, each with the destination rule's
+        answer, so the window can say why a folder can't be chosen (M244(2))."""
+        g = self.app.fsguard
+        if not h.q.get("root"):
+            roots = [{"id": r.id, "label": r.label, "kind": r.kind} for r in g.roots.all()]
+            return h.send_json(200, {"roots": roots})
+        try:
+            root, parts = fsapi.location(h)
+            listing = g.listing(root, parts, limit=500)
+            real = g.resolve(root, parts)
+        except fsguard.FsError as e:
+            return h.send_json(e.status, e.to_json())
+        folders = [e["name"] for e in listing["entries"] if e["kind"] == "folder"]
+        h.send_json(200, {"path": listing["path"], "folders": folders, "why_not": g.dest_rule(real)})
+
+    # -- POST actions ---------------------------------------------------------------------------------------
+    def post_open(self, h, body) -> None:
+        how = self.hooks["open_window"]()
+        self.app.reqlog_event("instance found=%s action=open_window" % self.app.version)
+        h.send_json(200, {"result": "ok", "opened": how})
+
+    def post_quit(self, h, body) -> None:
+        self.app.reqlog_event("window action=quit")
+        self.hooks["quit"]()                       # starts the shutdown on its own thread; this answer still goes out
+        h.send_json(200, {"result": "ok"})
+
+    def post_restart(self, h, body) -> None:
+        if not self.hooks["can_restart"]():
+            return h.send_json(409, {"result": "error",
+                                     "message": "Close Ferry and start it again to use the new port."})
+        self.app.reqlog_event("window action=restart")
+        self.hooks["restart"]()
+        h.send_json(200, {"result": "ok"})
+
+    def post_settings(self, h, body) -> None:
+        import config as config_mod
+        if getattr(self.app, "config", {}).get("_file") == "invalid":
+            return h.send_json(409, {"result": "error", "message": "ferry-config.json has a mistake. Fix it or "
+                                     "delete it first, then change settings here."})
+        try:
+            new, changed = config_mod.apply_settings(self.app.config, body)
+        except ValueError as e:
+            return h.send_json(400, {"result": "error", "message": str(e)})
+        if changed:
+            try:
+                self.hooks["save_settings"](new, changed)
+            except OSError as e:
+                return h.send_json(500, {"result": "error", "message": "Ferry couldn't save the settings: %s"
+                                         % (e.strerror or e)})
+        self.app.reqlog_event("window action=settings changed=%s" % (",".join(changed) or "none"))
+        h.send_json(200, {"result": "ok", "changed": changed, "status": self.status()})
+
+    def post_folder(self, h, body) -> None:
+        which = body.get("which")
+        if which not in ("inbox", "outbox"):
+            return h.send_json(400, {"result": "error", "message": "bad request"})
+        if getattr(self.app, "config", {}).get("_file") == "invalid":
+            return h.send_json(409, {"result": "error", "message": "ferry-config.json has a mistake. Fix it or "
+                                     "delete it first, then change settings here."})
+        g = self.app.fsguard
+        parts = body.get("parts") or []
+        if not isinstance(body.get("root"), str) or not isinstance(parts, list) \
+                or not all(isinstance(p, str) for p in parts):
+            return h.send_json(400, {"result": "error", "message": "bad request"})
+        try:
+            real = g.resolve(body["root"], parts)
+        except fsguard.FsError as e:
+            return h.send_json(409, {"result": "error", "reason": e.reason,
+                                     "message": "Ferry can't use that folder. The old folder is kept."})
+        why = g.dest_rule(real) if os.path.isdir(real) else "That isn't a folder."
+        other = self.app.cfg.outbox if which == "inbox" else self.app.cfg.inbox
+        if not why and os.path.normcase(os.path.realpath(real)) == os.path.normcase(os.path.realpath(other)):
+            why = "The inbox and outbox can't be the same folder."
+        if why:                                   # M244(2): say why in plain words, keep the old folder
+            self.app.reqlog_event("window action=folder which=%s result=refused" % which)
+            return h.send_json(409, {"result": "error", "reason": "bad_destination",
+                                     "message": "%s The old folder is kept." % why})
+        try:
+            self.hooks["change_folder"](which, real)
+        except Exception as e:
+            return h.send_json(500, {"result": "error", "message": "Ferry couldn't use that folder: %s" % e})
+        self.app.reqlog_event("window action=folder which=%s result=ok" % which)
+        h.send_json(200, {"result": "ok", "status": self.status()})
+
+    def post_zip_logs(self, h, body) -> None:
+        path = self.hooks["zip_logs"]()
+        if not path:
+            return h.send_json(500, {"result": "error", "message": "Ferry couldn't zip the logs."})
+        self.app.reqlog_event("window action=zip_logs")
+        self.hooks["open_folder"](os.path.dirname(path))
+        h.send_json(200, {"result": "ok", "path": path})
+
+    def post_open_folder(self, h, body) -> None:
+        which = body.get("which")
+        paths = {"inbox": self.app.cfg.inbox, "outbox": self.app.cfg.outbox, "logs": self.app.logs_dir}
+        if which not in paths:
+            return h.send_json(400, {"result": "error", "message": "bad request"})
+        self.app.reqlog_event("window action=open_folder which=%s" % which)
+        self.hooks["open_folder"](paths[which])
+        h.send_json(200, {"result": "ok"})
+
+    def post_check_network(self, h, body) -> None:
+        self.hooks["check_network"]()
+        self.app.reqlog_event("window action=check_network")
+        h.send_json(200, {"result": "ok", "status": self.status()})
+

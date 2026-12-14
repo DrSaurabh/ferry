@@ -448,3 +448,24 @@
   `tapTopBack { album == null }`); not seen before Ph25b, no Android change in Ph25b. Idea to check first: whether a
   second top-Back tap (tapUntil retry / stale_retry path) reaches the Send root and leaves Ferry (Ph23 exit rule) —
   the probe shows `stale_retry=top Back #1` in the failing run.
+
+## From Ph26a (for Ph26b, Ph26c, Ph31, Ph34)
+- Settings: `data\ferry-config.json` via `config.load_config(path, fsguard.dest_rule)` → `app.config` (+ `_file`
+  missing|ok|invalid) and `app.config_problems`; `config.save_config` atomic. CLI `--port/--inbox/--outbox` win over
+  the file. Ph26c's first-run setup should write the file (that also turns the Run key on, B275) and its migration
+  must pass inbox/outbox through `dest_rule` (CP233).
+- Run key: `desktop.run_command(ferry.py)` = running pythonw + `ferry.py --background`; **Ph26c** changes it to the
+  launcher form `"<Ferry>\runtime\pythonw.exe" -I "<Ferry>\launcher.pyw" --background` (design §9.1) in
+  `ferry.sync_runkey`. Sync runs at start and on a window change, only when the file exists.
+- Window: `app.local` (`local_api.LocalWindow`), hooks in `make_app`/`main` (`open_window`, `quit`, `restart`, …).
+  `/local/quit` and `/local/open` need no token (Ph26c's `Ferry.bat` uses `/local/quit`, then the PID fallback);
+  everything else POSTs with `X-Ferry-Local`. New `/local` routes: add them to `local_api.GET_ROUTES`/`POST_TOKEN`
+  (test_routes_v22's `/local` rows follow those sets). Ph31 adds `/local/check-updates`, the tray "Check for
+  updates" item, the update banner and shows `updates.*`/`log_detail` (B274). The page polls `/local/status` every 2 s
+  while visible; `status_extra` rereads a hand-edited config.
+- CP228 headless-Edge texts that only `app.js` fills: `#status_title` ("Ready" / "Not on the home Wi-Fi"),
+  `#net_text` (M245 sentence), `#tv_address`, `#inbox_path`; the M245 state = `--test-adapters=none`.
+- Without a console (pythonw) the console goes to `logs/console.txt`; start failures show a MessageBoxW; harness runs
+  (`--data-dir`) get no tray/window/Run key (Ph26b's launcher test must not pass `--data-dir` if it wants the tray).
+- `ferry.ask_running_to_open(port)` = the second-start path; `FatalError.running` marks "Ferry already runs".
+- Review rule `rule_pc_program`: `tray|window|runkey … result=failed|via=failed` → G12.

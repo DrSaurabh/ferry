@@ -1,0 +1,291 @@
+"""2.2 Ph26a: the Ferry window's routes /local/* (design §9.2, M202, M239, M244(2), M245, M250(1))."""
+import json
+import os
+import re
+
+import pytest
+
+import config
+import fs_tree
+import ferry
+import homenet
+import local_api
+from helpers import Srv, await_log
+
+
+@pytest.fixture
+def srv(tmp_path):
+    s = Srv(tmp_path)
+    s.opened = []
+    s.app.local.hooks.update({"open_folder": lambda p: s.opened.append(p),
+                              "open_window": lambda: s.opened.append("window") or "edge"})
+    yield s
+    s.close()
+
+
+def tok(srv):
+    return {"X-Ferry-Local": srv.app.local.token, "Content-Type": "application/json"}
+
+
+def post(srv, path, body=None, headers=None):
+    return srv.json("POST", path, json.dumps(body or {}).encode(), headers if headers is not None else tok(srv))
+
+
+def test_page_has_token_and_sections(srv):
+    r, d = srv.req("GET", "/local/")
+    assert r.status == 200 and r.getheader("Content-Type").startswith("text/html")
+    html = d.decode("utf-8")
+    assert srv.app.local.token in html and "{{" not in html
+    for sec in ("Status", "Folders", "Add a device", "Settings", "Logs", "About"):
+        assert ">%s<" % sec in html
+    assert "frame-ancestors 'none'" in r.getheader("Content-Security-Policy")
+    assert "<script>" not in html                       # no inline script (CSP script-src 'self')
+    for path in ("/local/app.js", "/local/style.css"):
+        r, d = srv.req("GET", path)
+        assert r.status == 200 and len(d) > 500
+
+
+def test_local_without_slash_redirects(srv):
+    r, _ = srv.req("GET", "/local")
+    assert r.status in (301, 302) and r.getheader("Location").endswith("/local/")
+
+
+def test_status_fields(srv):
+    st, j = srv.json("GET", "/local/status")
+    assert st == 200
+    assert j["folders"] == {"inbox": str(srv.inbox), "outbox": str(srv.outbox)}
+    assert j["tv_address"] == "127.0.0.1:%d/tv" % srv.port                   # M231 / M250(1)
+    assert j["qr_svg"].startswith("<svg") and "<path" in j["qr_svg"]
+    assert j["version"] == ferry.VERSION and j["about"] == ferry.ABOUT_LINE
+    assert j["net"]["reason"] in ("none", "ok", "no_gateway", "subnet_fallback")
+
+
+def test_status_no_home_network_text(srv):
+    srv.app.homenets = homenet.HomeNets(adapters=[])
+    st, j = srv.json("GET", "/local/status")
+    assert j["net"]["reason"] == "none"
+    assert j["net"]["message"].startswith("Ferry can't tell which network is your home Wi-Fi.")   # M245
+    assert "Check again" in j["net"]["message"]
+    st, j = post(srv, "/local/check-network")
+    assert st == 200 and j["status"]["net"]["reason"] == "none"
+
+
+def test_devices_and_recent(srv):
+    from helpers import upload
+    upload(srv, "a.txt", b"hello")
+    st, j = srv.json("GET", "/local/status")
+    assert j["recent"] and j["recent"][0]["verb"] == "saved" and j["recent"][0]["name"] == "a.txt"
+    assert all(d["ip"] != "127.0.0.1" for d in j["devices"])                 # the window itself isn't a device
+
+
+@pytest.mark.parametrize("path", sorted(local_api.POST_TOKEN))
+def test_post_needs_token(srv, path):
+    st, j = post(srv, path, {}, {"Content-Type": "application/json"})
+    assert st == 403 and j == {"reason": "token"}
+    st, j = post(srv, path, {}, {"Content-Type": "application/json", "X-Ferry-Local": "0" * 32})
+    assert st == 403 and j == {"reason": "token"}
+
+
+def test_wrong_host_refused(srv):
+    for host in ("evil.example:%d" % srv.port, "192.168.1.23:%d" % srv.port, "127.0.0.1:1"):
+        r, d = srv.req("GET", "/local/status", headers={"Host": host})
+        assert r.status == 403, host
+
+
+def test_cross_site_origin_refused_own_origin_ok(srv):
+    st, j = post(srv, "/local/settings", {}, dict(tok(srv), Origin="http://evil.example"))
+    assert st == 403 and j == {"reason": "origin"}
+    st, j = post(srv, "/local/settings", {}, dict(tok(srv), **{"Sec-Fetch-Site": "cross-site"}))
+    assert st == 403
+    own = "http://127.0.0.1:%d" % srv.port
+    st, j = post(srv, "/local/settings", {}, dict(tok(srv), Origin=own, **{"Sec-Fetch-Site": "same-origin"}))
+    assert st == 200 and j["result"] == "ok"
+    # the window's origin is not a pass for the phone API (M202: only /local/*)
+    r, _ = srv.req("GET", "/api/v1/info", headers={"Origin": own})
+    assert r.status == 403
+
+
+def test_non_loopback_refused():
+    t = "a" * 32
+    assert local_api.local_refusal("192.168.1.5", "127.0.0.1:8765", 8765, "GET", "/local/", t, None) == "not_local"
+    assert local_api.local_refusal("127.0.0.1", "127.0.0.1:8765", 8765, "GET", "/local/", t, None) is None
+    assert local_api.local_refusal("127.0.0.1", "localhost:8765", 8765, "GET", "/local/status", t, None) is None
+    assert local_api.local_refusal("127.0.0.1", "LOCALHOST:8765", 8765, "POST", "/local/open", t, None) is None
+    assert local_api.local_refusal("127.0.0.1", "127.0.0.1", 8765, "GET", "/local/", t, None) == "host"
+    assert local_api.local_refusal("127.0.0.1", None, 8765, "GET", "/local/", t, None) == "host"
+    assert local_api.local_refusal("127.0.0.1", "127.0.0.1:8765", 8765, "POST", "/local/settings", t, "b" * 32) == "token"
+    assert local_api.local_refusal("127.0.0.1", "127.0.0.1:8765", 8765, "POST", "/local/settings", t, t) is None
+
+
+def test_open_and_quit_need_no_token(srv):
+    st, j = post(srv, "/local/open", {}, {"Content-Type": "application/json"})
+    assert st == 200 and j["opened"] == "edge" and srv.opened == ["window"]
+    quits = []
+    srv.app.local.hooks["quit"] = lambda: quits.append(1)
+    st, j = post(srv, "/local/quit", {}, {"Content-Type": "application/json"})
+    assert st == 200 and quits == [1]
+    lines = await_log(srv)
+    assert any("instance found=%s action=open_window" % ferry.VERSION in ln for ln in lines)
+    assert any("window action=quit" in ln for ln in lines)
+
+
+def test_settings_round_trip(srv):
+    st, j = post(srv, "/local/settings", {"start_with_windows": False, "port": "9000"})
+    assert st == 200 and sorted(j["changed"]) == ["port", "start_with_windows"]
+    saved = json.load(open(srv.app.config_path, encoding="utf-8"))
+    assert saved["start_with_windows"] is False and saved["port"] == 9000 and saved["schema"] == 1
+    assert "_file" not in saved
+    st, j = srv.json("GET", "/local/status")
+    assert j["settings"] == {"start_with_windows": False, "port": 9000} and j["port"] == srv.port
+    st, j = post(srv, "/local/settings", {"port": 80})
+    assert st == 400 and "1024" in j["message"]
+    st, j = post(srv, "/local/settings", {"start_with_windows": "yes"})
+    assert st == 400
+    lines = await_log(srv)
+    assert any("window action=settings changed=" in ln for ln in lines)
+
+
+def test_settings_refused_while_file_invalid(srv):
+    with open(srv.app.config_path, "w") as f:
+        f.write("{not json")
+    st, j = srv.json("GET", "/local/status")                # the window poll rereads the file
+    assert j["problems"] == ["ferry-config.json has a mistake - using the defaults"]
+    st, j = post(srv, "/local/settings", {"port": 9000})
+    assert st == 409
+    assert open(srv.app.config_path).read() == "{not json"   # never rewritten while invalid
+
+
+def test_hand_edit_is_reread(srv):
+    config.save_config(srv.app.config_path, dict(config.defaults(), port="x"))
+    st, j = srv.json("GET", "/local/status")
+    assert "ferry-config.json has a mistake in 'port' - using 8765" in j["problems"]
+
+
+def test_restart_only_without_console(srv):
+    st, j = post(srv, "/local/restart")
+    assert st == 409 and "start it again" in j["message"]
+    srv.app.windowless = True
+    restarts = []
+    srv.app.local.hooks["restart"] = lambda: restarts.append(1)
+    st, j = post(srv, "/local/restart")
+    assert st == 200 and restarts == [1]
+
+
+def test_open_folder_and_zip_logs(srv):
+    st, _ = post(srv, "/local/open-folder", {"which": "outbox"})
+    assert st == 200 and srv.opened == [str(srv.outbox)]
+    st, _ = post(srv, "/local/open-folder", {"which": "C:\\Windows"})
+    assert st == 400
+    st, j = post(srv, "/local/zip-logs")
+    assert st == 200 and os.path.isfile(j["path"]) and srv.opened[-1] == os.path.dirname(j["path"])
+
+
+def test_bad_bodies(srv):
+    st, _ = srv.json("POST", "/local/settings", b"[1]", tok(srv))
+    assert st == 400
+    r, _ = srv.req("POST", "/local/settings", b"x" * 5000, tok(srv))
+    assert r.status == 413
+    r, _ = srv.req("GET", "/local/nothing")
+    assert r.status == 404
+    r, _ = srv.req("POST", "/local/status", b"{}", tok(srv))
+    assert r.status == 405
+
+
+# -- folder chooser and folder change (M244(2)) ----------------------------------------------------------------
+@pytest.fixture
+def fsrv(srv, tmp_path):
+    root, _ = fs_tree.make_tree(tmp_path)
+    srv.app.fsguard = fs_tree.guard_for(tmp_path, root)
+    srv.root = root
+    return srv
+
+
+def test_chooser_lists_folders_with_rule(fsrv):
+    st, j = fsrv.json("GET", "/local/folders")
+    assert st == 200 and "T" in [r["id"] for r in j["roots"]]
+    st, j = fsrv.json("GET", "/local/folders?root=T")
+    assert "Photos" in j["folders"] and "Blocked" not in j["folders"] and "zeta.txt" not in j["folders"]
+    st, j = fsrv.json("GET", "/local/folders?root=T&p=Users&p=bob")
+    assert st == 200 and "user folder" in j["why_not"]                     # M244(2): says why, in plain words
+    st2, j2 = fsrv.json("GET", "/local/folders?root=T&p=Photos")
+    assert j2["why_not"] is None
+    st, j = fsrv.json("GET", "/local/folders?root=T&p=Blocked")
+    assert st == 404
+
+
+def test_change_inbox_used_at_once(fsrv):
+    from helpers import upload
+    st, j = post(fsrv, "/local/folder", {"which": "inbox", "root": "T", "parts": ["Photos"]})
+    assert st == 200, j
+    real = os.path.realpath(str(fsrv.root / "Photos"))
+    assert fsrv.app.cfg.inbox == real and j["status"]["folders"]["inbox"] == real
+    assert json.load(open(fsrv.app.config_path, encoding="utf-8"))["inbox"] == real
+    upload(fsrv, "new.txt", b"x")
+    assert os.path.isfile(os.path.join(real, "new.txt"))
+
+
+def test_change_outbox_used_at_once(fsrv):
+    st, j = post(fsrv, "/local/folder", {"which": "outbox", "root": "T", "parts": ["Docs"]})
+    assert st == 200, j
+    real = os.path.realpath(str(fsrv.root / "Docs"))
+    fsrv.app.outbox.poll(now=0)
+    fsrv.app.outbox.poll(now=100)
+    names = [f.name for f in fsrv.app.outbox.snapshot()]
+    assert "notes.txt" in names and fsrv.app.cfg.outbox == real
+
+
+@pytest.mark.parametrize("parts", [["Users", "bob"], ["Users", "bob", "AppData"], ["Blocked"]])
+def test_refused_folder_keeps_old(fsrv, parts):
+    old = fsrv.app.cfg.inbox
+    st, j = post(fsrv, "/local/folder", {"which": "inbox", "root": "T", "parts": parts})
+    assert st == 409 and j["message"].endswith("The old folder is kept.")
+    assert fsrv.app.cfg.inbox == old and not os.path.exists(fsrv.app.config_path)
+
+
+def test_startup_inbox_refused(fsrv):
+    (fsrv.root / "Photos" / "Startup").mkdir()
+    st, j = post(fsrv, "/local/folder", {"which": "inbox", "root": "T", "parts": ["Photos", "Startup"]})
+    assert st == 409 and "Startup" in j["message"]
+
+
+def test_inbox_equal_outbox_refused(fsrv):
+    st, _ = post(fsrv, "/local/folder", {"which": "outbox", "root": "T", "parts": ["Docs"]})
+    assert st == 200
+    st, j = post(fsrv, "/local/folder", {"which": "inbox", "root": "T", "parts": ["Docs"]})
+    assert st == 409 and "same folder" in j["message"]
+
+
+def test_qr_svg_shape():
+    assert local_api.qr_svg(None) == ""
+    svg = local_api.qr_svg([[True, False], [False, True]], border=1)
+    assert 'viewBox="0 0 4 4"' in svg and svg.count("M") == 2
+    m = ferry.qr_matrix("http://192.168.100.100:8765/")
+    if m:
+        assert re.match(r"^<svg[^>]+>.*</svg>$", local_api.qr_svg(m))
+    assert len(local_api.tv_address("192.168.100.100", 8765)) <= 23          # M250(1)
+
+
+def test_second_start_asks_running_one_to_open(srv):
+    """Design §9.1: a second start finds the running Ferry and asks it to open its window (no token)."""
+    assert ferry.ask_running_to_open(srv.port) is True and srv.opened == ["window"]
+    assert ferry.ask_running_to_open(1) is False
+
+
+def test_console_without_stdout_goes_to_file(tmp_path):
+    f = ferry.ConsoleFile(str(tmp_path / "logs" / "console.txt"))
+    f.MAX = 100
+    c = ferry.Console(stream=f)
+    for i in range(30):
+        c.print("line %d" % i)
+    c.stop()
+    f.flush()
+    assert (tmp_path / "logs" / "console.1.txt").exists()
+    assert "line 29" in (tmp_path / "logs" / "console.txt").read_text() + (tmp_path / "logs" / "console.1.txt").read_text()
+
+
+def test_tracker_tells_the_tooltip():
+    seen = []
+    t = ferry.TransferTracker(lambda s: None, is_win=False)
+    t.on_change = seen.append
+    t.begin(), t.begin(), t.end(), t.end()
+    assert seen == [1, 2, 1, 0]

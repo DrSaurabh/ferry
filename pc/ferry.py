@@ -47,10 +47,13 @@ from typing import Callable, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # 2.2 (M247, CP205): modules next to ferry.py
+import config  # noqa: E402
+import desktop  # noqa: E402
 import fsapi  # noqa: E402
 import fsguard  # noqa: E402
 import guard  # noqa: E402
 import homenet  # noqa: E402
+import local_api  # noqa: E402
 import paths  # noqa: E402
 
 try:  # bundled QR generator (optional)
@@ -383,6 +386,37 @@ class Console:
         self.t.join(timeout)
 
 
+class ConsoleFile:
+    """2.2 (design §9.1): with pythonw there is no console (sys.stdout is None); the console lines go to
+    logs/console.txt instead (rotated at 1 MB to console.1.txt, so the logs zip has them)."""
+    MAX = 1 << 20
+
+    def __init__(self, path: str):
+        self.path = path
+        self.f = None
+
+    def write(self, text: str) -> int:
+        try:
+            if self.f is None:
+                os.makedirs(os.path.dirname(self.path), exist_ok=True)
+                self.f = open(self.path, "a", encoding="utf-8")
+            self.f.write(text)
+            if self.f.tell() > self.MAX:
+                self.f.close()
+                self.f = None
+                os.replace(self.path, os.path.splitext(self.path)[0] + ".1.txt")
+        except OSError:
+            self.f = None
+        return len(text)
+
+    def flush(self) -> None:
+        try:
+            if self.f is not None:
+                self.f.flush()
+        except OSError:
+            pass
+
+
 # =============================================================================================
 # Windows platform helpers (every function degrades silently; failure never stops Ferry)
 # =============================================================================================
@@ -464,6 +498,16 @@ def win_known_folder(guid: str, windll=None) -> Optional[str]:
             dll.ole32.CoTaskMemFree(p)
     except Exception:
         return None
+
+
+def win_message_box(text: str, windll=None) -> bool:
+    """2.2 (design §9.1): a start-up problem when there is no console (pythonw)."""
+    try:
+        w = _get_windll(windll)
+        w.user32.MessageBoxW(None, text, "Ferry", 0x10 | 0x40000)    # MB_ICONERROR | MB_TOPMOST
+        return True
+    except Exception:
+        return False
 
 
 def win_no_error_boxes(windll=None) -> bool:
@@ -1483,20 +1527,35 @@ class TransferTracker:
         self.lock = threading.Lock()
         self.changed = threading.Event()
         self.clients: set = set()
+        self.last_seen: Dict[str, Tuple[str, float]] = {}     # 2.2 window Status: ip -> (label, time)
         self.any_client = False
         self.played: set = set()
         if is_win:
             threading.Thread(target=self._awake_loop, name="ferry-awake", daemon=True).start()
 
+    on_change: Optional[Callable[[int], None]] = None      # 2.2: the tray tooltip
+
     def begin(self) -> None:
         with self.lock:
             self.active += 1
+            n = self.active
         self.changed.set()
+        self._notify(n)
 
     def end(self) -> None:
         with self.lock:
             self.active = max(0, self.active - 1)
+            n = self.active
         self.changed.set()
+        self._notify(n)
+
+    def _notify(self, n: int) -> None:
+        cb = self.on_change
+        if cb is not None:
+            try:
+                cb(n)
+            except Exception:
+                pass
 
     def _awake_loop(self) -> None:
         on = False
@@ -1511,12 +1570,19 @@ class TransferTracker:
 
     def seen_client(self, ip: str, label: str) -> None:
         with self.lock:
+            self.last_seen[ip] = (label or "browser", time.time())
+            if len(self.last_seen) > 64:
+                del self.last_seen[min(self.last_seen, key=lambda k: self.last_seen[k][1])]
             if ip in self.clients:
                 return
             self.clients.add(ip)
             self.any_client = True
         label = label or "browser"
         self.note("%s connected (%s)" % (label[0].upper() + label[1:], ip))
+
+    def last_seen_copy(self) -> Dict[str, Tuple[str, float]]:
+        with self.lock:
+            return dict(self.last_seen)
 
     def first_play(self, key) -> bool:
         with self.lock:
@@ -2721,7 +2787,9 @@ class FerryHandler(BaseHTTPRequestHandler):
             if not self.parse_request():          # 400 / 431 (stdlib: > 100 headers, M220(2)) / 505
                 return
             self.connection.settimeout(SOCKET_TIMEOUT)
-            why = guard.host_origin_refusal(self.headers, urlsplit(self.path).path)
+            local = getattr(self.app, "local", None)            # 2.2 (M202): the window's own origin for /local/*
+            why = guard.host_origin_refusal(self.headers, urlsplit(self.path).path,
+                                            local.origin(self.server.server_port) if local is not None else None)
             if why:
                 self.close_connection = True
                 self.server.note_refused(self.client_address[0], why)
@@ -2765,6 +2833,9 @@ class FerryHandler(BaseHTTPRequestHandler):
     def activity(self, who: str, verb: str, name: str = "", detail: str = "") -> None:
         """Console activity line; the same words become the request log's outcome."""
         self.app.console.log(who, verb, name, detail)
+        recent = getattr(self.app, "recent", None)
+        if recent is not None:                                     # 2.2 window Status (design §9.2)
+            recent.add(who, verb, name, detail)
         self._outcome = ("%s %s" % (verb, name)).strip()
         if verb in ("FAILED", "stopped") and detail:
             self._error = detail
@@ -2783,6 +2854,9 @@ class FerryHandler(BaseHTTPRequestHandler):
         self.ua = self.headers.get("User-Agent", "")
         self.device = device_label(self.headers, self.ua)
         try:
+            if path == "/local" or path.startswith("/local/"):          # 2.2 the Ferry window (design §9.2)
+                local = getattr(self.app, "local", None)
+                return local.handle(self, method, path) if local is not None else self.not_found()
             if not path.startswith("/favicon"):
                 self.app.tracker.seen_client(self.client_address[0], self.device)
                 note_first_phone(self.app, self.client_address[0], self.headers, self.ua)
@@ -3580,7 +3654,9 @@ def bind_server(port: int, app: Optional[AppContext], exclusive: bool = IS_WIN,
                                  % (port, port + 35))
             if winerr == 10048 or e.errno == errno.EADDRINUSE:
                 if (probe or probe_ferry)(port):
-                    raise FatalError("Ferry is already running in another window (port %d)." % port)
+                    err = FatalError("Ferry is already running in another window (port %d)." % port)
+                    err.running = True               # 2.2 (design §9.1): main() asks it to open its window
+                    raise err
                 if time.monotonic() < deadline:
                     time.sleep(1.0)
                     continue
@@ -3746,7 +3822,120 @@ def make_app(cfg: Config, console: Console, primary: Optional[str], is_win: bool
     app.dest_inboxes = collections.OrderedDict()
     app.dest_lock = threading.Lock()
     app.bundle_dirs = [HERE, os.path.dirname(HERE)]                 # 2.2 (M1): install folder or beside ferry.py
+    # 2.2 the Ferry window (design §9.2): settings file, recent transfers, /local/* routes
+    app.version = VERSION
+    app.recent = local_api.Recent()
+    app.reqlog_event = event_line
+    app.config_path = os.path.join(data_dir or DATA_DIR, config.CONFIG_NAME)
+    app.config, app.config_problems = config.defaults(), []
+    app.config["_file"] = "missing"
+    app.config_mtime = None
+    app.windowless = False
+    app.local = local_api.LocalWindow(app, {
+        "open_window": lambda: "none", "quit": lambda: None, "restart": lambda: None,
+        "can_restart": lambda: app.windowless,
+        "zip_logs": lambda: zip_logs_to_console(console, app.logs_dir, app.reqlog),
+        "open_folder": open_folder,
+        "change_folder": lambda which, real: change_folder(app, which, real, save=True),
+        "save_settings": lambda new, changed: save_settings(app, new, changed),
+        "check_network": app.homenets.refresh,
+        "qr_matrix": qr_matrix,
+        "status_extra": lambda: window_status_extra(app),
+    })
     return app
+
+
+def sync_runkey(app: AppContext, is_win: bool = IS_WIN, reg=None) -> Optional[str]:
+    """2.2 (design §9.1, CP231): Start with Windows = the Run key of the running layout. Only while the settings
+    file exists (written by the person in the window, or by the Ph26c first-run setup), so a 2.1-style copy
+    started from Ferry.bat never starts with Windows by itself [B275]."""
+    if not is_win or app.config.get("_file") != "ok":
+        return None
+    result = desktop.sync_run_key(bool(app.config.get("start_with_windows", True)),
+                                  desktop.run_command(os.path.join(HERE, "ferry.py")), reg=reg)
+    if result != "ok":
+        app.reqlog_event("runkey result=%s" % result)
+    return result
+
+
+def save_settings(app: AppContext, new: dict, changed: List[str]) -> None:
+    config.save_config(app.config_path, new)
+    app.config = dict(new, _file="ok")
+    app.config_mtime = config.file_mtime(app.config_path)
+    if "start_with_windows" in changed:
+        sync_runkey(app)
+
+
+def change_folder(app: AppContext, which: str, real: str, save: bool) -> None:
+    """The inbox or outbox changed in the window (M244(2) already checked): saved, then used at once."""
+    if save:
+        new = dict(app.config)
+        new[which] = real
+        save_settings(app, new, [which])
+    cfg = app.cfg
+    if which == "inbox":
+        old = app.inbox
+        app.inbox = Inbox(real, old.log, old.is_win, umask=old.umask, free_override=old.free_override)
+        app.inbox.flip_hash = getattr(old, "flip_hash", 0)
+        cfg.inbox = cfg.inbox_label = real
+    else:
+        old = app.outbox
+        new_out = Outbox(real, old.log, old.is_win, url_base=old.url_base)
+        new_out.start_scan()
+        cfg.outbox = cfg.outbox_label = real
+        app.outbox = new_out
+        old.stop()
+        threading.Thread(target=new_out.run, name="ferry-outbox", daemon=True).start()
+    app.fsguard.roots.refresh()
+    app.fsguard.forget_dest()
+    app.console.note("%s is now %s" % ("Inbox" if which == "inbox" else "Outbox", real))
+
+
+def reread_config(app: AppContext) -> bool:
+    """Design §9.2: the hand-editable file is read again when its mtime changes (checked on each window poll)."""
+    m = config.file_mtime(app.config_path)
+    if m == app.config_mtime:
+        return False
+    app.config_mtime = m
+    conf, problems = config.load_config(app.config_path, fsguard.dest_rule)
+    app.config, app.config_problems = conf, problems
+    for line in problems:
+        app.reqlog_event(line)
+    for which in ("inbox", "outbox"):
+        want = conf.get(which)
+        cur = getattr(app.cfg, which)
+        if want and os.path.isdir(want) and os.path.normcase(os.path.realpath(want)) != os.path.normcase(os.path.realpath(cur)):
+            try:
+                change_folder(app, which, want, save=False)
+            except Exception as e:
+                app.config_problems.append("Ferry can't use %s: %s" % (want, e))
+    sync_runkey(app)
+    return True
+
+
+def window_status_extra(app: AppContext) -> dict:
+    reread_config(app)
+    return {"about": ABOUT_LINE, "notices": NOTICES_LINE, "can_restart": app.windowless,
+            "can_start_with_windows": IS_WIN}
+
+
+def window_url(port: int) -> str:
+    return "http://127.0.0.1:%d/local/" % port
+
+
+def ask_running_to_open(port: int) -> bool:
+    """Design §9.1: a second start asks the running Ferry to open its window (POST /local/open, no token)."""
+    try:
+        import http.client
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+        c.request("POST", "/local/open", body=b"{}", headers={"Host": "127.0.0.1:%d" % port,
+                                                              "Content-Type": "application/json"})
+        r = c.getresponse()
+        r.read()
+        c.close()
+        return r.status == 200
+    except Exception:
+        return False
 
 
 _first_phone_lock = threading.Lock()
@@ -3791,7 +3980,8 @@ def parse_args(argv=None):
     p = argparse.ArgumentParser(
         prog="ferry", description="Ferry - move files between your phone / Fire TV and this PC over Wi-Fi.",
         epilog="Get the Ferry app: open the address shown when Ferry starts (scan the QR code).")
-    p.add_argument("--port", type=int, default=DEFAULT_PORT, help="port to use (default %d)" % DEFAULT_PORT)
+    p.add_argument("--port", type=int, default=None, help="port to use (default %d)" % DEFAULT_PORT)
+    p.add_argument("--background", action="store_true", help="start quietly in the tray (Start with Windows)")
     p.add_argument("--no-open", action="store_true", help="never open the outbox folder")
     p.add_argument("--inbox", help="advanced: folder for files from the phone (used exactly as given)")
     p.add_argument("--outbox", help="advanced: folder offered to the phone/TV (used exactly as given)")
@@ -3808,7 +3998,7 @@ def parse_args(argv=None):
     p.add_argument("--test-flip-hash", type=int, choices=[1, 2], default=None, help=argparse.SUPPRESS)
     p.add_argument("--fs-test-root", default=None, help=argparse.SUPPRESS)      # Ph25b (CP217): explorer drive "T"
     a = p.parse_args(argv)
-    if not (0 <= a.port <= 65535):
+    if a.port is not None and not (0 <= a.port <= 65535):
         p.error("port must be 1-65535")
     used = [f for f, v in (("--test-adapters", a.test_adapters), ("--test-flip-hash", a.test_flip_hash),
                            ("--fs-test-root", a.fs_test_root)) if v is not None]
@@ -3861,15 +4051,23 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
         return install_desktop()
     if args.selftest:
         return selftest(args)
-    modes = setup_stdout()
+    windowless = sys.stdout is None              # 2.2 (design §9.1): pythonw, no console
+    modes = setup_stdout() if not windowless else {"ansi": False}
     if IS_WIN:
         win_no_error_boxes()                     # 2.2 (M221)
-    console = Console(ansi=modes["ansi"])
+    console = (Console(ansi=False, stream=ConsoleFile(os.path.join(DATA_DIR, LOGS_DIR_NAME, "console.txt")))
+               if windowless else Console(ansi=modes["ansi"]))
     install_hooks(console)
     state = State.load(data_path(STATE_NAME))
+    conf_path = data_path(config.CONFIG_NAME)    # 2.2 (design §9.2, CP233): data\ferry-config.json
+    conf, conf_problems = config.load_config(conf_path, fsguard.dest_rule)
+    args.inbox = args.inbox or conf.get("inbox")
+    args.outbox = args.outbox or conf.get("outbox")
+    port = args.port if args.port is not None else conf["port"]
+    harness = bool(args.data_dir)                # test harnesses always pass --data-dir [B24]: no tray/window/Run key
     try:
         cfg = resolve_folders(args, state)
-        cfg.port = args.port
+        cfg.port = port
         primary, others = detect_addresses()
         logs_dir = os.path.join(DATA_DIR, LOGS_DIR_NAME)
         reqlog = RequestLog(migrate_old_logs(DATA_DIR, console.note), console.note)   # 2.1: into logs/ [CP110]
@@ -3880,20 +4078,48 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
         app.inbox.flip_hash = args.test_flip_hash or 0      # CI only (CP223)
         server = bind_server(cfg.port, app)
     except FatalError as e:
+        if getattr(e, "running", False) and not harness and (args.background or ask_running_to_open(port)):
+            console.print("  Ferry is already running - its window is opening.")
+            console.stop()
+            return 0
         console.print("")
         console.print("  Ferry couldn't start:")
         console.print("  " + str(e))
         console.stop()
+        if windowless and IS_WIN and not harness:    # no console to read it in: a Windows message box
+            win_message_box("Ferry couldn't start:\n\n" + str(e))
         wait_enter_if_needed()
         return 1
     cfg.port = server.server_port                # --port 0: the real port everywhere [PB15]
     app.primary_url = page_url(primary, cfg.port)
+    app.config, app.config_problems = conf, conf_problems
+    app.config_path, app.config_mtime = conf_path, config.file_mtime(conf_path)
+    app.windowless = windowless and not harness
+    app.restart_requested = False
+
+    def quit_ferry():
+        threading.Thread(target=server.shutdown, name="ferry-quit", daemon=True).start()
+
+    def restart_ferry():
+        app.restart_requested = True
+        quit_ferry()
+
+    def open_window():
+        how = desktop.open_window(window_url(cfg.port))
+        reqlog.event("window action=open via=%s" % how)
+        return how
+    app.local.hooks.update({"open_window": open_window, "quit": quit_ferry, "restart": restart_ferry})
     threading.Thread(target=app.bundle.status, name="ferry-app-warmup", daemon=True).start()   # [PB24]
     reqlog.start()
     reqlog.event("Ferry %s started (port %d, Python %s)" % (VERSION, cfg.port, sys.version.split()[0]))
     for line in app.homenets.lines():           # 2.2 (M204): net.ifaces at start, then on every change
         reqlog.event(line)
     app.homenets.log = reqlog.event
+    for line in conf_problems:                   # 2.2 (design §9.2): one line per bad value; the window shows them
+        reqlog.event(line)
+        console.note("! " + line)
+    if not harness:
+        sync_runkey(app)                         # 2.2 (CP231)
     app.inbox.cleanup_temps()                    # only after we own the port [T1]
     n_temps = app.temp_folders.cleanup()         # 2.2 (CP229): leftovers in chosen folders
     if n_temps:
@@ -3941,11 +4167,16 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
             listener = None
     if stop_event is not None:
         threading.Thread(target=lambda: (stop_event.wait(), server.shutdown()), daemon=True).start()
+    icon = start_tray(app, open_window, quit_ferry, reqlog) if IS_WIN and not harness else None
+    if app.windowless and not args.background:  # pythonw started by the person: show the window
+        open_window()
     try:
         server.serve_forever(poll_interval=0.5)
     except KeyboardInterrupt:
         pass
     finally:
+        if icon is not None:
+            icon.stop()
         if discovery is not None:
             discovery.stop()
         if listener is not None:
@@ -3957,7 +4188,40 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
         reqlog.stop()
         console.print("  Ferry stopped.")
         console.stop()
+    if app.restart_requested:                    # 2.2 window "Restart Ferry" (new port): same command, new process
+        restart_process(argv)
     return 0
+
+
+def start_tray(app: AppContext, open_window: Callable, quit_ferry: Callable, reqlog: RequestLog):
+    """2.2 (design §9.1, G1): the tray icon on Windows; a failure is logged and Ferry runs on without it."""
+    try:
+        import tray
+        icon = tray.Tray(tray.Api.windows(),
+                         {"open": open_window, "open_inbox": lambda: open_folder(app.cfg.inbox), "quit": quit_ferry},
+                         busy=lambda: app.tracker.active > 0, log=reqlog.event)
+
+        def tip(n: int) -> None:
+            icon.set_tip(tray.TIP_READY if n == 0 else "Ferry \u2014 %d transfer%s running" % (n, "" if n == 1 else "s"))
+        app.tracker.on_change = tip
+        icon.start()
+        return icon
+    except Exception as e:
+        reqlog.event("tray action=start result=failed why=%s" % type(e).__name__)
+        return None
+
+
+def restart_command(argv=None, executable: Optional[str] = None) -> List[str]:
+    """The same Ferry again, without --background (so its window opens)."""
+    args = [a for a in (sys.argv[1:] if argv is None else list(argv)) if a != "--background"]
+    return [executable or sys.executable, os.path.join(HERE, "ferry.py")] + args
+
+
+def restart_process(argv=None) -> None:
+    try:
+        subprocess.Popen(restart_command(argv), cwd=HERE, close_fds=True)
+    except Exception:
+        pass
 
 
 # =============================================================================================

@@ -693,9 +693,30 @@ def rule_device_22(devices):
     return sigs
 
 
+PC_PROGRAM_EVENTS = ("tray", "window", "runkey")
+
+
+def rule_pc_program(pc_lines):
+    """2.2 Ph26a (design §9.1/§9.2): the PC program's own parts failing - the tray icon couldn't be added, the
+    Ferry window couldn't be opened, the Run key couldn't be written - are G12 (the person may not see Ferry at
+    all). ``tray action=quit result=cancelled`` and the other normal lines are not signals."""
+    sigs = []
+    for ln in pc_lines:
+        if ln.event != "pc.event":
+            continue
+        word, _, rest = ln.raw.partition(" ")
+        if word not in PC_PROGRAM_EVENTS:
+            continue
+        f = parse_fields(rest)
+        if f.get("result") == "failed" or f.get("via") == "failed":
+            what = {"tray": "the tray icon", "window": "the Ferry window", "runkey": "Start with Windows"}[word]
+            sigs.append(Signal("G12", ln, "PC program: %s didn't work (%s)" % (what, ln.raw)))
+    return sigs
+
+
 def rule_pc(pc_lines):
     """G12 (A7, CO1): PC warnings (e.g. a photo that lost its location) and failed requests, by name."""
-    sigs = rule_pc_22(pc_lines)
+    sigs = rule_pc_22(pc_lines) + rule_pc_program(pc_lines)
     for ln in pc_lines:
         if ln.event == "pc.event" and ln.raw.startswith("WARNING"):
             sigs.append(Signal("G12", ln, ln.raw))

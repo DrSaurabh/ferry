@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="ferry-token" content="{{TOKEN}}">
+<title>Ferry</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/local/style.css">
+</head>
+<body>
+<nav class="side" aria-label="Sections">
+  <div class="brand"><img src="/favicon.svg" alt="" width="32" height="32"><span>Ferry</span></div>
+  <button class="nav on" data-sec="status" id="nav_status">Status</button>
+  <button class="nav" data-sec="folders" id="nav_folders">Folders</button>
+  <button class="nav" data-sec="add" id="nav_add">Add a device</button>
+  <button class="nav" data-sec="settings" id="nav_settings">Settings</button>
+  <button class="nav" data-sec="logs" id="nav_logs">Logs</button>
+  <button class="nav" data-sec="about" id="nav_about">About</button>
+  <div class="foot">Ferry {{VERSION}}<br>Closing this window keeps Ferry running in the tray.</div>
+</nav>
+<main>
+  <div id="problems" class="banner warn" hidden></div>
+
+  <section id="sec_status">
+    <h1 id="status_title">Ready</h1>
+    <p class="sub" id="status_sub">Phones and TVs on this Wi-Fi find this PC by themselves.</p>
+    <div id="net_box" class="card warn" hidden>
+      <p id="net_text"></p>
+      <button id="btn_check_network" class="primary">Check again</button>
+    </div>
+    <div id="active_box" class="card" hidden><h2 id="active_text"></h2></div>
+    <div class="grid">
+      <div class="card"><h2>Devices seen</h2><ul id="devices" class="list"><li class="muted">None yet</li></ul></div>
+      <div class="card"><h2>Recent</h2><ul id="recent" class="list"><li class="muted">Nothing yet</li></ul></div>
+    </div>
+  </section>
+
+  <section id="sec_folders" hidden>
+    <h1>Folders</h1>
+    <div class="card row"><div><h2>Inbox</h2><p class="muted">Files from your phone go here.</p><p id="inbox_path" class="path"></p></div>
+      <div class="btns"><button id="btn_open_inbox">Open</button><button id="btn_change_inbox" class="primary">Change</button></div></div>
+    <div class="card row"><div><h2>Outbox</h2><p class="muted">Files you put here are offered to the phone and TV.</p><p id="outbox_path" class="path"></p></div>
+      <div class="btns"><button id="btn_open_outbox">Open</button><button id="btn_change_outbox" class="primary">Change</button></div></div>
+    <div id="folder_msg" class="banner" hidden></div>
+    <div id="chooser" class="card" hidden>
+      <h2 id="chooser_title">Choose a folder</h2>
+      <p id="chooser_path" class="path"></p>
+      <ul id="chooser_list" class="list pick"></ul>
+      <p id="chooser_why" class="err" hidden></p>
+      <div class="btns"><button id="btn_chooser_up">Up</button><button id="btn_chooser_cancel">Cancel</button>
+        <button id="btn_chooser_use" class="primary">Use this folder</button></div>
+    </div>
+  </section>
+
+  <section id="sec_add" hidden>
+    <h1>Add a device</h1>
+    <div class="grid">
+      <div class="card"><h2>Phone</h2><p class="muted">Scan this with the phone's camera, then install Ferry.</p>
+        <div id="qr" class="qr"></div><p id="phone_address" class="path"></p></div>
+      <div class="card"><h2>Fire TV</h2><p class="muted">In the Downloader app, type:</p>
+        <p id="tv_address" class="big"></p></div>
+    </div>
+    <p id="no_address" class="err" hidden>No network connection found. Connect this PC to your home Wi-Fi or cable.</p>
+  </section>
+
+  <section id="sec_settings" hidden>
+    <h1>Settings</h1>
+    <div class="card row" id="row_start"><div><h2>Start with Windows</h2><p class="muted">Ferry starts quietly in the tray when you sign in.</p></div>
+      <label class="switch"><input type="checkbox" id="set_start_with_windows"><span>On</span></label></div>
+    <div class="card row"><div><h2>Port</h2><p class="muted">Normally 8765. Change it only if another program uses it.</p></div>
+      <div class="btns"><input id="set_port" type="number" min="1024" max="65535"><button id="btn_save_port" class="primary">Save</button></div></div>
+    <div id="port_pending" class="banner" hidden><span>Ferry uses the new port after a restart.</span>
+      <button id="btn_restart" class="primary">Restart Ferry</button></div>
+    <div id="settings_msg" class="banner" hidden></div>
+  </section>
+
+  <section id="sec_logs" hidden>
+    <h1>Logs</h1>
+    <div class="card row"><div><h2>Logs folder</h2><p class="muted">What Ferry and your devices wrote down.</p></div>
+      <div class="btns"><button id="btn_open_logs">Open logs folder</button><button id="btn_zip_logs" class="primary">Zip logs for Claude</button></div></div>
+    <div id="logs_msg" class="banner" hidden></div>
+  </section>
+
+  <section id="sec_about" hidden>
+    <h1>About</h1>
+    <div class="card"><p id="about_line"></p><p id="notices_line" class="muted"></p></div>
+  </section>
+</main>
+<script src="/local/app.js"></script>
+</body>
+</html>

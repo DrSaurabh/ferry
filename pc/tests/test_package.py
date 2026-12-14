@@ -29,7 +29,8 @@ def test_zip_contents(tmp_path):
         meta = json.loads(zf.read("Ferry/app/Ferry.apk.json"))
         assert meta["version_name"] == "2.0.99" and meta["sha256"] == hashlib.sha256(APK).hexdigest()
         for n in ("Ferry.bat", "Ferry self-test.bat", "ferry.sh", "ferry.py", "fsapi.py", "fsguard.py", "guard.py", "homenet.py", "paths.py",
-                  "qrcodegen.py",
+                  "qrcodegen.py", "config.py", "desktop.py", "local_api.py", "tray.py",
+                  "window/page.html", "window/app.js", "window/style.css",
                   "ferry-icon.svg",
                   "README.txt", "LICENSE.txt", "LICENSE-qrcodegen.txt"):
             assert "Ferry/" + n in names, n

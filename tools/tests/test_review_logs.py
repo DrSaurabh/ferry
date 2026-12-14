@@ -617,3 +617,20 @@ def test_ph24a_back_clear_without_undo_is_g5(tmp_path):
     _, sigs = run(tmp_path / "b", {"vivo (a3f9)": kept}, [])
     assert not [s for s in sigs if s.rule == "G5"]
     assert not [s for s in sigs if s.rule == "G3"]
+
+
+# ------------------------------------------------------------------ 2.2 PC program (Ph26a, CP235)
+
+def test_pc_program_failures_are_g12(tmp_path):
+    rows = [pc_row(1, "tray action=start result=ok"),
+            pc_row(2, "tray action=quit result=cancelled busy=yes"),
+            pc_row(3, "window action=open via=edge"),
+            pc_row(4, "runkey result=set"),
+            pc_row(5, "instance found=2.2.250 action=open_window"),
+            pc_row(6, "tray action=start result=failed why=OSError"),
+            pc_row(7, "window action=open via=failed"),
+            pc_row(8, "runkey result=failed")]
+    _, sigs = run(tmp_path, {"vivo (a3f9)": Dev().at(1, "screen name=home")}, rows)
+    g12 = [s.what for s in sigs if s.rule == "G12"]
+    assert len(g12) == 3
+    assert "the tray icon" in g12[0] and "the Ferry window" in g12[1] and "Start with Windows" in g12[2]
