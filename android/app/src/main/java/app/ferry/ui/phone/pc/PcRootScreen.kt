@@ -77,7 +77,8 @@ fun PcRootScreen(nav: Navigator) {
         }
     }
     val last = remember { PcExplorer.lastFolder }
-    val saves = downloads.keys.filter { AppGraph.downloads.loc(it) != null }.sortedDescending()
+    // Every download of this run (Save to phone and the 2.1 outbox list), newest id first.
+    val saves = downloads.keys.filter { AppGraph.downloads.file(it) != null }.sortedDescending()
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 16.dp).testTag("pc-root"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -103,6 +104,9 @@ fun PcRootScreen(nav: Navigator) {
                 val words = stringResource(R.string.pc_old)
                 app.ferry.ui.common.LogError(words)
                 Text(words, Modifier.testTag("pc-old"), style = MaterialTheme.typography.bodyLarge)
+                // B282: a 2.1 PC still offers its outbox the 2.1 way (list + download); nothing new is added.
+                FerryListRow(stringResource(R.string.from_pc_title), Modifier.testTag("pc-old-outbox"), icon = R.drawable.ic_send,
+                    onClick = onClickLogged("pc.old_outbox") { nav.push(Screen.FromPc) })
             }
             roots == null && !failed -> LinearProgressIndicator(Modifier.fillMaxWidth())
             failed -> Row(verticalAlignment = Alignment.CenterVertically) {

@@ -30,7 +30,7 @@ class TabNavigatorTest {
         assertEquals(Tab.Send, t.current)
         assertEquals(send, t.screen)
         assertEquals(listOf("screen name=picker_send"), lines)
-        assertEquals(Screen.FromPc, TabNavigator.root(Tab.Pc))
+        assertEquals(Screen.PcRoot, TabNavigator.root(Tab.Pc)) // Ph27a: the explorer (was From PC)
         assertEquals(Screen.Controller, TabNavigator.root(Tab.Tv))
         assertEquals(Screen.More, TabNavigator.root(Tab.More))
         assertTrue(t.barVisible)
@@ -59,7 +59,7 @@ class TabNavigatorTest {
         t.select(Tab.Pc)
         t.nav.push(Screen.Settings) // "Enter address" from the PC tab
         assertEquals(BackResult.Popped, t.back())
-        assertEquals(Screen.FromPc, t.screen)
+        assertEquals(Screen.PcRoot, t.screen)
         t.select(Tab.More)
         assertEquals("the More stack survived the switch", Screen.About, t.screen)
         assertEquals(BackResult.Popped, t.back())
@@ -126,10 +126,10 @@ class TabNavigatorTest {
         assertEquals(
             listOf(
                 "screen name=picker_send",
-                "tab name=pc from=send", "screen name=from_pc",
+                "tab name=pc from=send", "screen name=pc",
                 "tab name=tv from=open", "screen name=controller",
                 "back screen=controller result=tab_send", "tab name=send from=back", "screen name=picker_send",
-                "tab name=pc from=send", "screen name=from_pc",
+                "tab name=pc from=send", "screen name=pc",
             ),
             lines,
         )
@@ -139,6 +139,7 @@ class TabNavigatorTest {
 
     @Test fun notificationTabs() {
         assertEquals(Tab.Pc, TabNavigator.tabOf(Screen.FromPc))
+        assertEquals(Tab.Pc, TabNavigator.tabOf(Screen.PcFolder(app.ferry.core.fs.FsLoc("T"))))
         assertEquals(Tab.Tv, TabNavigator.tabOf(Screen.Controller))
         assertEquals(Tab.Send, TabNavigator.tabOf(Screen.Transfer))
     }

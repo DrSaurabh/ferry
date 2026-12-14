@@ -111,10 +111,10 @@ class TabNavigator(
     }
 
     companion object {
-        /** Each tab's first screen. The PC tab shows the 2.1 "From PC" content until the explorer (Ph27a). */
+        /** Each tab's first screen. 2.2 Ph27a: the PC tab is the explorer's root (the 2.1 From PC list only for a 2.1 PC). */
         fun root(tab: Tab): Screen = when (tab) {
             Tab.Send -> Screen.Picker(PickerMode.Send)
-            Tab.Pc -> Screen.FromPc
+            Tab.Pc -> Screen.PcRoot
             Tab.Tv -> Screen.Controller
             Tab.More -> Screen.More
         }

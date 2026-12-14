@@ -69,8 +69,11 @@ class PhoneScreenshotTour {
             shot("home-connected") // Ph23: the Send tab (name kept for the guide until Ph34)
             go(sc, Screen.More)
             shot("more")
-            go(sc, Screen.FromPc)
+            go(sc, Screen.PcRoot) // Ph27a: the explorer's root (quick links, drives) on PC-A
             shot("pc-tab")
+            go(sc, Screen.FromPc) // the 2.1 list, still offered for a 2.1 PC (B282)
+            shot("pc-old-outbox")
+            go(sc, Screen.PcRoot)
 
             // ---- The PC tab (2.1 Home's status card, Ph23): the "not connected" states, M232's other network.
             val conn = AppGraph.connection

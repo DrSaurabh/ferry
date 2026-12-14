@@ -68,6 +68,9 @@ app.ferry.TabsBackTest | |
 # overlay (pager, one player, tick, "Send" this item → PC-A); media of the classes above.
 app.ferry.PickerGestureTest | push_cast_media |
 app.ferry.PreviewOverlayTest | push_cast_media |
+# 2.2 Ph27a (X1, X2, X5, M236b/g, M238): the PC tab's explorer and Save to phone against PC-F (test drive "T").
+app.ferry.PcExplorerTest | |
+app.ferry.SaveToPhoneTest | |
 # Ph10: screenshot tour (states the other classes do not reach; dialogs drawn on their own).
 app.ferry.PhoneScreenshotTour | |
 app.ferry.PhoneDialogsTour | |

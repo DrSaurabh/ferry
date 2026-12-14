@@ -44,7 +44,8 @@ class BackEverywhereTest {
             assertFalse("the Send root has no Back (Back there leaves Ferry)", d.hasObject(By.text(PhoneNav.topBack)))
 
             // ---- Settings, Transfer, From PC: top Back and system Back both land on the Send root.
-            for (s in listOf(Screen.Settings, Screen.Transfer, Screen.FromPc)) {
+            // Ph27a: a PC folder (PC-A's Ferry outbox) is on the Send tab's stack here, as the other screens.
+            for (s in listOf(Screen.Settings, Screen.Transfer, Screen.FromPc, Screen.PcFolder(app.ferry.core.fs.FsLoc("outbox")))) {
                 for (how in listOf("top", "system")) {
                     sc.onActivity { it.nav!!.push(s) }
                     PhoneNav.waitScreen(sc, s)
