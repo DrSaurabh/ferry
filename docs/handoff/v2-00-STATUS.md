@@ -1,8 +1,14 @@
 # Ferry v2: live status
 
-_Updated: 2026-12-09 ~01:40 IST (evening run 8 Dec). **Stage B (Ferry 2.2), B6 code**: Ph21a–Ph21d, Ph24b, Ph22a, **Ph22b done** (main 5a31985, run 48129998159 green, Ferry-2.2.220) + **Ph22b-fix** (test-only, main 6b1cb4e, run 48141525221: all test jobs green, package/dist still running at 20:03 UTC — next run verifies Ferry-2.2.222 on dist). **Next: Ph23** (bottom bar, phone Home removed). Next free **B257**. Read `00-HANDOFF.md` first in a new session._
+_Updated: 2026-12-14 ~05:50 IST (night run 14 Dec). **Stage B (Ferry 2.2), B6 code**: 11 of 26 phases done — Ph24a, Ph25a, **Ph25b** done (main 77fa9fd, run 240 green, Ferry-2.2.240 on dist). Checkpoint H190 (no slips). **Next: check the BackEverywhereTest flake, then Ph26a (PC lane) and Ph27a (Android lane).** Next free **B273**. Read `00-HANDOFF.md` first in a new session._
 
 ## Morning summary (for the user)
+**14 Dec (night):** three more build steps finished and in the main version (test build Ferry-2.2.240 passed all automatic tests on phone, Fire TV and PC):
+- the new **Send tab** on the phone: tap a photo to see it big, long-press and drag to pick many, pick a whole day, switch albums without losing picks; clearing picks with Back can be undone for 5 seconds;
+- the PC side of **browsing the whole PC** from the phone and TV: Ferry lists folders and files, shows photo thumbnails and can search — read-only, and it never shows hidden or system places;
+- choosing **which PC folder** to send to: Ferry refuses system folders and program files and never overwrites a file.
+Nothing for you to do. One phone test was wobbly tonight (passed on re-run); it is checked first next time. 11 of 26 build steps done.
+
 **8 Dec (evening):** all pop-up questions are now Ferry's own panels that work with the TV remote (first button already selected, Back always means the safe answer) — finished and in the main version (test build Ferry-2.2.220 passed all automatic tests on phone, Fire TV and PC). While fixing the last TV test, a real TV bug was found and fixed: after the "PC not found" card, the on-screen keyboard could stay open and swallow the remote's arrow keys. A wobbly TV test (it assumed the Documents row was always loaded) was also fixed. 7 of 26 build steps done; next is the new bottom bar on the phone (Send · PC · TV · More).
 
 **8 Dec (night):** the new dark "Ferry Night" look is now finished and in the main version (test build Ferry-2.2.207 passed all automatic tests on phone, Fire TV and PC). The test that kept failing was a fault in the test itself (it looked at an out-of-date copy of the screen), not in Ferry. Next piece started: all pop-up questions (for example "Cancel the transfer?", "Resume?") are being rebuilt as Ferry's own panels that work well with the TV remote — first button already selected, Back always means the safe answer. It works on the phone; on the TV two tests still fail, so it is kept aside until fixed. 6 of 26 build steps done.
@@ -39,6 +45,7 @@ _Updated: 2026-12-09 ~01:40 IST (evening run 8 Dec). **Stage B (Ferry 2.2), B6 c
   - ✅ Ph24a Send tab Gallery picker (tap = preview, long-press/drag ranges, day Select, album chip, preview overlay, M233 Undo) (main 82004f4; [emu] 49141780720 green; first main run 230 red on Undo-bar timing → test hook B263; main android 49145530131 (run 235) + pc 49145530108 green, **Ferry-2.2.235** on dist; B260–B264)
   - ✅ Checkpoint CP234 (14 Dec, H190, no slips)
   - ✅ Ph25a PC explorer API, read-only (fsguard.py, fsapi.py: fs/roots|list|file|hash; same 404 for everything refused) (main 9b4b29a; android 49160810116 (run 237) + pc 49160810102 green attempt 1, **Ferry-2.2.237** on dist; B265–B267)
-  - ☐ Next: **Ph25b** (destinations, mkdir, search, EXIF thumbnails, PC-F fixture) ← NOW (night run 14 Dec) → then PC lane (Ph26a…) alongside Android lane (Ph27a…) → B7 code audit → delivery
+  - ✅ Ph25b destinations, mkdir, search, EXIF thumbnails, PC-F fixture (main e35f75e + records 77fa9fd; [emu] 49168291807 green; main android 49173208119 (run 240, one emulator-phone re-run) + pc 49173208107 green, **Ferry-2.2.240** on dist; B268–B272)
+  - ☐ Next: **first** look at the `BackEverywhereTest` phone flake (3 of 4 attempts on 13 Dec, line 101, see carry-notes 'Watch'); then **Ph26a** (PC lane: tray, window page, config) and/or **Ph27a** (Android lane: PC explorer on the phone) under the main lock (CP234) → … → B7 code audit → delivery
 
 Repo: https://github.com/DrSaurabh/ferry (public; signing passphrase backup in `v2-signing-key-BACKUP.md`).
