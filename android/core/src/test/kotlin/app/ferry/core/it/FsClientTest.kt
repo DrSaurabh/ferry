@@ -8,12 +8,12 @@ import app.ferry.core.fs.FsKind
 import app.ferry.core.fs.FsLoc
 import app.ferry.core.fs.FsRules
 import app.ferry.core.fs.FsSort
-import app.ferry.core.fs.FsUrls
 import app.ferry.core.model.OutFile
 import app.ferry.core.model.PcCaps
 import app.ferry.core.net.FerryClient
 import app.ferry.core.net.FerryException
 import app.ferry.core.net.FerryHttp
+import app.ferry.core.net.FsUrls
 import app.ferry.core.sha256
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
