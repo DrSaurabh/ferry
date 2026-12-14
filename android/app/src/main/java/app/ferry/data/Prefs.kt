@@ -28,6 +28,16 @@ class Prefs(ctx: Context) : PcStore {
         get() = sp.getString(K_LAST_PC_NAME, null)
         set(v) = sp.edit().putString(K_LAST_PC_NAME, v).apply()
 
+    /** 2.2 PC explorer (Ph27a, design §4.1): the sort chip ("name" | "date"), remembered. */
+    var fsSort: String
+        get() = sp.getString(K_FS_SORT, "name") ?: "name"
+        set(v) = sp.edit().putString(K_FS_SORT, v).apply()
+
+    /** 2.2 PC explorer (X1 "remembers the last folder"): the last opened folder as JSON `FsLoc`; null = none. */
+    var fsLastFolder: String?
+        get() = sp.getString(K_FS_LAST, null)
+        set(v) = sp.edit().putString(K_FS_LAST, v).apply()
+
     /** The TV used last for Play on TV [A24] (Ph9). */
     var lastTv: HostPort?
         get() = host(K_LAST_TV)
@@ -125,6 +135,8 @@ class Prefs(ctx: Context) : PcStore {
         const val K_WAITING_SINCE = "waiting_since"
         const val K_CHECKS_STOPPED = "checks_stopped"
         const val K_LAST_PC_NAME = "last_pc_name" // 2.2 (Ph23), default null
+        const val K_FS_SORT = "fs_sort" // 2.2 (Ph27a), default "name"
+        const val K_FS_LAST = "fs_last_folder" // 2.2 (Ph27a), default null
 
         fun newInstallId(): String = String.format(java.util.Locale.US, "%04x", java.security.SecureRandom().nextInt(0x10000))
     }

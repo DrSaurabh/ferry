@@ -82,6 +82,10 @@ data class FsSearch(val results: List<FsHit> = emptyList(), val truncated: Boole
 @Serializable
 data class FsMkdirAnswer(val parts: List<String> = emptyList(), val existed: Boolean = false)
 
+/** One Save-to-phone item (Ph27a, `TransferService.ACTION_SAVE_FS` as JSON): the download row and its PC location. */
+@Serializable
+data class FsSaveItem(val file: app.ferry.core.model.OutFile, val loc: FsLoc)
+
 /** Sort of `fs/list` (design §4.1, M236(g): two chips, Name ↑ / Date ↓). */
 enum class FsSort(val query: String) { Name("name"), Date("date") }
 

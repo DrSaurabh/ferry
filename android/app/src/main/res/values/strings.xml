@@ -422,4 +422,26 @@
     </plurals>
     <string name="preview_select">Select</string>
     <string name="preview_selected">Selected</string>
+    <!-- 2.2 PC tab: explorer and Save to phone (Ph27a, design §4.1/§4.2, M223, M236) -->
+    <string name="pc_quick_links">Quick links</string>
+    <string name="pc_drives">Drives</string>
+    <string name="pc_last_folder">Last folder: %1$s</string>
+    <string name="pc_drive_free">%1$s free</string>
+    <string name="pc_old">The PC has an older Ferry. Install the new Ferry on the PC to browse it: More › Set up another device › A PC.</string>
+    <string name="pc_empty_folder">This folder is empty.</string>
+    <string name="pc_cant_open">Couldn\'t open this folder. It may have been moved or removed on the PC.</string>
+    <string name="pc_sort_name">Name ↑</string>
+    <string name="pc_sort_date">Date ↓</string>
+    <string name="pc_search">Search</string>
+    <string name="pc_search_hint">Search in %1$s</string>
+    <string name="pc_search_none">Nothing found.</string>
+    <string name="pc_search_more">Only the first results are shown. Type more of the name to find it.</string>
+    <string name="pc_show_more">Show more</string>
+    <string name="pc_save">Save to phone</string>
+    <string name="pc_save_n">Save %1$d to phone</string>
+    <string name="pc_saved_to_phone">Saved to phone</string>
+    <string name="pc_saved_as">Saved on the phone as %1$s</string>
+    <string name="pc_selected_n">%1$d selected</string>
+    <string name="pc_clear">Clear the selection</string>
+    <string name="pc_online_only">Online only</string>
 </resources>

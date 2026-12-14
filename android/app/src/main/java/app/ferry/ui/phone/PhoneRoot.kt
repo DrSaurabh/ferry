@@ -93,6 +93,8 @@ private fun TabScreen(tabs: TabNavigator, nav: Navigator, s: Screen, castVm: Cas
         Screen.About -> AboutScreen(nav)
         Screen.Transfer -> TransferScreen(nav)
         Screen.FromPc -> FromPcScreen(nav)
+        Screen.PcRoot -> app.ferry.ui.phone.pc.PcRootScreen(nav)
+        is Screen.PcFolder -> app.ferry.ui.phone.pc.PcFolderScreen(nav, s.loc, onLayer = { open -> tabs.setLayer(tabs.tabOfNav(nav), open) })
         Screen.More -> MoreScreen(nav)
         Screen.Controller -> app.ferry.ui.phone.controller.ControllerScreen(nav, castVm)
         is Screen.Picker -> app.ferry.ui.phone.send.SendScreen(
