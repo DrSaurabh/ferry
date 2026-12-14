@@ -109,7 +109,7 @@ object SendHelpers {
         // Ph14 (B-row in the build log): a node that went stale between find and click (the album list recomposed,
         // run 46224246578) throws before anything is clicked, so it is looked up again, as clickDesc does.
         repeat(3) { i ->
-            val o = device.wait(Until.findObject(By.text(text)), timeoutMs)
+            val o = findText(text, timeoutMs)
             try {
                 checkNotNull(o) { "no '$text' on screen" }.click()
                 return
@@ -119,6 +119,29 @@ object SendHelpers {
             }
         }
         throw AssertionError("'$text' kept going stale")
+    }
+
+    /**
+     * Ph27a (B280): a node with exactly [text], or null after [timeoutMs]. On API 34 UiAutomation's node cache can keep
+     * a Compose node's old text after only that text changed (BackEverywhereTest:101 — the album chip still read
+     * "AlbumB ▾" for 10 s after the top Back reopened All photos; app log: album all, no exit; the same cache as B244).
+     * After 3 s the cache is dropped before each further look (the node must still really be on screen); a find that
+     * needed it is recorded, a miss leaves a screenshot.
+     */
+    fun findText(text: String, timeoutMs: Long = 10_000): androidx.test.uiautomator.UiObject2? {
+        val end = System.currentTimeMillis() + timeoutMs
+        device.wait(Until.findObject(By.text(text)), minOf(timeoutMs, 3_000))?.let { return it }
+        while (System.currentTimeMillis() < end) {
+            if (android.os.Build.VERSION.SDK_INT >= 34) {
+                runCatching { androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.clearCache() }
+            }
+            device.wait(Until.findObject(By.text(text)), 1_000)?.let {
+                Probe.record("cache_retry", "'$text' found only after clearCache")
+                return it
+            }
+        }
+        runCatching { Shots.take("fail-text-" + text.filter { it.isLetterOrDigit() }.take(20)) }
+        return null
     }
 
     /**
