@@ -67,6 +67,11 @@ data class UploadReply(
 /** 2.2 PC capability strings (plan §2.4). */
 object PcCaps {
     const val SHA256_TRAILER = "sha256_trailer"
+    const val FS = "fs"
+    const val DEST = "dest"
+
+    /** The PC serves the explorer API (2.2, X1); a 2.1 PC does not (M223: the PC tab says so). */
+    fun fs(info: PcInfo): Boolean = FS in info.capabilities
 
     /** The PC checks a hash trailer on uploads (2.2, S2/M209); a 2.1 PC does not (M223: send without it). */
     fun sha256Trailer(info: PcInfo): Boolean = SHA256_TRAILER in info.capabilities

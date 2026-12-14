@@ -5,6 +5,11 @@ import app.ferry.core.HostPort
 import app.ferry.core.download.DownloadSink
 import app.ferry.core.download.HashAnswer
 import app.ferry.core.download.SinkWriter
+import app.ferry.core.fs.FsListing
+import app.ferry.core.fs.FsLoc
+import app.ferry.core.fs.FsRoots
+import app.ferry.core.fs.FsSearch
+import app.ferry.core.fs.FsSort
 import app.ferry.core.model.AppInfo
 import app.ferry.core.model.CheckBatchReply
 import app.ferry.core.model.CheckBatchRequest
@@ -80,6 +85,30 @@ interface FerryApi {
      * throws [FerryException.LogsUnsupported]. Default for test fakes: unsupported.
      */
     suspend fun postLogs(fromSeq: Long?, body: String): LogsReply = throw FerryException.LogsUnsupported()
+
+    // 2.2 PC explorer (Ph27a, design §8.4, plan §2.3). Test fakes: no explorer (Http 404).
+    suspend fun fsRoots(): FsRoots = throw FerryException.Http(404, null)
+    suspend fun fsList(loc: FsLoc, sort: FsSort = FsSort.Name, offset: Int = 0, limit: Int = 500): FsListing =
+        throw FerryException.Http(404, null)
+    suspend fun fsSearch(loc: FsLoc, q: String): FsSearch = throw FerryException.Http(404, null)
+
+    /** `GET fs/hash` (M209(2)); null = this PC has no explorer (never asked then). */
+    suspend fun fsHash(loc: FsLoc, timeoutMs: Long): HashAnswer? = null
+
+    /** Url paths (with query) for [download], ExoPlayer and Coil ([absoluteUrl]). */
+    fun fsFileUrl(loc: FsLoc): String = FsUrls.path("api/v1/fs/file", loc)
+    fun fsThumbUrl(loc: FsLoc, size: Int = 256): String = FsUrls.path("api/v1/fs/thumb", loc, "size" to size.toString())
+}
+
+/** `root=C&p=Photos&p=2024` query strings, encoded once here (UTF-8, every reserved char escaped). */
+object FsUrls {
+    fun path(path: String, loc: FsLoc, vararg extra: Pair<String, String>): String {
+        val b = HttpUrl.Builder().scheme("http").host("h").addPathSegments(path).addQueryParameter("root", loc.root)
+        for (p in loc.parts) b.addQueryParameter("p", p)
+        for ((k, v) in extra) b.addQueryParameter(k, v)
+        val u = b.build()
+        return u.encodedPath + "?" + u.encodedQuery
+    }
 }
 
 /**
@@ -209,6 +238,23 @@ class FerryClient(
         }
     }
 
+    override suspend fun fsRoots(): FsRoots =
+        call(http, get("api/v1/fs/roots"), 10_000) { decode(it, FsRoots.serializer()) }
+
+    override suspend fun fsList(loc: FsLoc, sort: FsSort, offset: Int, limit: Int): FsListing =
+        call(http, getPath(FsUrls.path("api/v1/fs/list", loc, "sort" to sort.query, "offset" to offset.toString(),
+            "limit" to limit.toString())), 15_000) { decode(it, FsListing.serializer()) }
+
+    /** Design §8.2: the PC stops a search at 5 s; 20 s covers a slow answer. */
+    override suspend fun fsSearch(loc: FsLoc, q: String): FsSearch =
+        call(http, getPath(FsUrls.path("api/v1/fs/search", loc, "q" to q)), 20_000) { decode(it, FsSearch.serializer()) }
+
+    override suspend fun fsHash(loc: FsLoc, timeoutMs: Long): HashAnswer? =
+        call(http, getPath(FsUrls.path("api/v1/fs/hash", loc)), timeoutMs) { resp ->
+            if (resp.code != 200) throw httpError(resp)
+            decode(resp, HashAnswer.serializer())
+        }
+
     override fun absoluteUrl(urlPath: String): String =
         "http://${base.host}:${base.port}" + (if (urlPath.startsWith("/")) urlPath else "/$urlPath")
 
@@ -218,6 +264,9 @@ class FerryClient(
         HttpUrl.Builder().scheme("http").host(base.host).port(base.port).addPathSegments(path).build()
 
     private fun get(path: String): Request.Builder = Request.Builder().url(url(path)).get()
+
+    /** [pathAndQuery] already encoded ([FsUrls]). */
+    private fun getPath(pathAndQuery: String): Request.Builder = Request.Builder().url(absoluteUrl(pathAndQuery)).get()
 
     /** Per-call facts for the error mapping (plan §3.4). */
     internal class CallTrace(val body: SentBody?) {
