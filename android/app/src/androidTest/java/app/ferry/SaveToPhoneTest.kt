@@ -28,8 +28,8 @@ import org.junit.runner.RunWith
  * 2.2 Ph27a (X2, S2, M238; design §4.2): Save to phone from PC-F's test drive. Two photos picked by long-press + tap
  * → "Save 2 to phone" → `Pictures/Ferry`; a video from the preview overlay → `Movies/Ferry`; a text file from the
  * action sheet → `Download/Ferry`. Each is byte-identical to the PC's file and was checked with `fs/hash`
- * (`fs.save … verified=yes`, `verify dir=down result=ok`). The `--test-flip-hash=2` row ("Couldn't copy intact",
- * nothing kept) needs the PC's fs/hash to flip too: left for the next step (build log Ph27a).
+ * (`fs.save … verified=yes`, `verify dir=down result=ok`). [PO214] PC-I2 (`--test-flip-hash=2`, whose next two
+ * fs/hash answers are wrong): "Couldn't copy intact", nothing kept.
  */
 @RunWith(AndroidJUnit4::class)
 class SaveToPhoneTest {
@@ -148,6 +148,45 @@ class SaveToPhoneTest {
             assertTrue(AppGraph.ringLog.snapshot().count { it.contains(" verify dir=down result=ok") } >= 4)
             assertTrue("no unverified save", AppGraph.ringLog.snapshot().none { it.contains("not verified") })
             assertTrue(d.hasObject(By.textContains("notes.txt")))
+        }
+    }
+
+    @Test
+    fun twoWrongHashesKeepNothing() {
+        for ((uri, path) in places) for ((id, _) in query(uri, path)) cr.delete(android.content.ContentUris.withAppendedId(uri, id), null, null)
+        val pcI2 = Probe.arg("pcI2", "10.0.2.2:18773")
+        val name = "flip-" + System.currentTimeMillis() + ".txt"
+        val body = "Ferry Ph27a: two wrong hashes, nothing kept\n".repeat(200).toByteArray()
+        // A file in PC-I2's Ferry inbox (a plain 2.1-style upload: no trailer, so none of its flips is used here).
+        val up = Request.Builder().url("http://$pcI2/api/v1/upload?name=$name&size=${body.size}&mtime=1700000000000")
+            .post(okhttp3.RequestBody.create(null, body)).build()
+        Probe.http.newCall(up).execute().use { check(it.code == 200) { "upload → ${it.code} ${it.body?.string()}" } }
+        LaunchHelpers.cleanPrefs(welcomeDone = true)
+        AppGraph.prefs.manual = HostPort.parse(pcI2)
+        LaunchHelpers.launch().use { sc ->
+            SendHelpers.waitConnected()
+            PhoneNav.waitSend(sc)
+            val inbox = FsLoc("inbox")
+            PhoneNav.select(sc, Tab.Pc)
+            sc.onActivity { PcExplorer.openDeep(it.nav!!, inbox) }
+            SendHelpers.waitUntil("inbox listed", 15_000) { PcProbe.loc == inbox }
+            SendHelpers.tap(name)
+            SendHelpers.waitUntil("sheet", 10_000) { PcProbe.sheetFor == name }
+            SendHelpers.tap(ctx.getString(R.string.pc_save))
+            val id = Downloads.fsId(inbox.child(name))
+            SendHelpers.waitUntil("refused as not intact", 90_000) {
+                AppGraph.downloads.state.value[id] == DownloadStatus.Failed(app.ferry.core.download.DownloadFail.NOT_INTACT)
+            }
+            SendHelpers.waitText(ctx.getString(R.string.dl_failed_intact), 10_000)
+            SendHelpers.settle()
+            Shots.take("pc-save-not-intact")
+            assertEquals("nothing kept", emptyList<String>(), names(2))
+            val log = AppGraph.ringLog.snapshot()
+            assertEquals(1, log.count { it.contains(" verify dir=down result=mismatch") && it.contains(name) })
+            assertTrue(log.any { it.contains(" verify dir=down result=failed") && it.contains(name) })
+            SendHelpers.waitUntil("fs.save failed line", 5_000) {
+                SendHelpers.logged("fs.save kind=text size=${body.size} result=not_intact verified=no")
+            }
         }
     }
 }

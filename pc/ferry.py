@@ -916,6 +916,7 @@ class Inbox:
         self._hashes: Dict[Tuple[str, int, int], str] = {}
         self._hlock = threading.Lock()
         self.flip_hash = 0                          # CI-only --test-flip-hash=<n> (CP223/CP237): next n trailers "mismatch"
+        self.flip_down = 0                          # the same flag, Ph27a: next n fs/hash answers are a wrong digest
 
     # -- housekeeping --------------------------------------------------------------------
     def cleanup_temps(self) -> int:
@@ -1049,6 +1050,15 @@ class Inbox:
             if self.flip_hash <= 0:
                 return False
             self.flip_hash -= 1
+            return True
+
+    def take_flip_down(self) -> bool:
+        """CI only (--test-flip-hash, Ph27a SaveToPhoneTest): answer the next ``flip_down`` fs/hash asks with a wrong
+        digest, so the phone sees a download that is not intact (S2: deleted, fetched once more, then refused)."""
+        with self.lock:
+            if self.flip_down <= 0:
+                return False
+            self.flip_down -= 1
             return True
 
     # -- receive -----------------------------------------------------------------------------
@@ -4096,6 +4106,7 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
                        reqlog=reqlog, logs_dir=logs_dir, state=state, homenets=homenets, data_dir=DATA_DIR,
                        fs_test_root=os.path.abspath(args.fs_test_root) if args.fs_test_root else None)
         app.inbox.flip_hash = args.test_flip_hash or 0      # CI only (CP223)
+        app.inbox.flip_down = args.test_flip_hash or 0      # CI only (Ph27a): the next n fs/hash answers too
         server = bind_server(cfg.port, app)
     except FatalError as e:
         if getattr(e, "running", False) and not harness and (args.background or ask_running_to_open(port)):

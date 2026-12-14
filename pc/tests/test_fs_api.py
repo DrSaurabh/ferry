@@ -117,6 +117,20 @@ def test_hash(fs):
     assert j2["sha256"] == hashlib.sha256(b"changed").hexdigest()
 
 
+def test_hash_flip_down_counts_down(fs):
+    """Ph27a (CI-only --test-flip-hash): the next n fs/hash answers carry a wrong digest (SaveToPhoneTest's
+    "Couldn't copy intact" row); then the true one again; the file is never touched."""
+    p = fs.root / "Photos" / "b.mp4"
+    good = hashlib.sha256(p.read_bytes()).hexdigest()
+    fs.app.inbox.flip_down = 2
+    for _ in range(2):
+        st, j = fs.json("GET", url("hash", parts=["Photos", "b.mp4"]))
+        assert st == 200 and j["sha256"] != good and len(j["sha256"]) == 64 and j["size"] == p.stat().st_size
+    st, j = fs.json("GET", url("hash", parts=["Photos", "b.mp4"]))
+    assert j["sha256"] == good
+    assert hashlib.sha256(p.read_bytes()).hexdigest() == good
+
+
 def not_found_body(fs, endpoint, parts, root="T"):
     r, d = fs.req("GET", url(endpoint, root=root, parts=parts))
     assert r.status == 404, (endpoint, parts, r.status, d)

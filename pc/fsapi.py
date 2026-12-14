@@ -135,6 +135,8 @@ def hash_(handler) -> None:
             _hashes[key] = digest
     if fd >= 0:
         os.close(fd)
+    if handler.app.inbox.take_flip_down():                  # CI only (--test-flip-hash, Ph27a)
+        digest = digest[::-1] if digest[::-1] != digest else "0" * 64
     handler.send_json(200, {"sha256": digest, "size": st.st_size, "mtime_ns": st.st_mtime_ns})
 
 
