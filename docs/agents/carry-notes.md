@@ -442,3 +442,9 @@
   `.hidden-file.txt` and `.config/` (never listed). Its roots: inbox, outbox, T.
 - Tests that need a chosen folder on the Windows pytest cells must not use the pytest temp folder (it is inside
   AppData → refused, correctly); use `fs_tree.guard_for` (own profiles_dir) or the CI workspace (B272).
+- Ph25b DONE: main e35f75e, run 240 green (one emulator-phone re-run), Ferry-2.2.240 verified on `dist`. Next free
+  B-id **B273**.
+- Watch: `BackEverywhereTest` failed 3 of 4 phone attempts on 13 Dec at line 101 (`tap("All photos ▾")` right after
+  `tapTopBack { album == null }`); not seen before Ph25b, no Android change in Ph25b. Idea to check first: whether a
+  second top-Back tap (tapUntil retry / stale_retry path) reaches the Send root and leaves Ferry (Ph23 exit rule) —
+  the probe shows `stale_retry=top Back #1` in the failing run.
