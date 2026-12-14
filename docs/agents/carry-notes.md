@@ -487,3 +487,22 @@
 - `--selftest` checks `SELFTEST_MODULES` (= the real imports, `test_selftest_imports.py` fails when a module adds an
   import: add it to the list) and HTTPS to api.github.com.
 - Review: an installed PC's logs (`…\Ferry\data\…`) are named "PC"; `launcher`/rollback/start-check failures are G12.
+## From Ph27a (for Ph27b, Ph28a and every later phone phase)
+- BackEverywhere line-101 flake = UiAutomation's node cache on API 34 kept the album chip's old text (B280; probe
+  `cache_retry='All photos ▾' found only after clearCache` in the fixed run). `SendHelpers.tap(text)` (via
+  `findText`) and `waitText` now drop the cache after 3 s. A Compose text that changes in place without a window change
+  is the pattern; use these helpers (or `tapUntil`, which taps by bounds) for such texts and for chips above a grid
+  that is loading thumbnails (they went stale 3× for `tap()`).
+- PC tab root = `Screen.PcRoot` (log `pc`), folders = `Screen.PcFolder(loc: FsLoc)` (log `pc_folder`); the tab's
+  stack is the folder path (`PcExplorer.openDeep(nav, loc)` pushes every parent). `Screen.FromPc` stays only behind the
+  2.1-PC row (B282). `PcProbe` (loc, listing, grid, searchHits, selected, sheetFor) for tests.
+- `:core` `fs/FsModels.kt`, `FerryApi.fs*` (+ `FsUrls.path` in `net/FerryClient.kt`), `PcCaps.fs/dest`;
+  `DownloadQueue.enqueue(file, Source.Fs(loc), sink)`; app `Downloads.enqueueFs`, `Downloads.fsId(loc)` (B284),
+  `TransferService.ACTION_SAVE_FS` with JSON `FsSaveItem`s; `DownloadSinks.forPhoneFs` / `Place` (Pictures/Movies/
+  Download `Ferry`). Ph27b's `fsMkdir` and `upload(dest)` are not written yet (shared interfaces list them).
+- `PreviewOverlay(remote = { item -> absolute URL })` shows PC files (no tick, no MediaStore query); Ph28a's TV play
+  from the explorer adds its action there and in the `pc_file` sheet (B281).
+- CI-only `--test-flip-hash=<n>` now also flips the next n `fs/hash` answers (`Inbox.flip_down`); SaveToPhoneTest's
+  not-intact row uses PC-I2's inbox (IntegrityTest only uses its trailer flips).
+- Look vs mockup `phone-pc`: quick links are list rows, not tiles; no "Saved to phone" banner, the rows sit at the
+  end of the root list (polish for Ph34's tour/guide pass if wanted).
