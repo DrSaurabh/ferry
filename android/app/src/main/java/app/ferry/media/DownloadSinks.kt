@@ -34,6 +34,30 @@ import java.io.OutputStream
  */
 object DownloadSinks {
     const val RELATIVE_PATH = "Download/Ferry"
+
+    /**
+     * 2.2 Save to phone (design §4.2): photos and videos go to the gallery (`Pictures/Ferry`, `Movies/Ferry`), other
+     * files to `Download/Ferry`. [collection] is resolved lazily (the MediaStore URIs need API 29 for Downloads).
+     */
+    enum class Place(val relativePath: String) {
+        Downloads(RELATIVE_PATH), Pictures("Pictures/Ferry"), Movies("Movies/Ferry");
+
+        @RequiresApi(29)
+        fun collection(): Uri = when (this) {
+            Downloads -> MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            Pictures -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            Movies -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        }
+
+        companion object {
+            /** By `fs/list` kind (photo / video / anything else). */
+            fun forKind(kind: String): Place = when (kind) {
+                "photo" -> Pictures
+                "video" -> Movies
+                else -> Downloads
+            }
+        }
+    }
     private const val MARGIN = 50L * 1000 * 1000 // free-space margin [A16]
 
     /** Downloads to `Download/Ferry` exist from Android 10 (API 29) [CP17]. */
@@ -44,6 +68,17 @@ object DownloadSinks {
         awaitCleanup()
         checkSpace(publicDownloads(), f.size)
         if (Build.VERSION.SDK_INT >= 29) MediaStoreDownloadSink(ctx.applicationContext, f.name, mimeFor(f.name))
+        else throw IOException("downloads need API 29") // never offered in the UI [CP17]
+    }
+
+    /** 2.2 Save to phone from the PC explorer (design §4.2): the gallery for photos/videos, Downloads otherwise. */
+    fun forPhoneFs(ctx: Context): (OutFile) -> DownloadSink = { f ->
+        awaitCleanup()
+        checkSpace(publicDownloads(), f.size)
+        val mime = mimeFor(f.name)
+        // MediaStore refuses a gallery row whose type is not image/* or video/*: such a file goes to Downloads.
+        val place = Place.forKind(f.kind).takeIf { mime.startsWith("image/") || mime.startsWith("video/") } ?: Place.Downloads
+        if (Build.VERSION.SDK_INT >= 29) MediaStoreDownloadSink(ctx.applicationContext, f.name, mime, place)
         else throw IOException("downloads need API 29") // never offered in the UI [CP17]
     }
 
@@ -90,32 +125,36 @@ object DownloadSinks {
     @RequiresApi(29)
     private fun cleanupPending(ctx: Context): Int {
         val cr = ctx.contentResolver
-        val ids = try {
-            pendingIds(cr)
-        } catch (e: Exception) {
-            AppGraph.log("download", "leftover query failed: $e")
-            return 0
-        }
-        var n = 0
-        for (id in ids) {
-            try {
-                n += cr.delete(ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id), null, null)
+        var total = 0
+        for (place in Place.values()) { // 2.2: also the gallery folders of Save to phone
+            val ids = try {
+                pendingIds(cr, place)
             } catch (e: Exception) {
-                AppGraph.log("download", "leftover $id not deleted: $e")
+                AppGraph.log("download", "leftover query failed (${place.relativePath}): $e")
+                continue
             }
+            var n = 0
+            for (id in ids) {
+                try {
+                    n += cr.delete(ContentUris.withAppendedId(place.collection(), id), null, null)
+                } catch (e: Exception) {
+                    AppGraph.log("download", "leftover $id not deleted: $e")
+                }
+            }
+            if (n > 0) AppGraph.log("download", "deleted $n unfinished download(s) in ${place.relativePath}")
+            total += n
         }
-        if (n > 0) AppGraph.log("download", "deleted $n unfinished download(s) in $RELATIVE_PATH")
-        return n
+        return total
     }
 
     @RequiresApi(29)
-    private fun pendingIds(cr: ContentResolver): List<Long> {
+    private fun pendingIds(cr: ContentResolver, place: Place): List<Long> {
         val sel = "${MediaStore.MediaColumns.IS_PENDING} = 1 AND ${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?"
-        val args = arrayOf("$RELATIVE_PATH/%")
+        val args = arrayOf("${place.relativePath}/%")
         val proj = arrayOf(MediaStore.MediaColumns._ID)
         val c = if (Build.VERSION.SDK_INT >= 30) {
             cr.query(
-                MediaStore.Downloads.EXTERNAL_CONTENT_URI, proj,
+                place.collection(), proj,
                 Bundle().apply {
                     putString(ContentResolver.QUERY_ARG_SQL_SELECTION, sel)
                     putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, args)
@@ -125,7 +164,7 @@ object DownloadSinks {
             )
         } else {
             @Suppress("DEPRECATION")
-            cr.query(MediaStore.setIncludePending(MediaStore.Downloads.EXTERNAL_CONTENT_URI), proj, sel, args, null)
+            cr.query(MediaStore.setIncludePending(place.collection()), proj, sel, args, null)
         }
         val ids = mutableListOf<Long>()
         c?.use { while (it.moveToNext()) ids += it.getLong(0) }
@@ -139,7 +178,13 @@ object DownloadSinks {
  * returns the name MediaStore chose ("report (1).pdf" on a clash); [abort] deletes the row and its file [B7].
  */
 @RequiresApi(29)
-class MediaStoreDownloadSink(private val ctx: Context, private val name: String, private val mime: String) : DownloadSink {
+class MediaStoreDownloadSink(
+    private val ctx: Context,
+    private val name: String,
+    private val mime: String,
+    /** 2.2 (design §4.2): Pictures/Movies for Save to phone of photos/videos. */
+    private val place: DownloadSinks.Place = DownloadSinks.Place.Downloads,
+) : DownloadSink {
     private var uri: Uri? = null
 
     override fun open(): OutputStream {
@@ -147,10 +192,10 @@ class MediaStoreDownloadSink(private val ctx: Context, private val name: String,
         val v = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
             put(MediaStore.MediaColumns.MIME_TYPE, mime)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, DownloadSinks.RELATIVE_PATH)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, place.relativePath)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val u = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: throw IOException("MediaStore refused the new download")
+        val u = cr.insert(place.collection(), v) ?: throw IOException("MediaStore refused the new download")
         uri = u
         val pfd = cr.openFileDescriptor(u, "w") ?: throw IOException("cannot open $u")
         val out = ParcelFileDescriptor.AutoCloseOutputStream(pfd)

@@ -13,6 +13,10 @@ sealed interface Screen {
     object About : Screen
     object Transfer : Screen
     object FromPc : Screen
+    /** 2.2 PC tab (Ph27a, design §4.1): quick links + drives + the last folder + "Saved to phone". */
+    object PcRoot : Screen
+    /** 2.2 PC tab: one PC folder; the tab's stack is the folder path (Back = up one folder). */
+    data class PcFolder(val loc: app.ferry.core.fs.FsLoc) : Screen
     data class Picker(val mode: app.ferry.media.PickerMode) : Screen
     /** The phone controller (Ph18, design §2, M21): the one TV screen (Browse, remote pad, what the TV shows). */
     object Controller : Screen
@@ -42,6 +46,8 @@ val Screen.logName: String
         Screen.About -> "about"
         Screen.Transfer -> "transfer"
         Screen.FromPc -> "from_pc"
+        Screen.PcRoot -> "pc"
+        is Screen.PcFolder -> "pc_folder"
         is Screen.Picker -> "picker_" + mode.name.lowercase(java.util.Locale.US)
         Screen.Controller -> "controller"
         Screen.TvHome -> "tv_home"

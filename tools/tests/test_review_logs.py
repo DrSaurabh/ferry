@@ -665,3 +665,27 @@ def test_pc_names_of_21_layout_and_ci_folders_unchanged():
     assert rl._pc_name_for(["Users", "x", "AppData", "Local", "Ferry", "data", "logs", "ferry-log.txt"]) == "PC"
     assert rl._pc_name_for(["Local", "Ferry", "data", "launcher.log"]) == "PC"
     assert rl.classify(["Ferry", "data", "launcher.log"]) == "pc"
+
+
+# ------------------------------------------------------------------ 2.2 PC explorer (Ph27a, CP235)
+
+def test_ph27a_fs_events(tmp_path):
+    """B20: fs.list / fs.open / fs.search / fs.save. A failed Save to phone (not_intact, not_checked, …) and a failed
+    folder or search are G12; ok and cancelled saves are no signal; O13: a tap id=fs_* needs an fs.* result in 5 s."""
+    ok = (Dev().at(1, "tap id=fs_root screen=pc").at(2, "fs.list root=T depth=0 entries=7 ms=40 result=ok")
+          .at(3, "tap id=fs_folder screen=pc_folder").at(3, "fs.list root=T depth=1 entries=2 ms=12 result=ok")
+          .at(4, "fs.open root=T depth=2 kind=pdf result=ok")
+          .at(5, "tap id=fs_search screen=pc_folder").at(6, "fs.search root=T depth=1 results=2 ms=80 result=ok")
+          .at(9, "fs.save kind=photo size=200000 result=ok verified=yes")
+          .at(12, "fs.save kind=pdf size=500 result=cancelled verified=no").at(30, "app.bg"))
+    _, sigs = run(tmp_path / "a", {"vivo (a3f9)": ok}, [])
+    assert not [s for s in sigs if s.rule in ("G1", "G12")], sigs
+
+    bad = (Dev().at(1, "fs.save kind=video size=3000 result=not_intact verified=no")
+           .at(2, "fs.list root=T depth=3 ms=9 result=failed").at(3, "tap id=fs_folder screen=pc_folder")
+           .at(30, "app.bg"))
+    _, sigs = run(tmp_path / "b", {"vivo (a3f9)": bad}, [])
+    g12 = [s.what for s in sigs if s.rule == "G12"]
+    assert any("Save to phone failed (not_intact" in w for w in g12), g12
+    assert any("PC folder list failed" in w for w in g12), g12
+    assert [s for s in sigs if s.rule == "G1" and "O13" in s.what], sigs

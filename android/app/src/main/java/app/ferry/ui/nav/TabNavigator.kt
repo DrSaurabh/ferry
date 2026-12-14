@@ -121,7 +121,7 @@ class TabNavigator(
 
         /** The tab a screen opened from a notification belongs to (`open = fromPc | remote`). */
         fun tabOf(s: Screen): Tab = when (s) {
-            Screen.FromPc -> Tab.Pc
+            Screen.FromPc, Screen.PcRoot, is Screen.PcFolder -> Tab.Pc
             Screen.Controller -> Tab.Tv
             Screen.More, Screen.Settings, Screen.About -> Tab.More
             else -> Tab.Send

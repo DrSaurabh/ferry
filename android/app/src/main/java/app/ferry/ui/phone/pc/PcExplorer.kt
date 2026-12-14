@@ -1,0 +1,112 @@
+package app.ferry.ui.phone.pc
+
+import android.content.Context
+import android.content.Intent
+import android.content.res.Resources
+import androidx.core.content.ContextCompat
+import app.ferry.AppGraph
+import app.ferry.R
+import app.ferry.core.FerryJson
+import app.ferry.core.download.DownloadStatus
+import app.ferry.core.fs.FsEntry
+import app.ferry.core.fs.FsKind
+import app.ferry.core.fs.FsListing
+import app.ferry.core.fs.FsLoc
+import app.ferry.core.fs.FsSaveItem
+import app.ferry.core.fs.FsSort
+import app.ferry.core.model.OutFile
+import app.ferry.core.model.PcCaps
+import app.ferry.core.net.FerryApi
+import app.ferry.net.ConnectionState
+import app.ferry.service.Downloads
+import app.ferry.service.TransferService
+import app.ferry.ui.nav.Navigator
+import app.ferry.ui.nav.Screen
+import app.ferry.ui.phone.downloadText
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.builtins.ListSerializer
+
+/** What instrumented tests read in-process (Ph27a): the folder shown, its listing, the last search. */
+object PcProbe {
+    @Volatile var loc: FsLoc? = null
+    @Volatile var listing: FsListing? = null
+    @Volatile var grid = false
+    @Volatile var searchHits: List<List<String>>? = null
+    @Volatile var selected: Set<String> = emptySet()
+    @Volatile var sheetFor: String? = null
+}
+
+/**
+ * The phone's PC explorer (Ph27a, X1/X2/X5, design §4.1/§4.2): the connected PC's explorer API, the remembered sort
+ * and last folder, Save to phone (through `TransferService`, each file verified, S2) and the `fs.*` events (B20).
+ * Logged fields never hold names or paths (only the root id and the depth).
+ */
+object PcExplorer {
+    /** The connected PC when it serves the explorer (a 2.1 PC has no `fs` capability, M223). */
+    fun api(conn: ConnectionState): FerryApi? = (conn as? ConnectionState.Connected)?.takeIf { PcCaps.fs(it.info) }?.api
+
+    var sort: FsSort
+        get() = if (AppGraph.prefs.fsSort == FsSort.Date.query) FsSort.Date else FsSort.Name
+        set(v) { AppGraph.prefs.fsSort = v.query }
+
+    var lastFolder: FsLoc?
+        get() = AppGraph.prefs.fsLastFolder?.let { runCatching { FerryJson.decodeFromString(FsLoc.serializer(), it) }.getOrNull() }
+        set(v) { AppGraph.prefs.fsLastFolder = v?.let { FerryJson.encodeToString(FsLoc.serializer(), it) } }
+
+    /** One page of [loc]; `fs.list` with the outcome. */
+    suspend fun list(api: FerryApi, loc: FsLoc, sort: FsSort, offset: Int): FsListing {
+        val t0 = System.currentTimeMillis()
+        try {
+            val l = api.fsList(loc, sort, offset)
+            AppGraph.event("fs.list", "root" to loc.root, "depth" to loc.parts.size, "entries" to l.entries.size,
+                "ms" to System.currentTimeMillis() - t0, "result" to "ok")
+            return l
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppGraph.event("fs.list", "root" to loc.root, "depth" to loc.parts.size, "ms" to System.currentTimeMillis() - t0,
+                "result" to "failed")
+            AppGraph.log("pc", "list failed: $e")
+            throw e
+        }
+    }
+
+    fun opened(loc: FsLoc, kind: String) =
+        AppGraph.event("fs.open", "root" to loc.root, "depth" to loc.parts.size, "kind" to kind, "result" to "ok")
+
+    /** The download row of a PC file (its id is stable per location, [Downloads.fsId]). */
+    fun outFile(api: FerryApi, loc: FsLoc, e: FsEntry) =
+        OutFile(Downloads.fsId(loc), e.name, e.size, e.mtimeMs, e.kind, api.fsFileUrl(loc))
+
+    /** Save to phone (design §4.2): files only (a folder is never saved), each verified before it is kept. */
+    fun save(ctx: Context, api: FerryApi, items: List<Pair<FsLoc, FsEntry>>) {
+        val list = items.filter { !it.second.isFolder }.map { (loc, e) -> FsSaveItem(outFile(api, loc, e), loc) }
+        if (list.isEmpty()) return
+        AppGraph.log("download", "save to phone: ${list.size} file(s)")
+        val json = FerryJson.encodeToString(ListSerializer(FsSaveItem.serializer()), list)
+        ContextCompat.startForegroundService(
+            ctx,
+            Intent(ctx, TransferService::class.java).setAction(TransferService.ACTION_SAVE_FS).putExtra(TransferService.EXTRA_FILES, json),
+        )
+    }
+
+    /** Opens [loc] with every folder above it on the tab's stack, so Back goes up one folder (design §4.1). */
+    fun openDeep(nav: Navigator, loc: FsLoc) {
+        for (i in 0..loc.parts.size) nav.push(Screen.PcFolder(FsLoc(loc.root, loc.parts.take(i))))
+    }
+
+    /** The row's line for a Save-to-phone download; a finished one names where it went. */
+    fun statusText(res: Resources, st: DownloadStatus?, f: OutFile): String? =
+        if (st is DownloadStatus.Done) res.getString(R.string.pc_saved_as, st.savedAs) else downloadText(res, st, f)
+
+    fun icon(kind: String): Int = when (kind) {
+        FsKind.FOLDER -> R.drawable.ic_folder
+        FsKind.PHOTO -> R.drawable.ic_photo
+        FsKind.VIDEO -> R.drawable.ic_movie
+        FsKind.PDF -> R.drawable.ic_picture_as_pdf
+        FsKind.TEXT -> R.drawable.ic_description
+        FsKind.BOOK -> R.drawable.ic_menu_book
+        FsKind.APK -> R.drawable.ic_android
+        else -> R.drawable.ic_draft
+    }
+}

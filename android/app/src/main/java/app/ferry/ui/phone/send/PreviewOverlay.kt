@@ -98,6 +98,11 @@ fun PreviewOverlay(
     actionTap: String,
     onAction: (MediaItem) -> Unit,
     onClose: (index: Int) -> Unit,
+    /**
+     * 2.2 Ph27a (design §4.1, M236b): items from the PC explorer — the absolute `fs/file` URL of an item (photo
+     * and video load from the PC; no MediaStore size query, no select tick). null = MediaStore items (Send tab).
+     */
+    remote: ((MediaItem) -> String)? = null,
 ) {
     val ctx = LocalContext.current
     val pager = rememberPagerState(initialPage = startIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))) { items.size }
@@ -136,7 +141,7 @@ fun PreviewOverlay(
         zoomed = false
         PreviewProbe.photoScale = 1f
         if (item != null && item.isVideo) {
-            player.setMediaItem(ExoItem.fromUri(uriOf(item)))
+            player.setMediaItem(ExoItem.fromUri(remote?.let { android.net.Uri.parse(it(item)) } ?: uriOf(item)))
             player.prepare()
             player.playWhenReady = true
         } else {
@@ -150,6 +155,11 @@ fun PreviewOverlay(
         line = ""
         tooLarge = false
         val m = item ?: return@LaunchedEffect
+        if (remote != null) { // a PC file: what the listing says (size, date); its pixels are not asked for
+            val taken = dayLabel(m.dateModifiedS) + " " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(m.dateModifiedS * 1000))
+            line = PreviewLine.of(0, 0, 0, false, Format.size(m.size), taken)
+            return@LaunchedEffect
+        }
         val uri = uriOf(m)
         line = withContext(Dispatchers.IO) {
             var w = 0
@@ -197,11 +207,13 @@ fun PreviewOverlay(
                     onRelease = { it.player = null },
                     modifier = Modifier.fillMaxSize().testTag("preview-video"),
                 )
+            } else if (m.isVideo && remote != null) {
+                Box(Modifier.fillMaxSize()) // the PC's video shows when its page is the one shown
             } else if (m.isVideo) {
                 AsyncImage(model = MediaThumb(m.id, true), contentDescription = null, imageLoader = AppGraph.thumbnails,
                     contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
             } else {
-                PreviewPhoto(m, onZoomed = { if (p == page) zoomed = it })
+                PreviewPhoto(m, remote?.invoke(m), onZoomed = { if (p == page) zoomed = it })
             }
         }
         // Top: ← · name + info line · select tick.
@@ -220,7 +232,7 @@ fun PreviewOverlay(
                 if (tooLarge) Text(stringResource(R.string.cast_too_large), Modifier.testTag("preview-too-large"),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
-            if (item != null) {
+            if (item != null && remote == null) {
                 val picked = item.id in sel
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     FerryIconButton(
@@ -253,7 +265,7 @@ private fun uriOf(m: MediaItem) = ContentUris.withAppendedId(MediaRepo.collectio
  * pager (only zooming or a zoomed photo consumes the gesture). B150: the image never draws outside its page.
  */
 @Composable
-private fun PreviewPhoto(m: MediaItem, onZoomed: (Boolean) -> Unit) {
+private fun PreviewPhoto(m: MediaItem, url: String?, onZoomed: (Boolean) -> Unit) {
     val zoom = remember { ZoomState() }
     var contentW by remember { mutableFloatStateOf(0f) }
     var contentH by remember { mutableFloatStateOf(0f) }
@@ -305,7 +317,7 @@ private fun PreviewPhoto(m: MediaItem, onZoomed: (Boolean) -> Unit) {
             .testTag("preview-photo"),
     ) {
         AsyncImage(
-            model = uriOf(m),
+            model = url ?: uriOf(m),
             contentDescription = null,
             contentScale = ContentScale.Fit,
             onSuccess = { s ->

@@ -71,7 +71,7 @@ class EventCatalogueTest {
          * Ph24a emits `select.mode`, `preview`.
          */
         val PENDING = setOf(
-            "fs.list", "fs.open", "fs.search", "fs.save", "fs.mkdir", "dest", // Ph27a/b
+            "fs.mkdir", "dest", // Ph27b
             "card.ok", // Ph28a
             "slider", "speed", "loop", "frame", // Ph29a/b
             "front", "standby", "remote_needed", // Ph29c

@@ -107,6 +107,15 @@ class TransferService : Service() {
                 }
                 d.enqueue(files)
             }
+            ACTION_SAVE_FS -> { // 2.2 Save to phone from the PC explorer (Ph27a): files + their PC locations
+                val list = try {
+                    FerryJson.decodeFromString(ListSerializer(app.ferry.core.fs.FsSaveItem.serializer()), i.getStringExtra(EXTRA_FILES) ?: "[]")
+                } catch (e: IllegalArgumentException) {
+                    AppGraph.log("transfer", "bad save list: $e")
+                    emptyList()
+                }
+                d.enqueueFs(list.map { it.file to it.loc })
+            }
             ACTION_CANCEL_DOWNLOADS -> {
                 val id = i.getIntExtra(EXTRA_FILE_ID, -1)
                 if (id >= 0) d.cancel(id) else d.cancelAll()
@@ -228,6 +237,7 @@ class TransferService : Service() {
 
     companion object {
         const val ACTION_DOWNLOAD = "app.ferry.action.DOWNLOAD"
+        const val ACTION_SAVE_FS = "app.ferry.action.SAVE_FS"
         const val ACTION_CANCEL_DOWNLOADS = "app.ferry.action.CANCEL_DOWNLOADS"
         /** JSON list of `OutFile`s (plan §4.4). */
         const val EXTRA_FILES = "app.ferry.extra.FILES"
@@ -245,3 +255,4 @@ class TransferService : Service() {
         const val EXTRA_IDS = "app.ferry.extra.IDS"
     }
 }
+

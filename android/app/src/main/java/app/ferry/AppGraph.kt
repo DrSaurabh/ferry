@@ -254,6 +254,7 @@ object AppGraph {
             waitForPc = { connection.relocate() },
             sinkFor = { f -> (if (isTv) DownloadSinks.forApk(app) else DownloadSinks.forPhone(app))(f) }, // TV: APKs only [PB18]
             log = { log("download", it) },
+            fsSinkFor = { f -> DownloadSinks.forPhoneFs(app)(f) }, // 2.2 Save to phone (phone only: the TV has no explorer saves)
         )
         casting = Casting { log("cast", it) }
         updater = AppUpdater(scope, File(app.filesDir, "update"), { connection.api() }, { connection.relocate() },
