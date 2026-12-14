@@ -89,6 +89,29 @@ class DownloadQueueTest {
         env.assertContract()
     }
 
+    /** Ph27a (design §4.2, S2): a PC-explorer file is checked with `fs/hash` of its location, not the outbox's. */
+    @Test
+    fun fsSourceIsCheckedWithFsHash() = runTest {
+        val env = Env(this)
+        val f = env.file(7, "Beach 1.jpg")
+        val loc = app.ferry.core.fs.FsLoc("T", listOf("Photos", "Beach 1.jpg"))
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(env.bytes.getValue(f.url))
+            .joinToString("") { "%02x".format(it) }
+        env.fake.fsHash = { HashAnswer(digest, f.size, 0) }
+        env.queue.enqueue(f, DownloadQueue.Source.Fs(loc), env.factory)
+        assertEquals(DownloadStatus.Done("saved-Beach 1.jpg#1", "uri-Beach 1.jpg#1"), env.awaitEnd(7))
+        assertEquals(listOf(loc), env.fake.fsHashAsked.toList())
+        assertEquals(0, env.fake.hashCalls.get())
+
+        // M209(2): the PC's file is now another size → "changed on the PC", nothing kept.
+        val g = env.file(8, "clip.mp4")
+        env.fake.fsHash = { HashAnswer("0".repeat(64), g.size + 1, 0) }
+        env.queue.enqueue(g, DownloadQueue.Source.Fs(loc.parent()!!.child("clip.mp4")), env.factory)
+        assertEquals(DownloadStatus.Failed(DownloadFail.CHANGED_ON_PC), env.awaitEnd(8))
+        assertTrue(env.sinksOf("clip.mp4").all { it.aborted && !it.committed })
+        env.assertContract()
+    }
+
     @Test
     fun enqueueTwiceIsOneDownload() = runTest {
         val env = Env(this)

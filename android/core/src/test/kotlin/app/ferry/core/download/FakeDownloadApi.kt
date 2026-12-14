@@ -111,6 +111,15 @@ class FakeDownloadApi(private val content: (String) -> ByteArray) : FerryApi {
         hashCalls.incrementAndGet()
         return hash?.invoke(id)
     }
+
+    /** 2.2 Ph27a: `fs/hash` of an explorer file ([DownloadQueue.Source.Fs]); the locations asked are recorded. */
+    @Volatile var fsHash: (suspend (app.ferry.core.fs.FsLoc) -> HashAnswer?)? = null
+    val fsHashAsked: MutableList<app.ferry.core.fs.FsLoc> = Collections.synchronizedList(mutableListOf())
+
+    override suspend fun fsHash(loc: app.ferry.core.fs.FsLoc, timeoutMs: Long): HashAnswer? {
+        fsHashAsked += loc
+        return fsHash?.invoke(loc)
+    }
 }
 
 /** Records every call in order; checks the contract [PB17] on the way. */
