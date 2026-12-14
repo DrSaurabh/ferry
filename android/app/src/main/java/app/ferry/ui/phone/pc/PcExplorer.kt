@@ -80,6 +80,7 @@ object PcExplorer {
 
     /** Save to phone (design §4.2): files only (a folder is never saved), each verified before it is kept. */
     fun save(ctx: Context, api: FerryApi, items: List<Pair<FsLoc, FsEntry>>) {
+        if (!app.ferry.media.DownloadSinks.supported) return // Android 9 and older: never offered (CP17)
         val list = items.filter { !it.second.isFolder }.map { (loc, e) -> FsSaveItem(outFile(api, loc, e), loc) }
         if (list.isEmpty()) return
         AppGraph.log("download", "save to phone: ${list.size} file(s)")

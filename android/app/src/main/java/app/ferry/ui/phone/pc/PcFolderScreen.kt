@@ -110,6 +110,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit) {
     var hits by remember { mutableStateOf<List<FsHit>?>(null) }
     var truncated by remember { mutableStateOf(false) }
     var sheetLoc by remember { mutableStateOf<FsLoc?>(null) }
+    val canSave = app.ferry.media.DownloadSinks.supported
 
     suspend fun load(a: FerryApi, offset: Int) {
         loading = true
@@ -233,6 +234,9 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit) {
                     stringResource(R.string.pc_sort_date), Modifier.testTag("pc-sort-date"))
             }
         }
+        // CP17 (2.1 From PC): saving needs Android 10; browsing and the preview still work on older phones.
+        if (!canSave) Text(stringResource(R.string.downloads_need_android10), Modifier.padding(horizontal = 16.dp).testTag("need-android10"),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
         Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
             val h = hits
@@ -255,7 +259,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit) {
                             open(e)
                         }
                     }
-                    val long = { e: FsEntry -> if (!e.isFolder) selected = selected + e.name }
+                    val long = { e: FsEntry -> if (!e.isFolder && canSave) selected = selected + e.name }
                     if (grid) {
                         LazyVerticalGrid(GridCells.Adaptive(104.dp), Modifier.fillMaxSize().padding(horizontal = 8.dp).testTag("pc-grid"),
                             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -308,11 +312,11 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit) {
         val at = sheetLoc ?: loc.child(s.name)
         FerryOverlay(
             name = "pc_file", title = s.name, body = subtitle(s),
-            buttons = listOf(
+            buttons = listOfNotNull(
                 OverlayButton("pc.save", stringResource(R.string.pc_save), choice = "save", tag = "pc-sheet-save") {
                     PcExplorer.save(ctx, api, listOf(at to s))
                     sheet = null
-                },
+                }.takeIf { canSave },
                 OverlayButton("pc.sheet_cancel", stringResource(R.string.cancel), choice = "cancel") { sheet = null },
             ),
             dismiss = { sheet = null },

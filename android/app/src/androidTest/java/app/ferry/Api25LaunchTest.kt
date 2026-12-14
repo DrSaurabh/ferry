@@ -33,7 +33,12 @@ class Api25LaunchTest {
             Shots.take("home-connected")
 
             // From PC on API 25: the list, the "needs Android 10" line, no download [CP17]
-            PhoneNav.tapTab(sc, app.ferry.ui.nav.Tab.Pc) // Ph23 (N1): "From PC" is the PC tab now
+            // Ph27a (adapted): the PC tab is the explorer; PC-A's outbox is its "Ferry outbox" quick link. Browsing
+            // works; saving says it needs Android 10 and the sheet has no "Save to phone" [CP17].
+            PhoneNav.tapTab(sc, app.ferry.ui.nav.Tab.Pc)
+            SendHelpers.tapUntil("Ferry outbox", By.text("Ferry outbox"), androidx.test.uiautomator.UiSelector().text("Ferry outbox")) {
+                PhoneNav.screen(sc) is app.ferry.ui.nav.Screen.PcFolder
+            }
             SendHelpers.waitText("report.pdf", 30_000)
             SendHelpers.waitText(Probe.context.getString(R.string.downloads_need_android10), 10_000)
             SendHelpers.tap("report.pdf")
@@ -41,6 +46,7 @@ class Api25LaunchTest {
             Probe.record("api25_downloads", AppGraph.downloads.state.value)
             assertTrue("a download started on API 25", AppGraph.downloads.state.value.isEmpty())
             assertFalse(SendHelpers.device.hasObject(By.text(Probe.context.getString(R.string.download_all))))
+            assertFalse("no Save to phone on API 25", SendHelpers.device.hasObject(By.text(Probe.context.getString(R.string.pc_save))))
             SendHelpers.settle()
             Shots.take("from-pc-needs-android10")
         }
