@@ -80,8 +80,10 @@ class FsClientTest {
 
         val top = api.fsList(FsLoc("T"))
         assertEquals(listOf("T:"), top.path)
-        assertEquals(listOf("Documents", "Empty folder", "Photos"), top.entries.map { it.name }) // no dot names
-        assertTrue(top.entries.all { it.isFolder })
+        // Dot names are hidden off Windows only (B265; Windows hides by the attribute, which Java can't set here).
+        val dotHidden = !System.getProperty("os.name").startsWith("Windows")
+        assertEquals(listOf("Documents", "Empty folder", "Photos"), top.entries.filter { it.isFolder }.map { it.name })
+        if (dotHidden) assertEquals(3, top.entries.size)
 
         val photos = api.fsList(FsLoc("T", listOf("Photos")))
         assertEquals(listOf("2024", "clip.mp4"), photos.entries.map { it.name }) // folders first
@@ -102,14 +104,14 @@ class FsClientTest {
         assertEquals(listOf(listOf("Photos", "2024", "Beach 1.jpg"), listOf("Photos", "2024", "Beach 2.jpg")),
             hits.results.map { it.parts })
         assertFalse(hits.truncated)
-        assertEquals(emptyList<String>(), api.fsSearch(FsLoc("T"), "hidden").results.map { it.name })
+        if (dotHidden) assertEquals(emptyList<String>(), api.fsSearch(FsLoc("T"), "hidden").results.map { it.name })
 
         val h = api.fsHash(FsLoc("T", listOf("Photos", "2024", "Beach 1.jpg")), 10_000)!!
         assertEquals(sha256(photo), h.sha256)
         assertEquals(photo.size.toLong(), h.size)
 
         // outside the root, a hidden name or a missing file: the same not-found answer
-        for (bad in listOf(FsLoc("T", listOf("..", "x")), FsLoc("T", listOf(".hidden-file.txt")), FsLoc("T", listOf("nope")))) {
+        for (bad in listOfNotNull(FsLoc("T", listOf("..", "x")), FsLoc("T", listOf(".hidden-file.txt")).takeIf { dotHidden }, FsLoc("T", listOf("nope")))) {
             try {
                 api.fsList(bad)
                 fail("listed $bad")
