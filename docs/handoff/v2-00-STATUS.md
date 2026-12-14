@@ -1,8 +1,14 @@
 # Ferry v2: live status
 
-_Updated: 2026-12-14 ~05:50 IST (night run 14 Dec). **Stage B (Ferry 2.2), B6 code**: 11 of 26 phases done — Ph24a, Ph25a, **Ph25b** done (main 77fa9fd, run 240 green, Ferry-2.2.240 on dist). Checkpoint H190 (no slips). **Next: check the BackEverywhereTest flake, then Ph26a (PC lane) and Ph27a (Android lane).** Next free **B273**. Read `00-HANDOFF.md` first in a new session._
+_Updated: 2026-12-15 ~05:40 IST (night run 15 Dec). **Stage B (Ferry 2.2), B6 code**: 12 of 26 phases done — **Ph26a** done (main 1386f90, run 251 green, Ferry-2.2.251 on dist); BackEverywhere flake fixed (B280, on main). **Ph27a** built on branch `ph27a` (05639a1), not yet on main: its deciding [emu] run 49415646008 (run 254) was green on every job except emulator-phone: the new `PcExplorerTest.browseSortSearchPreview` failed with "tapping Photos had no effect" (the 422 upload lines in that log are the deliberate integrity test). **Next: fix that on `ph27a` (one agent; check whether the test taps too early or the folder open really fails), [emu] green → ff main (main lock), confirm the main run + verified zip. Then Ph26b (PC lane) + Ph27b (Android lane) in parallel (H191).** Next free **B289**. Read `00-HANDOFF.md` first in a new session._
 
 ## Morning summary (for the user)
+**15 Dec (night):** two build steps worked on side by side:
+- **The PC program** is finished and in the main version (test build Ferry-2.2.251 passed all automatic tests on phone, Fire TV and PC): a Ferry icon in the Windows tray, a small Ferry window with settings (start with Windows, port) and the address for adding a device, and a settings file Ferry never overwrites by itself.
+- **The phone's PC tab** — browse the whole PC from the phone (drives, folders, sort, search, preview) and save files to the phone, each one checked to be intact before it is kept — is built and passed every automatic test except one of its own new phone tests (opening the Photos folder); that is fixed first next night, and only then does it go into the main version.
+- The wobbly phone test from last night was a fault in the test (it read an out-of-date copy of the screen), not in Ferry; fixed.
+Nothing for you to do. 12 of 26 build steps done (13 once the PC tab lands).
+
 **14 Dec (night):** three more build steps finished and in the main version (test build Ferry-2.2.240 passed all automatic tests on phone, Fire TV and PC):
 - the new **Send tab** on the phone: tap a photo to see it big, long-press and drag to pick many, pick a whole day, switch albums without losing picks; clearing picks with Back can be undone for 5 seconds;
 - the PC side of **browsing the whole PC** from the phone and TV: Ferry lists folders and files, shows photo thumbnails and can search — read-only, and it never shows hidden or system places;
@@ -46,6 +52,9 @@ Nothing for you to do. One phone test was wobbly tonight (passed on re-run); it 
   - ✅ Checkpoint CP234 (14 Dec, H190, no slips)
   - ✅ Ph25a PC explorer API, read-only (fsguard.py, fsapi.py: fs/roots|list|file|hash; same 404 for everything refused) (main 9b4b29a; android 49160810116 (run 237) + pc 49160810102 green attempt 1, **Ferry-2.2.237** on dist; B265–B267)
   - ✅ Ph25b destinations, mkdir, search, EXIF thumbnails, PC-F fixture (main e35f75e + records 77fa9fd; [emu] 49168291807 green; main android 49173208119 (run 240, one emulator-phone re-run) + pc 49173208107 green, **Ferry-2.2.240** on dist; B268–B272)
-  - ☐ Next: **first** look at the `BackEverywhereTest` phone flake (3 of 4 attempts on 13 Dec, line 101, see carry-notes 'Watch'); then **Ph26a** (PC lane: tray, window page, config) and/or **Ph27a** (Android lane: PC explorer on the phone) under the main lock (CP234) → … → B7 code audit → delivery
+  - ✅ BackEverywhereTest line-101 flake: stale UiAutomation node cache (like B244), test helper fix B280 (11449a5, [emu:phone] 49384701135 green; main run 247 had api25 adb hang → zip UNVERIFIED, superseded by run 251)
+  - ✅ Ph26a PC program: tray, Ferry window (/local), ferry-config.json, Run key (main db2a7a4 + records 1386f90; [emu] 49387361669 + pc 49387361653 green; main android 49398665531 (run 251) + pc 49398665674 green, **Ferry-2.2.251** on dist; B273–B279) — ran in parallel with Ph27a (H191)
+  - ◐ Ph27a phone PC tab explorer + Save to phone: branch `ph27a` head 05639a1 (rebased on 1386f90); run 253 red only on emulator-phone (update_from_21 needed PC name → B288; probe race) → fixed in 05639a1; deciding [emu] run **49415646008** (run 254): all jobs green except emulator-phone — `PcExplorerTest.browseSortSearchPreview` "tapping Photos had no effect" (new test; app or test cause not yet known). B280–B288. Ignore scratch branch `ph27a-core`.
+  - ☐ Next: fix the PcExplorerTest 'Photos' tap on `ph27a`, [emu] green → ff main to `ph27a` (main lock), confirm main run green + verified zip. Then **Ph26b** (PC lane) and **Ph27b** (Android lane) in parallel (H191) → … → B7 code audit → delivery
 
 Repo: https://github.com/DrSaurabh/ferry (public; signing passphrase backup in `v2-signing-key-BACKUP.md`).
