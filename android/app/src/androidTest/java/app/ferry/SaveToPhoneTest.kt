@@ -192,7 +192,8 @@ class SaveToPhoneTest {
             Shots.take("pc-save-not-intact")
             assertEquals("nothing kept", emptyList<String>(), names(2))
             val log = AppGraph.ringLog.snapshot()
-            assertEquals(1, log.count { it.contains(" verify dir=down result=mismatch") && it.contains(name) })
+            // one mismatch line per wrong hash (the first → fetched once more, the second → refused), then failed
+            assertEquals(2, log.count { it.contains(" verify dir=down result=mismatch") && it.contains(name) })
             assertTrue(log.any { it.contains(" verify dir=down result=failed") && it.contains(name) })
             SendHelpers.waitUntil("fs.save failed line", 5_000) {
                 SendHelpers.logged("fs.save kind=text size=${body.size} result=not_intact verified=no")

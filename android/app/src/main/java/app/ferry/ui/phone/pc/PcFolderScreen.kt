@@ -261,8 +261,9 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit) {
                             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             items(entries, key = { it.name }) { e ->
                                 val gid = app.ferry.service.Downloads.fsId(loc.child(e.name))
+                                val gst = downloads[gid] // read always: it is what recomposes the cell when a save starts
                                 val gf = AppGraph.downloads.file(gid)
-                                val status = if (gf != null) PcExplorer.statusText(ctx.resources, downloads[gid], gf) else null
+                                val status = if (gf != null) PcExplorer.statusText(ctx.resources, gst, gf) else null
                                 GridCell(api, loc, e, if (selected.isEmpty() || e.isFolder) null else e.name in selected, status,
                                     Modifier.combinedClickable(onClick = onClickLogged(if (e.isFolder && selected.isEmpty()) "fs_folder" else "pc.file") { tap(e) }, // tap-id: fs_folder|pc.file
                                         onLongClick = onClickLogged("pc.select") { long(e) }))
