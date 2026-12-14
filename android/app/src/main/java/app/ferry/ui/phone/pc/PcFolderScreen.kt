@@ -120,6 +120,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit) {
             listing = l
             failed = false
             PcExplorer.lastFolder = loc
+            PcProbe.grid = FsRules.gridView(entries) // before `loc`: tests wait for `loc`, then read `grid`
             PcProbe.loc = loc
             PcProbe.listing = l.copy(entries = entries)
         } catch (e: CancellationException) {

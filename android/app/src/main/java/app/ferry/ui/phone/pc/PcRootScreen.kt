@@ -83,7 +83,9 @@ fun PcRootScreen(nav: Navigator) {
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 16.dp).testTag("pc-root"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        PhoneTopBar(stringResource(R.string.tab_pc), showBack = nav.stack.size > 1, modifier = Modifier.padding(top = 4.dp))
+        // The PC's name as the title when connected (which PC this is; M236(e) for the TV, CP243's update check).
+        val title = (conn as? ConnectionState.Connected)?.name ?: stringResource(R.string.tab_pc)
+        PhoneTopBar(title, showBack = nav.stack.size > 1, modifier = Modifier.padding(top = 4.dp))
         when {
             conn !is ConnectionState.Connected -> {
                 Row(verticalAlignment = Alignment.CenterVertically) {
