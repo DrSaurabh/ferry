@@ -1,0 +1,96 @@
+package app.ferry.core.fs
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/**
+ * 2.2 PC explorer (X1–X5, design §8.1/§8.4, plan §2.3): a place on the PC is a root id + folder/file names below it,
+ * never a path. `root` is a drive letter ("C", CI "T") or a quick link ("desktop", "pictures", "inbox", "outbox", …).
+ */
+@Serializable
+data class FsLoc(val root: String, val parts: List<String> = emptyList()) {
+    val name: String? get() = parts.lastOrNull()
+    fun child(name: String) = FsLoc(root, parts + name)
+    fun parent(): FsLoc? = if (parts.isEmpty()) null else FsLoc(root, parts.dropLast(1))
+}
+
+/** One `fs/list` entry; [kind] = folder|photo|video|pdf|text|book|apk|other (design §8.4). */
+@Serializable
+data class FsEntry(
+    val name: String,
+    val kind: String = "other",
+    val size: Long = 0,
+    @SerialName("mtime_ms") val mtimeMs: Long = 0,
+    val thumb: Boolean = false,
+    @SerialName("online_only") val onlineOnly: Boolean = false,
+) {
+    val isFolder: Boolean get() = kind == FsKind.FOLDER
+    val isMedia: Boolean get() = kind == FsKind.PHOTO || kind == FsKind.VIDEO
+}
+
+object FsKind {
+    const val FOLDER = "folder"
+    const val PHOTO = "photo"
+    const val VIDEO = "video"
+    const val PDF = "pdf"
+    const val TEXT = "text"
+    const val BOOK = "book"
+    const val APK = "apk"
+    const val OTHER = "other"
+}
+
+/** One `fs/roots` row; [kind] = drive|link; [free]/[total] only for drives (null when unknown). */
+@Serializable
+data class FsRoot(
+    val id: String,
+    val label: String,
+    val kind: String = "link",
+    val free: Long? = null,
+    val total: Long? = null,
+) {
+    val isDrive: Boolean get() = kind == "drive"
+}
+
+@Serializable
+data class FsRoots(val roots: List<FsRoot> = emptyList())
+
+/** `fs/list` answer: [path] = display names from the root's label ("C:", "Photos", …), one page of [entries]. */
+@Serializable
+data class FsListing(
+    val path: List<String> = emptyList(),
+    val entries: List<FsEntry> = emptyList(),
+    val total: Int = 0,
+)
+
+/** One `fs/search` result: [parts] = from the root down to the item itself (its name is the last part). */
+@Serializable
+data class FsHit(
+    val parts: List<String> = emptyList(),
+    val name: String,
+    val kind: String = "other",
+    val size: Long = 0,
+    @SerialName("mtime_ms") val mtimeMs: Long = 0,
+) {
+    fun loc(root: String) = FsLoc(root, parts)
+    fun entry() = FsEntry(name, kind, size, mtimeMs)
+}
+
+@Serializable
+data class FsSearch(val results: List<FsHit> = emptyList(), val truncated: Boolean = false)
+
+/** `POST fs/mkdir` answer (Ph25b; used from Ph27b). */
+@Serializable
+data class FsMkdirAnswer(val parts: List<String> = emptyList(), val existed: Boolean = false)
+
+/** Sort of `fs/list` (design §4.1, M236(g): two chips, Name ↑ / Date ↓). */
+enum class FsSort(val query: String) { Name("name"), Date("date") }
+
+/** Rules of the explorer the UI and the tests share (pure). */
+object FsRules {
+    /** Design §4.1/M236(g): the grid when at least half of the files and folders are photos/videos. */
+    fun gridView(entries: List<FsEntry>): Boolean =
+        entries.isNotEmpty() && entries.count { it.isMedia } * 2 >= entries.size
+
+    /** Design §4.2: where Save to phone puts a file — the gallery for photos/videos, Downloads/Ferry otherwise. */
+    fun toGallery(kind: String): Boolean = kind == FsKind.PHOTO || kind == FsKind.VIDEO
+}

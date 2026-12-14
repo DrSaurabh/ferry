@@ -1,6 +1,7 @@
 package app.ferry.core.download
 
 import app.ferry.core.Clock
+import app.ferry.core.fs.FsLoc
 import app.ferry.core.model.OutFile
 import app.ferry.core.net.FerryApi
 import app.ferry.core.net.FerryException
@@ -81,7 +82,16 @@ class DownloadQueue(
     private val hashLimitMs: (Long) -> Long = VerifiedDownload::waitLimitMs,
     private val hashRetryMs: Long = 3_000,
 ) {
-    private class Entry(val file: OutFile, val sinkFactory: (OutFile) -> DownloadSink)
+    /**
+     * Where a download comes from (2.2, design §4.2): the outbox (2.1, `outbox/<id>/hash`) or any PC file
+     * ([Source.Fs], `fs/hash`). Both are keyed by [OutFile.id]; the app gives explorer files their own ids.
+     */
+    sealed interface Source {
+        object Outbox : Source
+        data class Fs(val loc: FsLoc) : Source
+    }
+
+    private class Entry(val file: OutFile, val source: Source, val sinkFactory: (OutFile) -> DownloadSink)
 
     private val lock = Any()
     private val pending = ArrayDeque<Entry>()
@@ -98,11 +108,14 @@ class DownloadQueue(
     /** True while a download waits for the PC to come back (Ph3a, B33: the UI says "Waiting for the PC…"). */
     val waitingForPc: StateFlow<Boolean> = _waiting.asStateFlow()
 
-    fun enqueue(file: OutFile, sinkFactory: (OutFile) -> DownloadSink) {
+    fun enqueue(file: OutFile, sinkFactory: (OutFile) -> DownloadSink) = enqueue(file, Source.Outbox, sinkFactory)
+
+    /** 2.2 (Ph27a): [file].url is the source's file URL (`FerryApi.fsFileUrl` for [Source.Fs]). */
+    fun enqueue(file: OutFile, source: Source, sinkFactory: (OutFile) -> DownloadSink) {
         synchronized(lock) {
             val st = _state.value[file.id]
-            if (st is DownloadStatus.Queued || st is DownloadStatus.Running) return // already in the queue
-            pending.addLast(Entry(file, sinkFactory))
+            if (st is DownloadStatus.Queued || st is DownloadStatus.Running || st is DownloadStatus.Checking) return // already in the queue
+            pending.addLast(Entry(file, source, sinkFactory))
             set(file.id, DownloadStatus.Queued)
             if (runner == null) {
                 runner = scope.launch { runLoop() }
@@ -193,7 +206,7 @@ class DownloadQueue(
                 }
                 // 2.2 (S2): every byte is in the closed, not yet committed sink; the PC's hash decides.
                 set(id, DownloadStatus.Checking)
-                val verdict = VerifiedDownload.verify(sink.sha256(), e.file, { hashOf(a, id) },
+                val verdict = VerifiedDownload.verify(sink.sha256(), e.file, { hashOf(a, e) },
                     hashLimitMs(e.file.size), hashRetryMs, log)
                 when (verdict) {
                     Verdict.Ok ->
@@ -303,11 +316,14 @@ class DownloadQueue(
     private fun fail(id: Int, code: String) = set(id, DownloadStatus.Failed(code))
 
     /**
-     * The PC's hash of outbox file [id]; null = the PC can't say (2.1 PC, M223) or never will (the file is gone,
+     * The PC's hash of the file of [e] (outbox or explorer); null = the PC can't say (2.1 PC, M223) or never will (the file is gone,
      * or the B224 file named `hash`): a 4xx or an unreadable answer is final, only network trouble is asked again.
      */
-    private suspend fun hashOf(a: FerryApi, id: Int): HashAnswer? = try {
-        a.outboxHash(id, 30_000)
+    private suspend fun hashOf(a: FerryApi, e: Entry): HashAnswer? = try {
+        when (val src = e.source) {
+            Source.Outbox -> a.outboxHash(e.file.id, 30_000)
+            is Source.Fs -> a.fsHash(src.loc, 30_000)
+        }
     } catch (x: FerryException.Http) {
         throw NoHashAnswer("HTTP ${x.code}")
     } catch (x: FerryException.BadReply) {

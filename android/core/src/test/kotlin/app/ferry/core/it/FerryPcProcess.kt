@@ -118,14 +118,16 @@ class FerryPcProcess private constructor(
         }
 
         /** [flipHash] = CI-only `--test-flip-hash=<n>` (Ph21c, CP223; FERRY_CI=1 is set for it). Not kept on restart. */
-        fun start(freeBytes: Long? = null, discovery: Boolean = false, appDir: File? = null, flipHash: Int? = null): FerryPcProcess {
+        /** [fsTestRoot] = CI-only `--fs-test-root` (Ph25b, CP237): the explorer's drive "T" (FERRY_CI=1 is set for it). */
+        fun start(freeBytes: Long? = null, discovery: Boolean = false, appDir: File? = null, flipHash: Int? = null,
+                  fsTestRoot: File? = null): FerryPcProcess {
             if (!pythonAvailable()) {
                 if (requirePython) fail("'$python' not found, but ferry.requirePython=true (CI)")
                 Assume.assumeTrue("'$python' not found: integration test skipped", false)
             }
             val root = Files.createTempDirectory("ferry-it").toFile()
             for (d in listOf("in", "out", "data")) File(root, d).mkdirs()
-            val (pc, out) = launch(root, 0, freeBytes, discovery, appDir, 15_000, flipHash)
+            val (pc, out) = launch(root, 0, freeBytes, discovery, appDir, 15_000, flipHash, fsTestRoot)
             if (pc == null) {
                 root.deleteRecursively()
                 fail("ferry.py did not print FERRY_READY within 15 s\n--- output ---\n$out")
@@ -142,6 +144,7 @@ class FerryPcProcess private constructor(
             appDir: File?,
             timeoutMs: Long,
             flipHash: Int? = null,
+            fsTestRoot: File? = null,
         ): Pair<FerryPcProcess?, String> {
             val ferry = File(pcDir, "ferry.py")
             check(ferry.isFile) { "ferry.py not found at $ferry" }
@@ -154,9 +157,10 @@ class FerryPcProcess private constructor(
             if (freeBytes != null) cmd += listOf("--test-free-bytes", freeBytes.toString())
             if (appDir != null) cmd += listOf("--app-dir", appDir.absolutePath)
             if (flipHash != null) cmd += "--test-flip-hash=$flipHash"
+            if (fsTestRoot != null) cmd += listOf("--fs-test-root", fsTestRoot.absolutePath)
             val pb = ProcessBuilder(cmd).redirectErrorStream(true).directory(root)
             pb.environment()["PYTHONIOENCODING"] = "utf-8"
-            if (flipHash != null) pb.environment()["FERRY_CI"] = "1"
+            if (flipHash != null || fsTestRoot != null) pb.environment()["FERRY_CI"] = "1"
             val proc = pb.start()
             val output = StringBuffer()
             val lines = LinkedBlockingQueue<String>()
