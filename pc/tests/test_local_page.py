@@ -344,3 +344,17 @@ def test_setup_done_copies_the_found_old_ferry_only(srv, tmp_path):
     assert saved["port"] == 9001 and saved["start_with_windows"] is True      # the old settings kept
     assert os.path.isfile(os.path.join(data, "ferry-state.json"))         # copied (Srv writes no state file)
     assert os.path.isfile(os.path.join(old, "ferry-state.json"))          # copy, never move
+
+
+def test_first_run_page_texts():
+    """Ph26c (§9.5, M207(2)/(4)): the setup section with the three steps, the firewall sentence and the
+    "delete the unzipped folder" line; app.js ends it through /local/setup-done (Copy only on a click)."""
+    with open(os.path.join(ROOT, "window", "page.html"), encoding="utf-8") as f:
+        html = f.read()
+    for t in ('id="sec_setup" hidden', "1 · Folders", "2 · Start with Windows", "3 · Add your phone",
+              "tick <b>Private networks</b> and click <b>Allow access</b>", "You can delete the folder you unzipped",
+              'id="btn_setup_copy"', 'id="btn_setup_skip"', 'id="btn_setup_done"'):
+        assert t in html, t
+    with open(os.path.join(ROOT, "window", "app.js"), encoding="utf-8") as f:
+        js = f.read()
+    assert '"/local/setup-done"' in js and "copyFrom: null" in js

@@ -110,7 +110,7 @@ def edge_window_check(work, state, must_fill, port=PORT):
     if not edge:
         print("ci_win_check: EDGE MISSING on this runner - window state %r checked only by the HTML pytest "
               "(CP228 fallback; record a B-row)" % state)
-        return False
+        return None
     url = "http://127.0.0.1:%d/local/" % port
     base = [edge, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
             "--user-data-dir=" + os.path.join(work, "edge-profile"), "--virtual-time-budget=5000"]
@@ -129,7 +129,37 @@ def edge_window_check(work, state, must_fill, port=PORT):
         print_png("pc-window/%s.png" % state, png)
     else:
         print("ci_win_check: note: Edge wrote no screenshot for %r" % state)
-    return True
+    return dom
+
+
+def local_http_json(method, path, body=None, token=None, port=PORT):
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=10.0)
+    try:
+        data = json.dumps(body or {}).encode() if method == "POST" else None
+        hdr = {"Host": "127.0.0.1:%d" % port}
+        if data is not None:
+            hdr.update({"Content-Type": "application/json", "Content-Length": str(len(data))})
+        if token:
+            hdr["X-Ferry-Local"] = token
+        c.request(method, path, body=data, headers=hdr)
+        r = c.getresponse()
+        return r.status, json.loads(r.read().decode("utf-8") or "{}")
+    finally:
+        c.close()
+
+
+def check_run_key(dest):
+    """B324: after the first-run setup Ferry writes HKCU\\...\\Run\\Ferry in the launcher form."""
+    import winreg
+    want = '"%s" -I "%s" --background' % (os.path.join(dest, "runtime", "pythonw.exe"), os.path.join(dest, "launcher.pyw"))
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run") as k:
+        got, _ = winreg.QueryValueEx(k, "Ferry")
+    print("ci_win_check: Run key = %s" % got)
+    if os.path.normcase(got) != os.path.normcase(want):
+        fail("Run key is %r, expected %r" % (got, want))
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run", 0,
+                        winreg.KEY_SET_VALUE) as k:
+        winreg.DeleteValue(k, "Ferry")             # leave the runner as it was
 
 
 def read_json(path):
@@ -226,6 +256,19 @@ def main(argv=None):
         if "pc.setup step=shortcuts result=ok" not in log:
             fail("shortcuts were not made: %s" % [ln for ln in log.splitlines() if "shortcuts" in ln])
         print("ci_win_check: install OK (%s)" % ver)
+        # Window: the first-run setup (no ferry-config.json yet), its Done, then the status page (CP228).
+        edge_window_check(work, "first-run", ("setup_inbox", "setup_outbox", "setup_address"))
+        st, j = local_http_json("GET", "/local/status")
+        if not j.get("first_run"):
+            fail("a new install is not in first-run setup: %r" % j.get("first_run"))
+        st, page = local_http("GET", "/local/")           # the page carries the per-run token, as in the window
+        m = re.search(r'name="ferry-token" content="([0-9a-f]+)"', page.decode("utf-8", "replace"))
+        if not m:
+            fail("no token in /local/")
+        st, j = local_http_json("POST", "/local/setup-done", {"start_with_windows": True}, m.group(1))
+        if st != 200 or j["status"].get("first_run"):
+            fail("/local/setup-done answered %s %r" % (st, j))
+        check_run_key(dest)
         edge_window_check(work, "status", ("inbox_path", "outbox_path"))
         # 2. Again: "already installed", nothing changes (M248a).
         r = run_bat(src_parent, env)

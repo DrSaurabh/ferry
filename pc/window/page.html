@@ -82,6 +82,27 @@
     <div id="logs_msg" class="banner" hidden></div>
   </section>
 
+  <section id="sec_setup" hidden>
+    <h1>Welcome to Ferry</h1>
+    <p class="sub">Three quick steps. You can change all of this later.</p>
+    <div id="setup_old" class="card" hidden>
+      <h2>Your old Ferry</h2><p id="setup_old_text"></p>
+      <div class="btns"><button id="btn_setup_skip">Skip</button><button id="btn_setup_copy" class="primary">Copy</button></div>
+    </div>
+    <div class="card"><h2>1 · Folders</h2>
+      <p class="muted">Files from your phone go here:</p><p id="setup_inbox" class="path"></p>
+      <p class="muted">Files you put here are offered to the phone and TV:</p><p id="setup_outbox" class="path"></p>
+      <p class="muted">To use other folders, choose Folders after this setup.</p></div>
+    <div class="card row" id="setup_row_start"><div><h2>2 · Start with Windows</h2><p class="muted">Ferry starts quietly in the tray when you sign in.</p></div>
+      <label class="switch"><input type="checkbox" id="setup_start" checked><span>On</span></label></div>
+    <div class="card"><h2>3 · Add your phone</h2>
+      <div id="setup_qr" class="qr"></div><p id="setup_address" class="path"></p>
+      <p>Windows will ask about Python — tick <b>Private networks</b> and click <b>Allow access</b>.</p></div>
+    <p class="muted">Ferry is installed. You can delete the folder you unzipped.</p>
+    <div class="btns"><button id="btn_setup_done" class="primary">Done</button></div>
+    <div id="setup_msg" class="banner" hidden></div>
+  </section>
+
   <section id="sec_about" hidden>
     <h1>About</h1>
     <div class="card"><p id="about_line"></p><p id="notices_line" class="muted"></p></div>
