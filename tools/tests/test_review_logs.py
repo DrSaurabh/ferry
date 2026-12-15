@@ -672,10 +672,12 @@ def test_ph26c_install_step_rows(tmp_path):
         pc_row(4, "pc.setup step=shortcuts result=failed"),
         pc_row(5, "pc.setup step=migrate result=found count=1"),
         pc_row(6, "migrate result=ok items=3"),
-        pc_row(7, "migrate result=failed")]) + "\n", encoding="utf-8")
+        pc_row(7, "migrate result=failed"),
+        pc_row(8, "net.hint shown=public_network")]) + "\n", encoding="utf-8")
     report, sigs = rl.review([str(tmp_path / "Local")])
     g12 = [s.what for s in sigs if s.rule == "G12"]
-    assert len(g12) == 3 and sum("setting up Ferry" in w for w in g12) == 2
+    assert len(g12) == 4 and sum("setting up Ferry" in w for w in g12) == 2
+    assert any("phones couldn't reach this PC (Wi-Fi set to Public)" in w for w in g12)
     assert any("copying the old Ferry's settings" in w for w in g12)
     assert any("still_running" in w for w in g12) and any("shortcuts" in w for w in g12)
 

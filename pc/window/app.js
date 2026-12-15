@@ -74,6 +74,8 @@
     msg("problems", probs.join(" · "), true);
     var noNet = st.net && st.net.reason === "none";
     show("net_box", noNet);
+    show("hint_box", !noNet && !!st.net_hint);      // Ph26c (M207(4)): firewall / Public network
+    text("hint_text", noNet ? "" : st.net_hint);
     text("net_text", noNet ? st.net.message : "");
     text("status_title", noNet ? "Not on the home Wi-Fi" : "Ready");
     show("active_box", st.active > 0);

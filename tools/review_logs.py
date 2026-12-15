@@ -719,7 +719,7 @@ def rule_device_22(devices):
 
 
 PC_PROGRAM_EVENTS = ("tray", "window", "runkey", "launcher", "update.start_check", "update",   # + Ph26b (launcher.log)
-                     "pc.setup", "migrate")                                                 # + Ph26c (install step)
+                     "pc.setup", "migrate", "net.hint")                                     # + Ph26c (install step)
 
 
 def rule_pc_program(pc_lines):
@@ -734,6 +734,11 @@ def rule_pc_program(pc_lines):
         if word not in PC_PROGRAM_EVENTS:
             continue
         f = parse_fields(rest)
+        if word == "net.hint":                    # Ph26c (M207(4)): the window told the person phones can't reach it
+            sigs.append(Signal("G12", ln, "PC program: phones couldn't reach this PC (%s)"
+                               % {"firewall": "Windows Firewall?", "public_network": "Wi-Fi set to Public"}
+                               .get(f.get("shown"), f.get("shown"))))
+            continue
         if word == "update":                      # only the launcher's rollback here (G16 covers update checks)
             if f.get("step") == "launch" and f.get("result") == "rolled_back":
                 sigs.append(Signal("G12", ln, "PC program: version %s didn't start, Ferry went back to %s (%s)"
