@@ -70,11 +70,14 @@ def test_v22_layout(pkg, tmp_path):
             assert n in names, n
         assert zf.read("Ferry/runtime/python314._pth").split() == [b"python314.zip", b"."]   # design §9.4
         assert zf.read("Ferry/LICENSES/Python-LICENSE.txt") == b"PSF LICENSE"
-        # Not (yet) in the v22 zip: the 2.1 Ferry.bat (Ph26c writes the installer), ferry.sh, Tcl/Tk (H126).
-        assert not any(n.endswith((".bat", ".sh")) for n in names)
+        # Ph26c (M207): the one .bat is the new installer Ferry/Ferry.bat (CRLF) next to app-<ver>/setup_win.py;
+        # never the 2.1 Ferry.bat / "Ferry self-test.bat" / ferry.sh, never Tcl/Tk (H126).
+        assert [n for n in names if n.endswith((".bat", ".sh"))] == ["Ferry/Ferry.bat"]
+        assert b"setup_win.py" in zf.read("Ferry/Ferry.bat") and b"\r\n" in zf.read("Ferry/Ferry.bat")
+        assert app + "setup_win.py" in names
         assert not any("tcl" in n.lower() or "tkinter" in n.lower() for n in names)
         assert not any("/tools/" in n or "/tests/" in n for n in names)
-        assert all(n.startswith(("Ferry/runtime/", app, "Ferry/LICENSES/")) or n in ("Ferry/launcher.pyw", "Ferry/README.txt")
+        assert all(n.startswith(("Ferry/runtime/", app, "Ferry/LICENSES/")) or n in ("Ferry/launcher.pyw", "Ferry/README.txt", "Ferry/Ferry.bat")
                    for n in names)
 
 

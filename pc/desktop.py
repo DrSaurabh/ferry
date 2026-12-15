@@ -35,7 +35,15 @@ def gui_python(executable: Optional[str] = None) -> str:
 
 
 def run_command(ferry_py: str, executable: Optional[str] = None) -> str:
-    """CP231: the running interpreter (pythonw) + ferry.py --background; the launcher form arrives with Ph26c."""
+    """CP231: the running layout. Installed (<install>\\app-*\\ferry.py + <install>\\current.json, Ph26c): the
+    launcher form "<install>\\runtime\\pythonw.exe" -I "<install>\\launcher.pyw" --background (M208), so a start at
+    logon goes through the launcher's good-start check; otherwise the running interpreter (pythonw) + ferry.py."""
+    import paths
+    app = os.path.dirname(os.path.abspath(ferry_py))
+    if paths.installed(app):
+        root = os.path.dirname(app)
+        return '"%s" -I "%s" --background' % (os.path.join(root, "runtime", "pythonw.exe"),
+                                             os.path.join(root, "launcher.pyw"))
     return '"%s" "%s" --background' % (gui_python(executable), os.path.abspath(ferry_py))
 
 

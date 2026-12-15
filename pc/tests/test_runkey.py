@@ -61,6 +61,16 @@ def test_command_is_running_interpreter_plus_background(tmp_path):
     assert desktop.gui_python(str(pyw)) == str(pyw)
 
 
+def test_command_of_an_install_is_the_launcher_form(tmp_path):
+    """Ph26c (M208, carry-notes): an installed ferry.py writes the launcher, never app-<ver>\\ferry.py (which would
+    skip the good-start check and point at a folder a later update removes)."""
+    root = tmp_path / "Ferry"
+    (root / "app-2.2.300").mkdir(parents=True)
+    (root / "current.json").write_text("{}")
+    cmd = desktop.run_command(str(root / "app-2.2.300" / "ferry.py"), executable=str(tmp_path / "python.exe"))
+    assert cmd == '"%s" -I "%s" --background' % (root / "runtime" / "pythonw.exe", root / "launcher.pyw")
+
+
 def test_sync_results():
     reg = FakeReg()
     assert desktop.sync_run_key(True, "CMD", reg) == "set" and reg.values[RUN] == "CMD"

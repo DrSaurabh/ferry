@@ -35,7 +35,7 @@ USER_FILES = ["Ferry.bat", "Ferry self-test.bat", "ferry.sh", "ferry.py", "fsapi
               "config.py", "desktop.py", "local_api.py", "tray.py",                                     # 2.2 Ph26a
               "window/page.html", "window/app.js", "window/style.css"]
 CRLF = {"README.txt", "LICENSE.txt", "LICENSE-qrcodegen.txt", "Ferry.bat", "Ferry self-test.bat",
-        "LICENSE"}
+        "LICENSE", "install/Ferry.bat"}
 REPO_LICENSE = os.path.join(os.path.dirname(ROOT), "LICENSE")
 EXEC = {"ferry.sh", "ferry.py"}
 
@@ -49,6 +49,8 @@ EMBED_PTH = "python314._pth"
 PTH_TEXT = b"python314.zip\r\n.\r\n"          # design §9.4: only the stdlib zip and the runtime folder
 NOT_IN_APP = {"Ferry.bat", "Ferry self-test.bat", "ferry.sh", "README.txt"}   # v22: Ph26c writes the new Ferry.bat
 LAUNCHER = "launcher.pyw"
+SETUP = "setup_win.py"
+NEW_BAT = "install/Ferry.bat"                     # Ph26c (M207): the 2.2 Ferry.bat (runs app-<ver>\\setup_win.py)
 
 
 def sha256_of(data: bytes) -> str:
@@ -117,6 +119,8 @@ def v22_entries(version_name, embed, app_dir=None, guide=None):
         for n in (ferry.APK_NAME, ferry.APK_JSON):
             with open(os.path.join(app_dir, n), "rb") as f:
                 entries.append((app + "app/" + n, f.read(), False))
+    entries.append((app + SETUP, read(SETUP), False))                    # Ph26c: the install step (M207)
+    entries.append(("Ferry/Ferry.bat", read(NEW_BAT), False))
     entries.append(("Ferry/" + LAUNCHER, read(LAUNCHER), False))
     entries.append(("Ferry/README.txt", read("README.txt"), False))
     rt, psf = runtime_entries(embed)
