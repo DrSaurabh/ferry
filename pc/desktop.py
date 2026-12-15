@@ -66,8 +66,8 @@ def sync_run_key(want: bool, command: str, reg=None) -> str:
         if want:
             if now == command:
                 return "ok"
-            with reg.OpenKey(reg.HKEY_CURRENT_USER, RUN_KEY, 0, reg.KEY_SET_VALUE) as k:
-                reg.SetValueEx(k, RUN_VALUE, 0, reg.REG_SZ, command)
+            with reg.CreateKeyEx(reg.HKEY_CURRENT_USER, RUN_KEY, 0, reg.KEY_SET_VALUE) as k:   # B332: the Run
+                reg.SetValueEx(k, RUN_VALUE, 0, reg.REG_SZ, command)                        # key may be missing
             return "set" if now is None else "fixed"
         if now is None:
             return "ok"
