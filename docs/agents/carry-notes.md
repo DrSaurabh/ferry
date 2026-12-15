@@ -492,11 +492,14 @@
   flip, B322). Contract: everything copied under `.new` names first, `current.json` written last (pending:true);
   `data\` never touched; `stop_running` kills only `<install>\runtime\pythonw.exe` (CP230).
 - `data\migrate-found.json` `{"found":[paths]}` is written on the first install for the window's Copy/Skip question;
-  `setup_win.copy_old_ferry(old, data)` copies state/config/logs without overwriting (window wiring still to do, B326).
+  `setup_win.copy_old_ferry(old, data)` copies state/config/logs without overwriting (run by /local/setup-done, B326/B330).
 - `desktop.run_command` returns the launcher form for installed copies (Ph31's swap keeps it valid).
 - `ci_win_check.py` runs the real Ferry.bat 3× (install, re-run, bumped copy) + headless Edge `edge_window_check(work,
   state, ids)`; add states there. Shots: `android/ci/shots_from_log.py <job log> <dir>` → `pc-window/<state>.png`.
 - Window CSS: `[hidden]` now really hides (B327) — any hidden-by-attribute box relies on it.
+- First run = no `ferry-config.json`: `/local/status.first_run`; the page shows only `sec_setup`; `POST
+  /local/setup-done {start_with_windows, copy_from?}` ends it (writes the config → Run key). `net_hint` in status
+  (M207(4)); `app.setup_done_at` starts the 10-min rule.
 ## From Ph27a (for Ph27b, Ph28a and every later phone phase)
 - BackEverywhere line-101 flake = UiAutomation's node cache on API 34 kept the album chip's old text (B280; probe
   `cache_retry='All photos ▾' found only after clearCache` in the fixed run). `SendHelpers.tap(text)` (via

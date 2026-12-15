@@ -31,6 +31,10 @@ class FakeReg:
             raise PermissionError("denied")
         return self._K(self, (hive, path))
 
+    def CreateKeyEx(self, hive, path, res, access):
+        self.writes.append(("create", path))
+        return self.OpenKey(hive, path, res, access)
+
     def QueryValueEx(self, k, name):
         key = k.path + (name,)
         if key not in self.values:
@@ -101,3 +105,10 @@ def test_app_sync_only_with_settings_file(tmp_path):
 def test_restart_command_drops_background():
     cmd = ferry.restart_command(["--background", "--port", "9000"], executable="PYW")
     assert cmd == ["PYW", os.path.join(ferry.HERE, "ferry.py"), "--port", "9000"]
+
+
+def test_set_creates_a_missing_run_key():
+    """B332: on a profile without HKCU\\...\\Run (seen on a CI runner: `runkey result=failed`), setting creates it."""
+    reg = FakeReg()
+    assert desktop.sync_run_key(True, "cmd", reg=reg) == "set"
+    assert ("create", desktop.RUN_KEY) in reg.writes

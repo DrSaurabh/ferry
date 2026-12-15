@@ -152,8 +152,12 @@ def check_run_key(dest):
     """B324: after the first-run setup Ferry writes HKCU\\...\\Run\\Ferry in the launcher form."""
     import winreg
     want = '"%s" -I "%s" --background' % (os.path.join(dest, "runtime", "pythonw.exe"), os.path.join(dest, "launcher.pyw"))
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run") as k:
-        got, _ = winreg.QueryValueEx(k, "Ferry")
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run") as k:
+            got, _ = winreg.QueryValueEx(k, "Ferry")
+    except OSError as e:
+        show(os.path.join(dest, "data", "logs", "ferry-log.txt"), "ferry-log.txt (see its runkey line)")
+        fail("no Run key value Ferry after the first-run setup (%r)" % e)
     print("ci_win_check: Run key = %s" % got)
     if os.path.normcase(got) != os.path.normcase(want):
         fail("Run key is %r, expected %r" % (got, want))
