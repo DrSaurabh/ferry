@@ -37,6 +37,25 @@ class SendToFolderTest {
 
     private fun api() = (AppGraph.connection.state.value as ConnectionState.Connected).api
 
+    /**
+     * Taps the upper (or lower) of the nodes with [text] ("Send here" is a folder row and the button) until [done]; the
+     * bounds are read at once and a stale node is looked up again (run 49668286303: the rows went stale after Back).
+     */
+    private fun tapNth(text: String, upper: Boolean, done: () -> Boolean) {
+        repeat(6) {
+            SendHelpers.clearNodeCache()
+            val r = SendHelpers.device.findObjects(By.text(text)).mapNotNull { o -> runCatching { o.visibleBounds }.getOrNull() }
+            val b = if (upper) r.minByOrNull { it.centerY() } else r.maxByOrNull { it.centerY() }
+            if (b != null) SendHelpers.device.click(b.centerX(), b.centerY())
+            val end = System.currentTimeMillis() + 4_000
+            while (System.currentTimeMillis() < end) {
+                if (done()) return
+                Thread.sleep(100)
+            }
+        }
+        throw AssertionError("tapping $text had no effect")
+    }
+
     private fun tapText(what: String, done: () -> Boolean) =
         SendHelpers.tapUntil(what, By.text(what), UiSelector().text(what), done)
 
@@ -62,15 +81,10 @@ class SendToFolderTest {
             val sendHere = FsLoc("T", listOf("Send here"))
             // "Send here" is both a folder row and the button: the row is the upper one.
             SendHelpers.waitUntil("Send here row", 10_000) { SendHelpers.device.findObjects(By.text("Send here")).size >= 2 }
-            val row = SendHelpers.device.findObjects(By.text("Send here")).minBy { it.visibleBounds.centerY() }.visibleBounds
-            SendHelpers.device.click(row.centerX(), row.centerY())
-            SendHelpers.waitUntil("in Send here", 10_000) { DestProbe.chooserAt == sendHere }
+            tapNth("Send here", upper = true) { DestProbe.chooserAt == sendHere }
             SendHelpers.device.pressBack()
             SendHelpers.waitUntil("Back = up one folder", 10_000) { DestProbe.chooserAt == FsLoc("T") && DestProbe.chooserOpen }
-            SendHelpers.waitUntil("Send here row again", 10_000) { SendHelpers.device.findObjects(By.text("Send here")).size >= 2 }
-            val row2 = SendHelpers.device.findObjects(By.text("Send here")).minBy { it.visibleBounds.centerY() }.visibleBounds
-            SendHelpers.device.click(row2.centerX(), row2.centerY())
-            SendHelpers.waitUntil("in Send here again", 10_000) { DestProbe.chooserAt == sendHere }
+            tapNth("Send here", upper = true) { DestProbe.chooserAt == sendHere }
 
             // ---- New folder: prefilled with today's date (no picks), selected; Create is one tap (M234).
             val today = SendDest.newFolderName(null, System.currentTimeMillis())
@@ -87,10 +101,7 @@ class SendToFolderTest {
 
             // ---- Send here (the button): chip + memory per PC; the chooser closes.
             val button = ctx.getString(R.string.dest_send_here)
-            SendHelpers.waitUntil("Send here button", 10_000) { SendHelpers.device.hasObject(By.text(button)) }
-            val b = SendHelpers.device.findObjects(By.text(button)).maxBy { it.visibleBounds.centerY() }.visibleBounds
-            SendHelpers.device.click(b.centerX(), b.centerY())
-            SendHelpers.waitUntil("chooser closed", 10_000) { !DestProbe.chooserOpen }
+            tapNth(button, upper = false) { !DestProbe.chooserOpen }
             assertEquals(made, SendTarget.chosen(pcName))
             assertTrue(SendHelpers.logged("dest root=T depth=2 result=chosen"))
             SendHelpers.waitText(ctx.getString(R.string.dest_chip, "$pcName › $today") + " ▾", 10_000)
