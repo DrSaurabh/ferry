@@ -57,6 +57,8 @@ import app.ferry.media.PickerBack
 import app.ferry.media.PickerLogic
 import app.ferry.media.PickerMode
 import app.ferry.media.SendRequest
+import app.ferry.core.fs.SendDest
+import app.ferry.net.ConnectionState
 import app.ferry.ui.common.FerryButton
 import app.ferry.ui.common.FerryChip
 import app.ferry.ui.common.FerryIconButton
@@ -135,7 +137,7 @@ fun SendScreen(
         dest = if (mode == PickerMode.Send) ({ SendTarget.resolve(AppGraph.connection.state.value) }) else null,
     )
     val conn by AppGraph.connection.state.collectAsState()
-    val pcName = (conn as? app.ferry.net.ConnectionState.Connected)?.name
+    val pcName = (conn as? ConnectionState.Connected)?.name
     var chosenDest by remember(pcName) { mutableStateOf(SendTarget.chosen(pcName)) }
     var chooserOpen by remember { mutableStateOf(false) }
     val root = nav.stack.size == 1
@@ -254,7 +256,7 @@ fun SendScreen(
             val firstMs = sel.firstOrNull()?.let { id -> lib.byId[id]?.dateModifiedS?.times(1000) }
             FolderChooser(
                 api = chooserApi, pcName = pcName, start = chosenDest,
-                prefill = app.ferry.core.fs.SendDest.newFolderName(firstMs, System.currentTimeMillis()),
+                prefill = SendDest.newFolderName(firstMs, System.currentTimeMillis()),
                 onChosen = { chosenDest = it; chooserOpen = false },
                 onClose = { chooserOpen = false },
             )
