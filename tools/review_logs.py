@@ -665,7 +665,9 @@ def rule_device_22(devices):
     ``ipv6`` peers are by definition not on the home network. Ph21c: G13 ``verify result=mismatch`` twice for one
     item (same device, ``dir`` and ``name``); G17 ``update.apk signature=mismatch`` (an APK that isn't Ferry).
     Ph23 (B19): ``not_found kind= name= unreachable_s=`` before 10 s of failure is a G12 failure (the rule is broken).
-    Ph27a: ``fs.save`` not ``ok``/``cancelled`` and ``fs.list|fs.search|fs.open result=failed`` are G12."""
+    Ph27a: ``fs.save`` not ``ok``/``cancelled`` and ``fs.list|fs.search|fs.open result=failed`` are G12.
+    Ph27b: ``fs.mkdir result=failed`` (New folder / per-phone folder) is G12; ``dest result=fallback`` is no signal
+    (the design's honest fallback to the inbox, its note is on screen)."""
     sigs = []
     for dev in devices:
         refused, fired, mism = defaultdict(list), set(), Counter()
@@ -688,6 +690,9 @@ def rule_device_22(devices):
             if ln.event == "fs.save" and ln.f.get("result") not in (None, "ok", "cancelled"):
                 sigs.append(Signal("G12", ln, "Save to phone failed (%s, %s %s) on %s"
                                    % (ln.f.get("result"), ln.f.get("kind") or "file", ln.f.get("size") or "?", dev.name)))
+                continue
+            if ln.event == "fs.mkdir" and ln.f.get("result") == "failed":
+                sigs.append(Signal("G12", ln, "making a PC folder failed on %s" % dev.name))
                 continue
             if ln.event in ("fs.list", "fs.search", "fs.open") and ln.f.get("result") == "failed":
                 sigs.append(Signal("G12", ln, "PC folder %s failed (root %s, depth %s) on %s"

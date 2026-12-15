@@ -38,6 +38,16 @@ class Prefs(ctx: Context) : PcStore {
         get() = sp.getString(K_FS_LAST, null)
         set(v) = sp.edit().putString(K_FS_LAST, v).apply()
 
+    /** 2.2 Send tab (X3, Ph27b): last destination per PC name, JSON map (`SendDest.remember`); null = inbox everywhere. */
+    var sendDest: String?
+        get() = sp.getString(K_SEND_DEST, null)
+        set(v) = sp.edit().putString(K_SEND_DEST, v).apply()
+
+    /** 2.2 Settings (M3): "Each phone gets its own folder" (only for the Ferry inbox); default off. */
+    var perPhoneFolder: Boolean
+        get() = sp.getBoolean(K_PER_PHONE, false)
+        set(v) = sp.edit().putBoolean(K_PER_PHONE, v).apply()
+
     /** The TV used last for Play on TV [A24] (Ph9). */
     var lastTv: HostPort?
         get() = host(K_LAST_TV)
@@ -137,6 +147,8 @@ class Prefs(ctx: Context) : PcStore {
         const val K_LAST_PC_NAME = "last_pc_name" // 2.2 (Ph23), default null
         const val K_FS_SORT = "fs_sort" // 2.2 (Ph27a), default "name"
         const val K_FS_LAST = "fs_last_folder" // 2.2 (Ph27a), default null
+        const val K_SEND_DEST = "send_dest" // 2.2 (Ph27b), default null = inbox
+        const val K_PER_PHONE = "per_phone_folder" // 2.2 (Ph27b, M3), default false
 
         fun newInstallId(): String = String.format(java.util.Locale.US, "%04x", java.security.SecureRandom().nextInt(0x10000))
     }

@@ -129,7 +129,15 @@ fun SendScreen(
     // Refused at setup (U2): a banner with Fix runs the permission flow; never a pop-up by itself.
     val gate = rememberMediaGate(onReady = { vm.onResume() })
     // Send started: the picks are done (design §3.2); at the Send tab's root the grid stays under Transfer.
-    val flow = rememberSendFlow(onStarted = { vm.sent(); nav.pop(); nav.push(Screen.Transfer) })
+    val flow = rememberSendFlow(
+        onStarted = { vm.sent(); nav.pop(); nav.push(Screen.Transfer) },
+        // 2.2 (X3, Ph27b): the Send tab sends to the chosen PC folder; the cast pickers never send.
+        dest = if (mode == PickerMode.Send) ({ SendTarget.resolve(AppGraph.connection.state.value) }) else null,
+    )
+    val conn by AppGraph.connection.state.collectAsState()
+    val pcName = (conn as? app.ferry.net.ConnectionState.Connected)?.name
+    var chosenDest by remember(pcName) { mutableStateOf(SendTarget.chosen(pcName)) }
+    var chooserOpen by remember { mutableStateOf(false) }
     val root = nav.stack.size == 1
     val otherFiles = rememberOtherFiles(onStarted = { nav.push(Screen.Transfer) })
     val shownAlbum = album?.let { id -> lib.albums.firstOrNull { it.bucketId == id } }
@@ -144,7 +152,7 @@ fun SendScreen(
         onDispose { vm.saveScroll(album, gridState.firstVisibleItemIndex, gridState.firstVisibleItemScrollOffset) }
     }
     val previewIndex = previewId?.let { id -> cells.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
-    LaunchedEffect(previewIndex != null) { onLayer(previewIndex != null) }
+    LaunchedEffect(previewIndex != null, chooserOpen) { onLayer(previewIndex != null || chooserOpen) }
 
     fun send(picks: List<MediaPick>) {
         AppGraph.log("picker", "send ${picks.size} picked item(s)")
@@ -189,6 +197,8 @@ fun SendScreen(
                     label = (shownAlbum?.name ?: stringResource(R.string.picker_all_photos)) + " ▾",
                     modifier = Modifier.testTag("album-chip"),
                 )
+                // 2.2 (X3): "To: <PC> › <folder> ▾" next to the album chip (carry-note Ph24a); not for a 2.1 PC.
+                if (mode == PickerMode.Send) DestinationChip(conn, chosenDest) { chooserOpen = true }
             }
             if (!selecting) header?.invoke()
             if (access == MediaAccess.Partial) PartialAccessBanner(Modifier.padding(8.dp))
@@ -238,6 +248,16 @@ fun SendScreen(
                 albumsOpen = false
                 logDialog("albums", "dismiss")
             })
+        }
+        val chooserApi = SendTarget.api(conn)
+        if (chooserOpen && chooserApi != null && pcName != null) {
+            val firstMs = sel.firstOrNull()?.let { id -> lib.byId[id]?.dateModifiedS?.times(1000) }
+            FolderChooser(
+                api = chooserApi, pcName = pcName, start = chosenDest,
+                prefill = app.ferry.core.fs.SendDest.newFolderName(firstMs, System.currentTimeMillis()),
+                onChosen = { chosenDest = it; chooserOpen = false },
+                onClose = { chooserOpen = false },
+            )
         }
         if (previewIndex != null) {
             PreviewOverlay(

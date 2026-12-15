@@ -288,4 +288,21 @@ private fun LoggingSettings() {
         }),
         modifier = Modifier.fillMaxWidth().testTag("device-name-field").onFocusChanged { if (!it.isFocused) saveName() },
     )
+    // 2.2 (M3, design §3.4): the per-phone folder in the Ferry inbox (named after the name above).
+    var perPhone by remember { mutableStateOf(prefs.perPhoneFolder) }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.settings_per_phone), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.settings_per_phone_note), style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(
+            checked = perPhone,
+            onCheckedChange = { on -> // tap-id: settings.per_phone_on / _off
+                TapLog.tap(if (on) "settings.per_phone_on" else "settings.per_phone_off")
+                perPhone = on
+                prefs.perPhoneFolder = on
+            },
+            modifier = Modifier.testTag("per-phone-folder"),
+        )
+    }
 }

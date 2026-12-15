@@ -39,6 +39,8 @@ data class PreparedItem(
     val meta: ItemMeta? = null,
     /** Ph15: set when restored from the send queue (`media:` / `copy:` / `uri:`), see `QueueItems`. */
     val ref: String? = null,
+    /** 2.2 (X3, Ph27b): the chosen PC folder; null = the Ferry inbox. */
+    val dest: app.ferry.core.fs.FsLoc? = null,
 )
 
 data class Prepared(
@@ -88,10 +90,11 @@ object SendCoordinator {
     }
 
     /** Hands the items over in-process [CP8] and starts the service from the visible screen [A6]. */
-    fun start(ctx: Context, p: Prepared) {
+    fun start(ctx: Context, p: Prepared, dest: app.ferry.core.fs.FsLoc? = null) {
         require(p.needsLocationChoice.isEmpty()) { "location choice not made" }
         if (p.items.isEmpty()) return
-        val token = AppGraph.transfers.handOver(p.items)
+        // 2.2 (X3): every item of this send goes to [dest] (null = the Ferry inbox, also for a 2.1 PC — M223).
+        val token = AppGraph.transfers.handOver(if (dest == null) p.items else p.items.map { it.copy(dest = dest) })
         val i = Intent(ctx, TransferService::class.java)
             .setAction(TransferService.ACTION_SEND_PICKS)
             .putExtra(TransferService.EXTRA_TOKEN, token)
@@ -120,6 +123,11 @@ object SendCoordinator {
     }
 
     fun retry(ctx: Context) = action(ctx, TransferService.ACTION_RETRY)
+
+    /** 2.2 (M244(3)): "Send to Ferry inbox instead" on refused-program rows. */
+    fun sendToInbox(ctx: Context, ids: Collection<Long>) = action(ctx, TransferService.ACTION_SEND_TO_INBOX) {
+        putExtra(TransferService.EXTRA_IDS, ids.toLongArray())
+    }
 
     fun cancel(ctx: Context) = action(ctx, TransferService.ACTION_CANCEL)
 

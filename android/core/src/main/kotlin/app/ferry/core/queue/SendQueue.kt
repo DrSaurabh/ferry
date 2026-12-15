@@ -44,6 +44,8 @@ data class QueueItem(
     val state: String = TODO,
     /** Not in the plan's example: the app's id of the row while this process lives (matching saved rows). */
     val id: Long = 0,
+    /** 2.2 (X3, Ph27b): the chosen PC folder; absent = the Ferry inbox (2.1 files read the same). */
+    val dest: app.ferry.core.fs.FsLoc? = null,
 ) {
     val isCopy: Boolean get() = ref.startsWith(COPY)
     val copyPath: String? get() = if (isCopy) ref.removePrefix(COPY) else null

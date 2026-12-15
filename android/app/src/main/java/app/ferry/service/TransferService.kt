@@ -84,6 +84,10 @@ class TransferService : Service() {
                 t.sendAnyway(i.getLongArrayExtra(EXTRA_IDS)?.toList() ?: emptyList())
                 uploadsSeen = true
             }
+            ACTION_SEND_TO_INBOX -> {
+                t.sendToInbox(i.getLongArrayExtra(EXTRA_IDS)?.toList() ?: emptyList())
+                uploadsSeen = true
+            }
             ACTION_RETRY -> {
                 t.retry()
                 uploadsSeen = true
@@ -245,6 +249,8 @@ class TransferService : Service() {
         const val EXTRA_FILE_ID = "app.ferry.extra.FILE_ID"
         const val ACTION_SEND_PICKS = "app.ferry.action.SEND_PICKS"
         const val ACTION_SEND_ANYWAY = "app.ferry.action.SEND_ANYWAY"
+        /** 2.2 (M244(3)): re-send refused-program rows to the Ferry inbox ([EXTRA_IDS]). */
+        const val ACTION_SEND_TO_INBOX = "app.ferry.action.SEND_TO_INBOX"
         const val ACTION_RETRY = "app.ferry.action.RETRY"
         const val ACTION_CANCEL = "app.ferry.action.CANCEL"
         /** Ph15: send the saved queue ([EXTRA_SRC] = worker | tap | app). */

@@ -689,3 +689,17 @@ def test_ph27a_fs_events(tmp_path):
     assert any("Save to phone failed (not_intact" in w for w in g12), g12
     assert any("PC folder list failed" in w for w in g12), g12
     assert [s for s in sigs if s.rule == "G1" and "O13" in s.what], sigs
+
+
+def test_ph27b_dest_events(tmp_path):
+    """B20 (Ph27b): O12 tap id=send_here needs a dest result in 2 s; fs.mkdir failed is G12; dest fallback is fine."""
+    ok = (Dev().at(1, "tap id=new_folder screen=send").at(2, "fs.mkdir result=ok")
+          .at(3, "tap id=send_here screen=send").at(3, "dest root=T depth=2 result=chosen")
+          .at(5, "dest root=T depth=2 result=fallback fallback=inbox reason=gone").at(30, "app.bg"))
+    _, sigs = run(tmp_path / "a", {"vivo (a3f9)": ok}, [])
+    assert not [s for s in sigs if s.rule in ("G1", "G12")], sigs
+
+    bad = (Dev().at(1, "fs.mkdir result=failed").at(3, "tap id=send_here screen=send").at(30, "app.bg"))
+    _, sigs = run(tmp_path / "b", {"vivo (a3f9)": bad}, [])
+    assert any("making a PC folder failed" in s.what for s in sigs if s.rule == "G12"), sigs
+    assert [s for s in sigs if s.rule == "G1" and "O12" in s.what], sigs

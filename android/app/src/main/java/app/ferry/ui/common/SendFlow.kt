@@ -52,6 +52,8 @@ class SendFlow internal constructor() {
     internal var askedAlready by mutableStateOf(false)
     internal lateinit var sender: (SendRequest) -> Unit
     internal lateinit var overlay: @Composable () -> Unit
+    /** 2.2 (X3, Ph27b): where this send goes, resolved while preparing (null = the Ferry inbox). */
+    internal var dest: app.ferry.core.fs.FsLoc? = null
 
     fun send(req: SendRequest) = sender(req)
 
@@ -61,7 +63,12 @@ class SendFlow internal constructor() {
 }
 
 @Composable
-fun rememberSendFlow(onStarted: (Prepared) -> Unit, onCancelled: () -> Unit = {}): SendFlow {
+fun rememberSendFlow(
+    onStarted: (Prepared) -> Unit,
+    onCancelled: () -> Unit = {},
+    /** 2.2 (X3): the Send tab's destination (Ph27b); null provider = the Ferry inbox (shares, Other files). */
+    dest: (suspend () -> app.ferry.core.fs.FsLoc?)? = null,
+): SendFlow {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val started by rememberUpdatedState(onStarted)
@@ -70,7 +77,7 @@ fun rememberSendFlow(onStarted: (Prepared) -> Unit, onCancelled: () -> Unit = {}
 
     fun begin(p: Prepared) {
         flow.askedAlready = false
-        SendCoordinator.start(ctx, p)
+        SendCoordinator.start(ctx, p, flow.dest)
         if (p.loseLocationNote) Toast.makeText(ctx.applicationContext, R.string.lose_location_note, Toast.LENGTH_LONG).show()
         started(p)
     }
@@ -80,6 +87,14 @@ fun rememberSendFlow(onStarted: (Prepared) -> Unit, onCancelled: () -> Unit = {}
             flow.preparing = true
             scope.launch {
                 val p = try {
+                    flow.dest = try {
+                        dest?.invoke()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        AppGraph.log("send", "destination: $e")
+                        null
+                    }
                     SendCoordinator.prepare(ctx, req)
                 } catch (e: CancellationException) {
                     throw e
