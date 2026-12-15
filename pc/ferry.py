@@ -3950,7 +3950,40 @@ def window_status_extra(app: AppContext) -> dict:
     reread_config(app)
     return {"about": ABOUT_LINE, "notices": NOTICES_LINE, "can_restart": app.windowless,
             "can_start_with_windows": IS_WIN, "first_run": app.config.get("_file") == "missing",
-            "old_ferry": old_ferry_found(app) if app.config.get("_file") == "missing" else []}
+            "old_ferry": old_ferry_found(app) if app.config.get("_file") == "missing" else [],
+            "net_hint": net_hint(app)}
+
+
+NET_HINT_AFTER_S = 600
+NET_HINTS = {
+    "firewall": "Phones can't reach this PC yet - Windows Firewall may be blocking Ferry. Open Windows Security, "
+                "Firewall & network protection, Allow an app through firewall, and tick Private next to Python.",
+    "public_network": "Phones can't reach this PC yet - Windows treats this Wi-Fi as a Public network and blocks "
+                      "them. Open Settings, Network & internet, Wi-Fi, choose this network and set it to Private.",
+}
+
+
+def net_hint(app: AppContext, now=time.time, category=None, is_win: bool = IS_WIN) -> str:
+    """2.2 Ph26c (M207(4)): while no phone/TV has reached Ferry, the Status page names the likely blocker: a Public
+    network profile (read once with Get-NetConnectionProfile in the background; may fail -> only the time rule) or,
+    10 min after the first-run setup, the firewall. Logged once per kind: net.hint shown=<kind>."""
+    if not is_win:
+        return ""
+    if not getattr(app, "net_category_asked", False) and getattr(app, "primary", None):
+        app.net_category_asked = True
+        ask = category or win_network_category
+        threading.Thread(target=lambda: setattr(app, "net_category", ask(app.primary)), daemon=True).start()
+    if any(ip != "127.0.0.1" for ip in app.tracker.last_seen_copy()):
+        return ""
+    kind = None
+    if getattr(app, "net_category", None) == "Public":
+        kind = "public_network"
+    elif getattr(app, "setup_done_at", None) and now() - app.setup_done_at >= NET_HINT_AFTER_S:
+        kind = "firewall"
+    if kind and getattr(app, "net_hint_logged", None) != kind:
+        app.net_hint_logged = kind
+        app.reqlog_event("net.hint shown=%s" % kind)
+    return NET_HINTS[kind] if kind else ""
 
 
 def old_ferry_found(app: AppContext) -> List[str]:
@@ -3974,6 +4007,7 @@ def migrate_old_ferry(app: AppContext, src: str) -> int:
 
 def first_run_done(app: AppContext) -> None:
     import setup_win
+    app.setup_done_at = time.time()          # M207(4): the 10-min firewall rule starts here
     try:
         os.remove(os.path.join(os.path.dirname(app.config_path), setup_win.FOUND_NAME))
     except OSError:
