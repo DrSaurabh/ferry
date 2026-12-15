@@ -487,6 +487,16 @@
 - `--selftest` checks `SELFTEST_MODULES` (= the real imports, `test_selftest_imports.py` fails when a module adds an
   import: add it to the list) and HTTPS to api.github.com.
 - Review: an installed PC's logs (`…\Ferry\data\…`) are named "PC"; `launcher`/rollback/start-check failures are G12.
+## From Ph26c (partial, for the Ph26c resume, Ph31, Ph34)
+- Install step = `pc/setup_win.py` (in `app-<ver>\`), started by `pc/install/Ferry.bat` (becomes `pc/Ferry.bat` at the
+  flip, B322). Contract: everything copied under `.new` names first, `current.json` written last (pending:true);
+  `data\` never touched; `stop_running` kills only `<install>\runtime\pythonw.exe` (CP230).
+- `data\migrate-found.json` `{"found":[paths]}` is written on the first install for the window's Copy/Skip question;
+  `setup_win.copy_old_ferry(old, data)` copies state/config/logs without overwriting (window wiring still to do, B326).
+- `desktop.run_command` returns the launcher form for installed copies (Ph31's swap keeps it valid).
+- `ci_win_check.py` runs the real Ferry.bat 3× (install, re-run, bumped copy) + headless Edge `edge_window_check(work,
+  state, ids)`; add states there. Shots: `android/ci/shots_from_log.py <job log> <dir>` → `pc-window/<state>.png`.
+- Window CSS: `[hidden]` now really hides (B327) — any hidden-by-attribute box relies on it.
 ## From Ph27a (for Ph27b, Ph28a and every later phone phase)
 - BackEverywhere line-101 flake = UiAutomation's node cache on API 34 kept the album chip's old text (B280; probe
   `cache_retry='All photos ▾' found only after clearCache` in the fixed run). `SendHelpers.tap(text)` (via
