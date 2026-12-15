@@ -10,7 +10,7 @@ import fs_tree
 import ferry
 import homenet
 import local_api
-from helpers import Srv, await_log
+from helpers import ROOT, Srv, await_log
 
 
 @pytest.fixture
@@ -289,3 +289,10 @@ def test_tracker_tells_the_tooltip():
     t.on_change = seen.append
     t.begin(), t.begin(), t.end(), t.end()
     assert seen == [1, 2, 1, 0]
+
+
+def test_hidden_boxes_stay_hidden():
+    """Ph26c (B327): the headless-Edge shot showed the empty problems banner: `.banner{display:flex}` beat the
+    `hidden` attribute. One rule keeps every hidden box hidden."""
+    with open(os.path.join(ROOT, "window", "style.css"), encoding="utf-8") as f:
+        assert "[hidden]{display:none!important}" in f.read()
