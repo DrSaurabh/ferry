@@ -5,6 +5,17 @@ on:
     paths: ["pc/**", "tools/**", "docs/v2.1-log-events.md", "docs/v2.2-log-events.md", ".github/workflows/pc.yml"]
   workflow_dispatch:
 jobs:
+  embed-probe:   # Ph26b TEMPORARY: find the newest 3.14.x embeddable (>= 2 weeks old) and its published SHA-256
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -fsS https://www.python.org/ftp/python/ | grep -E '"3\.14\.[0-9]+/"' | sed 's/<[^>]*>//g' | tail -30
+          curl -fsS https://www.python.org/ftp/python/index-windows.json -o idx.json
+          python3 -c "import json;d=json.load(open('idx.json'));[print(v.get('id'),v.get('sort-version'),v.get('url'),v.get('hash')) for v in d['versions'] if '3.14' in str(v.get('sort-version')) and 'embed' in str(v.get('url'))]" | head -20
+          for v in $(curl -fsS https://www.python.org/ftp/python/ | grep -oE '"3\.14\.[0-9]+/"' | tr -d '"/' | sort -V | tail -3); do
+            f=python-$v-embed-amd64.zip; curl -fsSLO https://www.python.org/ftp/python/$v/$f && sha256sum $f && ls -l $f
+            curl -fsSI https://www.python.org/ftp/python/$v/$f | grep -i last-modified
+          done
   test:
     strategy:
       fail-fast: false
