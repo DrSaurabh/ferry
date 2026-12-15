@@ -150,6 +150,9 @@ class TransferWords(private val r: Resources) {
             FailReason.PcError -> r.getString(R.string.status_pc_error, st.detail ?: "500")
             FailReason.BadRequest -> r.getString(R.string.status_pc_error, st.detail ?: "400")
             FailReason.NotIntact -> r.getString(R.string.row_failed_intact)
+            FailReason.BadDestination -> r.getString(R.string.row_failed_dest)
+            // M244(3): the PC's own sentence when it sent one (same words), else ours.
+            FailReason.ProgramRefused -> st.detail ?: r.getString(R.string.row_failed_program)
         }
         ItemStatus.Cancelled -> r.getString(R.string.row_cancelled)
         ItemStatus.Unreadable ->

@@ -6,6 +6,8 @@ import app.ferry.core.download.DownloadSink
 import app.ferry.core.download.HashAnswer
 import app.ferry.core.download.SinkWriter
 import app.ferry.core.fs.FsListing
+import app.ferry.core.fs.FsMkdirAnswer
+import app.ferry.core.fs.FsMkdirRequest
 import app.ferry.core.fs.FsLoc
 import app.ferry.core.fs.FsRoots
 import app.ferry.core.fs.FsSearch
@@ -29,6 +31,7 @@ import kotlinx.serialization.KSerializer
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -59,6 +62,9 @@ interface FerryApi {
 
     /** 2.1 (Ph14, M10): with `X-Ferry-Batch: <id>;0;<n>` when [batch] is known. Test fakes: the plain call. */
     suspend fun checkBatch(files: List<CheckFile>, batch: String?): CheckBatchReply = checkBatch(files)
+
+    /** 2.2 (X3, Ph27b): check-batch against a chosen PC folder; null = the Ferry inbox (2.1 request). */
+    suspend fun checkBatch(files: List<CheckFile>, batch: String?, dest: FsLoc?): CheckBatchReply = checkBatch(files, batch)
 
     suspend fun upload(item: UploadItem, opened: OpenedSource, onProgress: (Long) -> Unit): UploadReply
 
@@ -91,6 +97,8 @@ interface FerryApi {
     suspend fun fsList(loc: FsLoc, sort: FsSort = FsSort.Name, offset: Int = 0, limit: Int = 500): FsListing =
         throw FerryException.Http(404, null)
     suspend fun fsSearch(loc: FsLoc, q: String): FsSearch = throw FerryException.Http(404, null)
+    /** 2.2 (X3, M234): `POST fs/mkdir {root, parts, name}`; an existing folder of that name is returned ("existed"). */
+    suspend fun fsMkdir(loc: FsLoc, name: String): FsMkdirAnswer = throw FerryException.Http(404, null)
 
     /** `GET fs/hash` (M209(2)); null = this PC has no explorer (never asked then). */
     suspend fun fsHash(loc: FsLoc, timeoutMs: Long): HashAnswer? = null
@@ -157,9 +165,12 @@ class FerryClient(
 
     override suspend fun checkBatch(files: List<CheckFile>): CheckBatchReply = checkBatch(files, null)
 
-    override suspend fun checkBatch(files: List<CheckFile>, batch: String?): CheckBatchReply {
+    override suspend fun checkBatch(files: List<CheckFile>, batch: String?): CheckBatchReply = checkBatch(files, batch, null)
+
+    override suspend fun checkBatch(files: List<CheckFile>, batch: String?, dest: FsLoc?): CheckBatchReply {
         val json = FerryJson.encodeToString(CheckBatchRequest.serializer(), CheckBatchRequest(files))
-        val req = Request.Builder().url(url("api/v1/check-batch")).post(json.toRequestBody(JSON))
+        val target = if (dest == null) url("api/v1/check-batch") else absoluteUrl(FsUrls.path("api/v1/check-batch", dest)).toHttpUrl()
+        val req = Request.Builder().url(target).post(json.toRequestBody(JSON))
         if (batch != null) req.header(BATCH_HEADER, batch)
         val reply = call(checkHttp, req, 60_000) { decode(it, CheckBatchReply.serializer()) }
         if (!reply.ok || reply.results.size != files.size) {
@@ -174,6 +185,11 @@ class FerryClient(
             .addEncodedQueryParameter("name", PercentEncode.utf8(item.name))
             .addEncodedQueryParameter("size", item.size.toString())
         if (item.mtimeMs != null) u.addEncodedQueryParameter("mtime", item.mtimeMs.toString()) // omitted when unknown [B17]
+        // 2.2 (X3, design §8.3): a chosen PC folder; none = the Ferry inbox (2.1 request).
+        item.dest?.let { d ->
+            u.addQueryParameter("root", d.root)
+            for (p in d.parts) u.addQueryParameter("p", p)
+        }
         val plain = StreamingBody(opened, item.size, onProgress)
         // 2.2 (S2/M209): hash trailer when the PC checks it; a 2.1 PC gets the 2.1 body (M223, row "Sent").
         val trailer = sha256Trailer
@@ -248,6 +264,12 @@ class FerryClient(
     /** Design §8.2: the PC stops a search at 5 s; 20 s covers a slow answer. */
     override suspend fun fsSearch(loc: FsLoc, q: String): FsSearch =
         call(http, getPath(FsUrls.path("api/v1/fs/search", loc, "q" to q)), 20_000) { decode(it, FsSearch.serializer()) }
+
+    override suspend fun fsMkdir(loc: FsLoc, name: String): FsMkdirAnswer {
+        val json = FerryJson.encodeToString(FsMkdirRequest.serializer(), FsMkdirRequest(loc.root, loc.parts, name))
+        val req = Request.Builder().url(url("api/v1/fs/mkdir")).post(json.toRequestBody(JSON))
+        return call(http, req, 15_000) { decode(it, FsMkdirAnswer.serializer()) }
+    }
 
     override suspend fun fsHash(loc: FsLoc, timeoutMs: Long): HashAnswer? =
         call(http, getPath(FsUrls.path("api/v1/fs/hash", loc)), timeoutMs) { resp ->
@@ -325,6 +347,8 @@ class FerryClient(
         }
         if (resp.code == 422 && err?.reason == "hash_mismatch") return FerryException.HashMismatch()
         if (resp.code == 403 && err?.reason == "not_home_network") return FerryException.NotHome()
+        if (resp.code == 409 && err?.reason == "bad_destination") return FerryException.BadDestination(err.message)
+        if (resp.code == 409 && err?.reason == "bad_name") return FerryException.ProgramRefused(err.text ?: err.message)
         return FerryException.Http(resp.code, err?.message)
     }
 

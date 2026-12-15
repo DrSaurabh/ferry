@@ -145,4 +145,51 @@ class FsClientTest {
         assertEquals(listOf("verify dir=down result=ok size=${photo.size}"), events.toList())
         assertFalse(log.toString(), log.any { it.contains("not verified") })
     }
+
+    /** 2.2 Ph27b (X3, M234, M206/M244(3)): New folder, upload/check-batch into it, refused program, missing folder. */
+    @Test
+    fun mkdirAndSendToFolder() = runBlocking {
+        val api = start()
+        assertTrue(PcCaps.dest(api.info()))
+        val made = api.fsMkdir(FsLoc("T", listOf("Documents")), "3 Dec 2026")
+        assertEquals(listOf("Documents", "3 Dec 2026"), made.parts)
+        assertFalse(made.existed)
+        assertTrue(api.fsMkdir(FsLoc("T", listOf("Documents")), "3 Dec 2026").existed)
+        val dest = FsLoc("T", made.parts)
+        val bytes = Random(31).nextBytes(5000)
+        val check = api.checkBatch(listOf(app.ferry.core.model.CheckFile("IMG_9.jpg", bytes.size.toLong())), null, dest)
+        assertTrue(check.ok)
+        val reply = api.upload(app.ferry.core.itemOf(bytes, "IMG_9.jpg").copy(dest = dest), app.ferry.core.BytesSource(bytes).open()) {}
+        assertEquals("saved", reply.result)
+        assertArrayEquals(bytes, File(tree, "Documents/3 Dec 2026/IMG_9.jpg").readBytes())
+        // the same name again in that folder: never overwritten (2.1 rules per folder)
+        val other = Random(32).nextBytes(4000)
+        val again = api.upload(app.ferry.core.itemOf(other, "IMG_9.jpg").copy(dest = dest), app.ferry.core.BytesSource(other).open()) {}
+        assertEquals("renamed", again.result)
+        assertArrayEquals(bytes, File(tree, "Documents/3 Dec 2026/IMG_9.jpg").readBytes())
+        // a script outside the inbox: refused with the M244(3) sentence, nothing written
+        val script = "echo hi".toByteArray()
+        try {
+            api.upload(app.ferry.core.itemOf(script, "run.bat").copy(dest = dest), app.ferry.core.BytesSource(script).open()) {}
+            fail("run.bat outside the inbox must be refused")
+        } catch (e: FerryException.ProgramRefused) {
+            assertEquals("Ferry only puts programs and scripts into the Ferry inbox.", e.text)
+        }
+        assertFalse(File(tree, "Documents/3 Dec 2026/run.bat").exists())
+        // a folder that is not there: bad_destination, never a redirect
+        try {
+            api.upload(app.ferry.core.itemOf(script, "a.txt").copy(dest = FsLoc("T", listOf("Gone"))), app.ferry.core.BytesSource(script).open()) {}
+            fail("a missing folder must be refused")
+        } catch (e: FerryException.BadDestination) {
+            // expected
+        }
+        assertFalse(File(tree, "Gone").exists())
+        // a bad folder name
+        try {
+            api.fsMkdir(FsLoc("T"), "a/b")
+            fail("a name with a slash must be refused")
+        } catch (e: FerryException.Http) {
+            assertEquals(400, e.code)
+        }
+    }
 }

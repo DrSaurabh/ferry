@@ -144,6 +144,31 @@ class UploadEngine(
         }
     }
 
+    /**
+     * 2.2 (M244(3)): "Send to Ferry inbox instead" — re-queues refused-program rows with no destination (the Ferry
+     * inbox); they are checked again against the inbox. Other rows are untouched.
+     */
+    fun sendToInbox(ids: Collection<Long>) {
+        val wanted = ids.toHashSet()
+        synchronized(lock) {
+            var any = false
+            for (r in rows) {
+                val st = r.status
+                if (r.item.id in wanted && st is ItemStatus.Failed && st.reason == FailReason.ProgramRefused) {
+                    r.item = r.item.copy(dest = null)
+                    resetLocked(r)
+                    r.checked = false
+                    any = true
+                }
+            }
+            if (any) {
+                log("send ${wanted.size} refused item(s) to the Ferry inbox instead")
+                bump()
+                startIfIdle()
+            }
+        }
+    }
+
     /** Re-queues Failed and NotSent rows (they are checked again). */
     fun retry() {
         synchronized(lock) {
@@ -357,7 +382,8 @@ class UploadEngine(
             // worker cannot claim a row before "needed > free" has been checked [B3] (Ph2b run 1).
             val results = ArrayList<Pair<Row, String?>>(batch.size)
             var unchecked: List<Row> = emptyList()
-            val chunks = batch.chunked(config.checkChunk)
+            // 2.2 (X3): one check-batch per destination folder (a "Send to Ferry inbox instead" row joins the inbox's).
+            val chunks = batch.groupBy { it.item.dest }.values.flatMap { it.chunked(config.checkChunk) }
             for ((index, chunk) in chunks.withIndex()) {
                 val reply: CheckBatchReply = try {
                     checkCall(a, chunk)
@@ -404,7 +430,9 @@ class UploadEngine(
 
     private suspend fun checkCall(a: FerryApi, chunk: List<Row>): CheckBatchReply = supervisorScope {
         val files = chunk.map { CheckFile(it.item.name, it.item.size, it.item.mtimeMs) }
-        val d = async { a.checkBatch(files, checkBatchHeader(chunk.map { it.item })) }
+        val dest = chunk.first().item.dest
+        val header = checkBatchHeader(chunk.map { it.item })
+        val d = async { if (dest == null) a.checkBatch(files, header) else a.checkBatch(files, header, dest) }
         synchronized(lock) {
             checkJob = d
             if (stop != null) d.cancel()
@@ -541,6 +569,14 @@ class UploadEngine(
             is FerryException.OldPc -> {
                 stopWith(StopReason.OldPc)
                 end(row, ItemStatus.NotSent(StopReason.OldPc))
+            }
+            is FerryException.BadDestination -> {
+                log("$name: 409 bad_destination ${e.serverMessage}")
+                end(row, ItemStatus.Failed(FailReason.BadDestination, e.serverMessage))
+            }
+            is FerryException.ProgramRefused -> {
+                log("$name: 409 bad_name (program outside the inbox)")
+                end(row, ItemStatus.Failed(FailReason.ProgramRefused, e.text))
             }
             is FerryException.Http -> {
                 log("$name: HTTP ${e.code} ${e.serverMessage}")

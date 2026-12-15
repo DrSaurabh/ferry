@@ -16,6 +16,16 @@ sealed class FerryException(message: String, cause: Throwable? = null) : java.io
     class HashMismatch : FerryException("hash mismatch")
     /** 2.2 (M232): `403 {"reason":"not_home_network"}` — the PC answered but refuses this phone's network (guest Wi-Fi). */
     class NotHome : FerryException("the PC refuses this network (not the home network)")
+    /**
+     * 2.2 (X3, design §8.3): `409 {"reason":"bad_destination"}` — the chosen PC folder is gone or refused; nothing was
+     * written. The phone asks again (no silent redirect).
+     */
+    class BadDestination(val serverMessage: String?) : FerryException("destination refused")
+    /**
+     * 2.2 (M206/M244(3)): `409 {"reason":"bad_name"}` on an upload — a program/script outside the Ferry inbox/outbox
+     * (or desktop.ini/autorun.inf). [text] = the PC's sentence; the row offers "Send to Ferry inbox instead".
+     */
+    class ProgramRefused(val text: String?) : FerryException("refused here: program or script")
     /** 507 */
     class DiskFull : FerryException("PC disk is full")
     class BadReply(detail: String) : FerryException("unexpected reply: $detail")
