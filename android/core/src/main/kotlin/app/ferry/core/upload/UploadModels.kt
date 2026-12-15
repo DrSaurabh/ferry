@@ -38,6 +38,8 @@ data class UploadItem(
      * plan §2.6). Such an item that can no longer be opened ends as [ItemStatus.Unreadable] and the send continues.
      */
     val ref: String? = null,
+    /** 2.2 (X3, Ph27b): the chosen PC folder; null = the Ferry inbox (2.1 request, also every 2.1 PC — M223). */
+    val dest: app.ferry.core.fs.FsLoc? = null,
 )
 
 /** GPS in the bytes that are sent: `X-Ferry-Gps` (plan §2.7). */
@@ -94,7 +96,11 @@ sealed interface ItemStatus {
 
 enum class FailReason { ConnectionKeptDropping, FileChanged, CantRead, CantReadOriginal /* [PB5] */, PcError, BadRequest,
     /** 2.2 (S2): two hash mismatches; nothing was kept on the PC. */
-    NotIntact }
+    NotIntact,
+    /** 2.2 (X3): the chosen PC folder is gone or refused (`409 bad_destination`); nothing was written. */
+    BadDestination,
+    /** 2.2 (M206/M244(3)): a program/script outside the Ferry inbox; detail = the PC's sentence. "Send to Ferry inbox instead". */
+    ProgramRefused }
 
 sealed interface StopReason {
     /** "Your PC needs 2.1 GB more free space" */

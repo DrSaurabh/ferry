@@ -72,6 +72,8 @@ object PcCaps {
 
     /** The PC serves the explorer API (2.2, X1); a 2.1 PC does not (M223: the PC tab says so). */
     fun fs(info: PcInfo): Boolean = FS in info.capabilities
+    /** 2.2 (X3, Ph25b): upload/check-batch take `root`+`p`, `fs/mkdir` exists. */
+    fun dest(info: PcInfo): Boolean = DEST in info.capabilities
 
     /** The PC checks a hash trailer on uploads (2.2, S2/M209); a 2.1 PC does not (M223: send without it). */
     fun sha256Trailer(info: PcInfo): Boolean = SHA256_TRAILER in info.capabilities
@@ -83,6 +85,8 @@ data class ErrorReply(
     val result: String = "error",
     val message: String? = null,
     val reason: String? = null,
+    /** 2.2 (M206/M244(3)): `409 bad_name` carries the sentence the phone shows as is. */
+    val text: String? = null,
 )
 
 @Serializable
