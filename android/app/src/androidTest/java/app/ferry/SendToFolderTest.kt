@@ -131,4 +131,25 @@ class SendToFolderTest {
             bat.delete()
         }
     }
+
+    /** Design §3.4: a remembered folder that is gone → the chip shows the inbox + the one-line note; memory reset. */
+    @Test
+    fun goneFolderFallsBackToInbox() {
+        LaunchHelpers.cleanPrefs(welcomeDone = true)
+        AppGraph.prefs.manual = HostPort.parse(pcF)
+        val pcName = LaunchHelpers.launch().use { sc ->
+            SendHelpers.waitConnected()
+            PhoneNav.waitSend(sc)
+            (AppGraph.connection.state.value as ConnectionState.Connected).name
+        }
+        AppGraph.prefs.sendDest = SendDest.remember(null, pcName, FsLoc("T", listOf("Gone folder")))
+        LaunchHelpers.launch().use { sc ->
+            SendHelpers.waitConnected()
+            PhoneNav.waitSend(sc)
+            SendHelpers.waitText(ctx.getString(R.string.dest_fallback_note), 20_000)
+            SendHelpers.waitText(ctx.getString(R.string.dest_chip, "$pcName › " + ctx.getString(R.string.dest_inbox)) + " ▾", 10_000)
+            assertEquals(SendDest.INBOX, SendTarget.chosen(pcName))
+            assertTrue(SendHelpers.logged("dest root=T depth=1 result=fallback fallback=inbox reason=gone"))
+        }
+    }
 }

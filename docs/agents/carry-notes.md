@@ -509,3 +509,15 @@
   not-intact row uses PC-I2's inbox (IntegrityTest only uses its trailer flips).
 - Look vs mockup `phone-pc`: quick links are list rows, not tiles; no "Saved to phone" banner, the rows sit at the
   end of the root list (polish for Ph34's tour/guide pass if wanted).
+## From Ph27b (for Ph28a, Ph32, Ph34 and every later phone phase)
+- Destination: `UploadItem.dest` / `PreparedItem.dest` / `QueueItem.dest` (`FsLoc?`, null = Ferry inbox = 2.1 request);
+  `FerryApi.checkBatch(files, batch, dest)`, `fsMkdir(loc, name)`, `PcCaps.dest`. 409s → `FerryException.BadDestination`
+  / `ProgramRefused(text)` → `FailReason.BadDestination` / `ProgramRefused`; `UploadEngine.sendToInbox(ids)` /
+  `SendCoordinator.sendToInbox` (row button "Send to Ferry inbox instead").
+- `core/fs/SendDest.kt` (pure): per-PC-name memory (`Prefs.sendDest` JSON map), `target(...)` (M3 per-phone folder only
+  for the inbox, `Prefs.perPhoneFolder`), chip text, M234 prefill. Ph32's PC chooser (M3) should keep the per-PC key.
+- UI: `ui/phone/send/DestinationChip.kt` — `SendTarget` (resolve = check remembered folder, fallback inbox, per-phone
+  mkdir), `DestinationChip` (Send mode only, hidden for a 2.1 PC), `FolderChooser` layer (`DestProbe.chooserOpen/At`),
+  `NewFolderField`. Only the Send tab passes `rememberSendFlow(dest = …)`; shares and Other files still go to the inbox.
+- Not done yet (Ph27b open items): a chip on the PC tab header
+  (design §6.6, Ph32); tour/mockup comparison for `phone-folder-chooser`.

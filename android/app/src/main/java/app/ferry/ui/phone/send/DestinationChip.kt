@@ -44,6 +44,7 @@ import app.ferry.core.fs.FsRoot
 import app.ferry.core.fs.SendDest
 import app.ferry.core.model.PcCaps
 import app.ferry.core.net.FerryApi
+import app.ferry.core.net.FerryException
 import app.ferry.net.ConnectionState
 import app.ferry.ui.common.FerryButton
 import app.ferry.ui.common.FerryChip
@@ -87,22 +88,8 @@ object SendTarget {
      * refused → the inbox with `dest fallback=inbox` (design §3.4). M3: the per-phone folder is made with `fs/mkdir`.
      */
     suspend fun resolve(conn: ConnectionState): FsLoc? {
-        val c = conn as? ConnectionState.Connected ?: return null
         val api = api(conn) ?: return null
-        var chosen = chosen(c.name)
-        if (!SendDest.isInbox(chosen)) {
-            try {
-                api.fsList(chosen, limit = 1)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                AppGraph.log("send", "destination not usable: $e")
-                AppGraph.event("dest", "root" to chosen.root, "depth" to chosen.parts.size, "result" to "fallback",
-                    "fallback" to "inbox", "reason" to "gone")
-                choose(c.name, SendDest.INBOX)
-                chosen = SendDest.INBOX
-            }
-        }
+        val chosen = checked(conn) ?: return null
         val target = SendDest.target(chosen, true, AppGraph.prefs.perPhoneFolder, AppGraph.deviceName)
         if (target != null && SendDest.isInbox(chosen)) {
             // M3: inbox › <phone name>, made before the first file (an existing folder is simply used).
@@ -120,6 +107,39 @@ object SendTarget {
             }
         }
         return target
+    }
+
+    /**
+     * The remembered folder if it is still there, else the inbox (design §3.4: `dest result=fallback fallback=inbox`,
+     * the memory is reset); null without a PC that takes destinations. [onFallback] runs once when it fell back.
+     */
+    suspend fun checked(conn: ConnectionState, onFallback: () -> Unit = {}): FsLoc? {
+        val c = conn as? ConnectionState.Connected ?: return null
+        val api = api(conn) ?: return null
+        val chosen = chosen(c.name)
+        if (SendDest.isInbox(chosen)) return chosen
+        return try {
+            api.fsList(chosen, limit = 1)
+            chosen
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: FerryException.Http) {
+            if (e.code != 404 && e.code != 403 && e.code != 409) return chosen // the PC had a problem: keep the choice
+            fallBack(c.name, chosen, e, onFallback)
+        } catch (e: FerryException.BadDestination) {
+            fallBack(c.name, chosen, e, onFallback)
+        } catch (e: Exception) {
+            chosen // no answer now: the send itself reports it (no silent redirect)
+        }
+    }
+
+    private fun fallBack(pc: String, chosen: FsLoc, e: Exception, onFallback: () -> Unit): FsLoc {
+        AppGraph.log("send", "destination not usable: $e")
+        AppGraph.event("dest", "root" to chosen.root, "depth" to chosen.parts.size, "result" to "fallback",
+            "fallback" to "inbox", "reason" to "gone")
+        choose(pc, SendDest.INBOX)
+        onFallback()
+        return SendDest.INBOX
     }
 
     fun label(loc: FsLoc, inbox: String, outbox: String): String = when {
@@ -257,7 +277,7 @@ fun FolderChooser(api: FerryApi, pcName: String, start: FsLoc, prefill: String, 
                     } catch (e: Exception) {
                         AppGraph.log("send", "mkdir: $e")
                         AppGraph.event("fs.mkdir", "result" to "failed")
-                        nameError = (e as? app.ferry.core.net.FerryException.Http)?.serverMessage
+                        nameError = (e as? FerryException.Http)?.serverMessage
                             ?: AppGraph.app.getString(R.string.dest_mkdir_failed)
                     }
                 }
