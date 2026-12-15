@@ -300,3 +300,18 @@ def test_only_a_pre_22_ferry_counts_as_old(tmp_path, ver, old):
     said = []
     assert S.wait_old_ferry(str(tmp_path), info=lambda: ver, say=said.append, sleep=lambda s: None,
                             now=lambda: 0.0, wait_s=0) is (not old)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="NTFS alternate data streams: Windows only")
+def test_zone_identifier_removed_on_windows(tmp_path):
+    """M207(2): the copies lose the "downloaded from the internet" mark (no SmartScreen/MOTW prompt per start)."""
+    src = tmp_path / "s"
+    src.mkdir()
+    f = src / "a.txt"
+    f.write_text("x")
+    with open(str(f) + ":Zone.Identifier", "w") as z:
+        z.write("[ZoneTransfer]\nZoneId=3\n")
+    assert os.path.exists(str(f) + ":Zone.Identifier")
+    S.copy_in(str(src), str(tmp_path / "d"), True)
+    assert (tmp_path / "d" / "a.txt").read_text() == "x"
+    assert not os.path.exists(str(tmp_path / "d" / "a.txt") + ":Zone.Identifier")
