@@ -231,6 +231,50 @@ def stop_running(dest: str, alive: Callable[[int], bool], image: Callable[[int],
     return "foreign" if alive(pid) else "killed"
 
 
+# ------------------------------------------------------------------ a 2.1 Ferry still running (M207(5))
+MSG_OLD = "An older Ferry is running - close its black window. Setup continues by itself once it is closed."
+OLD_WAIT_S = 600.0
+
+
+def get_info_version(port: int = PORT) -> Optional[str]:
+    """The version /api/v1/info answers on 127.0.0.1 (None: nothing answers, or not a Ferry)."""
+    try:
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=2.0)
+        try:
+            c.request("GET", "/api/v1/info", headers={"Host": "127.0.0.1:%d" % port})
+            r = c.getresponse()
+            v = json.loads(r.read().decode("utf-8")).get("version") if r.status == 200 else None
+            return v if isinstance(v, str) else None
+        finally:
+            c.close()
+    except (OSError, ValueError, AttributeError, http.client.HTTPException):
+        return None
+
+
+def older_than_22(ver: Optional[str]) -> bool:
+    parts = [int(x) if x.isdigit() else -1 for x in (ver or "").split(".")]
+    return bool(ver) and parts[:2] < [2, 2]
+
+
+def wait_old_ferry(data: str, info=get_info_version, say: Callable[[str], None] = print, sleep=time.sleep,
+                   now=time.time, wait_s: float = OLD_WAIT_S) -> bool:
+    """M207(5): a 2.1 Ferry holds the port -> ask the person to close its window and wait (no port fight).
+    True = the port is free of a 2.1 Ferry (at once or after waiting); False = still running after wait_s."""
+    old = info()
+    if not older_than_22(old):
+        return True
+    say(MSG_OLD)
+    t0 = now()
+    while now() - t0 < wait_s:
+        sleep(2.0)
+        if not older_than_22(info()):
+            log_row(data, "pc.setup step=old_running result=closed found=%s" % old)
+            return True
+    log_row(data, "pc.setup step=old_running result=failed found=%s" % old)
+    say("The older Ferry is still running. Close its black window, then double-click Ferry.bat again.")
+    return False
+
+
 # ------------------------------------------------------------------ shortcuts (M207(2))
 def make_shortcuts(dest: str, run=subprocess.run) -> str:
     """Start-menu and Desktop "Ferry" -> runtime\\pythonw.exe -I launcher.pyw (paths through the environment, so
@@ -248,7 +292,7 @@ def make_shortcuts(dest: str, run=subprocess.run) -> str:
 # ------------------------------------------------------------------ the install step
 def install(src_root: str, app: str, local_appdata: str, is_win: bool, say: Callable[[str], None] = print,
             stop: Callable[[str], str] = None, shortcuts: Callable[[str], str] = make_shortcuts,
-            start: Callable[[str], int] = None) -> int:
+            start: Callable[[str], int] = None, old_ok: Callable[[str], bool] = lambda data: True) -> int:
     """Install or update from the unzipped folder src_root (which holds runtime\\, launcher.pyw and app). 0 = Ferry
     is installed and was started; 1 = nothing was changed (a message says why)."""
     dest = os.path.join(local_appdata, "Ferry")
@@ -260,6 +304,8 @@ def install(src_root: str, app: str, local_appdata: str, is_win: bool, say: Call
         say("This Ferry is already installed (%s). Nothing to do." % have[4:])
         log_row(data, "pc.setup step=manual_update result=already_installed have=%s zip=%s" % (have, app))
         return start(dest) if start else 0
+    if not old_ok(data):                                         # M207(5): a 2.1 Ferry on the port
+        return 1
     if have:
         how = (stop or (lambda d: "not_running"))(dest)
         if how == "foreign":
@@ -318,7 +364,7 @@ def main(argv: Optional[List[str]] = None, env=None) -> int:
     if os.path.normcase(os.path.abspath(src_root)) == os.path.normcase(os.path.join(os.path.abspath(la), "Ferry")):
         return start_launcher(src_root)          # run from the install itself: just start it
     stop = (lambda d: stop_running(d, win_alive, win_image, win_kill)) if is_win else None
-    return install(src_root, app, la, is_win, stop=stop, start=start_launcher)
+    return install(src_root, app, la, is_win, stop=stop, start=start_launcher, old_ok=wait_old_ferry)
 
 
 if __name__ == "__main__":

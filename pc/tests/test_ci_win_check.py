@@ -57,3 +57,23 @@ def test_local_http_talks_to_127_0_0_1():
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_filled_reads_what_app_js_wrote():
+    import ci_win_check as C
+    dom = '<p id="inbox_path" class="path">C:\\Users\\x\\Downloads\\Phone</p><p id="outbox_path" class="path"></p>'
+    assert C.filled(dom, "inbox_path") == "C:\\Users\\x\\Downloads\\Phone"
+    assert C.filled(dom, "outbox_path") == "" and C.filled(dom, "nope") == ""
+
+
+def test_bumped_copy_is_one_version_higher(tmp_path):
+    import json
+    import ci_win_check as C
+    src = tmp_path / "src"
+    (src / "Ferry" / "app-2.2.299").mkdir(parents=True)
+    (src / "Ferry" / "app-2.2.299" / "version.json").write_text('{"version": "2.2.299"}')
+    parent, app2 = C.bumped_copy(str(src), "app-2.2.299", str(tmp_path))
+    assert app2 == "app-2.2.300"
+    with open(os.path.join(parent, "Ferry", app2, "version.json")) as f:
+        assert json.load(f) == {"version": "2.2.300"}
+    assert (src / "Ferry" / "app-2.2.299").is_dir()
