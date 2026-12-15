@@ -4233,8 +4233,9 @@ def remove_pid(data_dir: str) -> None:
     path = os.path.join(data_dir, PID_NAME)
     try:
         with open(path, encoding="ascii") as f:
-            if f.read().strip() == str(os.getpid()):
-                os.remove(path)
+            ours = f.read().strip() == str(os.getpid())
+        if ours:                                 # closed first: Windows can't delete an open file
+            os.remove(path)
     except (OSError, ValueError):
         pass
 
