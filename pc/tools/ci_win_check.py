@@ -36,7 +36,7 @@ def fail(msg):
     sys.exit(1)
 
 
-def http(method, path, port=PORT, timeout=5.0):
+def local_http(method, path, port=PORT, timeout=5.0):
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
     try:
         c.request(method, path, body=b"" if method == "POST" else None,
@@ -128,17 +128,17 @@ def main(argv=None):
             cur = json.load(f)
         if cur != {"app": app, "previous": None, "pending": False}:
             fail("current.json after the good start: %r" % cur)
-        st, body = http("GET", "/api/v1/info")
+        st, body = local_http("GET", "/api/v1/info")
         if st != 200 or json.loads(body.decode("utf-8")).get("version") != ver:
             fail("/api/v1/info answered %s %r" % (st, body[:200]))
         print("ci_win_check: launcher OK in %.1f s (marker %s, /api/v1/info %s)" % (took, marker["version"], ver))
         time.sleep(max(0.0, 10.0 - took))        # CP211: a 10 s start/stop
     finally:
         try:
-            st, _ = http("POST", "/local/quit")
+            st, _ = local_http("POST", "/local/quit")
             print("ci_win_check: /local/quit -> %s" % st)
-        except OSError as e:
-            print("ci_win_check: /local/quit failed: %s" % e)
+        except Exception as e:
+            print("ci_win_check: /local/quit failed: %r" % e)
         for _ in range(40):
             if not os.path.exists(os.path.join(data, "ferry.pid")):
                 break

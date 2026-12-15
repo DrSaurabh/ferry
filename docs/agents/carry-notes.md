@@ -469,3 +469,21 @@
   (`--data-dir`) get no tray/window/Run key (Ph26b's launcher test must not pass `--data-dir` if it wants the tray).
 - `ferry.ask_running_to_open(port)` = the second-start path; `FatalError.running` marks "Ferry already runs".
 - Review rule `rule_pc_program`: `tray|window|runkey … result=failed|via=failed` → G12.
+## From Ph26b (for Ph26c, Ph31, Ph34)
+- Layout: `package.py --layout v22` → `dist-v22/Ferry-<ver>-v22.zip` (`Ferry/launcher.pyw`, `runtime/` = embeddable
+  3.14.10 pinned in `package.py` `EMBED_*`, `app-<ver>/` with `version.json` + `app/Ferry.apk`, `README.txt`,
+  `LICENSES/`). **Ph26c**: add the new `Ferry.bat` + `setup_win.py` to the v22 entries (`v22_entries`; today it has no
+  .bat), make v22 the default, remove `--layout` (and the 2.1 entries/`stamp`), change `android.yml` `package` (one zip)
+  and `test_ci_scripts.test_package_win_gates_dist`/`test_package_v22.test_default_layout_unchanged`.
+- `pc/tools/ci_win_check.py` simulates the install (unzip to `<tmp>\Ferry`, `LOCALAPPDATA=<tmp>`, writes
+  `current.json` pending) — Ph26c replaces that part with the real `Ferry.bat` run and adds the CP228 Edge steps; it
+  runs in the pc.yml Windows 3.13 cell and in `package-win` (same script, CP244).
+- Launcher contract: `current.json` `{"app","previous","pending"}` (install step writes `pending:true` for a new
+  version); `data\start-ok.json` written by ferry.py (`good_start_check`) once `/api/v1/info` answers with its version and
+  the tray icon is added; `data\ferry.pid`; `data\launcher.log` (PC EVENT rows; in the log zip). Kill/rollback only while
+  `pending` (B302). **Ph31** adds the swap: write `current.json` pending, start `launcher.pyw --after-update`, exit (the
+  launcher already waits for `ferry.pid` with `--after-update`). Exit code 2 = ferry.py showed its own box.
+- Run key (Ph26c): `"<Ferry>\runtime\pythonw.exe" -I "<Ferry>\launcher.pyw" --background`.
+- `--selftest` checks `SELFTEST_MODULES` (= the real imports, `test_selftest_imports.py` fails when a module adds an
+  import: add it to the list) and HTTPS to api.github.com.
+- Review: an installed PC's logs (`…\Ferry\data\…`) are named "PC"; `launcher`/rollback/start-check failures are G12.
