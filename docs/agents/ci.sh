@@ -1,6 +1,6 @@
 #!/bin/bash
 # Wait for the newest Actions run for HEAD of /home/claude/ferry; print result and failed-job log tail.
-cd /home/claude/ferry
+cd "${FERRY_REPO:-$(git rev-parse --show-toplevel 2>/dev/null || echo /home/claude/ferry)}"
 sha=$(git rev-parse HEAD)
 wf=${1:-}
 for i in $(seq 1 120); do
