@@ -140,6 +140,13 @@ fun SendScreen(
     val pcName = (conn as? ConnectionState.Connected)?.name
     var chosenDest by remember(pcName) { mutableStateOf(SendTarget.chosen(pcName)) }
     var chooserOpen by remember { mutableStateOf(false) }
+    // Design §3.4: a remembered folder that is gone → the chip shows the inbox and a one-line note.
+    var destGone by remember(pcName) { mutableStateOf(false) }
+    LaunchedEffect(pcName) {
+        if (mode == PickerMode.Send && pcName != null) {
+            SendTarget.checked(conn) { destGone = true }?.let { chosenDest = it }
+        }
+    }
     val root = nav.stack.size == 1
     val otherFiles = rememberOtherFiles(onStarted = { nav.push(Screen.Transfer) })
     val shownAlbum = album?.let { id -> lib.albums.firstOrNull { it.bucketId == id } }
@@ -202,6 +209,10 @@ fun SendScreen(
                 // 2.2 (X3): "To: <PC> › <folder> ▾" next to the album chip (carry-note Ph24a); not for a 2.1 PC.
                 if (mode == PickerMode.Send) DestinationChip(conn, chosenDest) { chooserOpen = true }
             }
+            if (destGone && mode == PickerMode.Send) {
+                Text(stringResource(R.string.dest_fallback_note), Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("dest-note"),
+                    style = MaterialTheme.typography.bodySmall)
+            }
             if (!selecting) header?.invoke()
             if (access == MediaAccess.Partial) PartialAccessBanner(Modifier.padding(8.dp))
             if (access == MediaAccess.None) MissingPermissionBanner(MissingPermission.Media, Modifier.padding(8.dp)) { gate.open() }
@@ -257,7 +268,7 @@ fun SendScreen(
             FolderChooser(
                 api = chooserApi, pcName = pcName, start = chosenDest,
                 prefill = SendDest.newFolderName(firstMs, System.currentTimeMillis()),
-                onChosen = { chosenDest = it; chooserOpen = false },
+                onChosen = { chosenDest = it; chooserOpen = false; destGone = false },
                 onClose = { chooserOpen = false },
             )
         }
