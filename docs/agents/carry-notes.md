@@ -500,6 +500,9 @@
 - First run = no `ferry-config.json`: `/local/status.first_run`; the page shows only `sec_setup`; `POST
   /local/setup-done {start_with_windows, copy_from?}` ends it (writes the config → Run key). `net_hint` in status
   (M207(4)); `app.setup_done_at` starts the 10-min rule.
+- Watch: on the Windows pytest cells some settings tests (Srv with a real `winreg`?) seem to leave a real
+  `HKCU\…\Run\Ferry` value on the runner (ci_win_check saw `runkey result=fixed` at the first-run Done); harmless on
+  a runner, but check before anyone runs the suite on a family PC. Run key writes now use `CreateKeyEx` (B332).
 ## From Ph27a (for Ph27b, Ph28a and every later phone phase)
 - BackEverywhere line-101 flake = UiAutomation's node cache on API 34 kept the album chip's old text (B280; probe
   `cache_retry='All photos ▾' found only after clearCache` in the fixed run). `SendHelpers.tap(text)` (via

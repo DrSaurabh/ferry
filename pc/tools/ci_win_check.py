@@ -96,9 +96,10 @@ def print_png(name, path):
     import base64
     with open(path, "rb") as f:
         b = base64.b64encode(f.read()).decode("ascii")
+    sys.stdout.flush()
     print("FERRY_PNG_BEGIN %s" % name)
     print(b)
-    print("FERRY_PNG_END")
+    print("FERRY_PNG_END", flush=True)
 
 
 def edge_window_check(work, state, must_fill, port=PORT):
@@ -178,7 +179,8 @@ def used_none_state(work, port=8799):
     ferry_py = os.path.join(os.path.dirname(HERE), "ferry.py")
     p = subprocess.Popen([sys.executable, ferry_py, "--background", "--no-open", "--port", str(port),
                           "--data-dir", data, "--test-adapters=none", "--inbox", os.path.join(work, "un-in"),
-                          "--outbox", os.path.join(work, "un-out")], env=env, stdin=subprocess.DEVNULL)
+                          "--outbox", os.path.join(work, "un-out")], env=env, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)   # never inside a printed PNG
     try:
         for _ in range(80):
             try:
