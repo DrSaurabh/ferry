@@ -296,3 +296,51 @@ def test_hidden_boxes_stay_hidden():
     `hidden` attribute. One rule keeps every hidden box hidden."""
     with open(os.path.join(ROOT, "window", "style.css"), encoding="utf-8") as f:
         assert "[hidden]{display:none!important}" in f.read()
+
+
+# ------------------------------------------------------------------ Ph26c: first-run setup end (§9.5, M207(6))
+def _old_ferry(folder, cfg=None):
+    folder.mkdir(parents=True)
+    (folder / "ferry.py").write_text("# 2.1\n")
+    (folder / "ferry-state.json").write_text('{"first_phone_seen": true}')
+    (folder / "logs").mkdir()
+    (folder / "logs" / "ferry-log.txt").write_text("old log\n")
+    if cfg is not None:
+        (folder / "ferry-config.json").write_text(json.dumps(cfg))
+    return str(folder)
+
+
+def _found(srv, paths):
+    import setup_win
+    with open(os.path.join(os.path.dirname(srv.app.config_path), setup_win.FOUND_NAME), "w") as f:
+        json.dump({"found": paths}, f)
+
+
+def test_first_run_status_and_setup_done_without_copy(srv, tmp_path):
+    old = _old_ferry(tmp_path / "Documents" / "Ferry")
+    _found(srv, [old, str(tmp_path / "gone")])
+    st, j = srv.json("GET", "/local/status")
+    assert j["first_run"] is True and j["old_ferry"] == [old]          # a folder that is gone is not offered
+    st, j = post(srv, "/local/setup-done", {"start_with_windows": False})
+    assert st == 200 and j["migrated"] is None and j["status"]["first_run"] is False
+    saved = json.load(open(srv.app.config_path, encoding="utf-8"))
+    assert saved["start_with_windows"] is False
+    assert not os.path.exists(os.path.join(os.path.dirname(srv.app.config_path), "migrate-found.json"))
+    st, j = post(srv, "/local/setup-done", {})
+    assert st == 409                                                    # only once
+    assert any("window action=setup_done migrated=skip" in ln for ln in await_log(srv))
+
+
+def test_setup_done_copies_the_found_old_ferry_only(srv, tmp_path):
+    old = _old_ferry(tmp_path / "Documents" / "Ferry", cfg={"port": 9001, "inbox": str(tmp_path / "Windows")})
+    other = _old_ferry(tmp_path / "Elsewhere" / "Ferry")
+    _found(srv, [old])
+    st, j = post(srv, "/local/setup-done", {"copy_from": other})
+    assert st == 400 and srv.app.config.get("_file") == "missing"      # never a folder the install step didn't find
+    st, j = post(srv, "/local/setup-done", {"copy_from": old, "start_with_windows": True})
+    assert st == 200 and j["migrated"] >= 2
+    data = os.path.dirname(srv.app.config_path)
+    saved = json.load(open(srv.app.config_path, encoding="utf-8"))
+    assert saved["port"] == 9001 and saved["start_with_windows"] is True      # the old settings kept
+    assert os.path.isfile(os.path.join(data, "ferry-state.json"))         # copied (Srv writes no state file)
+    assert os.path.isfile(os.path.join(old, "ferry-state.json"))          # copy, never move
