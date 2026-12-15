@@ -4,17 +4,19 @@ Windows 3.13 cell (zip from `package.py --no-apk --layout v22`) and in android.y
 
     python pc/tools/ci_win_check.py Ferry-<ver>-v22.zip [--work DIR]
 
-Ph26b part: unzip into <work>\\Ferry (LOCALAPPDATA=<work>, as an install would be), write current.json like the
-install step (pending), run `runtime\\python.exe -I app-<ver>\\ferry.py --selftest` (imports + HTTPS must pass),
-then start `runtime\\pythonw.exe -I launcher.pyw --background`, check the marker, current.json, launcher.log and
-/api/v1/info, and quit it again through /local/quit (≈ 10 s). Ph26c adds the real Ferry.bat install and the window
-checks (CP228). Exit code 0 = all good; every step prints what it saw.
+Unzip into "<work>\\ci win (Test) Ünï\\Ferry" (<work> under GITHUB_WORKSPACE, CP250), run the bundled
+`runtime\\python.exe -I app-<ver>\\ferry.py --selftest` (imports + HTTPS must pass), then (Ph26c, CP228) the real
+Ferry.bat --no-pause with LOCALAPPDATA=<work>\\LocalAppData: install + good start (current.json, marker,
+/api/v1/info, launcher.log, shortcuts); again -> "already installed"; a copy whose version is one higher -> manual
+update over the running Ferry (previous kept). Quit through /local/quit. Headless Edge window checks: still to come
+(Ph26c "what is left"). Exit code 0 = all good; every step prints what it saw.
 """
 import argparse
 import http.client
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -79,6 +81,52 @@ def check_selftest(lines):
         fail("selftest ran on %r, not the bundled %s" % (ver, package.EMBED_VERSION))
 
 
+def read_json(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def run_bat(folder, env):
+    """CP228: the real Ferry.bat through cmd, with the CI switch --no-pause (no key press on a failure)."""
+    bat = os.path.join(folder, "Ferry", "Ferry.bat")
+    t0 = time.time()
+    r = subprocess.run('cmd /d /s /c ""%s" --no-pause"' % bat, env=env, capture_output=True, text=True,
+                       timeout=240, stdin=subprocess.DEVNULL, cwd=folder)
+    print("ci_win_check: Ferry.bat in %r -> rc %s after %.1f s" % (folder, r.returncode, time.time() - t0))
+    print(r.stdout[-3000:], r.stderr[-3000:])
+    return r
+
+
+def bumped_copy(src_parent, app, work):
+    """A copy of the unzipped folder whose app folder and version.json say <ver + 1> (manual update, M248b)."""
+    parts = app[4:].split(".")
+    ver2 = ".".join(parts[:-1] + [str(int(parts[-1]) + 1)])
+    dst_parent = os.path.join(work, "ci win newer (Test) Ünï")
+    shutil.copytree(src_parent, dst_parent)
+    os.rename(os.path.join(dst_parent, "Ferry", app), os.path.join(dst_parent, "Ferry", "app-" + ver2))
+    with open(os.path.join(dst_parent, "Ferry", "app-" + ver2, "version.json"), "w", encoding="utf-8") as f:
+        json.dump({"version": ver2}, f)
+    return dst_parent, "app-" + ver2
+
+
+def check_installed(dest, app, previous, step):
+    data = os.path.join(dest, "data")
+    cur = read_json(os.path.join(dest, "current.json"))
+    if cur != {"app": app, "previous": previous, "pending": False}:
+        fail("current.json after %s: %r" % (step, cur))
+    marker = read_json(os.path.join(data, "start-ok.json"))
+    if marker.get("version") != app[4:]:
+        fail("start-ok.json after %s says %r" % (step, marker))
+    st, body = local_http("GET", "/api/v1/info")
+    if st != 200 or json.loads(body.decode("utf-8")).get("version") != app[4:]:
+        fail("/api/v1/info after %s answered %s %r" % (step, st, body[:200]))
+    with open(os.path.join(data, "launcher.log"), encoding="utf-8") as f:
+        log = f.read()
+    if "pc.setup step=%s result=ok app=%s" % (step, app) not in log:
+        fail("launcher.log has no pc.setup step=%s result=ok app=%s" % (step, app))
+    return log
+
+
 def main(argv=None):
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # logs hold "·", "—" (Windows cp1252 console)
@@ -88,10 +136,13 @@ def main(argv=None):
     p.add_argument("zip")
     p.add_argument("--work", default=None)
     a = p.parse_args(argv)
-    work = os.path.abspath(a.work or tempfile.mkdtemp(prefix="ferry-win-"))
+    ws = os.environ.get("GITHUB_WORKSPACE")      # CP250: never under RUNNER_TEMP (Ferry.bat refuses temp folders)
+    work = os.path.abspath(a.work or (os.path.join(ws, "ci-win-work") if ws else tempfile.mkdtemp(prefix="ferry-win-")))
+    src_parent = os.path.join(work, "ci win (Test) Ünï")          # CP228: space, ( ) and non-ASCII in the path
+    os.makedirs(src_parent, exist_ok=True)
     with zipfile.ZipFile(a.zip) as zf:
-        zf.extractall(work)
-    root = os.path.join(work, "Ferry")
+        zf.extractall(src_parent)
+    root = os.path.join(src_parent, "Ferry")
     apps = [d for d in os.listdir(root) if d.startswith("app-")]
     if len(apps) != 1:
         fail("expected one app-* folder, found %s" % apps)
@@ -102,13 +153,12 @@ def main(argv=None):
             fail("python314._pth is not python314.zip + .")
     if any("tcl" in n.lower() for n in os.listdir(runtime)):
         fail("Tcl/Tk in the runtime")
-    with open(os.path.join(root, "current.json"), "w", encoding="utf-8") as f:   # what Ph26c's install step writes
-        json.dump({"app": app, "previous": None, "pending": True}, f)
-    data = os.path.join(root, "data")
-    os.makedirs(data, exist_ok=True)
-    env = dict(os.environ, LOCALAPPDATA=work, FERRY_NO_WAIT="1")
+    la = os.path.join(work, "LocalAppData")
+    dest = os.path.join(la, "Ferry")
+    data = os.path.join(dest, "data")
+    env = dict(os.environ, LOCALAPPDATA=la, FERRY_NO_WAIT="1")
     env.pop("FERRY_CI", None)
-    print("ci_win_check: %s in %s" % (app, root))
+    print("ci_win_check: %s in %s, install into %s" % (app, root, dest))
 
     r = subprocess.run([os.path.join(runtime, "python.exe"), "-I", os.path.join(root, app, "ferry.py"), "--selftest"],
                        env=env, capture_output=True, text=True, timeout=180, stdin=subprocess.DEVNULL)
@@ -116,28 +166,32 @@ def main(argv=None):
     check_selftest(r.stdout.splitlines())
     print("ci_win_check: selftest OK (rc %d)" % r.returncode)
 
-    t0 = time.time()
-    r = subprocess.run([os.path.join(runtime, "pythonw.exe"), "-I", os.path.join(root, "launcher.pyw"), "--background"],
-                       env=env, timeout=90, cwd=work)
-    took = time.time() - t0
-    show(os.path.join(data, "launcher.log"), "launcher.log")
     try:
+        # 1. First run: install + good start through the launcher (M207, CP228).
+        r = run_bat(src_parent, env)
         if r.returncode != 0:
-            fail("launcher exited %s after %.1f s" % (r.returncode, took))
-        with open(os.path.join(data, "start-ok.json"), encoding="utf-8") as f:
-            marker = json.load(f)
-        if marker.get("version") != ver:
-            fail("start-ok.json says %r, expected %s" % (marker, ver))
-        with open(os.path.join(root, "current.json"), encoding="utf-8") as f:
-            cur = json.load(f)
-        if cur != {"app": app, "previous": None, "pending": False}:
-            fail("current.json after the good start: %r" % cur)
-        st, body = local_http("GET", "/api/v1/info")
-        if st != 200 or json.loads(body.decode("utf-8")).get("version") != ver:
-            fail("/api/v1/info answered %s %r" % (st, body[:200]))
-        print("ci_win_check: launcher OK in %.1f s (marker %s, /api/v1/info %s)" % (took, marker["version"], ver))
-        time.sleep(max(0.0, 10.0 - took))        # CP211: a 10 s start/stop
+            fail("Ferry.bat (first run) exited %s" % r.returncode)
+        log = check_installed(dest, app, None, "install")
+        if "pc.setup step=shortcuts result=ok" not in log:
+            fail("shortcuts were not made: %s" % [ln for ln in log.splitlines() if "shortcuts" in ln])
+        print("ci_win_check: install OK (%s)" % ver)
+        # 2. Again: "already installed", nothing changes (M248a).
+        r = run_bat(src_parent, env)
+        if r.returncode != 0 or "This Ferry is already installed (%s). Nothing to do." % ver not in r.stdout:
+            fail("Ferry.bat (second run) rc %s: %r" % (r.returncode, r.stdout[-500:]))
+        check_installed(dest, app, None, "install")
+        print("ci_win_check: re-run OK (already installed)")
+        # 3. A newer copy over the running Ferry: manual update, pending until its good start (M248b).
+        new_parent, app2 = bumped_copy(src_parent, app, work)
+        r = run_bat(new_parent, env)
+        if r.returncode != 0:
+            fail("Ferry.bat (newer copy) exited %s" % r.returncode)
+        check_installed(dest, app2, app, "manual_update")
+        if not os.path.isdir(os.path.join(dest, app)):
+            fail("the previous version's folder is gone after the update")
+        print("ci_win_check: manual update OK (%s -> %s, previous kept)" % (app, app2))
     finally:
+        show(os.path.join(data, "launcher.log"), "launcher.log")
         try:
             st, _ = local_http("POST", "/local/quit")
             print("ci_win_check: /local/quit -> %s" % st)

@@ -659,6 +659,23 @@ def test_installed_22_pc_is_not_named_ferry_and_launcher_log_is_read(tmp_path):
     assert not any("result=ok" in w or "info=ok udp=ok tray=ok" in w for w in g12)
 
 
+def test_ph26c_install_step_rows(tmp_path):
+    """Ph26c (M207/M248, CP235): setup_win.py's `pc.setup` rows in launcher.log - a failed install/update/shortcut is
+    G12, ok and already_installed are quiet."""
+    data = tmp_path / "Local" / "Ferry" / "data"
+    data.mkdir(parents=True)
+    (data / "launcher.log").write_text("\n".join([
+        pc_row(0, "pc.setup step=install result=ok app=app-2.2.300"),
+        pc_row(1, "pc.setup step=shortcuts result=ok"),
+        pc_row(2, "pc.setup step=manual_update result=already_installed have=app-2.2.300 zip=app-2.2.300"),
+        pc_row(3, "pc.setup step=manual_update result=failed reason=still_running"),
+        pc_row(4, "pc.setup step=shortcuts result=failed")]) + "\n", encoding="utf-8")
+    report, sigs = rl.review([str(tmp_path / "Local")])
+    g12 = [s.what for s in sigs if s.rule == "G12"]
+    assert len(g12) == 2 and all("setting up Ferry" in w for w in g12)
+    assert any("still_running" in w for w in g12) and any("shortcuts" in w for w in g12)
+
+
 def test_pc_names_of_21_layout_and_ci_folders_unchanged():
     assert rl._pc_name_for(["Family-PC", "data", "logs", "ferry-log.txt"]) == "Family-PC"
     assert rl._pc_name_for(["Ferry", "logs", "ferry-log.txt"]) == "Ferry"           # a 2.1 unzipped folder
