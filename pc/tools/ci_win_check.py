@@ -80,6 +80,10 @@ def check_selftest(lines):
 
 
 def main(argv=None):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # logs hold "·", "—" (Windows cp1252 console)
+    except (AttributeError, ValueError):
+        pass
     p = argparse.ArgumentParser()
     p.add_argument("zip")
     p.add_argument("--work", default=None)
