@@ -142,7 +142,7 @@ class Transfers(
             log("send events: $e")
         }
         keeper?.added(items.map { app.ferry.queue.QueueItems.of(it) })
-        e.add(items.map { UploadItem(it.id, sourceFor(it), it.name, it.size, it.mtimeMs, it.original, skipPrecheck = it.unreadable, meta = it.meta, ref = it.ref) })
+        e.add(items.map { UploadItem(it.id, sourceFor(it), it.name, it.size, it.mtimeMs, it.original, skipPrecheck = it.unreadable, meta = it.meta, ref = it.ref, dest = it.dest) })
         return true
     }
 
@@ -154,6 +154,17 @@ class Transfers(
             val rows = rowsNow(e).filter { it.id in wanted && it.status is ItemStatus.AlreadyOnPc }
             e.sendAnyway(ids)
             keeper?.rearm(rows.map { it.id }, rows.associate { it.id to it.status })
+        }
+    }
+
+    /** 2.2 (M244(3)): refused-program rows go again, to the Ferry inbox (the engine checks them against it). */
+    fun sendToInbox(ids: Collection<Long>) {
+        synchronized(this) {
+            val e = engine ?: return
+            val wanted = ids.toHashSet()
+            val rows = rowsNow(e).filter { it.id in wanted && it.status is ItemStatus.Failed }
+            e.sendToInbox(ids)
+            keeper?.rearm(rows.map { it.id }, rows.associate { it.id to it.status }, toInbox = true)
         }
     }
 

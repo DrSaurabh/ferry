@@ -59,10 +59,11 @@ class QueueKeeper(
      * then saves them) and their copies are no longer "kept" leftovers.
      */
     @Synchronized
-    fun rearm(ids: Collection<Long>, before: Map<Long, ItemStatus> = emptyMap()) {
+    fun rearm(ids: Collection<Long>, before: Map<Long, ItemStatus> = emptyMap(), toInbox: Boolean = false) {
         var any = false
         for (id in ids) {
-            val q = all[id] ?: continue
+            // 2.2 (M244(3)): "Send to Ferry inbox instead" — a later hand-over sends the saved row to the inbox too.
+            val q = all[id]?.let { if (toInbox) it.copy(dest = null).also { c -> all[id] = c } else it } ?: continue
             if (items.put(id, q) == null) any = true
             rearmed[id] = before[id]
         }

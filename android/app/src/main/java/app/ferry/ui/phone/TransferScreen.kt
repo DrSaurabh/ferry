@@ -178,6 +178,12 @@ private fun RowLine(row: ItemRow, words: TransferWords, finished: Boolean) {
         if (finished && TransferText.offersSendAnyway(row)) {
             TextButton(onClick = onClickLogged("transfer.send_anyway") { SendCoordinator.sendAnyway(ctx, listOf(row.id)) }) { Text(stringResource(R.string.send_anyway)) }
         }
+        // 2.2 (M244(3)): a program/script refused in a chosen folder → one tap re-sends it to the Ferry inbox.
+        val st = row.status
+        if (st is app.ferry.core.upload.ItemStatus.Failed && st.reason == app.ferry.core.upload.FailReason.ProgramRefused) {
+            TextButton(onClick = onClickLogged("transfer.send_to_inbox") { SendCoordinator.sendToInbox(ctx, listOf(row.id)) },
+                Modifier.testTag("send-to-inbox-${row.id}")) { Text(stringResource(R.string.send_to_inbox_instead)) }
+        }
     }
 }
 

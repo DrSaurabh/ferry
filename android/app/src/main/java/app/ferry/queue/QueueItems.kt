@@ -26,6 +26,7 @@ object QueueItems {
         meta = p.meta?.let { QueueMeta(it.taken, it.gps.header, it.media) },
         state = if (p.meta?.shareAgain == true) QueueItem.SHARE_AGAIN else QueueItem.TODO,
         id = p.id,
+        dest = p.dest,
     )
 
     /** The saved queue as prepared items with fresh ids; `share_again` items come back unreadable (row text). */
@@ -47,6 +48,7 @@ object QueueItems {
                 batch = "${q.batch};${i + 1};${q.items.size}", shareAgain = shareAgain,
             ),
             ref = it.ref,
+            dest = it.dest,
         )
     }
 }
