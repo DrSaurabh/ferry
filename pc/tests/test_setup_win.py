@@ -270,3 +270,33 @@ def test_new_ferry_bat_calls_the_install_step():
     assert 'runtime\\python.exe" -I "%APP%\\setup_win.py"' in bat
     assert "--no-pause" in bat and "Extract All" in bat
     assert "(" not in bat.split("for /d", 1)[1].split("\n", 1)[1]     # no ( ) blocks: paths may hold ( )
+
+
+# ------------------------------------------------------------------ M207(5): a 2.1 Ferry still running
+def test_old_ferry_running_waits_until_closed(tmp_path):
+    answers = iter(["2.1.200", "2.1.200", "2.1.200", None])
+    said, t = [], [0.0]
+    ok = S.wait_old_ferry(str(tmp_path), info=lambda: next(answers), say=said.append,
+                          sleep=lambda s: t.__setitem__(0, t[0] + s), now=lambda: t[0])
+    assert ok and said == [S.MSG_OLD]
+    assert "pc.setup step=old_running result=closed found=2.1.200" in (tmp_path / "launcher.log").read_text()
+
+
+def test_old_ferry_never_closed_gives_up_without_installing(tmp_path):
+    said, t = [], [0.0]
+    ok = S.wait_old_ferry(str(tmp_path), info=lambda: "2.1.200", say=said.append,
+                          sleep=lambda s: t.__setitem__(0, t[0] + s), now=lambda: t[0], wait_s=10)
+    assert not ok and len(said) == 2
+    src, app = make_zip_folder(tmp_path)
+    rc = S.install(src, app, str(tmp_path / "la"), False, say=said.append, old_ok=lambda d: False,
+                   start=lambda d: 0)
+    assert rc == 1 and not (tmp_path / "la" / "Ferry" / "current.json").exists()
+
+
+@pytest.mark.parametrize("ver,old", [(None, False), ("2.2.300", False), ("2.1.250", True), ("2.0.9", True),
+                                     ("3.0", False)])
+def test_only_a_pre_22_ferry_counts_as_old(tmp_path, ver, old):
+    assert S.older_than_22(ver) is old
+    said = []
+    assert S.wait_old_ferry(str(tmp_path), info=lambda: ver, say=said.append, sleep=lambda s: None,
+                            now=lambda: 0.0, wait_s=0) is (not old)

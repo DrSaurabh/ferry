@@ -81,6 +81,57 @@ def check_selftest(lines):
         fail("selftest ran on %r, not the bundled %s" % (ver, package.EMBED_VERSION))
 
 
+EDGE_PATHS = (r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+              r"C:\Program Files\Microsoft\Edge\Application\msedge.exe")
+
+
+def filled(dom, elem_id):
+    """The text of <... id="elem_id" ...>text< in a dumped DOM ('' when empty or missing)."""
+    m = re.search(r'id="%s"[^>]*>([^<]*)<' % re.escape(elem_id), dom)
+    return (m.group(1).strip() if m else "")
+
+
+def print_png(name, path):
+    """shots_from_log.py format (android/ci/shots_from_log.py)."""
+    import base64
+    with open(path, "rb") as f:
+        b = base64.b64encode(f.read()).decode("ascii")
+    print("FERRY_PNG_BEGIN %s" % name)
+    print(b)
+    print("FERRY_PNG_END")
+
+
+def edge_window_check(work, state, must_fill, port=PORT):
+    """CP228/CP250: headless Edge opens /local/ (--virtual-time-budget=5000 so app.js has filled the page), the
+    texts only app.js fills must be there; a screenshot goes into the log. Edge missing -> said loudly, the HTML
+    pytest (test_local_page.py) is the fallback and a B-row records it (never a silent pass). Returns True when
+    Edge ran."""
+    edge = next((e for e in EDGE_PATHS if os.path.isfile(e)), None)
+    if not edge:
+        print("ci_win_check: EDGE MISSING on this runner - window state %r checked only by the HTML pytest "
+              "(CP228 fallback; record a B-row)" % state)
+        return False
+    url = "http://127.0.0.1:%d/local/" % port
+    base = [edge, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+            "--user-data-dir=" + os.path.join(work, "edge-profile"), "--virtual-time-budget=5000"]
+    r = subprocess.run(base + ["--dump-dom", url], capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", timeout=90, stdin=subprocess.DEVNULL)
+    dom = r.stdout or ""
+    got = {i: filled(dom, i) for i in must_fill}
+    print("ci_win_check: Edge %s: rc %s, %d chars, filled %r" % (state, r.returncode, len(dom), got))
+    if not all(got.values()):
+        print(dom[-4000:], (r.stderr or "")[-2000:])
+        fail("window state %r: app.js did not fill %s" % (state, [i for i, v in got.items() if not v]))
+    png = os.path.join(work, "window-%s.png" % state)
+    subprocess.run(base + ["--window-size=900,680", "--screenshot=" + png, url], capture_output=True,
+                   timeout=90, stdin=subprocess.DEVNULL)
+    if os.path.isfile(png):
+        print_png("pc-window/%s.png" % state, png)
+    else:
+        print("ci_win_check: note: Edge wrote no screenshot for %r" % state)
+    return True
+
+
 def read_json(path):
     with open(path, encoding="utf-8") as f:
         return json.load(f)
@@ -175,6 +226,7 @@ def main(argv=None):
         if "pc.setup step=shortcuts result=ok" not in log:
             fail("shortcuts were not made: %s" % [ln for ln in log.splitlines() if "shortcuts" in ln])
         print("ci_win_check: install OK (%s)" % ver)
+        edge_window_check(work, "status", ("inbox_path", "outbox_path"))
         # 2. Again: "already installed", nothing changes (M248a).
         r = run_bat(src_parent, env)
         if r.returncode != 0 or "This Ferry is already installed (%s). Nothing to do." % ver not in r.stdout:
