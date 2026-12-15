@@ -120,7 +120,7 @@ class PcExplorerTest {
             d.pressBack()
             PhoneNav.waitScreen(sc, Screen.PcFolder(t))
             SendHelpers.tapUntil("search", By.desc(ctx.getString(R.string.pc_search)), UiSelector().description(ctx.getString(R.string.pc_search))) {
-                d.hasObject(By.clazz("android.widget.EditText"))
+                SendHelpers.hasFresh(By.clazz("android.widget.EditText"))
             }
             PcProbe.searchHits = null
             val go = ctx.getString(R.string.pc_search)
@@ -142,7 +142,7 @@ class PcExplorerTest {
             d.pressBack() // the sheet closes (the safe answer)
             SendHelpers.waitUntil("sheet closed", 10_000) { PcProbe.sheetFor == null }
             d.pressBack() // the search closes
-            SendHelpers.waitUntil("search closed", 10_000) { !d.hasObject(By.clazz("android.widget.EditText")) }
+            SendHelpers.waitUntil("search closed", 10_000) { !SendHelpers.hasFresh(By.clazz("android.widget.EditText")) }
             assertEquals(Screen.PcFolder(t), PhoneNav.screen(sc))
 
             // ---- Root: "Last folder" (X1), then Back at the root → Send.

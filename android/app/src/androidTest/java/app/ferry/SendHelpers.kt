@@ -96,6 +96,22 @@ object SendHelpers {
         }
     }
 
+    /** Drops UiAutomation's node cache (API 34+; B244, B280, B289): the next look reads the screen afresh. */
+    fun clearNodeCache() {
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            runCatching { androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.clearCache() }
+        }
+    }
+
+    /**
+     * Ph27a (B289): whether [sel] is on screen now, read afresh: a node that left the window in place (the PC search
+     * field after Back, run 49415646008 attempt 2) stayed in the cache for 10 s while the screenshot showed it gone.
+     */
+    fun hasFresh(sel: androidx.test.uiautomator.BySelector): Boolean {
+        clearNodeCache()
+        return device.hasObject(sel)
+    }
+
     /** Lets the last frame reach the screen before a screenshot. */
     fun settle() {
         device.waitForIdle()
@@ -236,7 +252,17 @@ object SendHelpers {
      */
     fun tapUntil(what: String, sel: androidx.test.uiautomator.BySelector, uiSel: androidx.test.uiautomator.UiSelector, done: () -> Boolean) {
         repeat(4) { i ->
-            val o = device.wait(Until.findObject(sel), 10_000)
+            // Ph27a (B289): after a PC folder's list was replaced in place (top Back Photos → T:), UiAutomation's node
+            // cache (API 34, as B244/B280) kept the old rows: "Photos" was on screen but not found for 4 × 10 s (run
+            // 49415646008; app log: fs.list ok, no tap reached the app). After 3 s the cache is dropped before each
+            // further look; the node must still really be on screen.
+            var o = device.wait(Until.findObject(sel), 3_000)
+            val end0 = System.currentTimeMillis() + 7_000
+            while (o == null && System.currentTimeMillis() < end0) {
+                clearNodeCache()
+                o = device.wait(Until.findObject(sel), 1_000)
+                if (o != null) Probe.record("cache_retry", "$what found only after clearCache")
+            }
             if (o != null) {
                 try {
                     val r = o.visibleBounds

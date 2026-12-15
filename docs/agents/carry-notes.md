@@ -493,6 +493,9 @@
   `findText`) and `waitText` now drop the cache after 3 s. A Compose text that changes in place without a window change
   is the pattern; use these helpers (or `tapUntil`, which taps by bounds) for such texts and for chips above a grid
   that is loading thumbnails (they went stale 3× for `tap()`).
+- B289: the same cache also hides a node that appeared in place (a PC folder's rows after top Back) and keeps a
+  removed one (the search field after Back). `tapUntil` now drops the cache after 3 s; for "is X gone/there" checks use
+  `SendHelpers.hasFresh(sel)` instead of `device.hasObject`.
 - PC tab root = `Screen.PcRoot` (log `pc`), folders = `Screen.PcFolder(loc: FsLoc)` (log `pc_folder`); the tab's
   stack is the folder path (`PcExplorer.openDeep(nav, loc)` pushes every parent). `Screen.FromPc` stays only behind the
   2.1-PC row (B282). `PcProbe` (loc, listing, grid, searchHits, selected, sheetFor) for tests.
