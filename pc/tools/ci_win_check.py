@@ -162,6 +162,45 @@ def check_run_key(dest):
         winreg.DeleteValue(k, "Ferry")             # leave the runner as it was
 
 
+def used_none_state(work, port=8799):
+    """CP228/CP250 (B328): the third window state, net.ifaces used=none. An installed copy refuses the CI-only flags
+    (version.json, B300), so the repo's ferry.py runs with FERRY_CI=1 --test-adapters=none on another port with its
+    own data folder (settings file present = not the first run)."""
+    data = os.path.join(work, "used-none-data")
+    os.makedirs(data, exist_ok=True)
+    with open(os.path.join(data, "ferry-config.json"), "w", encoding="utf-8") as f:
+        json.dump({"schema": 1, "start_with_windows": False}, f)
+    env = dict(os.environ, FERRY_CI="1", FERRY_NO_WAIT="1")
+    ferry_py = os.path.join(os.path.dirname(HERE), "ferry.py")
+    p = subprocess.Popen([sys.executable, ferry_py, "--background", "--no-open", "--port", str(port),
+                          "--data-dir", data, "--test-adapters=none", "--inbox", os.path.join(work, "un-in"),
+                          "--outbox", os.path.join(work, "un-out")], env=env, stdin=subprocess.DEVNULL)
+    try:
+        for _ in range(80):
+            try:
+                if local_http("GET", "/api/v1/info", port=port)[0] == 200:
+                    break
+            except OSError:
+                pass
+            time.sleep(0.25)
+        else:
+            fail("the used=none Ferry did not answer on port %d" % port)
+        st, j = local_http_json("GET", "/local/status", port=port)
+        if (j.get("net") or {}).get("reason") != "none":
+            fail("--test-adapters=none: /local/status net = %r" % j.get("net"))
+        edge_window_check(work, "used-none", ("net_text",), port=port)
+    finally:
+        try:
+            local_http("POST", "/local/quit", port=port)
+        except Exception:
+            pass
+        try:
+            p.wait(15)
+        except subprocess.TimeoutExpired:
+            p.kill()
+        show(os.path.join(data, "logs", "ferry-log.txt"), "used-none ferry-log.txt")
+
+
 def read_json(path):
     with open(path, encoding="utf-8") as f:
         return json.load(f)
@@ -300,6 +339,7 @@ def main(argv=None):
         show(os.path.join(data, "logs", "console.txt"), "console.txt")
     if os.path.exists(os.path.join(data, "ferry.pid")):
         fail("Ferry did not stop within 10 s of /local/quit")
+    used_none_state(work)
     print("ci_win_check: ALL OK")
     return 0
 
