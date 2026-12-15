@@ -3871,6 +3871,9 @@ def make_app(cfg: Config, console: Console, primary: Optional[str], is_win: bool
         "check_network": app.homenets.refresh,
         "qr_matrix": qr_matrix,
         "status_extra": lambda: window_status_extra(app),
+        "old_ferry": lambda: old_ferry_found(app),                       # 2.2 Ph26c (M207(6))
+        "migrate": lambda src: migrate_old_ferry(app, src),
+        "setup_done": lambda: first_run_done(app),
     })
     return app
 
@@ -3946,7 +3949,35 @@ def reread_config(app: AppContext) -> bool:
 def window_status_extra(app: AppContext) -> dict:
     reread_config(app)
     return {"about": ABOUT_LINE, "notices": NOTICES_LINE, "can_restart": app.windowless,
-            "can_start_with_windows": IS_WIN}
+            "can_start_with_windows": IS_WIN, "first_run": app.config.get("_file") == "missing",
+            "old_ferry": old_ferry_found(app) if app.config.get("_file") == "missing" else []}
+
+
+def old_ferry_found(app: AppContext) -> List[str]:
+    """2.2 Ph26c (M207(6), B326): the 2.1 folders the install step found (data\\migrate-found.json), still there."""
+    import setup_win
+    path = os.path.join(os.path.dirname(app.config_path), setup_win.FOUND_NAME)
+    found = (setup_win.read_json(path) or {}).get("found")
+    return [p for p in found if isinstance(p, str) and setup_win.is_old_ferry(p)] if isinstance(found, list) else []
+
+
+def migrate_old_ferry(app: AppContext, src: str) -> int:
+    """Copy (never move) the old Ferry's state, settings and logs into data\\, then read the settings again (their
+    inbox/outbox pass the destination rule there, CP233)."""
+    import setup_win
+    n = setup_win.copy_old_ferry(src, os.path.dirname(app.config_path))
+    app.reqlog_event("migrate result=ok items=%d" % n)
+    app.config_mtime = -1.0
+    reread_config(app)
+    return n
+
+
+def first_run_done(app: AppContext) -> None:
+    import setup_win
+    try:
+        os.remove(os.path.join(os.path.dirname(app.config_path), setup_win.FOUND_NAME))
+    except OSError:
+        pass
 
 
 def window_url(port: int) -> str:

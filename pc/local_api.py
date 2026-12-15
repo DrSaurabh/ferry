@@ -26,7 +26,7 @@ STATIC = {"/local/app.js": ("app.js", "text/javascript; charset=utf-8"),
 GET_ROUTES = {"/local/", "/local/status", "/local/folders"} | set(STATIC)
 POST_NO_TOKEN = {"/local/open", "/local/quit"}            # M202/M248: loopback + Host + Origin rules only
 POST_TOKEN = {"/local/settings", "/local/folder", "/local/zip-logs", "/local/open-folder", "/local/check-network",
-              "/local/restart"}
+              "/local/restart", "/local/setup-done"}
 BODY_MAX = 4096
 RECENT_MAX = 20
 NO_HOME_NET_TEXT = ("Ferry can't tell which network is your home Wi-Fi. Connect the PC to your home Wi-Fi or cable "
@@ -232,6 +232,34 @@ class LocalWindow:
         self.app.reqlog_event("window action=quit")
         self.hooks["quit"]()                       # starts the shutdown on its own thread; this answer still goes out
         h.send_json(200, {"result": "ok"})
+
+    def post_setup_done(self, h, body) -> None:
+        """Ph26c (§9.5, M207(6)): the first-run setup's last step. Optional ``copy_from`` = one of the 2.1 folders the
+        install step found (copied, never moved: setup_win.copy_old_ferry), then ``start_with_windows`` is saved, which
+        writes ferry-config.json (so the Run key follows, B324) and ends the first run."""
+        import config as config_mod
+        if getattr(self.app, "config", {}).get("_file") != "missing":
+            return h.send_json(409, {"result": "error", "message": "Ferry is already set up."})
+        src = body.get("copy_from")
+        if src is not None and src not in self.hooks["old_ferry"]():
+            return h.send_json(400, {"result": "error", "message": "That old Ferry folder wasn't found."})
+        try:
+            new, changed = config_mod.apply_settings(self.app.config, {k: body[k] for k in ("start_with_windows",)
+                                                                       if k in body})
+        except ValueError as e:
+            return h.send_json(400, {"result": "error", "message": str(e)})
+        try:
+            items = self.hooks["migrate"](src) if src else None
+            if items is not None:                  # a copied ferry-config.json is now app.config: keep it
+                new, _ = config_mod.apply_settings(self.app.config, {k: body[k] for k in ("start_with_windows",)
+                                                                     if k in body})
+            self.hooks["save_settings"](new, sorted(set(changed) | {"start_with_windows"}))
+        except OSError as e:
+            return h.send_json(500, {"result": "error", "message": "Ferry couldn't save the settings: %s"
+                                     % (e.strerror or e)})
+        self.hooks["setup_done"]()
+        self.app.reqlog_event("window action=setup_done migrated=%s" % ("skip" if items is None else items))
+        h.send_json(200, {"result": "ok", "migrated": items, "status": self.status()})
 
     def post_restart(self, h, body) -> None:
         if not self.hooks["can_restart"]():
