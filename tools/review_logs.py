@@ -179,15 +179,24 @@ def _device_name_for(path_parts, base):
 
 
 def _pc_name_for(path_parts):
-    """The PC a ``ferry-log*.txt`` belongs to: the nearest folder that is not ``logs``/``data``."""
-    for p in reversed(path_parts[:-1]):
-        if p not in ("logs", "data", "", "."):
-            return p
+    """The PC a ``ferry-log*.txt`` (or ``launcher.log``) belongs to: the nearest folder that is not ``logs``/``data``.
+    2.2 (Ph26b, CP235): an installed PC keeps its logs in ``…\\Ferry\\data\\logs`` and ``…\\Ferry\\data\\launcher.log``
+    (``%LOCALAPPDATA%\\Ferry``): that ``Ferry`` is the program's folder, not the PC's name, so such a PC is "PC"."""
+    parts = path_parts[:-1]
+    for i in range(len(parts) - 1, -1, -1):
+        p = parts[i]
+        if p in ("logs", "data", "", "."):
+            continue
+        if p.lower() == "ferry" and i + 1 < len(parts) and parts[i + 1] == "data":
+            return "PC"
+        return p
     return "PC"
 
 
 def classify(rel_parts):
     base = rel_parts[-1].lower()
+    if base == "launcher.log":                    # 2.2 (M247(5)): data\launcher.log, PC EVENT rows
+        return "pc"
     if not base.endswith(".txt"):
         return None
     if base.startswith("app-log") or base.startswith("ferry-app-log"):
@@ -693,7 +702,7 @@ def rule_device_22(devices):
     return sigs
 
 
-PC_PROGRAM_EVENTS = ("tray", "window", "runkey")
+PC_PROGRAM_EVENTS = ("tray", "window", "runkey", "launcher", "update.start_check", "update")   # + Ph26b (launcher.log)
 
 
 def rule_pc_program(pc_lines):
@@ -708,9 +717,17 @@ def rule_pc_program(pc_lines):
         if word not in PC_PROGRAM_EVENTS:
             continue
         f = parse_fields(rest)
+        if word == "update":                      # only the launcher's rollback here (G16 covers update checks)
+            if f.get("step") == "launch" and f.get("result") == "rolled_back":
+                sigs.append(Signal("G12", ln, "PC program: version %s didn't start, Ferry went back to %s (%s)"
+                                   % (f.get("from"), f.get("to"), f.get("reason"))))
+            continue
         if f.get("result") == "failed" or f.get("via") == "failed":
-            what = {"tray": "the tray icon", "window": "the Ferry window", "runkey": "Start with Windows"}[word]
+            what = {"tray": "the tray icon", "window": "the Ferry window", "runkey": "Start with Windows",
+                    "launcher": "starting Ferry", "update.start_check": "the start check"}[word]
             sigs.append(Signal("G12", ln, "PC program: %s didn't work (%s)" % (what, ln.raw)))
+        elif word == "update.start_check" and "failed" in (f.get("info"), f.get("tray"), f.get("marker")):
+            sigs.append(Signal("G12", ln, "PC program: Ferry didn't start completely (%s)" % ln.raw))
     return sigs
 
 

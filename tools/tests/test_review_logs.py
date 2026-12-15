@@ -634,3 +634,34 @@ def test_pc_program_failures_are_g12(tmp_path):
     g12 = [s.what for s in sigs if s.rule == "G12"]
     assert len(g12) == 3
     assert "the tray icon" in g12[0] and "the Ferry window" in g12[1] and "Start with Windows" in g12[2]
+
+
+# ------------------------------------------------------------------ 2.2 Ph26b (CP235): zip layout + launcher.log
+def test_installed_22_pc_is_not_named_ferry_and_launcher_log_is_read(tmp_path):
+    """An installed 2.2 PC keeps ferry-log.txt in …/Ferry/data/logs and launcher.log in …/Ferry/data: both are the
+    same PC, never named "Ferry"; a rollback and a failed start are G12, a good start is quiet."""
+    data = tmp_path / "Local" / "Ferry" / "data"
+    (data / "logs").mkdir(parents=True)
+    (data / "logs" / "ferry-log.txt").write_text("\n".join([
+        pc_row(1, "Ferry 2.2.214 started (port 8765, Python 3.14.10)"),
+        pc_row(2, "update.start_check info=ok udp=ok tray=ok"),
+        pc_row(9, "update.start_check info=ok udp=failed tray=failed")]) + "\n", encoding="utf-8")
+    (data / "launcher.log").write_text("\n".join([
+        pc_row(0, "launcher result=ok app=app-2.2.214"),
+        pc_row(5, "update step=launch result=rolled_back reason=no_marker from=app-2.2.250 to=app-2.2.214"),
+        pc_row(8, "launcher result=failed reason=exited_1 app=app-2.2.214")]) + "\n", encoding="utf-8")
+    report, sigs = rl.review([str(tmp_path / "Local")])
+    assert "PC Ferry" not in report and "PC PC" in report
+    g12 = [s.what for s in sigs if s.rule == "G12"]
+    assert any("app-2.2.250 didn't start, Ferry went back to app-2.2.214 (no_marker)" in w for w in g12)
+    assert any("starting Ferry" in w and "exited_1" in w for w in g12)
+    assert any("didn't start completely" in w and "tray=failed" in w for w in g12)
+    assert not any("result=ok" in w or "info=ok udp=ok tray=ok" in w for w in g12)
+
+
+def test_pc_names_of_21_layout_and_ci_folders_unchanged():
+    assert rl._pc_name_for(["Family-PC", "data", "logs", "ferry-log.txt"]) == "Family-PC"
+    assert rl._pc_name_for(["Ferry", "logs", "ferry-log.txt"]) == "Ferry"           # a 2.1 unzipped folder
+    assert rl._pc_name_for(["Users", "x", "AppData", "Local", "Ferry", "data", "logs", "ferry-log.txt"]) == "PC"
+    assert rl._pc_name_for(["Local", "Ferry", "data", "launcher.log"]) == "PC"
+    assert rl.classify(["Ferry", "data", "launcher.log"]) == "pc"

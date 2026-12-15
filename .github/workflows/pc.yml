@@ -5,13 +5,6 @@ on:
     paths: ["pc/**", "tools/**", "docs/v2.1-log-events.md", "docs/v2.2-log-events.md", ".github/workflows/pc.yml"]
   workflow_dispatch:
 jobs:
-  embed-probe:   # Ph26b TEMPORARY: find the newest 3.14.x embeddable (>= 2 weeks old) and its published SHA-256
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          curl -fsS 'https://www.python.org/api/v2/downloads/release/?name=Python%203.14.10' | head -c 600; echo
-          RID=$(curl -fsS 'https://www.python.org/api/v2/downloads/release/?name=Python%203.14.10' | python3 -c "import json,sys;print(json.load(sys.stdin)[0]['resource_uri'].rstrip('/').split('/')[-1])")
-          curl -fsS "https://www.python.org/api/v2/downloads/release_file/?release=$RID" | python3 -c "import json,sys;[print(f['name'],f['url'],f.get('sha256_sum'),f.get('md5_sum')) for f in json.load(sys.stdin) if 'embed' in f['url']]"
   test:
     strategy:
       fail-fast: false
@@ -37,6 +30,23 @@ jobs:
       - name: tools tests (third pytest root, 2.1 CP124)
         working-directory: .
         run: python -m pytest -q -ra tools/tests
+      # 2.2 Ph26b (CP211, CP239, CP244): build the 2.2-layout zip without the APK (embeddable Python cached by its
+      # pinned SHA-256) and run pc/tools/ci_win_check.py on it: bundled selftest + launcher start/stop.
+      - name: Embeddable Python SHA-256 (cache key)
+        id: embed
+        if: matrix.os == 'windows-latest' && matrix.py == '3.13'
+        shell: bash
+        run: echo "sha=$(python tools/package.py --print-embed-sha)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        if: matrix.os == 'windows-latest' && matrix.py == '3.13'
+        with: { path: "${{ runner.temp }}/ferry-embed", key: "python-embed-${{ steps.embed.outputs.sha }}" }
+      - name: 2.2 zip on Windows (package.py --no-apk --layout v22 + ci_win_check.py)
+        if: matrix.os == 'windows-latest' && matrix.py == '3.13'
+        shell: bash
+        env: { FERRY_EMBED_CACHE: "${{ runner.temp }}/ferry-embed" }
+        run: |
+          python tools/package.py --no-apk --layout v22 --out ../dist-v22
+          python tools/ci_win_check.py ../dist-v22/Ferry-*-v22.zip
       - name: Collect logs
         if: failure()
         shell: python

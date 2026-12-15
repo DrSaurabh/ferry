@@ -106,6 +106,21 @@ DATA_DIR = paths.data_dir()      # ferry-state.json, ferry-error.log, ferry-self
 STATE_NAME = "ferry-state.json"
 ERROR_LOG_NAME = "ferry-error.log"
 SELFTEST_NAME = "ferry-selftest.txt"
+# 2.2 (CP242, M222, PS208): --selftest imports every standard-library module the PC program imports
+# (test_selftest_imports.py keeps this list equal to the real imports) plus the compiled ones it relies on.
+SELFTEST_MODULES = ["__future__", "argparse", "collections", "collections.abc", "copy", "ctypes", "dataclasses",
+                    "email.utils", "errno", "hashlib", "hmac", "http.client", "http.server", "importlib", "io", "ipaddress",
+                    "itertools", "json", "mimetypes", "msvcrt", "os", "platform", "queue", "re", "secrets", "select",
+                    "shutil", "socket", "socketserver", "ssl", "stat", "struct", "subprocess", "sys", "tempfile",
+                    "threading", "time", "traceback", "typing", "unicodedata", "urllib.parse", "uuid", "webbrowser",
+                    "winreg", "zipfile"]
+SELFTEST_COMPILED = ["_ctypes", "_socket", "_ssl", "select", "zlib", "winreg"]
+SELFTEST_WIN_ONLY = {"msvcrt", "winreg"}
+SELFTEST_HTTPS_HOST = "api.github.com"
+START_OK_NAME = "start-ok.json"   # 2.2 (M208): {"version","time_ms"} after a good start; the launcher waits for it
+PID_NAME = "ferry.pid"
+LAUNCHER_LOG_NAME = "launcher.log"  # 2.2 (M247(5)): written by launcher.pyw into data\           # 2.2 (M208): this Ferry's PID (the launcher waits for it after an update)
+EXIT_BOXED = 2                   # 2.2 (M247(5)): exit code after Ferry showed its own "couldn't start" box
 TEMP_FOLDERS_NAME = "temp-folders.json"   # 2.2 (CP229): chosen folders that may hold a .ferry-*.part
 DEST_INBOXES = 16                # 2.2 (§8.3): one Inbox object per destination folder, LRU
 PC_BUNDLE_NAME = "Ferry-PC.zip"  # 2.2 (M1): the PC's own release zip, served by /api/v1/pc-bundle when present
@@ -2006,6 +2021,11 @@ def zip_logs(logs_dir: str, now: Optional[float] = None) -> str:
                     stamp = max(safe_ts(os.path.getmtime(full)), 315619200.0)    # zip dates start in 1980
                     zf.writestr(zipfile.ZipInfo(arc, time.localtime(stamp)[:6]),
                                 data, zipfile.ZIP_DEFLATED)
+            launcher_log = os.path.join(os.path.dirname(os.path.abspath(logs_dir)), LAUNCHER_LOG_NAME)
+            if os.path.isfile(launcher_log):     # 2.2 (M247(5)): data\launcher.log sits beside logs\
+                with open(launcher_log, "rb") as f:
+                    zf.writestr(zipfile.ZipInfo(LAUNCHER_LOG_NAME, time.localtime(
+                        max(safe_ts(os.path.getmtime(launcher_log)), 315619200.0))[:6]), f.read(), zipfile.ZIP_DEFLATED)
         os.replace(tmp, path)
     except BaseException:
         unlink_quiet(tmp)
@@ -4088,6 +4108,7 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
         console.stop()
         if windowless and IS_WIN and not harness:    # no console to read it in: a Windows message box
             win_message_box("Ferry couldn't start:\n\n" + str(e))
+            return EXIT_BOXED                    # the launcher shows no second box (M247(5))
         wait_enter_if_needed()
         return 1
     cfg.port = server.server_port                # --port 0: the real port everywhere [PB15]
@@ -4168,6 +4189,11 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
     if stop_event is not None:
         threading.Thread(target=lambda: (stop_event.wait(), server.shutdown()), daemon=True).start()
     icon = start_tray(app, open_window, quit_ferry, reqlog) if IS_WIN and not harness else None
+    write_pid(DATA_DIR)                          # 2.2 (M208)
+    udp = "off" if args.discovery_port is None else ("ok" if discovery is not None else "failed")
+    tray_state = "none" if not IS_WIN or harness else ("ok" if icon is not None and icon.added else "failed")
+    threading.Thread(target=good_start_check, args=(cfg.port, udp, tray_state, reqlog.event, DATA_DIR),
+                     name="ferry-start-check", daemon=True).start()
     if app.windowless and not args.background:  # pythonw started by the person: show the window
         open_window()
     try:
@@ -4184,6 +4210,7 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
         app.outbox.stop()
         server.server_close()
         app.inbox.cleanup_temps()                # best effort; startup cleanup is the guarantee
+        remove_pid(DATA_DIR)
         reqlog.event("Ferry stopped")
         reqlog.stop()
         console.print("  Ferry stopped.")
@@ -4191,6 +4218,65 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
     if app.restart_requested:                    # 2.2 window "Restart Ferry" (new port): same command, new process
         restart_process(argv)
     return 0
+
+
+def write_pid(data_dir: str) -> None:
+    try:
+        with open(os.path.join(data_dir, PID_NAME), "w", encoding="ascii") as f:
+            f.write(str(os.getpid()))
+    except OSError:
+        pass
+
+
+def remove_pid(data_dir: str) -> None:
+    """Only our own PID file (a second Ferry that handed over never wrote one)."""
+    path = os.path.join(data_dir, PID_NAME)
+    try:
+        with open(path, encoding="ascii") as f:
+            if f.read().strip() == str(os.getpid()):
+                os.remove(path)
+    except (OSError, ValueError):
+        pass
+
+
+def local_info_version(port: int, timeout: float = 2.0) -> Optional[str]:
+    """GET http://127.0.0.1:<port>/api/v1/info → its version (None when it doesn't answer)."""
+    import http.client
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
+    try:
+        conn.request("GET", "/api/v1/info", headers={"Host": "127.0.0.1:%d" % port})
+        r = conn.getresponse()
+        return json.loads(r.read().decode("utf-8")).get("version") if r.status == 200 else None
+    except (OSError, ValueError):
+        return None
+    finally:
+        conn.close()
+
+
+def good_start_check(port: int, udp: str, tray_state: str, log: Callable[[str], None], data_dir: str,
+                     fetch: Callable[[int], Optional[str]] = local_info_version, tries: int = 40,
+                     wait: float = 0.25) -> bool:
+    """2.2 (M208): data/start-ok.json only after /api/v1/info answers locally with this version and the tray icon
+    was added (where Ferry has one). The UDP discovery socket is logged but doesn't block the marker: another
+    program on UDP 8765 is the 2.1 "enter the address once" case, not a broken Ferry (B301)."""
+    info = "failed"
+    for _ in range(tries):
+        if fetch(port) == VERSION:
+            info = "ok"
+            break
+        time.sleep(wait)
+    log("update.start_check info=%s udp=%s tray=%s" % (info, udp, tray_state))
+    if info != "ok" or tray_state == "failed":
+        return False
+    path = os.path.join(data_dir, START_OK_NAME)
+    try:
+        with open(path + ".tmp", "w", encoding="utf-8") as f:
+            json.dump({"version": VERSION, "time_ms": int(time.time() * 1000)}, f)
+        os.replace(path + ".tmp", path)
+    except OSError as e:
+        log("update.start_check info=ok marker=failed why=%s" % type(e).__name__)
+        return False
+    return True
 
 
 def start_tray(app: AppContext, open_window: Callable, quit_ferry: Callable, reqlog: RequestLog):
@@ -4293,6 +4379,9 @@ def selftest(args) -> int:
         return bool(lines), "%d rows" % len(lines) if lines else "qrcodegen.py missing or broken"
     check("QR code", qr)
 
+    check("Python modules", selftest_imports)
+    check("HTTPS (%s)" % SELFTEST_HTTPS_HOST, selftest_https)
+
     primary, others = detect_addresses()
     check("Network address", lambda: (primary is not None, "%s (others: %s)" % (primary, ", ".join(others) or "none")))
     if IS_WIN and primary:
@@ -4319,6 +4408,40 @@ def selftest(args) -> int:
         except Exception:
             pass
     return 0 if passed else 1
+
+
+def selftest_imports(names=None, is_win: bool = IS_WIN, importer=None) -> Tuple[bool, str]:
+    """M222/PS208: every module Ferry imports loads here (the embeddable runtime has no Tcl/Tk, no pip, ...)."""
+    import importlib
+    importer = importer or importlib.import_module
+    names = sorted(set(SELFTEST_MODULES + SELFTEST_COMPILED)) if names is None else names
+    missing = []
+    for name in names:
+        if name in SELFTEST_WIN_ONLY and not is_win:
+            continue
+        try:
+            importer(name)
+        except Exception as e:
+            missing.append("%s (%s)" % (name, type(e).__name__))
+    return (not missing), ("missing: " + ", ".join(missing)) if missing else "%d modules" % len(names)
+
+
+def selftest_https(host: str = SELFTEST_HTTPS_HOST, timeout: float = 15.0, connect=None) -> Tuple[bool, str]:
+    """CP239: one HTTPS request with default certificate checks. Any HTTP status after a verified handshake
+    passes (it proves _ssl and the certificates); no network at all is only a warning, never a failure."""
+    import http.client
+    import ssl
+    conn = (connect or http.client.HTTPSConnection)(host, 443, timeout=timeout, context=ssl.create_default_context())
+    try:
+        conn.request("HEAD", "/", headers={"User-Agent": "Ferry-PC"})
+        status = conn.getresponse().status
+        return True, "verified TLS, HTTP %d" % status
+    except ssl.SSLError as e:
+        return False, "TLS check failed: %s" % e
+    except (OSError, http.client.HTTPException) as e:
+        return True, "WARNING: no answer from %s (%s) - not counted" % (host, type(e).__name__)
+    finally:
+        conn.close()
 
 
 def install_desktop() -> int:

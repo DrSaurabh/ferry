@@ -481,7 +481,7 @@ import update_from_21 as upd  # noqa: E402
 
 YML = os.path.join(HERE, "..", "..", ".github", "workflows", "android.yml")
 SUITES = os.path.join(HERE, "suites")
-# Every emulator job (and from Ph26b package-win) must gate the verified zip; the M211 fallback (CP248) removes
+# Every emulator job must gate the verified zip (package-win gates dist, test_package_win_gates_dist); the M211 fallback (CP248) removes
 # emulator-tv28 from this list in the same commit that removes the job.
 EXPECTED_GATE_JOBS = {"emulator-phone", "emulator-tv", "emulator-api25", "emulator-tv28"}
 
@@ -505,8 +505,34 @@ def _job_block(text, name):
 
 def test_gate_jobs_are_the_expected_list():
     jobs = set(_jobs(_yml()))
-    gate = {j for j in jobs if j.startswith("emulator-") or j == "package-win"}
+    gate = {j for j in jobs if j.startswith("emulator-")}
     assert gate == EXPECTED_GATE_JOBS
+    assert "package-win" in jobs                 # 2.2 Ph26b (CP211)
+
+
+def test_package_win_gates_dist():
+    """CP232: dist needs package-win and requires its success (package-win needs package, so it can't be in
+    package.needs; the user zip is only published when the 2.2 zip passed on Windows)."""
+    text = _yml()
+    dist = _job_block(text, "dist")
+    needs = {n.strip() for n in re.search(r"needs: \[([^\]]*)\]", dist).group(1).split(",")}
+    assert needs == {"package", "package-win"}
+    cond = [ln for ln in dist.splitlines() if ln.strip().startswith("if: ${{")][0]
+    assert "needs.package-win.result == 'success'" in cond and "needs.package.result == 'success'" in cond
+    win = _job_block(text, "package-win")
+    assert "needs: package" in win and "runs-on: windows-latest" in win
+    assert "pc/tools/ci_win_check.py" in win and "ferry-pc-v22" in win
+    pkg = _job_block(text, "package")
+    assert "--layout v22" in pkg and "name: ferry-pc-v22" in pkg
+    assert "python pc/tools/package.py --app-dir pc/app --out dist --guide pc/Ferry-Guide.html" in pkg   # 2.1 layout
+
+
+def test_pc_yml_runs_the_windows_zip_check():
+    """CP244: the same ci_win_check.py runs on every push in the Windows 3.13 cell."""
+    with open(os.path.join(HERE, "..", "..", ".github", "workflows", "pc.yml"), encoding="utf-8") as f:
+        pc = f.read()
+    assert "python tools/package.py --no-apk --layout v22" in pc and "python tools/ci_win_check.py" in pc
+    assert "matrix.os == 'windows-latest' && matrix.py == '3.13'" in pc
 
 
 def test_every_gate_job_is_in_package_needs_verified_and_guide_condition():

@@ -527,13 +527,44 @@ jobs:
           name: ${{ steps.zip.outputs.name }}
           path: dist/Ferry-*.zip
           retention-days: 90
+      # 2.2 Ph26b (CP211, CP231): the 2.2-layout zip is built too (embeddable Python pinned by SHA-256, cached by
+      # it); only package-win uses it. The user zip above (dist) keeps the 2.1 layout until Ph26c.
+      - name: Embeddable Python SHA-256 (cache key)
+        id: embed
+        run: echo "sha=$(python pc/tools/package.py --print-embed-sha)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with: { path: "${{ runner.temp }}/ferry-embed", key: "python-embed-${{ steps.embed.outputs.sha }}" }
+      - name: Build Ferry-<version>-v22.zip (opt-in layout)
+        env: { FERRY_EMBED_CACHE: "${{ runner.temp }}/ferry-embed" }
+        run: |
+          python pc/tools/package.py --layout v22 --app-dir pc/app --out dist-v22 --guide pc/Ferry-Guide.html
+          unzip -l dist-v22/Ferry-*-v22.zip | tail -n 3
+      - uses: actions/upload-artifact@v4
+        with: { name: ferry-pc-v22, path: dist-v22/Ferry-*-v22.zip, retention-days: 30 }
+
+  package-win:
+    # 2.2 Ph26b (CP211, CP232, CP244): the 2.2-layout zip on Windows - selftest with the bundled Python (imports,
+    # HTTPS) and a 10 s launcher start/stop (/api/v1/info, start-ok.json). Ph26c: the real Ferry.bat install (CP228).
+    needs: package
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.package.result == 'success' }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/download-artifact@v4
+        with: { name: ferry-pc-v22, path: dl }
+      - name: Selftest + launcher start/stop (pc/tools/ci_win_check.py)
+        shell: bash
+        run: python pc/tools/ci_win_check.py dl/Ferry-*-v22.zip
 
   dist:
     # Delivery workaround (B38): the agent workspace cannot download Actions artifacts (proxy 403), so a
     # VERIFIED main zip and its APK are also committed to the orphan branch `dist` (only the latest files,
     # force-pushed). Only this job gets a token that can write. `dist` is never merged into main.
-    needs: package
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.package.result == 'success' }}
+    needs: [package, package-win]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.package.result == 'success' && needs.package-win.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
