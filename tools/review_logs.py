@@ -719,7 +719,7 @@ def rule_device_22(devices):
 
 
 PC_PROGRAM_EVENTS = ("tray", "window", "runkey", "launcher", "update.start_check", "update",   # + Ph26b (launcher.log)
-                     "pc.setup")                                                            # + Ph26c (install step)
+                     "pc.setup", "migrate")                                                 # + Ph26c (install step)
 
 
 def rule_pc_program(pc_lines):
@@ -742,7 +742,7 @@ def rule_pc_program(pc_lines):
         if f.get("result") == "failed" or f.get("via") == "failed":
             what = {"tray": "the tray icon", "window": "the Ferry window", "runkey": "Start with Windows",
                     "launcher": "starting Ferry", "update.start_check": "the start check",
-                    "pc.setup": "setting up Ferry"}[word]
+                    "pc.setup": "setting up Ferry", "migrate": "copying the old Ferry's settings"}[word]
             sigs.append(Signal("G12", ln, "PC program: %s didn't work (%s)" % (what, ln.raw)))
         elif word == "update.start_check" and "failed" in (f.get("info"), f.get("tray"), f.get("marker")):
             sigs.append(Signal("G12", ln, "PC program: Ferry didn't start completely (%s)" % ln.raw))

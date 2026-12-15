@@ -275,6 +275,67 @@ def wait_old_ferry(data: str, info=get_info_version, say: Callable[[str], None] 
     return False
 
 
+# ------------------------------------------------------------------ migration from 2.1 (M207(6), §9.4, CP233)
+OLD_MARKS = ("ferry.py", "ferry-state.json")         # a 2.1 folder holds both
+MIGRATE_FILES = ("ferry-state.json", "ferry-config.json")
+FOUND_NAME = "migrate-found.json"                   # for the window's first-run question (Copy / Skip)
+
+
+def is_old_ferry(folder: str) -> bool:
+    return all(os.path.isfile(os.path.join(folder, n)) for n in OLD_MARKS)
+
+
+def _subdirs(folder: str) -> List[str]:
+    try:
+        return sorted(os.path.join(folder, n) for n in os.listdir(folder) if os.path.isdir(os.path.join(folder, n)))
+    except OSError:
+        return []
+
+
+def find_old_ferry(src_root: str, user_dirs: List[str]) -> List[str]:
+    """M207(6): 2.1 folders next to the unzipped 2.2 folder, and Ferry* folders (one level) in Documents, Desktop,
+    Downloads. Read only. Returns every one found (the window asks only when exactly one is found)."""
+    cands = []
+    for parent in (os.path.dirname(src_root), os.path.dirname(os.path.dirname(src_root))):
+        for d in _subdirs(parent):
+            cands += [d, os.path.join(d, "Ferry")]
+    for base in user_dirs:
+        for d in _subdirs(base):
+            if os.path.basename(d).lower().startswith("ferry"):
+                cands += [d] + _subdirs(d)
+    out, seen = [], {os.path.normcase(os.path.realpath(src_root))}
+    for c in cands:
+        key = os.path.normcase(os.path.realpath(c))
+        if key not in seen and is_old_ferry(c):
+            seen.add(key)
+            out.append(os.path.abspath(c))
+    return out
+
+
+def copy_old_ferry(old: str, data: str) -> int:
+    """Copy (never move) the 2.1 state, settings and logs into data\\; nothing already in data\\ is overwritten.
+    The copied ferry-config.json's folders are checked when Ferry loads it (config.load_config + check_dest, CP233).
+    Returns the number of files copied (log: migrate result=ok items=<n>)."""
+    n = 0
+    os.makedirs(data, exist_ok=True)
+    for name in MIGRATE_FILES:
+        s, d = os.path.join(old, name), os.path.join(data, name)
+        if os.path.isfile(s) and not os.path.exists(d):
+            shutil.copy2(s, d)
+            n += 1
+    logs = os.path.join(old, "logs")
+    for dirpath, _, files in os.walk(logs):
+        for f in files:
+            s = os.path.join(dirpath, f)
+            d = os.path.join(data, "logs", os.path.relpath(s, logs))
+            if not os.path.exists(d):
+                os.makedirs(os.path.dirname(d), exist_ok=True)
+                shutil.copy2(s, d)
+                n += 1
+    log_row(data, "migrate result=ok items=%d" % n)
+    return n
+
+
 # ------------------------------------------------------------------ shortcuts (M207(2))
 def make_shortcuts(dest: str, run=subprocess.run) -> str:
     """Start-menu and Desktop "Ferry" -> runtime\\pythonw.exe -I launcher.pyw (paths through the environment, so
@@ -292,7 +353,8 @@ def make_shortcuts(dest: str, run=subprocess.run) -> str:
 # ------------------------------------------------------------------ the install step
 def install(src_root: str, app: str, local_appdata: str, is_win: bool, say: Callable[[str], None] = print,
             stop: Callable[[str], str] = None, shortcuts: Callable[[str], str] = make_shortcuts,
-            start: Callable[[str], int] = None, old_ok: Callable[[str], bool] = lambda data: True) -> int:
+            start: Callable[[str], int] = None, old_ok: Callable[[str], bool] = lambda data: True,
+            user_dirs: Optional[List[str]] = None) -> int:
     """Install or update from the unzipped folder src_root (which holds runtime\\, launcher.pyw and app). 0 = Ferry
     is installed and was started; 1 = nothing was changed (a message says why)."""
     dest = os.path.join(local_appdata, "Ferry")
@@ -329,6 +391,13 @@ def install(src_root: str, app: str, local_appdata: str, is_win: bool, say: Call
         log_row(data, "pc.setup step=%s result=failed reason=%s" % (step, type(e).__name__))
         return 1
     log_row(data, "pc.setup step=%s result=ok app=%s" % (step, app))
+    if step == "install" and user_dirs is not None:     # M207(6): the window asks Copy/Skip from this list
+        try:
+            found = find_old_ferry(src_root, user_dirs)
+            write_json(os.path.join(data, FOUND_NAME), {"found": found})
+            log_row(data, "pc.setup step=migrate result=found count=%d" % len(found))
+        except OSError:
+            log_row(data, "pc.setup step=migrate result=failed")
     if is_win:
         r = shortcuts(dest)
         log_row(data, "pc.setup step=shortcuts result=%s" % r)
@@ -364,7 +433,9 @@ def main(argv: Optional[List[str]] = None, env=None) -> int:
     if os.path.normcase(os.path.abspath(src_root)) == os.path.normcase(os.path.join(os.path.abspath(la), "Ferry")):
         return start_launcher(src_root)          # run from the install itself: just start it
     stop = (lambda d: stop_running(d, win_alive, win_image, win_kill)) if is_win else None
-    return install(src_root, app, la, is_win, stop=stop, start=start_launcher, old_ok=wait_old_ferry)
+    home = env.get("USERPROFILE") or os.path.expanduser("~")
+    return install(src_root, app, la, is_win, stop=stop, start=start_launcher, old_ok=wait_old_ferry,
+                   user_dirs=[os.path.join(home, n) for n in ("Documents", "Desktop", "Downloads")])
 
 
 if __name__ == "__main__":

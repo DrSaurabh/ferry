@@ -669,10 +669,14 @@ def test_ph26c_install_step_rows(tmp_path):
         pc_row(1, "pc.setup step=shortcuts result=ok"),
         pc_row(2, "pc.setup step=manual_update result=already_installed have=app-2.2.300 zip=app-2.2.300"),
         pc_row(3, "pc.setup step=manual_update result=failed reason=still_running"),
-        pc_row(4, "pc.setup step=shortcuts result=failed")]) + "\n", encoding="utf-8")
+        pc_row(4, "pc.setup step=shortcuts result=failed"),
+        pc_row(5, "pc.setup step=migrate result=found count=1"),
+        pc_row(6, "migrate result=ok items=3"),
+        pc_row(7, "migrate result=failed")]) + "\n", encoding="utf-8")
     report, sigs = rl.review([str(tmp_path / "Local")])
     g12 = [s.what for s in sigs if s.rule == "G12"]
-    assert len(g12) == 2 and all("setting up Ferry" in w for w in g12)
+    assert len(g12) == 3 and sum("setting up Ferry" in w for w in g12) == 2
+    assert any("copying the old Ferry's settings" in w for w in g12)
     assert any("still_running" in w for w in g12) and any("shortcuts" in w for w in g12)
 
 
