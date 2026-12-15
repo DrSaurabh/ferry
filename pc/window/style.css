@@ -1,4 +1,5 @@
 /* Ferry Night tokens (design §1.1) */
+[hidden]{display:none!important}  /* Ph26c (B327): .banner/.card display rules must not show hidden boxes */
 :root{--bg:#0E1116;--surface:#161B22;--container:#1C232D;--high:#242D3A;--on:#E8EDF4;--onv:#A9B4C2;
 --primary:#3DDCFF;--onprimary:#00202A;--pcont:#00485A;--onpcont:#BFF3FF;--success:#7CF29A;--warning:#FFC857;
 --error:#FF6B6B;--outline:#7A8AA3;--divider:#3A4656}
