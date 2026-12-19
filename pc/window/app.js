@@ -121,6 +121,16 @@
     if (document.activeElement !== $("set_port")) $("set_port").value = st.settings.port;
     show("port_pending", st.settings.port !== st.port);
     show("btn_restart", !!st.can_restart);
+    var up = st.update || {};                       // Ph31 (design §9.3)
+    var ready = up.state === "available" || up.state === "installing" || up.state === "failed" || up.state === "restarting";
+    show("update_banner", ready);
+    text("update_text", up.state === "available" && up.installed ? "Ferry " + up.version + " is ready" : up.message);
+    show("btn_install_update", up.state === "available" && !!up.installed || up.state === "failed");
+    text("update_warning", up.warning || "");
+    text("update_state", up.state === "checking" ? "Checking\u2026" : (up.message || ""));
+    var us = st.settings.updates || {};
+    $("set_updates_check").checked = us.check !== false;
+    $("set_updates_auto").checked = !!us.auto_install;
     text("about_line", st.about);
     text("notices_line", st.notices);
   }
@@ -238,6 +248,22 @@
     post("/local/settings", { port: $("set_port").value }).then(function (j) {
       if (j.result === "ok") { msg("settings_msg", "Saved."); render(j.status); } else msg("settings_msg", j.message, true);
     });
+  });
+  function saveUpdates() {
+    post("/local/settings", { updates: { check: $("set_updates_check").checked, auto_install: $("set_updates_auto").checked } }).then(function (j) {
+      if (j.result === "ok") { msg("settings_msg", "Saved."); render(j.status); } else msg("settings_msg", j.message, true);
+    });
+  }
+  $("set_updates_check").addEventListener("change", saveUpdates);
+  $("set_updates_auto").addEventListener("change", saveUpdates);
+  $("btn_check_updates").addEventListener("click", function () {
+    text("update_state", "Checking\u2026");
+    post("/local/check-updates").then(function () { setTimeout(poll, 1500); });
+  });
+  $("btn_install_update").addEventListener("click", function () {
+    $("btn_install_update").hidden = true;
+    text("update_text", "Downloading the update\u2026");
+    post("/local/install-update");
   });
   $("btn_restart").addEventListener("click", function () {
     post("/local/restart").then(function (j) {

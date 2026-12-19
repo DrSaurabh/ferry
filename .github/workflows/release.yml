@@ -1,0 +1,80 @@
+# Ferry 2.2 Ph31 (design §9.3, CP220, plan §4.7): publish an approved build as a GitHub Release.
+# Dispatch only - never on push. Input `run` = a green android.yml run NUMBER on main whose zip is verified
+# (artifact Ferry-2.2.<run>, not -UNVERIFIED). The release v2.2.<run> gets Ferry-PC-2.2.<run>.zip, Ferry.apk and
+# SHA256SUMS; the PC updater (pc/updater.py) checks every download against SHA256SUMS and the asset digest.
+# Dry run (the default, and always on a branch other than main): the release is made as a DRAFT, checked through
+# the API (assets, sizes, digests) and deleted again, so nothing becomes visible and `releases/latest` is unchanged.
+name: release
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: "android.yml run number on main (green, verified zip)"
+        required: true
+      dry_run:
+        description: "Draft only, checked and deleted again (always on a branch)"
+        type: boolean
+        default: true
+permissions:
+  contents: write
+  actions: read
+concurrency: { group: release, cancel-in-progress: false }
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      RUN: ${{ inputs.run }}
+      DRY: ${{ inputs.dry_run || github.ref != 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Find the android.yml run and its verified artifacts
+        id: find
+        run: |
+          set -euo pipefail
+          case "$RUN" in (*[!0-9]*|"") echo "run must be a number"; exit 1;; esac
+          RID=$(gh api "repos/$REPO/actions/workflows/android.yml/runs?branch=main&status=success&per_page=100" \
+                --jq ".workflow_runs[] | select(.run_number == $RUN) | .id" | head -n 1)
+          if [ -z "$RID" ]; then echo "android.yml run $RUN is not a green run on main"; exit 1; fi
+          SHA=$(gh api "repos/$REPO/actions/runs/$RID" --jq .head_sha)
+          NAMES=$(gh api "repos/$REPO/actions/runs/$RID/artifacts?per_page=100" --jq '.artifacts[] | select(.expired == false) | .name')
+          echo "$NAMES"
+          echo "$NAMES" | grep -qx "Ferry-2.2.$RUN" || { echo "no verified Ferry-2.2.$RUN artifact (unverified or expired)"; exit 1; }
+          echo "$NAMES" | grep -qx "ferry-apk" || { echo "no ferry-apk artifact"; exit 1; }
+          echo "rid=$RID" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+      - name: Download and name the assets
+        run: |
+          set -euo pipefail
+          gh run download "${{ steps.find.outputs.rid }}" -R "$REPO" -n "Ferry-2.2.$RUN" -D dl/zip
+          gh run download "${{ steps.find.outputs.rid }}" -R "$REPO" -n ferry-apk -D dl/apk
+          mkdir assets
+          cp "dl/zip/Ferry-2.2.$RUN.zip" "assets/Ferry-PC-2.2.$RUN.zip"
+          cp dl/apk/Ferry.apk assets/Ferry.apk
+          cd assets && sha256sum "Ferry-PC-2.2.$RUN.zip" Ferry.apk > SHA256SUMS && cat SHA256SUMS && ls -l
+      - name: The updater accepts the zip (version.json, zip-slip rules, SHA256SUMS line)
+        run: python pc/tools/release_check.py assets "2.2.$RUN"
+      - name: Create the release (draft on a dry run)
+        run: |
+          set -euo pipefail
+          TAG="v2.2.$RUN"
+          DRAFT=""; [ "$DRY" = "true" ] && DRAFT="--draft" && TAG="v2.2.$RUN-dryrun-${{ github.run_id }}"
+          echo "tag=$TAG" >> "$GITHUB_ENV"
+          gh release create "$TAG" -R "$REPO" $DRAFT --target "${{ steps.find.outputs.sha }}" \
+            --title "Ferry 2.2.$RUN" \
+            --notes "Ferry 2.2.$RUN (android.yml run $RUN). PC: Ferry-PC-2.2.$RUN.zip (unzip, run Ferry.bat; installed copies update themselves). Phone and TV: Ferry.apk. Checksums: SHA256SUMS." \
+            "assets/Ferry-PC-2.2.$RUN.zip" assets/Ferry.apk assets/SHA256SUMS
+      - name: Check the release through the API (what the PC updater reads)
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/releases?per_page=20" --jq ".[] | select(.tag_name == \"$tag\")" > rel.json
+          python pc/tools/release_check.py assets "2.2.$RUN" --api rel.json
+      - name: Dry run - delete the draft again
+        if: always() && env.DRY == 'true' && env.tag != ''
+        run: |
+          gh release delete "$tag" -R "$REPO" --yes --cleanup-tag || true
+          echo "dry run: draft $tag made, checked and deleted"

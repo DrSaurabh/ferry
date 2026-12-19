@@ -26,7 +26,8 @@ STATIC = {"/local/app.js": ("app.js", "text/javascript; charset=utf-8"),
 GET_ROUTES = {"/local/", "/local/status", "/local/folders"} | set(STATIC)
 POST_NO_TOKEN = {"/local/open", "/local/quit"}            # M202/M248: loopback + Host + Origin rules only
 POST_TOKEN = {"/local/settings", "/local/folder", "/local/zip-logs", "/local/open-folder", "/local/check-network",
-              "/local/restart", "/local/setup-done", "/local/old-ferry"}
+              "/local/restart", "/local/setup-done", "/local/old-ferry",
+              "/local/check-updates", "/local/install-update"}                  # Ph31 (design §9.3)
 BODY_MAX = 4096
 RECENT_MAX = 20
 NO_HOME_NET_TEXT = ("Ferry can't tell which network is your home Wi-Fi. Connect the PC to your home Wi-Fi or cable "
@@ -136,7 +137,8 @@ class LocalWindow:
             "net": net, "devices": devices[:20], "recent": app.recent.list(), "active": app.tracker.active,
             "folders": {"inbox": cfg.inbox, "outbox": cfg.outbox},
             "settings": {"start_with_windows": bool(conf.get("start_with_windows", True)),
-                         "port": conf.get("port", cfg.port)},
+                         "port": conf.get("port", cfg.port),
+                         "updates": dict({"check": True, "auto_install": False}, **(conf.get("updates") or {}))},
             "problems": list(getattr(app, "config_problems", [])),
         }
         out.update(extra)
@@ -358,6 +360,16 @@ class LocalWindow:
         self.app.reqlog_event("window action=open_folder which=%s" % which)
         self.hooks["open_folder"](paths[which])
         h.send_json(200, {"result": "ok"})
+
+    def post_check_updates(self, h, body) -> None:
+        """Ph31 (design §9.3): "Check now" in the window; the answer comes with the next status poll."""
+        self.app.reqlog_event("window action=check_updates")
+        h.send_json(200, {"result": "ok", "update": self.hooks["check_updates"]()})
+
+    def post_install_update(self, h, body) -> None:
+        """Ph31: the banner's Install; download, verify and swap run on their own thread (the window polls)."""
+        self.app.reqlog_event("window action=install_update")
+        h.send_json(200, {"result": "ok", "update": self.hooks["install_update"]()})
 
     def post_check_network(self, h, body) -> None:
         self.hooks["check_network"]()

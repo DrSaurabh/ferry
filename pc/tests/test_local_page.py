@@ -136,13 +136,34 @@ def test_settings_round_trip(srv):
     assert saved["start_with_windows"] is False and saved["port"] == 9000 and saved["schema"] == 1
     assert "_file" not in saved
     st, j = srv.json("GET", "/local/status")
-    assert j["settings"] == {"start_with_windows": False, "port": 9000} and j["port"] == srv.port
+    assert j["settings"] == {"start_with_windows": False, "port": 9000,      # Ph31: + updates (design §9.2)
+                             "updates": {"check": True, "auto_install": False}} and j["port"] == srv.port
     st, j = post(srv, "/local/settings", {"port": 80})
     assert st == 400 and "1024" in j["message"]
     st, j = post(srv, "/local/settings", {"start_with_windows": "yes"})
     assert st == 400
     lines = await_log(srv)
     assert any("window action=settings changed=" in ln for ln in lines)
+
+
+def test_update_routes_and_settings(srv):
+    """Ph31 (design §9.3): Check now / Install go through the updater's hooks; the status carries its state."""
+    called = []
+    srv.app.local.hooks["check_updates"] = lambda: called.append("check") or {"state": "checking"}
+    srv.app.local.hooks["install_update"] = lambda: called.append("install") or {"state": "installing"}
+    st, j = post(srv, "/local/check-updates", {})
+    assert st == 200 and j["update"]["state"] == "checking"
+    st, j = post(srv, "/local/install-update", {})
+    assert st == 200 and j["update"]["state"] == "installing" and called == ["check", "install"]
+    st, j = post(srv, "/local/check-updates", {}, {"Content-Type": "application/json"})   # no token
+    assert st == 403 and called == ["check", "install"]
+    st, j = srv.json("GET", "/local/status")
+    assert j["update"]["state"] == "idle" and j["update"]["installed"] is False
+    st, j = post(srv, "/local/settings", {"updates": {"check": False, "auto_install": True}})
+    assert st == 200 and j["status"]["settings"]["updates"] == {"check": False, "auto_install": True}
+    lines = await_log(srv)
+    assert any("window action=check_updates" in ln for ln in lines)
+    assert any("window action=install_update" in ln for ln in lines)
 
 
 def test_settings_refused_while_file_invalid(srv):

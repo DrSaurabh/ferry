@@ -682,6 +682,29 @@ def test_ph26c_install_step_rows(tmp_path):
     assert any("still_running" in w for w in g12) and any("shortcuts" in w for w in g12)
 
 
+def test_ph31_update_rows(tmp_path):
+    """Ph31 (design §11, CP235): an update that failed its check is G16; one that couldn't be unpacked or started is
+    G12; checks (newer/current/no release/offline), a good verify and swap, and window/tray clicks are quiet."""
+    data = tmp_path / "Local" / "Ferry" / "data"
+    (data / "logs").mkdir(parents=True)
+    (data / "logs" / "ferry-log.txt").write_text("\n".join([
+        pc_row(0, "update step=check result=no_release why=start"),
+        pc_row(1, "update step=check result=offline why=daily"),
+        pc_row(2, "update step=check result=newer version=2.2.300 digest=yes why=now"),
+        pc_row(3, "window action=check_updates"),
+        pc_row(4, "tray action=check_updates"),
+        pc_row(5, "update step=verify result=failed reason=sums version=2.2.300"),
+        pc_row(6, "update step=download result=failed reason=offline version=2.2.300"),
+        pc_row(7, "update step=stage result=failed reason=zip version=2.2.301"),
+        pc_row(8, "update step=verify result=ok version=2.2.302 digest=yes"),
+        pc_row(9, "update step=swap result=ok from=2.2.291 to=2.2.302")]) + "\n", encoding="utf-8")
+    report, sigs = rl.review([str(tmp_path / "Local")])
+    g16 = [s.what for s in sigs if s.rule == "G16"]
+    g12 = [s.what for s in sigs if s.rule == "G12"]
+    assert g16 == ["PC update 2.2.300 failed its check (sums)"]
+    assert g12 == ["PC program: the update to 2.2.301 couldn't be unpacked (zip)"]
+
+
 def test_pc_names_of_21_layout_and_ci_folders_unchanged():
     assert rl._pc_name_for(["Family-PC", "data", "logs", "ferry-log.txt"]) == "Family-PC"
     assert rl._pc_name_for(["Ferry", "logs", "ferry-log.txt"]) == "Ferry"           # a 2.1 unzipped folder

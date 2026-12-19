@@ -21,6 +21,8 @@
 </nav>
 <main>
   <div id="problems" class="banner warn" hidden></div>
+  <div id="update_banner" class="banner" hidden><span id="update_text"></span>
+    <button id="btn_install_update" class="primary">Install</button><span id="update_warning" class="muted"></span></div>
 
   <section id="sec_status">
     <h1 id="status_title">Ready</h1>
@@ -73,6 +75,12 @@
       <div class="btns"><input id="set_port" type="number" min="1024" max="65535"><button id="btn_save_port" class="primary">Save</button></div></div>
     <div id="port_pending" class="banner" hidden><span>Ferry uses the new port after a restart.</span>
       <button id="btn_restart" class="primary">Restart Ferry</button></div>
+    <div class="card row"><div><h2>Updates</h2><p class="muted">Ferry looks for a new version from Ferry's GitHub page once a day.</p>
+      <p class="muted" id="update_state"></p></div>
+      <div class="btns"><label class="switch"><input type="checkbox" id="set_updates_check"><span>Check daily</span></label>
+        <button id="btn_check_updates">Check now</button></div></div>
+    <div class="card row"><div><h2>Install updates automatically</h2><p class="muted">Only when no phone is sending and the PC has been quiet for 10 minutes.</p></div>
+      <label class="switch"><input type="checkbox" id="set_updates_auto"><span>On</span></label></div>
     <div id="settings_msg" class="banner" hidden></div>
   </section>
 

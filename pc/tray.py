@@ -43,8 +43,9 @@ MB_YESNO, MB_ICONQUESTION, MB_SETFOREGROUND, MB_TOPMOST, IDYES = 0x4, 0x20, 0x10
 IDI_APPLICATION = 32512
 CLASS_NAME = "FerryTrayWindow"
 
-CMD_OPEN, CMD_INBOX, CMD_QUIT = 1001, 1002, 1009
-MENU = [(CMD_OPEN, "Open Ferry"), (CMD_INBOX, "Open received folder"), (None, None), (CMD_QUIT, "Quit Ferry")]
+CMD_OPEN, CMD_INBOX, CMD_UPDATES, CMD_QUIT = 1001, 1002, 1003, 1009
+MENU = [(CMD_OPEN, "Open Ferry"), (CMD_INBOX, "Open received folder"), (CMD_UPDATES, "Check for updates"),
+        (None, None), (CMD_QUIT, "Quit Ferry")]
 TIP_READY = "Ferry — ready"
 QUIT_BUSY_TEXT = "A phone is sending — quit anyway?"
 
@@ -268,6 +269,9 @@ class Tray:
         elif cmd == CMD_INBOX:
             self.log("tray action=open_inbox")
             self.actions["open_inbox"]()
+        elif cmd == CMD_UPDATES and "check_updates" in self.actions:     # Ph31 (design §9.1/§9.3)
+            self.log("tray action=check_updates")
+            self.actions["check_updates"]()
         elif cmd == CMD_QUIT:
             if self.busy():
                 answer = self.api.user32.MessageBoxW(self.hwnd, QUIT_BUSY_TEXT, "Ferry",

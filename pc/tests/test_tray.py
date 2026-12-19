@@ -39,7 +39,7 @@ def make(rets=None, busy=False):
     api, log = fake_api(rets)
     done, lines = [], []
     t = tray.Tray(api, {"open": lambda: done.append("open"), "open_inbox": lambda: done.append("inbox"),
-                        "quit": lambda: done.append("quit")}, busy=lambda: busy, log=lines.append)
+                        "quit": lambda: done.append("quit"), "check_updates": lambda: done.append("updates")}, busy=lambda: busy, log=lines.append)
     assert t.create()
     return t, api, log, done, lines
 
@@ -76,14 +76,17 @@ def test_double_click_opens_and_menu_actions():
     t, api, log, done, lines = make()
     assert t.wndproc(t.hwnd, tray.WM_TRAY, 1, tray.WM_LBUTTONDBLCLK) == 0
     assert done == ["open"] and lines[-1] == "tray action=open via=double_click"
-    for cmd, want in ((tray.CMD_OPEN, "open"), (tray.CMD_INBOX, "inbox"), (tray.CMD_QUIT, "quit")):
+    for cmd, want in ((tray.CMD_OPEN, "open"), (tray.CMD_INBOX, "inbox"), (tray.CMD_UPDATES, "updates"),
+                      (tray.CMD_QUIT, "quit")):
         api.user32.TrackPopupMenu.ret = cmd
         t.wndproc(t.hwnd, tray.WM_TRAY, 1, tray.WM_RBUTTONUP)
         assert done[-1] == want
     labels = [c[4] for c in calls(log, "AppendMenuW") if c[4]]
-    assert labels[:3] == ["Open Ferry", "Open received folder", "Quit Ferry"]
+    # Ph31 (design §9.1): "Check for updates" joined the menu (adapted deliberately)
+    assert labels[:4] == ["Open Ferry", "Open received folder", "Check for updates", "Quit Ferry"]
     assert calls(log, "SetMenuDefaultItem")[0][2] == tray.CMD_OPEN
-    assert len(calls(log, "DestroyMenu")) == 3
+    assert len(calls(log, "DestroyMenu")) == 4
+    assert "tray action=check_updates" in lines
     assert "tray action=quit result=ok" in lines
 
 

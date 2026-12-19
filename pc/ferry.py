@@ -55,6 +55,7 @@ import guard  # noqa: E402
 import homenet  # noqa: E402
 import local_api  # noqa: E402
 import paths  # noqa: E402
+import updater  # noqa: E402
 
 try:  # bundled QR generator (optional)
     import qrcodegen  # type: ignore
@@ -112,7 +113,8 @@ SELFTEST_MODULES = ["__future__", "argparse", "collections", "collections.abc", 
                     "email.utils", "errno", "hashlib", "hmac", "http.client", "http.server", "importlib", "io", "ipaddress",
                     "itertools", "json", "mimetypes", "msvcrt", "os", "platform", "queue", "re", "secrets", "select",
                     "shutil", "socket", "socketserver", "ssl", "stat", "struct", "subprocess", "sys", "tempfile",
-                    "threading", "time", "traceback", "typing", "unicodedata", "urllib.parse", "uuid", "webbrowser",
+                    "threading", "time", "traceback", "typing", "unicodedata", "urllib.error", "urllib.parse",
+                    "urllib.request", "uuid", "webbrowser",
                     "winreg", "zipfile"]
 SELFTEST_COMPILED = ["_ctypes", "_socket", "_ssl", "select", "zlib", "winreg"]
 SELFTEST_WIN_ONLY = {"msvcrt", "winreg"}
@@ -2872,6 +2874,8 @@ class FerryHandler(BaseHTTPRequestHandler):
 
     def _dispatch(self, method: str) -> None:
         self._t0 = time.monotonic()
+        if not self.path.startswith("/local"):                     # Ph31: "idle for 10 min" ignores the window
+            self.app.last_request = time.time()
         self._status: Optional[int] = None
         self._nbytes = 0
         self._outcome = ""
@@ -3872,8 +3876,29 @@ def make_app(cfg: Config, console: Console, primary: Optional[str], is_win: bool
         "migrate": lambda src: migrate_old_ferry(app, src),
         "add_old_ferry": lambda path: add_old_ferry(app, path),          # B335: chosen in the window
         "setup_done": lambda: first_run_done(app),
+        "check_updates": lambda: start_update(app, "check"),            # 2.2 Ph31 (design §9.3)
+        "install_update": lambda: start_update(app, "install"),
     })
+    app.last_request = time.time()
+    app.updater = updater.Updater(VERSION, None, data_dir or DATA_DIR, event_line, quit=lambda: None,
+                                  busy=lambda: app.tracker.active > 0, last_request=lambda: app.last_request)
     return app
+
+
+def install_dir(folder: str = None) -> Optional[str]:
+    """Ph31: the install folder of an installed copy (<install>\\app-<ver>\\ferry.py), else None."""
+    folder = folder or HERE
+    return os.path.dirname(os.path.normpath(folder)) if paths.installed(folder) else None
+
+
+def start_update(app: AppContext, what: str) -> dict:
+    """Ph31: "Check now" / Install from the window or the tray, on their own thread; returns the state now."""
+    u = app.updater
+    if what == "check":
+        threading.Thread(target=u.check, args=("now",), name="ferry-update-check", daemon=True).start()
+        return dict(u.snapshot(), state="checking")
+    threading.Thread(target=u.install, name="ferry-update-install", daemon=True).start()
+    return dict(u.snapshot(), state="installing")
 
 
 def sync_runkey(app: AppContext, is_win: bool = IS_WIN, reg=None) -> Optional[str]:
@@ -3949,7 +3974,7 @@ def window_status_extra(app: AppContext) -> dict:
     return {"about": ABOUT_LINE, "notices": NOTICES_LINE, "can_restart": app.windowless,
             "can_start_with_windows": IS_WIN, "first_run": app.config.get("_file") == "missing",
             "old_ferry": old_ferry_found(app) if app.config.get("_file") == "missing" else [],
-            "net_hint": net_hint(app)}
+            "net_hint": net_hint(app), "update": app.updater.snapshot()}
 
 
 NET_HINT_AFTER_S = 600
@@ -4216,6 +4241,9 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
         reqlog.event("window action=open via=%s" % how)
         return how
     app.local.hooks.update({"open_window": open_window, "quit": quit_ferry, "restart": restart_ferry})
+    app.updater.install_dir = install_dir()      # 2.2 Ph31: only an installed copy can swap itself
+    app.updater.quit = quit_ferry
+    app.updater.log = reqlog.event
     threading.Thread(target=app.bundle.status, name="ferry-app-warmup", daemon=True).start()   # [PB24]
     reqlog.start()
     reqlog.event("Ferry %s started (port %d, Python %s)" % (VERSION, cfg.port, sys.version.split()[0]))
@@ -4282,11 +4310,16 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
                      name="ferry-start-check", daemon=True).start()
     if app.windowless and not args.background:  # pythonw started by the person: show the window
         open_window()
+    update_stop = threading.Event()
+    if not harness:                              # 2.2 Ph31 (design §9.3): at start, then daily (setting)
+        threading.Thread(target=app.updater.run, args=(update_stop, lambda: app.config), name="ferry-updates",
+                         daemon=True).start()
     try:
         server.serve_forever(poll_interval=0.5)
     except KeyboardInterrupt:
         pass
     finally:
+        update_stop.set()
         if icon is not None:
             icon.stop()
         if discovery is not None:
@@ -4371,7 +4404,8 @@ def start_tray(app: AppContext, open_window: Callable, quit_ferry: Callable, req
     try:
         import tray
         icon = tray.Tray(tray.Api.windows(),
-                         {"open": open_window, "open_inbox": lambda: open_folder(app.cfg.inbox), "quit": quit_ferry},
+                         {"open": open_window, "open_inbox": lambda: open_folder(app.cfg.inbox), "quit": quit_ferry,
+                          "check_updates": lambda: (start_update(app, "check"), open_window())},
                          busy=lambda: app.tracker.active > 0, log=reqlog.event)
 
         def tip(n: int) -> None:

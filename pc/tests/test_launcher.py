@@ -232,3 +232,25 @@ def test_log_lines_are_pc_event_rows(tmp_path):
     e.run()
     cols = e.log().splitlines()[0].split("\t")
     assert len(cols) == 11 and cols[3] == "EVENT" and cols[9].startswith("launcher ")
+
+
+def test_update_swap_then_launcher_good_start_and_rollback(tmp_path):
+    """Ph31 (M208 swap): updater.swap() writes current.json pending and starts launcher.pyw --after-update; the
+    launcher then keeps the new version on a good start, or goes back to the running one without its marker."""
+    import updater
+    for how, want_app in (("ok", "app-2.2.300"), ("hang", "app-2.2.291")):
+        base = tmp_path / how
+        e = Env(base, ["app-2.2.291", "app-2.2.300"], {"app": "app-2.2.291", "previous": None, "pending": False},
+                behaviour={"app-2.2.300": how})
+        (e.root / "data" / "ferry-config.json").write_text('{"schema": 1}')
+        started = []
+        updater.swap(str(e.root), "2.2.300", "app-2.2.291", spawn=lambda cmd, **kw: started.append(cmd))
+        assert started[0][-1] == "--after-update" and started[0][-2].endswith("launcher.pyw")
+        assert e.current() == {"app": "app-2.2.300", "previous": "app-2.2.291", "pending": True}
+        rc = e.run("--after-update")
+        assert e.current()["app"] == want_app and e.current()["pending"] is False
+        assert rc == (0 if how == "ok" else 1)
+        assert sorted(os.listdir(str(e.root))) == ["app-2.2.291", "app-2.2.300", "current.json", "data"]
+        assert (e.root / "data" / "ferry-config.json").read_text() == '{"schema": 1}'
+        if how == "hang":
+            assert "update step=launch result=rolled_back reason=no_marker from=app-2.2.300 to=app-2.2.291" in e.log()

@@ -739,10 +739,17 @@ def rule_pc_program(pc_lines):
                                % {"firewall": "Windows Firewall?", "public_network": "Wi-Fi set to Public"}
                                .get(f.get("shown"), f.get("shown"))))
             continue
-        if word == "update":                      # only the launcher's rollback here (G16 covers update checks)
+        if word == "update":                      # Ph31 (design §11): G16 = a download that failed its check
             if f.get("step") == "launch" and f.get("result") == "rolled_back":
                 sigs.append(Signal("G12", ln, "PC program: version %s didn't start, Ferry went back to %s (%s)"
                                    % (f.get("from"), f.get("to"), f.get("reason"))))
+            elif f.get("step") == "verify" and f.get("result") != "ok":
+                sigs.append(Signal("G16", ln, "PC update %s failed its check (%s)"
+                                   % (f.get("version"), f.get("reason"))))
+            elif f.get("step") in ("stage", "swap") and f.get("result") == "failed":
+                sigs.append(Signal("G12", ln, "PC program: the update to %s couldn't be %s (%s)"
+                                   % (f.get("version"), "unpacked" if f.get("step") == "stage" else "started",
+                                      f.get("reason"))))
             continue
         if f.get("result") == "failed" or f.get("via") == "failed":
             what = {"tray": "the tray icon", "window": "the Ferry window", "runkey": "Start with Windows",

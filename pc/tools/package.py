@@ -35,6 +35,7 @@ USER_FILES = ["ferry.py", "fsapi.py", "fsguard.py",   # 2.2 (CP205)
               "guard.py", "homenet.py", "paths.py", "qrcodegen.py", "ferry-icon.svg", "LICENSE.txt", "LICENSE-qrcodegen.txt",
               "config.py", "desktop.py", "local_api.py", "tray.py",                                     # 2.2 Ph26a
               "setup_win.py",                                                                          # 2.2 Ph26c
+              "updater.py",                                                                            # 2.2 Ph31
               "window/page.html", "window/app.js", "window/style.css"]
 CRLF = {"README.txt", "LICENSE.txt", "LICENSE-qrcodegen.txt", "Ferry.bat", "LICENSE"}
 REPO_LICENSE = os.path.join(os.path.dirname(ROOT), "LICENSE")
