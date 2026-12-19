@@ -561,3 +561,21 @@
 - Review: `update step=verify result≠ok` = G16; `update step=stage|swap result=failed` = G12 (Ph34: already done).
 - Guide/handoff (Ph34): Settings › Updates (Check daily, Check now, Install updates automatically — only with the
   API digest, idle 10 min, no transfer), banner "Ferry <ver> is ready — Install", tray "Check for updates".
+## From Ph28a (for Ph28b, Ph29a–c, Ph30, Ph32, Ph34)
+- Playlists (B17): `ui/tv/Playlist.kt` (`PlayItem`, pure `Playlist.next/prev/afterEnd`), `Screen.TvPlayer(…, list,
+  index)`; `TvRoot` shows `TvPlaylistPlayer(s)` = one `TvPlayerScreen` per item (`key(index)`), so each video has its
+  own resume key and leaving one runs its dispose (Ph28b's "save on every stop path" includes next/prev for free).
+  `PlaylistControl.rememberControl(owner, count, {index}) { go }` handles the phone's `next`/`prev` and the remote's
+  ⏮/⏭ (`TvPlayerScreen(onSkip=, badge=)`), badge "First video"/"Last video" (`TvPlayerState.playlistBadge`). The
+  cast video uses it too (auto-advance at the end kept for casts only). State v2 index/count = the playlist.
+- TV explorer: `ui/tv/explorer/TvExplorerScreen.kt`, `Screen.TvExplorer` (log `tv_explorer`, state
+  `screen:"explorer"`), folder + focus in the `TvExplorer` object (reset when opened from Home), `TvExplorerProbe`
+  (roots, loc, listing, focused = `root:<id>` | `item:<name>`, message) for tests. Menu kind `EXPLORER` = Sort,
+  Slideshow, Something's wrong, About (`TvMenuItem.SORT`/`SLIDESHOW`). EPUB tiles show the "TV can show…" line until
+  **Ph30** wires `FsKind.BOOK` → the reader in `open()`. Ph29a's v3 `path` should come from `listing.path`.
+- TV home: header "Ferry" + status chip + clock; first row `pc` (titled with the PC name) with **Browse PC**
+  (`CardKind.Browse`, tap `tv_home.browse`), then the 2.1 outbox rows. First focus = Browse PC: TV tests reach Videos
+  / Photos with `TvHelpers.focusCard` (Down until the row) or `toRow`; never assume `RowFocus("videos", 0)` first.
+  `TvHelpers.push(screen)` opens a screen directly. `card.ok kind= opened=|shown=` on every home/explorer OK.
+- Not built (B319/B320): Continue row (→ Ph28b, needs a resume store that knows the item), From phones (→ Ph32),
+  category tiles in the PC row (B318), TV explorer search (slip).
