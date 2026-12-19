@@ -122,15 +122,16 @@ fun TvPcNotFound(vm: TvViewModel, conn: ConnectionState) {
     fun ring(name: String) = Modifier.tvFocusRing(pill) { has ->
         if (has) vm.pcNotFoundFocus = name else if (vm.pcNotFoundFocus == name) vm.pcNotFoundFocus = null
     }
-    // Ph17b (T9, H73): one card under "Ready for your phone" (TvRoot), not a full screen.
+    // Ph17b (T9, H73): one card under "Ready for your phone" (TvRoot), not a full screen. 2.2 (CO19, Ph28a): a small
+    // tile — content-wide, tighter, the title at the status line's size — no longer the prominent card.
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = FerryTokens.shapeL,
+        shape = FerryTokens.shapeM,
         modifier = Modifier.testTag("tv-pc-card"),
     ) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(24.dp).testTag("tv-pc-not-found")) {
-        Text(stringResource(R.string.tv_pc_not_found), style = MaterialTheme.typography.titleLarge)
-        Text(statusText(conn), style = MaterialTheme.typography.titleMedium)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(16.dp).testTag("tv-pc-not-found")) {
+        Text(stringResource(R.string.tv_pc_not_found), style = MaterialTheme.typography.titleMedium)
+        Text(statusText(conn), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         LogError(statusText(conn))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             FerryButton(onClick = onClickLogged("tv_pc_not_found.try_again") { AppGraph.connection.refresh() }, modifier = ring("try").focusRequester(first)) {
