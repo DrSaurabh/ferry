@@ -37,6 +37,28 @@ class TvScreenshotTour {
             SendHelpers.settle()
             Shots.take("tour-home")
 
+            // Ph28a (X4, CP236): Browse PC (the first card) → the explorer on the Ferry outbox; its Menu; Back → home.
+            t.waitFocus("Browse PC focused", 10_000) { t.current == app.ferry.ui.tv.RowFocus("pc", 0) }
+            t.ok("explorer") { it == Screen.TvExplorer }
+            SendHelpers.waitUntil("places", 15_000) { app.ferry.ui.tv.explorer.TvExplorerProbe.focused?.startsWith("root:") == true }
+            repeat(4) { if (app.ferry.ui.tv.explorer.TvExplorerProbe.focused != "root:outbox") TvHelpers.pressRemote("down") }
+            SendHelpers.waitUntil("outbox place", 5_000) { app.ferry.ui.tv.explorer.TvExplorerProbe.focused == "root:outbox" }
+            TvHelpers.pressRemote("center")
+            SendHelpers.waitUntil("outbox listed", 15_000) {
+                app.ferry.ui.tv.explorer.TvExplorerProbe.loc?.root == "outbox" && app.ferry.ui.tv.explorer.TvExplorerProbe.listing != null
+            }
+            Thread.sleep(1_500) // thumbnails
+            SendHelpers.settle()
+            Shots.take("tour-explorer")
+            t.key(KeyEvent.KEYCODE_MENU)
+            SendHelpers.waitUntil("explorer menu", 5_000) { TvMenu.open.value != null }
+            SendHelpers.settle()
+            Shots.take("tour-explorer-menu")
+            TvHelpers.pressRemote("back")
+            SendHelpers.waitUntil("menu closed", 5_000) { TvMenu.open.value == null }
+            TvHelpers.pressRemote("back")
+            SendHelpers.waitUntil("home", 10_000) { t.screen() is Screen.TvHome }
+
             // Player: playing with the controller, then paused mid-video (Ph10: big.mp4, 5 min, not the 6 s small.mp4).
             t.focusCard("videos", "big.mp4")
             t.ok("player") { it is Screen.TvPlayer }
