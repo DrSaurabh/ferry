@@ -173,3 +173,13 @@ def test_smoke_nim_add_on_windows():
     finally:
         t.stop()
         time.sleep(0.2)
+
+
+def test_balloon_once_for_an_update():
+    """Ph31 (design §9.3): the tray notification uses NIM_MODIFY + NIF_INFO with the text and the Ferry title."""
+    t, api, log, done, lines = make()
+    assert t.balloon("Ferry 2.2.300 is ready \u2014 open Ferry to install it.")
+    c = calls(log, "Shell_NotifyIconW")[-1]
+    assert c[1] == tray.NIM_MODIFY and lines[-1] == "tray action=balloon result=ok"
+    t.added = False
+    assert not t.balloon("x")

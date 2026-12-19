@@ -51,7 +51,9 @@ def make_zip(version="2.2.300", extra=None, vjson=None):
         z.writestr(app + "version.json", json.dumps(vjson or {"version": version}))
         z.writestr(app + "window/page.html", "<html>")
         for name, data in (extra or {}).items():
-            z.writestr(name, data)
+            info = zipfile.ZipInfo("x")
+            info.filename = name                 # as given: Windows' ZipInfo() would turn "\\" into "/"
+            z.writestr(info, data)
     return b.getvalue()
 
 
@@ -220,7 +222,7 @@ def test_stage_unpacks_only_the_app_folder(tmp_path):
 
 
 @pytest.mark.parametrize("bad", ["../evil.txt", "Ferry/app-2.2.300/../../evil.txt", "/abs.txt", "C:/x.txt",
-                                 "Ferry\\app-2.2.300\\x.txt"])
+                                 "Ferry\\..\\..\\evil.txt"])   # Windows reads "\\" as "/", others refuse "\\"
 def test_stage_refuses_zip_slip(tmp_path, bad):
     root = install_tree(tmp_path)
     zp = tmp_path / "u.zip"

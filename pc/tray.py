@@ -36,7 +36,7 @@ WM_CONTEXTMENU, WM_LBUTTONUP, WM_LBUTTONDBLCLK, WM_RBUTTONUP = 0x007B, 0x0202, 0
 WM_APP = 0x8000
 WM_TRAY = WM_APP + 1
 NIM_ADD, NIM_MODIFY, NIM_DELETE = 0, 1, 2
-NIF_MESSAGE, NIF_ICON, NIF_TIP = 0x1, 0x2, 0x4
+NIF_MESSAGE, NIF_ICON, NIF_TIP, NIF_INFO, NIIF_INFO = 0x1, 0x2, 0x4, 0x10, 0x1
 MF_STRING, MF_SEPARATOR = 0x0, 0x800
 TPM_RIGHTBUTTON, TPM_RETURNCMD = 0x0002, 0x0100
 MB_YESNO, MB_ICONQUESTION, MB_SETFOREGROUND, MB_TOPMOST, IDYES = 0x4, 0x20, 0x10000, 0x40000, 6
@@ -199,6 +199,16 @@ class Tray:
         self.tip = text
         if self.hwnd:
             self.api.shell32.Shell_NotifyIconW(NIM_MODIFY, ctypes.byref(self._nid(NIF_TIP)))
+
+    def balloon(self, text: str, title: str = "Ferry") -> bool:
+        """Ph31 (design §9.3): one tray notification ("Ferry 2.2.300 is ready ..."); False when there is no icon."""
+        if not self.hwnd or not self.added:
+            return False
+        nid = self._nid(NIF_INFO)
+        nid.szInfo, nid.szInfoTitle, nid.dwInfoFlags = text[:255], title[:63], NIIF_INFO
+        ok = bool(self.api.shell32.Shell_NotifyIconW(NIM_MODIFY, ctypes.byref(nid)))
+        self.log("tray action=balloon result=%s" % ("ok" if ok else "failed"))
+        return ok
 
     def remove_icon(self) -> None:
         if self.hwnd:

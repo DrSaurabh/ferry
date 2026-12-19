@@ -4411,6 +4411,7 @@ def start_tray(app: AppContext, open_window: Callable, quit_ferry: Callable, req
         def tip(n: int) -> None:
             icon.set_tip(tray.TIP_READY if n == 0 else "Ferry \u2014 %d transfer%s running" % (n, "" if n == 1 else "s"))
         app.tracker.on_change = tip
+        app.updater.notify = icon.balloon        # Ph31: "Ferry X is ready" once per version (design §9.3)
         icon.start()
         return icon
     except Exception as e:
