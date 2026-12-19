@@ -1,8 +1,15 @@
 # Ferry v2: live status
 
-_Updated: 2026-12-16 ~05:15 IST (night run 16 Dec). **Stage B (Ferry 2.2), B6 code**: 14 of 26 phases done — Ph26b (main run 262 green incl. package-win) and Ph27a (main run 264 green, **Ferry-2.2.264** verified on dist). Partly built: **Ph27b** on `ph27b` (95772e0; emulator run 49676490352 dispatched at the end — read it first) and **Ph26c** on `ph26c` (e4674e0; folder chooser + layout flip + [emu] + ff left). **Next: resume both in parallel (Ph27b B315–B320, Ph26c B333–B342).** Read `00-HANDOFF.md` first in a new session._
+_Updated: 2026-12-20 ~05:40 IST (night run 20 Dec). **Stage B (Ferry 2.2), B6 code**: 17 of 26 phases done — Ph27b, Ph26c (Ferry-2.2.291, first 2.2-layout zip) and Ph31 (self-update; main run 298 green, Ferry-2.2.298 verified) landed tonight. **Ph28a** green on branch `ph28a` (55bb281), ff to main left. **Next: rebase + ff Ph28a, then Ph28b ∥ Ph33/Ph32.** Next free B-id B344. Read `00-HANDOFF.md` first in a new session._
 
 ## Morning summary (for the user)
+**20 Dec (night):** a good night — three build steps finished and in the main version, a fourth built and tested:
+- **Choosing a PC folder to send to** from the phone is finished: a "To: PC › folder" chip, a folder chooser and New folder. Last night's failing phone test was the test reading too early, not a Ferry fault (fixed).
+- **The new one-click PC install** is finished: the Ferry zip (test build **Ferry-2.2.291**) now brings its own Python, Ferry.bat sets everything up, never touches your received files or settings, and finds your old Ferry 2.1 folder to copy its settings (or lets you pick it).
+- **Ferry on the PC can now update itself**: it checks for a newer version once a day, shows an Install button, and only installs a download whose fingerprint matches; your files and settings are never touched, and a failed update puts the old version back.
+- **The new TV screens** (browse the whole PC from the TV, previous/next video, new TV home) are built and passed every automatic test; they go into the main version first thing next night. Searching on the TV is left for later (allowed by the plan).
+Nothing for you to do. 17 of 26 build steps done. (The runs of 17–19 Dec did not start; nothing was lost.)
+
 **16 Dec (night):** four build steps worked on, two at a time:
 - **Phone's PC tab is now in the main version**: browse the whole PC from the phone (drives, folders, sort, search, preview) and save files to the phone, each checked to be intact. Last night's failing phone test was a fault in the test (it read an out-of-date copy of the screen), not in Ferry.
 - **The PC package now brings its own Python** (Python 3.14, checked by its fingerprint), with a small starter that checks Ferry really started — tested on a real Windows machine in the cloud. Your current zip still installs the old way until the next step is finished.
