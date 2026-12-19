@@ -93,7 +93,7 @@ object TvExplorerProbe {
 
 /**
  * The TV explorer (Ph28a, X4, design §4.4, mockup `tv-explorer`, M236(f)): left the PC's quick links and drives
- * (280 dp, the same list as the phone), right the folder as a grid of 4 tiles (B321; photo thumbnails, icons, names
+ * (280 dp, the same list as the phone), right the folder as a grid of 4 tiles (B343; photo thumbnails, icons, names
  * on two lines). OK: folder → open; video → the player with the folder's videos as its playlist (B17); photo → the viewer
  * over the folder's photos; PDF / text → the document screen; anything else → a line (H96: one OK = one click).
  * Back = up one folder; on a place's top → the TV home. Read-only: nothing here changes the PC (S3).
@@ -342,7 +342,7 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
     }
 }
 
-/** B321: 4 tiles a row as the mockup (design §4.4 said 5: names were cut to 3 letters on a 1080p TV). */
+/** B343: 4 tiles a row as the mockup (design §4.4 said 5: names were cut to 3 letters on a 1080p TV). */
 private const val COLUMNS = 4
 
 private val EXPLORER_STATE = app.ferry.core.model.TvStateV2(screen = app.ferry.core.model.TvStateV2.SCREEN_EXPLORER)
@@ -415,7 +415,7 @@ private fun Tile(api: FerryApi, here: FsLoc, e: FsEntry, modifier: Modifier, onF
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.5f).background(FerryTokens.scrimTile))
             Text(
                 e.name,
-                style = MaterialTheme.typography.titleSmall, // B321: 22 sp on two lines (TV floor 20 sp), not 26 sp on one
+                style = MaterialTheme.typography.titleSmall, // B343: 22 sp on two lines (TV floor 20 sp), not 26 sp on one
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onSurface,

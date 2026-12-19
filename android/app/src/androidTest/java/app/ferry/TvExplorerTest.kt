@@ -65,7 +65,7 @@ class TvExplorerTest {
             SendHelpers.settle()
             Shots.take("tv-explorer")
 
-            // Grid of 4 (B321): Down → tile 5 (Photos), Right → Send here, Right → Videos; OK opens it.
+            // Grid of 4 (B343): Down → tile 5 (Photos), Right → Send here, Right → Videos; OK opens it.
             phone.key("down")
             focus("second row", "item:Photos")
             phone.key("right")
