@@ -32,11 +32,7 @@ class TvSlideshowTest {
             val names = listOf("photo1.jpg", "photo2.jpg", "photo3.jpg", "photo4.jpg", "photo5.jpg", "broken.jpg")
             t.waitOutbox(*names.toTypedArray())
             t.waitFocus("a card focused", 20_000) { t.current != null }
-            while (t.current?.row != "photos") { // Ph28a: PC row (Browse PC), Videos, then Photos
-                val r = t.current?.row
-                check(r == "pc" || r == "videos") { "no Photos row below ${t.describe()}" }
-                t.press("down") { it != null && it.row != r }
-            }
+            t.downToRow("photos") // Ph28a: PC row (Browse PC), Videos, then Photos
             t.focusFirstInRow()
             assertEquals(RowFocus("photos", 0), t.current)
             val slideshowCard = t.title!!
@@ -160,8 +156,7 @@ class TvSlideshowTest {
             SendHelpers.waitConnected()
             val t = TvHelpers(sc)
             t.waitOutbox("photo1.jpg", "photo5.jpg", "broken.jpg")
-            t.waitFocus("a card focused", 20_000) { t.current != null }
-            t.press("down") { it?.row == "photos" }
+            t.downToRow("photos") // Ph28a: below the PC row and Videos
             t.focusFirstInRow()
             t.ok("slideshow shown") { it is Screen.TvViewer }
             SendHelpers.waitUntil("slideshow playing", 5_000) { TvViewerState.open && TvViewerState.playing }

@@ -146,6 +146,17 @@ class TvHelpers(private val sc: ActivityScenario<MainActivity>) {
         check(this.title == title) { "no card '$title' in $row (focus ${describe()})" }
     }
 
+    /** Ph28a: Down from the focused card until [row] has the focus (the PC row is above Videos and Photos). */
+    fun downToRow(row: String) {
+        waitFocus("a card focused", 20_000) { current != null }
+        var n = 0
+        while (current?.row != row) {
+            check(n++ < 4) { "no $row row below ${describe()}" }
+            val r = current?.row
+            press("down") { it != null && it.row != r }
+        }
+    }
+
     /** Moves left along the focused row to its first card. */
     fun focusFirstInRow() {
         while (current!!.index > 0) {
