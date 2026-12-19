@@ -123,6 +123,9 @@ fun PreviewOverlay(
             }
     }
     DisposableEffect(Unit) {
+        // B315: the page is published with `open` (the LaunchedEffect below runs a frame later; a test that saw
+        // `open` could read page -1, PcExplorerTest run 49676490352).
+        PreviewProbe.page = page
         PreviewProbe.open = true
         AppGraph.log("preview", "overlay shown")
         onDispose {
