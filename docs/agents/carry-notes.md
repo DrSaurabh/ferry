@@ -544,3 +544,20 @@
   `NewFolderField`. Only the Send tab passes `rememberSendFlow(dest = …)`; shares and Other files still go to the inbox.
 - Not done yet (Ph27b open items): a chip on the PC tab header
   (design §6.6, Ph32); tour/mockup comparison for `phone-folder-chooser`.
+## From Ph31 (for Ph32, Ph33, Ph34)
+- `pc/updater.py` = the PC self-update: `check_latest(opener)` / `download_verify(release, dest, opener)` /
+  `stage(zip, install_dir, ver)` / `swap(...)` + `Updater` (`app.updater`; state via `/local/status.update`,
+  actions `POST /local/check-updates`, `/local/install-update`). Constants `UPDATE_REPO = "DrSaurabh/ferry"` (M227:
+  Ph34's friend-ready grep must allow-list it in `pc/updater.py`), release assets `Ferry-PC-<ver>.zip`, `Ferry.apk`,
+  `SHA256SUMS` (Ph32's `PcZipFetchTest` should use the same names; digest = asset `digest` `sha256:<hex>`).
+- `/api/v1/pc-bundle` (B270): a self-updated install keeps the verified zip as `<install>\Ferry-PC.zip` (B338); a
+  fresh Ferry.bat install has none yet → Ph32 decides (phone falls back to the GitHub release, CP241).
+- `release.yml`: dispatch only; inputs `run` (green android.yml run NUMBER on main with a verified zip) and
+  `dry_run` (default true; always dry on a branch: draft under `v2.2.<run>-dryrun-<id>`, checked through the API
+  with `pc/tools/release_check.py`, deleted). A real release = dispatch on `main` with `dry_run=false` — only by
+  the coordinator/owner after the delivery checks; turn on "immutable releases" in the repo settings first (design
+  §9.3, delivery notes). No release exists yet, so every PC logs `update step=check result=no_release` and the
+  window shows "No update information yet." (CP220).
+- Review: `update step=verify result≠ok` = G16; `update step=stage|swap result=failed` = G12 (Ph34: already done).
+- Guide/handoff (Ph34): Settings › Updates (Check daily, Check now, Install updates automatically — only with the
+  API digest, idle 10 min, no transfer), banner "Ferry <ver> is ready — Install", tray "Check for updates".
