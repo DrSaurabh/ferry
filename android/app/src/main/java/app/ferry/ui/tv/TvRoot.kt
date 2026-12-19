@@ -45,7 +45,7 @@ fun TvRoot(nav: Navigator, vm: TvViewModel = viewModel()) {
             LogScreen("tv_cast")
             key(showing.id) { TvCastScreen(showing) }
         } else when (val s = nav.current) {
-            is Screen.TvPlayer -> TvPlayerScreen(s) { nav.pop() }
+            is Screen.TvPlayer -> TvPlaylistPlayer(s) { nav.pop() }
             is Screen.TvViewer -> TvViewerScreen(s, onBack = { nav.pop() })
             is Screen.TvDoc -> app.ferry.ui.tv.doc.TvDocScreen(s) { nav.pop() }
             else -> Column(

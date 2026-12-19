@@ -18,7 +18,6 @@ import app.ferry.R
 import app.ferry.cast.CastStateMapper
 import app.ferry.cast.Reachability
 import app.ferry.core.model.CastRequest
-import app.ferry.core.model.ControlRequest
 import app.ferry.ui.nav.Screen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -50,20 +49,12 @@ private fun CastVideo(show: CastSinkImpl.Show) {
     val items = show.req.items
     var index by remember(show.id) { mutableIntStateOf(show.req.start.coerceIn(0, items.size - 1)) }
     val item = items[index]
+    // B17 (Ph28a): the phone's next/prev and the remote's ⏮/⏭ through the shared playlist rule (badge at the ends).
+    val control = PlaylistControl.rememberControl(show.id, items.size, { index }) { index = it }
     key(show.id, index) {
         val screen = remember { Screen.TvPlayer(item.name, item.url, resumeKey = null) } // no resume for casts
-        TvPlayerScreen(screen, publish = false, menu = TvMenuKind.CAST) { CastSinkImpl.stop("Back on the TV") }
-    }
-    ControlBus.Accept(ControlRequest.NEXT, ControlRequest.PREV)
-    LaunchedEffect(show.id) {
-        ControlBus.requests.collect { c ->
-            val h = TvPlayerState.host
-            when (c.action) { // toggle / play / pause / seek / seek_to: the player screen's own collector
-                ControlRequest.NEXT -> if (index < items.size - 1) index++
-                ControlRequest.PREV -> if (h != null && h.player.currentPosition > 3_000) h.player.seekTo(0) else if (index > 0) index--
-                else -> {}
-            }
-            Unit
+        TvPlayerScreen(screen, publish = false, menu = TvMenuKind.CAST, onSkip = { control.skip(it, "remote") }, badge = control.badge) {
+            CastSinkImpl.stop("Back on the TV")
         }
     }
     LaunchedEffect(show.id) {
@@ -72,7 +63,7 @@ private fun CastVideo(show: CastSinkImpl.Show) {
             if (h != null) {
                 val p = h.player
                 val ended = p.playbackState == Player.STATE_ENDED
-                if (ended && index < items.size - 1) index++ // several videos: the next one starts by itself
+                if (ended) Playlist.afterEnd(index, items.size)?.let { index = it } // several videos: the next one starts by itself
                 val dur = p.duration.let { if (it == C.TIME_UNSET) -1L else it }
                 CastSinkImpl.report(
                     show.id,

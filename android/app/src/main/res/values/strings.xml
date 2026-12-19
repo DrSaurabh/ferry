@@ -405,6 +405,8 @@
     <string name="tv_on">On</string>
     <string name="tv_off">Off</string>
     <string name="tv_zoom_mode_badge">Zoom %1$s — arrows move, Rewind / Fast-forward zoom, OK fit, Back done</string>
+    <string name="tv_first_video">First video</string>
+    <string name="tv_last_video">Last video</string>
     <string name="tv_zoom_badge">Zoom %1$s · ☰ to change</string>
     <string name="tv_too_large">This video is 4K/8K — too large for this TV stick</string>
     <!-- Ph19 (A2, M25-C8): About — one string + res/raw/notices.txt; the version is BuildConfig.VERSION_NAME. -->

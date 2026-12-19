@@ -191,7 +191,11 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
         AppGraph.log("tv", "OK on $row/$i ${c.title}")
         val f = c.file
         when (c.kind) {
-            CardKind.Video -> if (f != null) nav.push(Screen.TvPlayer(f.name, conn.api.absoluteUrl(f.url), ResumeRule.key(f.name, f.size, f.mtime)))
+            CardKind.Video -> if (f != null) { // B17 (Ph28a): the Videos row is the playlist (⏮/⏭)
+                val list = rows.firstOrNull { it.key == row }?.cards.orEmpty().mapNotNull { it.file }
+                    .map { PlayItem(it.name, conn.api.absoluteUrl(it.url), ResumeRule.key(it.name, it.size, it.mtime)) }
+                nav.push(Screen.TvPlayer(f.name, conn.api.absoluteUrl(f.url), ResumeRule.key(f.name, f.size, f.mtime), list, i))
+            }
             CardKind.Apk -> if (f != null) vm.installing.value = f
             CardKind.Slideshow -> if (photos.isNotEmpty()) nav.push(Screen.TvViewer(photos, 0, slideshow = true))
             CardKind.Photo -> {

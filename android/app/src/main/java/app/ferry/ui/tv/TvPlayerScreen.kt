@@ -18,6 +18,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,7 +63,15 @@ import app.ferry.ui.common.FerryTonalButton
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun TvPlayerScreen(s: Screen.TvPlayer, publish: Boolean = true, menu: TvMenuKind = TvMenuKind.VIDEO, onBack: () -> Unit) {
+fun TvPlayerScreen(
+    s: Screen.TvPlayer,
+    publish: Boolean = true,
+    menu: TvMenuKind = TvMenuKind.VIDEO,
+    position: Pair<Int, Int> = 0 to 1,
+    onSkip: ((next: Boolean) -> Unit)? = null,
+    badge: String? = null,
+    onBack: () -> Unit,
+) {
     val ctx = LocalContext.current
     val host = remember(s) { PlayerHost(ctx, s.url, s.name) }
     val offer = remember(s) {
@@ -152,7 +162,7 @@ fun TvPlayerScreen(s: Screen.TvPlayer, publish: Boolean = true, menu: TvMenuKind
                     "player",
                     TvStateV2(
                         screen = TvStateV2.SCREEN_PLAYER, kind = CastRequest.VIDEO, source = TvStateV2.SOURCE_PC, title = s.name,
-                        index = 0, count = 1, playing = p.playWhenReady && p.playbackState != Player.STATE_ENDED,
+                        index = position.first, count = position.second, playing = p.playWhenReady && p.playbackState != Player.STATE_ENDED,
                         positionMs = p.currentPosition.coerceAtLeast(0), durationMs = dur, zoom = zoom.info(),
                     ),
                 )
@@ -181,6 +191,9 @@ fun TvPlayerScreen(s: Screen.TvPlayer, publish: Boolean = true, menu: TvMenuKind
             code == KeyEvent.KEYCODE_MEDIA_REWIND -> { if (down) { host.seekBy(-30_000); show() }; true }
             code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { if (down) { host.seekBy(30_000); show() }; true }
             code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN -> { if (down) show(); true }
+            // B17 (Ph28a): ⏮/⏭ on the remote move in the playlist (a lone video: "First video" / "Last video" too).
+            onSkip != null && code == KeyEvent.KEYCODE_MEDIA_NEXT -> { if (first) { onSkip(true); show() }; true }
+            onSkip != null && code == KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { if (first) { onSkip(false); show() }; true }
             else -> false
         }
     }
@@ -231,6 +244,15 @@ fun TvPlayerScreen(s: Screen.TvPlayer, publish: Boolean = true, menu: TvMenuKind
             )
         }
         ZoomBadge(zoom)
+        badge?.let { // B17: "First video" / "Last video" at the ends of the playlist
+            Text(
+                it,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.align(Alignment.TopCenter).padding(vertical = 27.dp)
+                    .background(FerryTokens.scrimStrong, FerryTokens.shapeS).padding(16.dp).testTag("tv-playlist-badge"),
+            )
+        }
         message?.let {
             Text(
                 it,
@@ -257,6 +279,77 @@ fun TvPlayerScreen(s: Screen.TvPlayer, publish: Boolean = true, menu: TvMenuKind
             },
             onDismiss = onBack,
         )
+    }
+}
+
+/**
+ * Ph28a (B17, design §5.6): a video started from a list (the outbox Videos row, the phone's `open`) plays in that
+ * list — ⏮/⏭ from the remote and the phone's `next`/`prev` move in it ([Playlist]); at the ends nothing changes and
+ * the badge says "First video" / "Last video". Each video is its own [TvPlayerScreen] (its resume key; leaving one
+ * saves its position, B14). Back leaves the whole list. Shared with the cast player ([PlaylistControl]).
+ */
+@Composable
+fun TvPlaylistPlayer(s: Screen.TvPlayer, onBack: () -> Unit) {
+    val list = s.list.ifEmpty { listOf(PlayItem(s.name, s.url, s.resumeKey)) }
+    var index by remember(s) { mutableIntStateOf(Playlist.startIndex(s.index, list.size)) }
+    val control = PlaylistControl.rememberControl(s, list.size, { index }) { index = it }
+    val item = list[index]
+    key(index) {
+        val screen = remember { Screen.TvPlayer(item.name, item.url, item.resumeKey) }
+        TvPlayerScreen(screen, position = index to list.size, onSkip = { control.skip(it, "remote") }, badge = control.badge, onBack = onBack)
+    }
+}
+
+/**
+ * B17: the ⏮/⏭ logic around a player — the phone's `next`/`prev` (ControlBus) and the remote's media keys (via
+ * [skip]), the end badge for [FerryTokens.badgeHoldMs]. [index] reads the current item, [go] plays another one.
+ */
+class PlaylistControl private constructor(private val count: Int, private val index: () -> Int, private val go: (Int) -> Unit) {
+    var badge by mutableStateOf<String?>(null)
+        private set
+    private var tick by mutableIntStateOf(0)
+    internal var firstText = ""
+    internal var lastText = ""
+
+    fun skip(next: Boolean, via: String) {
+        val i = index()
+        val pos = TvPlayerState.host?.player?.currentPosition ?: 0L
+        when (val m = if (next) Playlist.next(i, count) else Playlist.prev(i, pos)) {
+            is Playlist.Move.To -> {
+                AppGraph.log("player", "${if (next) "next" else "previous"} ($via): ${m.index + 1} of $count")
+                go(m.index)
+            }
+            Playlist.Move.Restart -> TvPlayerState.host?.player?.seekTo(0)
+            Playlist.Move.First -> { badge = firstText; tick++ }
+            Playlist.Move.Last -> { badge = lastText; tick++ }
+        }
+        TvPlayerState.playlistBadge = badge
+    }
+
+    companion object {
+        @Composable
+        fun rememberControl(owner: Any, count: Int, index: () -> Int, go: (Int) -> Unit): PlaylistControl {
+            val c = androidx.compose.runtime.remember(owner) { PlaylistControl(count, index, go) }
+            c.firstText = stringResource(R.string.tv_first_video)
+            c.lastText = stringResource(R.string.tv_last_video)
+            LaunchedEffect(c, c.tick) {
+                if (c.badge != null) {
+                    delay(FerryTokens.badgeHoldMs)
+                    c.badge = null
+                    TvPlayerState.playlistBadge = null
+                }
+            }
+            ControlBus.Accept(ControlRequest.NEXT, ControlRequest.PREV)
+            LaunchedEffect(c) {
+                ControlBus.requests.collect { r ->
+                    when (r.action) { // toggle / play / pause / seek / seek_to: the player screen's own collector
+                        ControlRequest.NEXT -> c.skip(true, "phone")
+                        ControlRequest.PREV -> c.skip(false, "phone")
+                    }
+                }
+            }
+            return c
+        }
     }
 }
 
@@ -304,6 +397,8 @@ object TvPlayerState {
     @Volatile var resumeOffer: Long? = null
     @Volatile var resumeFocused = false
     @Volatile var controllerVisible = false
+    /** B17: the "First video" / "Last video" badge on show (tests). */
+    @Volatile var playlistBadge: String? = null
     /** Playback position when the player screen last closed (tests: what the resume store should hold). */
     @Volatile var closedAtMs: Long? = null
 }

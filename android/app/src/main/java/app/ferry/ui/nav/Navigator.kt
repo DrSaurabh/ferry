@@ -21,8 +21,14 @@ sealed interface Screen {
     /** The phone controller (Ph18, design §2, M21): the one TV screen (Browse, remote pad, what the TV shows). */
     object Controller : Screen
     object TvHome : Screen
-    /** The TV video player (Ph8b); [url] is absolute; [resumeKey] = `name|size|mtime` (null: no resume). */
-    data class TvPlayer(val name: String, val url: String, val resumeKey: String? = null) : Screen
+    /**
+     * The TV video player (Ph8b); [url] is absolute; [resumeKey] = `name|size|mtime` (null: no resume). Ph28a (B17):
+     * [list] = the playlist it was started from (the outbox row, later the explorer folder), [index] = this video in it.
+     */
+    data class TvPlayer(
+        val name: String, val url: String, val resumeKey: String? = null,
+        val list: List<app.ferry.ui.tv.PlayItem> = emptyList(), val index: Int = 0,
+    ) : Screen
     /** TV photo viewer (paused at [start]) or slideshow (auto-advance from [start]) (Ph8b). */
     data class TvViewer(val photos: List<app.ferry.ui.tv.TvPhoto>, val start: Int, val slideshow: Boolean) : Screen
     /** TV document (Ph17b, T8): a PDF or text file; [url] absolute; [kind] = [PDF] | [TEXT]. */
