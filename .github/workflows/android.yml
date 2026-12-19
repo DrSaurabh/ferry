@@ -498,6 +498,13 @@ jobs:
           ALLOW=""
           if [ "$PHONE" != success ] || [ "$TV" != success ] || [ "$API25" != success ] || [ "$TV28" != success ]; then ALLOW="--allow-missing"; fi
           python tools/build_guide.py docs/guide/guide.md --shots shots --out pc/Ferry-Guide.html $ALLOW
+      # 2.2 (CP211, CP231): the user zip is the 2.2 layout since Ph26c (B333): embeddable Python pinned by SHA-256,
+      # cached by it; package-win installs it on Windows before dist may publish it.
+      - name: Embeddable Python SHA-256 (cache key)
+        id: embed
+        run: echo "sha=$(python pc/tools/package.py --print-embed-sha)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with: { path: "${{ runner.temp }}/ferry-embed", key: "python-embed-${{ steps.embed.outputs.sha }}" }
       - name: Build Ferry-<version>.zip
         id: zip
         env:
@@ -505,6 +512,7 @@ jobs:
           TV: ${{ needs.emulator-tv.result }}
           API25: ${{ needs.emulator-api25.result }}
           TV28: ${{ needs.emulator-tv28.result }}
+          FERRY_EMBED_CACHE: "${{ runner.temp }}/ferry-embed"
         run: |
           python pc/tools/package.py --app-dir pc/app --out dist --guide pc/Ferry-Guide.html
           ZIP=$(ls dist/Ferry-*.zip)
@@ -516,7 +524,7 @@ jobs:
           fi
           echo "name=Ferry-$VER$SUFFIX" >> "$GITHUB_OUTPUT"
           echo "verified=$VERIFIED" >> "$GITHUB_OUTPUT"
-          unzip -l "$ZIP"
+          unzip -l "$ZIP" | grep -v "/runtime/"
           {
             echo "### Ferry-$VER$SUFFIX"
             echo "emulator-phone: $PHONE · emulator-tv: $TV · emulator-api25: $API25 · emulator-tv28: $TV28"
@@ -527,24 +535,10 @@ jobs:
           name: ${{ steps.zip.outputs.name }}
           path: dist/Ferry-*.zip
           retention-days: 90
-      # 2.2 Ph26b (CP211, CP231): the 2.2-layout zip is built too (embeddable Python pinned by SHA-256, cached by
-      # it); only package-win uses it. The user zip above (dist) keeps the 2.1 layout until Ph26c.
-      - name: Embeddable Python SHA-256 (cache key)
-        id: embed
-        run: echo "sha=$(python pc/tools/package.py --print-embed-sha)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
-        with: { path: "${{ runner.temp }}/ferry-embed", key: "python-embed-${{ steps.embed.outputs.sha }}" }
-      - name: Build Ferry-<version>-v22.zip (opt-in layout)
-        env: { FERRY_EMBED_CACHE: "${{ runner.temp }}/ferry-embed" }
-        run: |
-          python pc/tools/package.py --layout v22 --app-dir pc/app --out dist-v22 --guide pc/Ferry-Guide.html
-          unzip -l dist-v22/Ferry-*-v22.zip | tail -n 3
-      - uses: actions/upload-artifact@v4
-        with: { name: ferry-pc-v22, path: dist-v22/Ferry-*-v22.zip, retention-days: 30 }
 
   package-win:
-    # 2.2 Ph26b (CP211, CP232, CP244): the 2.2-layout zip on Windows - selftest with the bundled Python (imports,
-    # HTTPS) and a 10 s launcher start/stop (/api/v1/info, start-ok.json). Ph26c: the real Ferry.bat install (CP228).
+    # 2.2 (CP211, CP228, CP232, CP244): the user zip on Windows - selftest with the bundled Python (imports, HTTPS),
+    # the real Ferry.bat install / re-run / manual update and the window checks in headless Edge (ci_win_check.py).
     needs: package
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.package.result == 'success' }}
     runs-on: windows-latest
@@ -554,10 +548,10 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
       - uses: actions/download-artifact@v4
-        with: { name: ferry-pc-v22, path: dl }
-      - name: Selftest + launcher start/stop (pc/tools/ci_win_check.py)
+        with: { name: "${{ needs.package.outputs.name }}", path: dl }
+      - name: Selftest, Ferry.bat install, window checks (pc/tools/ci_win_check.py)
         shell: bash
-        run: python pc/tools/ci_win_check.py dl/Ferry-*-v22.zip
+        run: python pc/tools/ci_win_check.py dl/Ferry-*.zip
 
   dist:
     # Delivery workaround (B38): the agent workspace cannot download Actions artifacts (proxy 403), so a

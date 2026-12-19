@@ -4,16 +4,17 @@ Ferry moves photos, videos and files between your Android phone, your Fire TV an
 
 ## Start Ferry on the PC
 
-1. Unzip the Ferry zip into a folder, for example Documents\Ferry (first right-click the zip > Properties > tick **Unblock**).
-2. Python 3.8 or newer must be installed (from python.org, tick **Add python.exe to PATH**).
-3. Double-click **Ferry.bat**. A black window opens with a QR code. The first time, Windows Firewall asks about "Python": tick **Private networks** and click **Allow access**.
-4. Keep the window open while you use Ferry. After the first phone has connected, the QR code is no longer shown: press **A** in the window to show it again.
+1. Right-click the Ferry zip > **Extract All…** (any folder, for example Downloads). Nothing else to install: Ferry brings its own Python.
+2. Double-click **Ferry.bat** in the unzipped folder. If Windows asks whether to run Ferry.bat, click **Run**. Ferry copies itself to your user folder (`%LOCALAPPDATA%\Ferry`, no administrator needed), adds a **Ferry** shortcut to the Desktop and the Start menu and opens its window.
+3. The welcome page shows your folders, **Start with Windows** (on) and the QR code for your phone. Click **Done**. You can then delete the unzipped folder. Used Ferry 2.1 before? The welcome page offers to copy its settings and logs (copy, never move); the old folder can be deleted afterwards.
+4. The first time, Windows asks about "Python": tick **Private networks** and click **Allow access**.
+5. Ferry then lives in the tray, near the clock: double-click its icon (or the Desktop shortcut) to open the window, right-click it > **Quit Ferry** to stop it. The QR code is always under **Add a device**.
 
 Files from the phone arrive in **Downloads\Phone**. Files you want on the phone or TV go into the **Ferry outbox** folder on your Desktop.
 
 ## Install on the phone
 
-1. Phone and PC on the same Wi-Fi. Point the phone's camera at the QR code in the Ferry window and tap the link (or type the "App page" address from the window into Chrome, for example `192.168.1.5:8765/app`).
+1. Phone and PC on the same Wi-Fi. Point the phone's camera at the QR code in the Ferry window (**Add a device**) and tap the link (or type the "App page" address from the window into Chrome, for example `192.168.1.5:8765/app`).
 2. Tap **Download Ferry for Android**, open the downloaded file and tap **Install**. If Android says Chrome may not install apps: tap Settings, turn on **Allow from this source**, press Back and tap Install.
 3. Open Ferry. Four short steps follow; each says what to choose on the Android screen that comes next.
 
@@ -87,14 +88,14 @@ The Menu key also has **Something's wrong** and **About**. In a slideshow it add
 
 ## Updating Ferry and the TV
 
-1. On the PC: close the Ferry window, unzip the new Ferry zip into the same folder (replace the files) and start Ferry.bat again.
-2. On the phone: Ferry shows **New Ferry 2.1.x is ready → Update**. Tap it, then Install.
+1. On the PC: unzip the new Ferry zip and double-click its **Ferry.bat**. Ferry closes itself, adds the new version and starts again; folders, settings and logs stay. An older or the same zip changes nothing.
+2. On the phone: Ferry shows **New Ferry 2.2.x is ready → Update**. Tap it, then Install.
 
 ![Update on the phone](shot:update-banner.png)
 
 ### Updating the TV
 
-1. Open Ferry on the TV. The bar **New Ferry 2.1.x is ready → Update** is at the top: press **Up** until it is highlighted, then **OK**.
+1. Open Ferry on the TV. The bar **New Ferry 2.2.x is ready → Update** is at the top: press **Up** until it is highlighted, then **OK**.
 2. The first time, the TV asks to allow Ferry to install apps: press OK, turn **Ferry ON**, press Back. On some Fire TVs (Fire OS 8) Ferry restarts after this: press OK on Update once more.
 3. Press **Install**, then **Open**.
 
@@ -108,7 +109,7 @@ If Ferry does something odd, tap **Something's wrong** right away: on the phone 
 
 ![Something's wrong on the phone](shot:tour-wrong-dialog.png) ![Noted on the TV](shot:menu-noted.png)
 
-Phones and TVs send their logs to the PC by themselves (into the **logs** folder next to ferry.py). To send them for a check: press **Z** in the Ferry window on the PC. Ferry makes **logs\ferry-logs-date.zip** and prints where it is; send that zip to Claude.
+Phones and TVs send their logs to the PC by themselves (Ferry window > **Logs** > **Open logs folder**). To send them for a check: in the Ferry window on the PC open **Logs** and click **Zip logs for Claude**. Ferry makes **ferry-logs-date.zip** in the logs folder; send that zip to Claude.
 
 ## About
 
@@ -122,7 +123,7 @@ Phone: Settings > **About Ferry**. TV: Menu key > **About**. Both show the versi
 
 **"PC not found"** (phone or TV):
 
-- Is the Ferry window open on the PC?
+- Is Ferry running on the PC (its icon in the tray)? The window's **Status** page also says when Windows may be blocking Ferry.
 - Phone/TV and PC on the same Wi-Fi? Guest networks block Ferry.
 - Windows must treat your Wi-Fi as **Private** (Settings > Network & Internet > Wi-Fi > your network).
 - The firewall must allow "Python" on private networks (Ferry uses TCP and UDP port 8765).

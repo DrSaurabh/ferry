@@ -1,5 +1,5 @@
-"""2.2 Ph26b (design §9.4, M207/M208, CP211/CP212/CP231): `package.py --layout v22` builds the new layout with the
-pinned embeddable Python; the default (dist) layout stays the 2.1 one until Ph26c."""
+"""2.2 (design §9.4, M207/M208, CP211/CP212/CP231): `package.py` builds the 2.2 layout with the pinned embeddable
+Python (opt-in `--layout v22` in Ph26b; the only layout since Ph26c's flip, B333)."""
 import hashlib
 import importlib.util
 import io
@@ -46,9 +46,8 @@ def build_v22(pkg, tmp_path, *extra):
     app = tmp_path / "app"
     write_app(app, APK, code=20214, name="2.2.214")
     out = tmp_path / "dist"
-    assert pkg.main(["--layout", "v22", "--app-dir", str(app), "--out", str(out), "--embed-zip", pkg.test_embed]
-                    + list(extra)) == 0
-    return out / "Ferry-2.2.214-v22.zip"
+    assert pkg.main(["--app-dir", str(app), "--out", str(out), "--embed-zip", pkg.test_embed] + list(extra)) == 0
+    return out / "Ferry-2.2.214.zip"
 
 
 def test_v22_layout(pkg, tmp_path):
@@ -89,8 +88,8 @@ def test_v22_is_deterministic(pkg, tmp_path):
 
 def test_v22_no_apk(pkg, tmp_path):
     out = tmp_path / "noapk"
-    assert pkg.main(["--layout", "v22", "--no-apk", "--out", str(out), "--embed-zip", pkg.test_embed]) == 0
-    z = out / ("Ferry-%s-v22.zip" % pkg.ferry.VERSION)
+    assert pkg.main(["--no-apk", "--out", str(out), "--embed-zip", pkg.test_embed]) == 0
+    z = out / ("Ferry-%s.zip" % pkg.ferry.VERSION)
     with zipfile.ZipFile(str(z)) as zf:
         names = zf.namelist()
     assert not any(n.endswith("Ferry.apk") for n in names)
@@ -147,13 +146,28 @@ def test_pinned_embeddable_constants():
     assert len(mod.EMBED_SHA256) == 64 and int(mod.EMBED_SHA256, 16) >= 0
 
 
-def test_default_layout_unchanged(tmp_path):
-    """CP231: the dist zip keeps the 2.1 layout (Ferry.bat, ferry.py at the top) until Ph26c."""
-    mod = load_package()
-    app = tmp_path / "app"
-    write_app(app, APK, code=20214, name="2.2.214")
-    assert mod.main(["--app-dir", str(app), "--out", str(tmp_path / "d")]) == 0
-    with zipfile.ZipFile(str(tmp_path / "d" / "Ferry-2.2.214.zip")) as zf:
-        names = zf.namelist()
-    assert "Ferry/Ferry.bat" in names and "Ferry/ferry.py" in names and "Ferry/app/Ferry.apk" in names
-    assert not any(n.startswith(("Ferry/runtime/", "Ferry/app-")) or n == "Ferry/launcher.pyw" for n in names)
+def test_layout_switch_is_gone(pkg, tmp_path):
+    """CP231 flip (Ph26c, B333): one layout; `--layout` is refused, nothing is written."""
+    with pytest.raises(SystemExit):
+        pkg.main(["--layout", "v21", "--no-apk", "--out", str(tmp_path / "d"), "--embed-zip", pkg.test_embed])
+    assert not (tmp_path / "d").exists()
+
+
+def test_line_endings_guide_and_licence(pkg, tmp_path):
+    """2.1 rules kept in the 2.2 layout (Ph19 A1/A3): CRLF for README/.bat/licences, LF for .py; the guide beside
+    ferry.py (served at /guide); LICENSE = the repo root's MIT text = LICENSE.txt."""
+    guide = tmp_path / "Ferry-Guide.html"
+    guide.write_bytes(b"<!doctype html><title>Ferry guide</title>")
+    z = build_v22(pkg, tmp_path, "--guide", str(guide))
+    app = "Ferry/app-2.2.214/"
+    with zipfile.ZipFile(str(z)) as zf:
+        for n in ("Ferry/README.txt", "Ferry/Ferry.bat", app + "LICENSE.txt"):
+            d = zf.read(n)
+            assert b"\r\n" in d and b"\n" not in d.replace(b"\r\n", b""), n
+        for n in (app + "ferry.py", app + "setup_win.py", "Ferry/launcher.pyw"):
+            assert b"\r\n" not in zf.read(n), n
+        assert zf.read(app + "Ferry-Guide.html") == guide.read_bytes()
+        lic = zf.read(app + "LICENSE").replace(b"\r\n", b"\n")
+        assert b"MIT License" in lic and b"Copyright (c) 2026 Saurabh Sawhney" in lic
+        assert zf.read(app + "LICENSE") == zf.read(app + "LICENSE.txt") == zf.read("Ferry/LICENSES/Ferry-LICENSE.txt")
+        assert "Ferry/DEVICE-CHECKLIST.txt" not in zf.namelist()                 # A7 (CO13)

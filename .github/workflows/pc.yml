@@ -31,7 +31,7 @@ jobs:
         working-directory: .
         run: python -m pytest -q -ra tools/tests
       # 2.2 Ph26b (CP211, CP239, CP244): build the 2.2-layout zip without the APK (embeddable Python cached by its
-      # pinned SHA-256) and run pc/tools/ci_win_check.py on it: bundled selftest + launcher start/stop.
+      # pinned SHA-256) and run pc/tools/ci_win_check.py on it: selftest, real Ferry.bat install, Edge window checks.
       - name: Embeddable Python SHA-256 (cache key)
         id: embed
         if: matrix.os == 'windows-latest' && matrix.py == '3.13'
@@ -40,13 +40,13 @@ jobs:
       - uses: actions/cache@v4
         if: matrix.os == 'windows-latest' && matrix.py == '3.13'
         with: { path: "${{ runner.temp }}/ferry-embed", key: "python-embed-${{ steps.embed.outputs.sha }}" }
-      - name: 2.2 zip on Windows (package.py --no-apk --layout v22 + ci_win_check.py)
+      - name: 2.2 zip on Windows (package.py --no-apk + ci_win_check.py)
         if: matrix.os == 'windows-latest' && matrix.py == '3.13'
         shell: bash
         env: { FERRY_EMBED_CACHE: "${{ runner.temp }}/ferry-embed" }
         run: |
-          python tools/package.py --no-apk --layout v22 --out ../dist-v22
-          python tools/ci_win_check.py ../dist-v22/Ferry-*-v22.zip
+          python tools/package.py --no-apk --out ../dist-v22
+          python tools/ci_win_check.py ../dist-v22/Ferry-*.zip
       - name: Collect logs
         if: failure()
         shell: python

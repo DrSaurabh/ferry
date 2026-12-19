@@ -265,7 +265,7 @@ def test_main_refuses_temp_and_missing_localappdata(tmp_path, capsys, monkeypatc
 
 def test_new_ferry_bat_calls_the_install_step():
     from helpers import ROOT
-    with open(os.path.join(ROOT, "install", "Ferry.bat"), encoding="ascii") as f:
+    with open(os.path.join(ROOT, "Ferry.bat"), encoding="ascii") as f:
         bat = f.read()
     assert 'runtime\\python.exe" -I "%APP%\\setup_win.py"' in bat
     assert "--no-pause" in bat and "Extract All" in bat

@@ -15,7 +15,7 @@
 # Requires Python 3.8+ and nothing else (standard library only). The QR code is drawn with
 # the bundled qrcodegen.py (Project Nayuki, MIT). If that file is missing Ferry still works.
 #
-# Start it with Ferry.bat (Windows) or ferry.sh (Linux), or:  python ferry.py
+# Windows users install it with Ferry.bat (setup_win.py); developers: ferry.sh (Linux) or  python ferry.py
 
 from __future__ import annotations
 
@@ -3678,8 +3678,7 @@ def bind_server(port: int, app: Optional[AppContext], exclusive: bool = IS_WIN,
             winerr = getattr(e, "winerror", None)
             if winerr == 10013 or (winerr is None and e.errno == errno.EACCES):
                 if IS_WIN or winerr == 10013:
-                    raise FatalError("Windows has reserved port %d (often Hyper-V/WSL).\n"
-                                     "  Start Ferry with:  Ferry.bat --port %d" % (port, port + 35))
+                    raise FatalError("Windows has reserved port %d (often Hyper-V/WSL).\n  %s" % (port, port_hint(port + 35)))
                 raise FatalError("Permission denied for port %d. Start Ferry with:  ./ferry.sh --port %d"
                                  % (port, port + 35))
             if winerr == 10048 or e.errno == errno.EADDRINUSE:
@@ -3690,9 +3689,7 @@ def bind_server(port: int, app: Optional[AppContext], exclusive: bool = IS_WIN,
                 if time.monotonic() < deadline:
                     time.sleep(1.0)
                     continue
-                raise FatalError("Port %d is used by another program.\n"
-                                 "  Start Ferry with:  %s --port %d"
-                                 % (port, "Ferry.bat" if IS_WIN else "./ferry.sh", port + 35))
+                raise FatalError("Port %d is used by another program.\n  %s" % (port, port_hint(port + 35)))
             raise FatalError("Can't start the server on port %d: %s" % (port, e))
 
 
@@ -4521,9 +4518,18 @@ def selftest_https(host: str = SELFTEST_HTTPS_HOST, timeout: float = 15.0, conne
         conn.close()
 
 
+def port_hint(new_port: int, folder: str = HERE) -> str:
+    """What to do when the port is taken. 2.2 (Ph26c flip, B334): an installed Ferry has no console and Ferry.bat
+    installs instead of starting, so the installed copy points to the port setting in ferry-config.json."""
+    if paths.installed(folder):
+        return ('Change the port: in %s set "port": %d, then start Ferry again.'
+                % (os.path.join(DATA_DIR, config.CONFIG_NAME), new_port))
+    return "Start Ferry with:  %s --port %d" % ("python ferry.py" if IS_WIN else "./ferry.sh", new_port)
+
+
 def install_desktop() -> int:
     if IS_WIN:
-        print("Not needed on Windows - just double-click Ferry.bat.")
+        print("Not needed on Windows - Ferry.bat makes the shortcuts when it installs Ferry.")
         return 0
     d = os.path.join(os.path.expanduser("~"), ".local", "share", "applications")
     os.makedirs(d, exist_ok=True)

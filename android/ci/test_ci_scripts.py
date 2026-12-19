@@ -521,17 +521,20 @@ def test_package_win_gates_dist():
     assert "needs.package-win.result == 'success'" in cond and "needs.package.result == 'success'" in cond
     win = _job_block(text, "package-win")
     assert "needs: package" in win and "runs-on: windows-latest" in win
-    assert "pc/tools/ci_win_check.py" in win and "ferry-pc-v22" in win
+    # Ph26c flip (CP231, B333): one zip, the 2.2 layout - package-win checks the very zip dist publishes.
+    assert "pc/tools/ci_win_check.py dl/Ferry-*.zip" in win and "name: \"${{ needs.package.outputs.name }}\"" in win
     pkg = _job_block(text, "package")
-    assert "--layout v22" in pkg and "name: ferry-pc-v22" in pkg
-    assert "python pc/tools/package.py --app-dir pc/app --out dist --guide pc/Ferry-Guide.html" in pkg   # 2.1 layout
+    assert "--layout" not in text and "ferry-pc-v22" not in text
+    assert "python pc/tools/package.py --app-dir pc/app --out dist --guide pc/Ferry-Guide.html" in pkg
+    assert "FERRY_EMBED_CACHE" in pkg and "python-embed-" in pkg
 
 
 def test_pc_yml_runs_the_windows_zip_check():
     """CP244: the same ci_win_check.py runs on every push in the Windows 3.13 cell."""
     with open(os.path.join(HERE, "..", "..", ".github", "workflows", "pc.yml"), encoding="utf-8") as f:
         pc = f.read()
-    assert "python tools/package.py --no-apk --layout v22" in pc and "python tools/ci_win_check.py" in pc
+    assert "python tools/package.py --no-apk --out" in pc and "python tools/ci_win_check.py" in pc
+    assert "--layout" not in pc
     assert "matrix.os == 'windows-latest' && matrix.py == '3.13'" in pc
 
 

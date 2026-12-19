@@ -150,9 +150,11 @@ def test_launchers_static():
     assert b"\r\n" in bat and b"\n" not in bat.replace(b"\r\n", b"")
     bat.decode("ascii")
     text = bat.decode("ascii")
-    py_line = [l for l in text.splitlines() if "ferry.py %*" in l][0]
-    assert "&&" not in py_line and "||" not in py_line
-    assert "if errorlevel 1 pause" in text and "sys.version_info>=(3,8)" in text
+    # 2.2 (M207, Ph26c flip B333): Ferry.bat only starts the install step with the bundled Python (no installed
+    # Python needed); a failure keeps the window open unless CI's --no-pause is given.
+    py_line = [l for l in text.splitlines() if "setup_win.py" in l][0]
+    assert "&&" not in py_line and "||" not in py_line and 'runtime\\python.exe" -I' in py_line
+    assert "if not defined NOPAUSE pause" in text and "python.org" not in text
     sh = open(os.path.join(ROOT, "ferry.sh"), "rb").read()
     assert b"\r" not in sh and sh.startswith(b"#!/usr/bin/env bash")
     if not ferry.IS_WIN:      # "bash" on a Windows runner is the WSL stub; the Linux legs check the syntax
@@ -216,3 +218,15 @@ def test_message_catalogue_present():
                 "The app is being copied, try again in a moment", "no app bundled", "Can't rotate ferry-log.txt"):
         assert msg in src, msg
     assert re.search(r"Extract All", open(os.path.join(ROOT, "Ferry.bat")).read())
+
+
+def test_port_hint_follows_the_layout(tmp_path, monkeypatch):
+    """B334 (Ph26c flip): Ferry.bat installs now, so a port clash never tells the user to start Ferry.bat --port;
+    an installed copy (app-<ver> + current.json) points to the port setting in ferry-config.json."""
+    monkeypatch.setattr(ferry, "DATA_DIR", str(tmp_path / "data"))
+    assert "--port 8800" in ferry.port_hint(8800, folder=str(tmp_path)) and "Ferry.bat" not in ferry.port_hint(8800, folder=str(tmp_path))
+    app = tmp_path / "app-2.2.5"
+    app.mkdir()
+    (tmp_path / "current.json").write_text('{"app": "app-2.2.5"}')
+    hint = ferry.port_hint(8800, folder=str(app))
+    assert '"port": 8800' in hint and "ferry-config.json" in hint and "Ferry.bat" not in hint

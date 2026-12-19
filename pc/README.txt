@@ -1,42 +1,46 @@
-FERRY 2.1
+FERRY 2.2
 Move photos, videos and files between your phone, your Fire TV and this PC over your
-home Wi-Fi (home network only). Ferry for the PC needs Windows 10 or 11.
+home Wi-Fi (home network only). Ferry for the PC needs Windows 10 or 11 (64-bit).
+Nothing else to install: Ferry brings its own copy of Python.
 
-THE FULL GUIDE WITH PICTURES: open Ferry-Guide.html in this folder (double-click it).
-While Ferry runs, phones and TVs can open it too: http://<PC address>:8765/guide
-This README is the short plain-text version.
+THE FULL GUIDE WITH PICTURES: while Ferry runs, open http://localhost:8765/guide in
+any browser (phones and TVs can open http://<PC address>:8765/guide). The same page
+is the file Ferry-Guide.html in the app-2.2.x folder. This README is the short version.
 
 What is in this folder:
-  Ferry.bat              starts Ferry on the PC (double-click it)
-  app\Ferry.apk          the Ferry app for your phone and Fire TV
-  Ferry-Guide.html       the guide with pictures
-  Ferry self-test.bat    checks this PC if something doesn't work
-  LICENSE                Ferry's licence (MIT)
+  Ferry.bat                installs Ferry on this PC and starts it (double-click it)
+  app-2.2.x\app\Ferry.apk  the Ferry app for your phone and Fire TV
+  runtime, app-2.2.x,      Ferry's own files (Ferry.bat copies them, see below)
+  launcher.pyw
+  LICENSES                 Ferry's licence (MIT) and Python's licence
 
 ====================================================================================
 1. START FERRY ON THE PC (once)
 ====================================================================================
-1. Before you unzip: right-click the Ferry zip > Properties > tick "Unblock" > OK.
-2. Right-click the zip > Extract All... and choose a folder, e.g. Documents\Ferry.
-3. Python 3.8 or newer must be installed. If Ferry says it isn't, install it from
-   https://www.python.org/downloads/ and tick "Add python.exe to PATH".
-4. Double-click Ferry.bat. A black window opens with a QR code.
-5. The first time, Windows Firewall asks about "Python". Tick "Private networks" and
-   click "Allow access".
-Keep the Ferry window open while you use Ferry. Close it (or press Ctrl+C) to stop.
-Keys in the Ferry window: A = show the QR code and addresses again,
-Z = "Zip logs for Claude" (see Troubleshooting).
+1. Right-click the Ferry zip > Extract All... (any folder, e.g. Downloads).
+2. Double-click Ferry.bat. If Windows asks whether to run Ferry.bat, click Run.
+   Ferry copies itself to %LOCALAPPDATA%\Ferry (no administrator needed), adds a
+   "Ferry" shortcut on the Desktop and in the Start menu, and opens its window.
+3. The window's welcome page shows the folders, "Start with Windows" (on) and the
+   QR code for your phone. Click Done. You can then delete the unzipped folder.
+4. The first time, Windows asks about "Python": tick "Private networks" and click
+   "Allow access".
+Ferry then lives in the tray (bottom right, near the clock). Double-click its icon
+(or the Desktop shortcut) to open the window; right-click it > Quit Ferry to stop.
+Used Ferry 2.1 before? The welcome page offers to copy its settings and logs (it
+copies, it never moves or deletes). The old folder and its Ferry.bat can be deleted.
 
 Where files go on the PC:
   From the phone:     Downloads\Phone
   To phone and TV:    put files in the "Ferry outbox" folder on your Desktop
+  (Ferry window > Folders shows them and can change them.)
 
 ====================================================================================
 2. INSTALL THE APP ON YOUR PHONE (once)
 ====================================================================================
 1. The phone and the PC must be on the same Wi-Fi. Point the phone's camera at the
-   QR code in the Ferry window and tap the link (or type the "App page" address from
-   the window into Chrome, e.g. http://192.168.1.5:8765/app).
+   QR code in the Ferry window (Add a device) and tap the link (or type the "App
+   page" address into Chrome, e.g. http://192.168.1.5:8765/app).
 2. Tap "Download Ferry for Android", open the downloaded Ferry.apk and install it.
    If the phone says Chrome isn't allowed to install apps: tap Settings, turn on
    "Allow from this source", then press Back and tap Install.
@@ -52,12 +56,12 @@ WAY A: WITH THE "DOWNLOADER" APP
    Install unknown apps > Downloader: ON. (Fire OS 6: Apps from Unknown Sources: ON.)
    No "Developer options"? Settings > My Fire TV > About > select the first line and
    press OK 7 times, then press Back.
-3. In Downloader type the address the Ferry window shows, e.g. 192.168.1.5:8765/tv
-   and press Go. Press Install, then Open.
+3. In Downloader type the address the Ferry window shows under Add a device, e.g.
+   192.168.1.5:8765/tv and press Go. Press Install, then Open.
 WAY B: FROM THE PC WITH ADB (only if way A doesn't work)
    Turn on ADB debugging on the TV, then on the PC with Android's platform-tools:
      adb connect <TV address>
-     adb install "C:\Users\<you>\Documents\Ferry\app\Ferry.apk"
+     adb install "<unzipped folder>\app-2.2.x\app\Ferry.apk"
 
 ====================================================================================
 4. VIVO BATTERY SETTINGS (once, important)
@@ -82,25 +86,27 @@ key shows Zoom, Something's wrong and About.
 ====================================================================================
 6. UPDATING FERRY
 ====================================================================================
-1. Close the Ferry window. Unzip the new Ferry zip into the same folder and replace
-   the files. Start Ferry.bat again.
-2. Phone and TV then say "New Ferry 2.1.x is ready -> Update". Tap it (on the TV
+1. PC: unzip the new Ferry zip and double-click its Ferry.bat. Ferry closes itself,
+   adds the new version next to the old one and starts again; your folders,
+   settings and logs stay. (An older or the same zip changes nothing.)
+2. Phone and TV then say "New Ferry 2.2.x is ready -> Update". Tap it (on the TV
    press Up to the bar, then OK), then Install. On some Fire TVs (Fire OS 8) Ferry
    restarts after you allow installs: just press OK on Update once more.
 
 ====================================================================================
 7. TROUBLESHOOTING
 ====================================================================================
-"PC not found": is the Ferry window open? Same Wi-Fi (not a guest network)? Windows
-  network profile Private? Firewall allows "Python" for Private networks (Ferry uses
-  TCP and UDP 8765). Still not found: type the PC's address once in Ferry > Settings
+"PC not found": is Ferry running (tray icon)? Same Wi-Fi (not a guest network)?
+  Windows network profile Private? Firewall allows "Python" for Private networks
+  (Ferry uses TCP and UDP 8765). The window's Status page says when Windows may be
+  blocking Ferry. Still not found: type the PC's address once in Ferry > Settings
   (phone) or "Enter address" (TV), e.g. 192.168.1.5.
 Something's wrong: tap it (phone: the top-right menu; TV: Menu key). Ferry notes the
-  moment in its log. Then press Z in the Ferry window: it makes
-  logs\ferry-logs-<date>.zip in the Ferry folder; send that zip to Claude.
-Logs: logs\ferry-log.txt on the PC lists every transfer; phones and TVs send their
-  logs to logs\<device name>\ by themselves. On the phone: Ferry > Settings >
-  Share diagnostics log. Check this PC: double-click "Ferry self-test.bat".
+  moment in its log. Then in the Ferry window > Logs click "Zip logs for Claude": it
+  makes ferry-logs-<date>.zip in the logs folder; send that zip to Claude.
+Logs: ferry-log.txt (Ferry window > Logs > Open logs folder) lists every transfer;
+  phones and TVs send their logs there by themselves. On the phone: Ferry >
+  Settings > Share diagnostics log.
 
 ====================================================================================
 8. KEEP THE SAME PC ADDRESS (recommended)
@@ -116,14 +122,19 @@ download what is in the Ferry outbox; while Ferry is open on the TV, anyone on y
 Wi-Fi can play things on it. Nothing else is reachable. Use Ferry at home only.
 
 ====================================================================================
-10. ADVANCED OPTIONS (Command Prompt in the Ferry folder)
+10. ADVANCED OPTIONS
 ====================================================================================
-  --port N, --no-open, --inbox PATH, --outbox PATH, --selftest, --version, --help
-Example:  Ferry.bat --outbox "D:\To phone"
+Folders, port and Start with Windows: Ferry window > Folders and Settings.
+Check this PC, in a Command Prompt (use the app-2.2.x folder name you see there):
+  cd /d "%LOCALAPPDATA%\Ferry"
+  runtime\python.exe -I app-2.2.x\ferry.py --selftest
+Other options of ferry.py: --port N, --inbox PATH, --outbox PATH, --version, --help
 
 ====================================================================================
 11. CREDITS AND LICENCES
 ====================================================================================
-Ferry 2.1 (c) 2026 Saurabh Sawhney - MIT Licence (LICENSE, LICENSE.txt) - Built with
-Claude (Anthropic). QR codes: QR Code generator library by Project Nayuki (MIT,
-LICENSE-qrcodegen.txt). The app uses AndroidX and Media3 (Apache 2.0).
+Ferry 2.2 (c) 2026 Saurabh Sawhney - MIT Licence (LICENSES\Ferry-LICENSE.txt, and
+LICENSE in the app folder) - Built with Claude (Anthropic). Python (c) Python
+Software Foundation (LICENSES\Python-LICENSE.txt). QR codes: QR Code generator
+library by Project Nayuki (MIT, LICENSE-qrcodegen.txt). The app uses AndroidX and
+Media3 (Apache 2.0).

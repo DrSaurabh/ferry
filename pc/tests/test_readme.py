@@ -67,7 +67,8 @@ def test_vivo_steps_point_to_the_app():
 def test_points_to_the_guide_and_2_1_essentials():
     """Ph19 (A3, B4, L7, A1): the guide file and /guide, the TV address /tv, the Z key, the licence."""
     text = readme()
-    for must in ("Ferry-Guide.html", "8765/guide", "8765/tv", "Z = \"Zip logs for Claude\"", "ferry-logs-",
+    # 2.2 (M207, Ph26c flip B333): no console any more - "Zip logs for Claude" is the window's Logs button.
+    for must in ("Ferry-Guide.html", "8765/guide", "8765/tv", "click \"Zip logs for Claude\"", "ferry-logs-",
                  "LICENSE", "Saurabh Sawhney", "MIT Licence", "Built with", "Claude (Anthropic)", "Something's wrong"):
         assert must in text, must
     assert len(text.splitlines()) < 160, "README.txt is the short version (the guide has the details)"
@@ -87,3 +88,14 @@ def test_guide_and_readme_point_to_the_app_steps_by_their_button_name():
     assert "**%s**" % button in text
     assert "pull its card down" not in text and "Recents lock" not in text
     assert '"%s"' % button in readme()
+
+
+def test_2_2_install_steps():
+    """M207 (Ph26c flip, B333): unzip + Ferry.bat (click Run if Windows asks), no Unblock, no Python to install;
+    the install folder, the tray and the manual update by a newer Ferry.bat."""
+    text = " ".join(readme().split())
+    assert "If Windows asks whether to run Ferry.bat, click Run." in text
+    assert "Unblock" not in text and "python.org" not in text and "Ferry self-test.bat" not in text
+    for must in ("%LOCALAPPDATA%\\Ferry", "Private networks", "Allow access", "Quit Ferry", "Start with Windows",
+                 "An older or the same zip changes nothing"):
+        assert must in text, must

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Windows check of the 2.2 PC zip (plan CP211/CP244, design §9.4, M208, M222). Runs on windows-latest in the pc.yml
-Windows 3.13 cell (zip from `package.py --no-apk --layout v22`) and in android.yml `package-win` (the real v22 zip).
+Windows 3.13 cell (zip from `package.py --no-apk`) and in android.yml `package-win` (the user zip that dist publishes).
 
-    python pc/tools/ci_win_check.py Ferry-<ver>-v22.zip [--work DIR]
+    python pc/tools/ci_win_check.py Ferry-<ver>.zip [--work DIR]
 
 Unzip into "<work>\\ci win (Test) Ünï\\Ferry" (<work> under GITHUB_WORKSPACE, CP250), run the bundled
 `runtime\\python.exe -I app-<ver>\\ferry.py --selftest` (imports + HTTPS must pass), then (Ph26c, CP228) the real
 Ferry.bat --no-pause with LOCALAPPDATA=<work>\\LocalAppData: install + good start (current.json, marker,
 /api/v1/info, launcher.log, shortcuts); again -> "already installed"; a copy whose version is one higher -> manual
-update over the running Ferry (previous kept). Quit through /local/quit. Headless Edge window checks: still to come
-(Ph26c "what is left"). Exit code 0 = all good; every step prints what it saw.
+update over the running Ferry (previous kept). Quit through /local/quit. Headless Edge window checks (CP228): the
+first-run page, Status, used=none (PNGs into the log). Exit code 0 = all good; every step prints what it saw.
 """
 import argparse
 import http.client

@@ -8,10 +8,11 @@ to build without a consistent pair. Deterministic: fixed timestamps, sorted entr
 2.1 (Ph19, A1, A3): the zip also holds the MIT `LICENSE` (the repo root's file; `pc/LICENSE.txt` is the same text)
 and, with `--guide`, `Ferry-Guide.html` (built by `tools/build_guide.py` in CI, served by the PC at /guide).
 
-2.2 Ph26b (design §9.4, M207/M208, CP211/CP212/CP231): `--layout v22` builds the new layout instead
-(`Ferry-<ver>-v22.zip`): Ferry/launcher.pyw, Ferry/runtime/ (the pinned embeddable Python, SHA-256 checked,
-`python314._pth` = python314.zip + .), Ferry/app-<ver>/ (ferry.py, modules, window/, version.json, app/Ferry.apk),
-Ferry/README.txt, Ferry/LICENSES/. The default layout stays the 2.1 one (with Ferry.bat) until Ph26c flips it.
+2.2 (design §9.4, M207/M208, CP211/CP212/CP231): the 2.2 layout, the only one since Ph26c flipped it (B333):
+Ferry/Ferry.bat (the install step's starter, M207), Ferry/launcher.pyw, Ferry/runtime/ (the pinned embeddable Python,
+SHA-256 checked, `python314._pth` = python314.zip + .), Ferry/app-<ver>/ (ferry.py, modules, setup_win.py, window/,
+version.json, app/Ferry.apk, the guide), Ferry/README.txt, Ferry/LICENSES/. The 2.1 layout, `--layout` and the
+VERSION stamp are gone (version.json carries the version, CP203).
 `--no-apk` builds without the app pair (pc.yml's Windows packaging check on branches).
 """
 import hashlib
@@ -30,15 +31,14 @@ if ROOT not in sys.path:
 import ferry  # noqa: E402
 
 FIXED = (2026, 11, 14, 12, 0, 0)
-USER_FILES = ["Ferry.bat", "Ferry self-test.bat", "ferry.sh", "ferry.py", "fsapi.py", "fsguard.py",   # 2.2 (CP205)
-              "guard.py", "homenet.py", "paths.py", "qrcodegen.py", "ferry-icon.svg", "README.txt", "LICENSE.txt", "LICENSE-qrcodegen.txt",
+USER_FILES = ["ferry.py", "fsapi.py", "fsguard.py",   # 2.2 (CP205)
+              "guard.py", "homenet.py", "paths.py", "qrcodegen.py", "ferry-icon.svg", "LICENSE.txt", "LICENSE-qrcodegen.txt",
               "config.py", "desktop.py", "local_api.py", "tray.py",                                     # 2.2 Ph26a
               "setup_win.py",                                                                          # 2.2 Ph26c
               "window/page.html", "window/app.js", "window/style.css"]
-CRLF = {"README.txt", "LICENSE.txt", "LICENSE-qrcodegen.txt", "Ferry.bat", "Ferry self-test.bat",
-        "LICENSE", "install/Ferry.bat"}
+CRLF = {"README.txt", "LICENSE.txt", "LICENSE-qrcodegen.txt", "Ferry.bat", "LICENSE"}
 REPO_LICENSE = os.path.join(os.path.dirname(ROOT), "LICENSE")
-EXEC = {"ferry.sh", "ferry.py"}
+EXEC = {"ferry.py"}
 
 # CP212 (B299): newest 3.14.x amd64 embeddable that was >= 2 weeks old when Ph26b started (15 Dec 2026): 3.14.10
 # (released 25 Oct 2026; 3.14.11 of 8 Dec was too new). SHA-256 = python.org's published sha256_sum for this file
@@ -48,9 +48,8 @@ EMBED_URL = "https://www.python.org/ftp/python/3.14.10/python-3.14.10-embed-amd6
 EMBED_SHA256 = "90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159"
 EMBED_PTH = "python314._pth"
 PTH_TEXT = b"python314.zip\r\n.\r\n"          # design §9.4: only the stdlib zip and the runtime folder
-NOT_IN_APP = {"Ferry.bat", "Ferry self-test.bat", "ferry.sh", "README.txt"}   # v22: Ph26c writes the new Ferry.bat
 LAUNCHER = "launcher.pyw"
-NEW_BAT = "install/Ferry.bat"                     # Ph26c (M207): the 2.2 Ferry.bat (runs app-<ver>\\setup_win.py)
+BAT = "Ferry.bat"                                 # Ph26c (M207): runs app-<ver>\\setup_win.py
 
 
 def sha256_of(data: bytes) -> str:
@@ -106,9 +105,9 @@ def runtime_entries(embed: bytes):
 
 
 def v22_entries(version_name, embed, app_dir=None, guide=None):
-    """Design §9.4 / M207 / M208 layout (Ph26b: opt-in, CP231)."""
+    """Design §9.4 / M207 / M208 layout (the user zip since Ph26c, CP231)."""
     app = "Ferry/app-%s/" % version_name
-    entries = [(app + n, read(n), n in EXEC) for n in USER_FILES if n not in NOT_IN_APP]
+    entries = [(app + n, read(n), n in EXEC) for n in USER_FILES]
     entries.append((app + ferry.VERSION_JSON, json.dumps({"version": version_name}).encode(), False))   # CP203
     lic = REPO_LICENSE if os.path.isfile(REPO_LICENSE) else os.path.join(ROOT, "LICENSE.txt")
     entries.append((app + "LICENSE", read("LICENSE", lic), False))
@@ -119,7 +118,7 @@ def v22_entries(version_name, embed, app_dir=None, guide=None):
         for n in (ferry.APK_NAME, ferry.APK_JSON):
             with open(os.path.join(app_dir, n), "rb") as f:
                 entries.append((app + "app/" + n, f.read(), False))
-    entries.append(("Ferry/Ferry.bat", read(NEW_BAT), False))
+    entries.append(("Ferry/Ferry.bat", read(BAT), False))
     entries.append(("Ferry/" + LAUNCHER, read(LAUNCHER), False))
     entries.append(("Ferry/README.txt", read("README.txt"), False))
     rt, psf = runtime_entries(embed)
@@ -148,25 +147,16 @@ def read(name, path=None):
     return data
 
 
-def stamp(src, version_name):
-    """A7 (CO5): the zipped ferry.py carries the same version number as the app (2.1.<run>), so the PC window,
-    the /info answer, the logs and the phone/TV About all show one number."""
-    old = ('VERSION = "%s"' % ferry.VERSION).encode()
-    assert src.count(old) == 1, "VERSION line not found in ferry.py"
-    return src.replace(old, ('VERSION = "%s"' % version_name).encode(), 1)
-
-
 def main(argv=None):
     p = argparse.ArgumentParser(description="Build the user zip Ferry-<version>.zip")
     p.add_argument("--app-dir", default=os.path.join(ROOT, "app"), help="folder with Ferry.apk + Ferry.apk.json")
     p.add_argument("--out", default=os.path.join(ROOT, "dist"), help="output folder")
     p.add_argument("--guide", help="Ferry-Guide.html to put next to ferry.py (A3)")
-    p.add_argument("--layout", choices=["v21", "v22"], default="v21", help="v22: the 2.2 layout (Ph26b, opt-in)")
     p.add_argument("--no-apk", action="store_true", help="build without Ferry.apk (branch packaging check)")
     p.add_argument("--version-name", default=None, help="with --no-apk: the version (default ferry.VERSION)")
-    p.add_argument("--embed-zip", default=None, help="v22: a local copy of the pinned embeddable zip")
+    p.add_argument("--embed-zip", default=None, help="a local copy of the pinned embeddable zip")
     p.add_argument("--embed-cache", default=os.environ.get("FERRY_EMBED_CACHE") or
-                   os.path.join(os.path.expanduser("~"), ".cache", "ferry-embed"), help="v22: download cache")
+                   os.path.join(os.path.expanduser("~"), ".cache", "ferry-embed"), help="download cache")
     p.add_argument("--print-embed-sha", action="store_true", help="print the pinned SHA-256 (CI cache key)")
     a = p.parse_args(argv)
     if a.print_embed_sha:
@@ -184,22 +174,9 @@ def main(argv=None):
         print("package.py: can't build the zip: %s in %s" % (why, a.app_dir), file=sys.stderr)
         return 1
     os.makedirs(a.out, exist_ok=True)
-    if a.layout == "v22":
-        entries = v22_entries(meta["version_name"], get_embeddable(a.embed_cache, a.embed_zip),
-                              None if a.no_apk else a.app_dir, a.guide)
-        return write_zip(os.path.join(a.out, "Ferry-%s-v22.zip" % meta["version_name"]), entries)
-    out = os.path.join(a.out, "Ferry-%s.zip" % meta["version_name"])
-    entries = [("Ferry/" + n, stamp(read(n), meta["version_name"]) if n == "ferry.py" else read(n), n in EXEC)
-               for n in USER_FILES]
-    lic = REPO_LICENSE if os.path.isfile(REPO_LICENSE) else os.path.join(ROOT, "LICENSE.txt")  # same text (A1)
-    entries.append(("Ferry/LICENSE", read("LICENSE", lic), False))
-    if a.guide:
-        with open(a.guide, "rb") as f:
-            entries.append(("Ferry/" + ferry.GUIDE_NAME, f.read(), False))
-    for n in () if a.no_apk else (ferry.APK_NAME, ferry.APK_JSON):
-        with open(os.path.join(a.app_dir, n), "rb") as f:
-            entries.append(("Ferry/app/" + n, f.read(), False))      # binary: no line-ending changes
-    return write_zip(out, entries)
+    entries = v22_entries(meta["version_name"], get_embeddable(a.embed_cache, a.embed_zip),
+                          None if a.no_apk else a.app_dir, a.guide)
+    return write_zip(os.path.join(a.out, "Ferry-%s.zip" % meta["version_name"]), entries)
 
 
 def write_zip(out, entries):
