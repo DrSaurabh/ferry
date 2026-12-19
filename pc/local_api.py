@@ -26,7 +26,7 @@ STATIC = {"/local/app.js": ("app.js", "text/javascript; charset=utf-8"),
 GET_ROUTES = {"/local/", "/local/status", "/local/folders"} | set(STATIC)
 POST_NO_TOKEN = {"/local/open", "/local/quit"}            # M202/M248: loopback + Host + Origin rules only
 POST_TOKEN = {"/local/settings", "/local/folder", "/local/zip-logs", "/local/open-folder", "/local/check-network",
-              "/local/restart", "/local/setup-done"}
+              "/local/restart", "/local/setup-done", "/local/old-ferry"}
 BODY_MAX = 4096
 RECENT_MAX = 20
 NO_HOME_NET_TEXT = ("Ferry can't tell which network is your home Wi-Fi. Connect the PC to your home Wi-Fi or cable "
@@ -260,6 +260,29 @@ class LocalWindow:
         self.hooks["setup_done"]()
         self.app.reqlog_event("window action=setup_done migrated=%s" % ("skip" if items is None else items))
         h.send_json(200, {"result": "ok", "migrated": items, "status": self.status()})
+
+    def post_old_ferry(self, h, body) -> None:
+        """Ph26c (§9.4 "Choose the old Ferry folder", B335): during the first-run setup only, the person picks the 2.1
+        folder in the window's chooser when the install step found none or several. Read only: the folder must hold
+        2.1's ferry.py + ferry-state.json; it then joins the found list, so /local/setup-done may copy from it."""
+        import setup_win
+        if getattr(self.app, "config", {}).get("_file") != "missing":
+            return h.send_json(409, {"result": "error", "message": "Ferry is already set up."})
+        parts = body.get("parts") or []
+        if not isinstance(body.get("root"), str) or not isinstance(parts, list) \
+                or not all(isinstance(p, str) for p in parts):
+            return h.send_json(400, {"result": "error", "message": "bad request"})
+        try:
+            real = self.app.fsguard.resolve(body["root"], parts)
+        except fsguard.FsError:
+            real = None
+        if not real or not os.path.isdir(real) or not setup_win.is_old_ferry(real):
+            self.app.reqlog_event("window action=old_ferry result=refused")
+            return h.send_json(409, {"result": "error", "message": "That isn't an old Ferry folder. Choose the folder "
+                                     "that has ferry.py and ferry-state.json in it."})
+        self.hooks["add_old_ferry"](real)
+        self.app.reqlog_event("window action=old_ferry result=ok")
+        h.send_json(200, {"result": "ok", "path": real, "status": self.status()})
 
     def post_restart(self, h, body) -> None:
         if not self.hooks["can_restart"]():

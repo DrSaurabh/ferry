@@ -358,3 +358,42 @@ def test_first_run_page_texts():
     with open(os.path.join(ROOT, "window", "app.js"), encoding="utf-8") as f:
         js = f.read()
     assert '"/local/setup-done"' in js and "copyFrom: null" in js
+
+
+def test_old_ferry_chosen_in_the_window(fsrv):
+    """B335 (§9.4 "Choose the old Ferry folder"): none or several found -> the person picks the 2.1 folder in the
+    chooser; only a real 2.1 folder (ferry.py + ferry-state.json) is taken, it joins the found list (read only) and
+    setup-done copies from it; refused for a plain or blocked folder and once Ferry is set up."""
+    old = _old_ferry(fsrv.root / "Docs" / "Old Ferry", cfg={"port": 9002})
+    _found(fsrv, [str(fsrv.root / "Photos")])                         # stale entry: not a 2.1 folder
+    st, j = post(fsrv, "/local/old-ferry", {"root": "T", "parts": ["Photos"]})
+    assert st == 409 and "old Ferry folder" in j["message"]
+    st, j = post(fsrv, "/local/old-ferry", {"root": "T", "parts": ["Blocked"]})
+    assert st == 409
+    st, j = post(fsrv, "/local/old-ferry", {"root": "T", "parts": "Docs"})
+    assert st == 400
+    r, _ = fsrv.req("POST", "/local/old-ferry", json.dumps({"root": "T", "parts": ["Docs", "Old Ferry"]}).encode())
+    assert r.status == 403                                             # token needed
+    st, j = post(fsrv, "/local/old-ferry", {"root": "T", "parts": ["Docs", "Old Ferry"]})
+    assert st == 200 and os.path.samefile(j["path"], old) and j["status"]["old_ferry"] == [j["path"]]
+    assert sorted(os.listdir(old)) == ["ferry-config.json", "ferry-state.json", "ferry.py", "logs"]   # untouched
+    st, j = post(fsrv, "/local/setup-done", {"copy_from": j["path"], "start_with_windows": False})
+    assert st == 200 and j["migrated"] >= 2                            # state + config (2.2 has its own log)
+    assert json.load(open(fsrv.app.config_path, encoding="utf-8"))["port"] == 9002
+    st, j = post(fsrv, "/local/old-ferry", {"root": "T", "parts": ["Docs", "Old Ferry"]})
+    assert st == 409                                                   # first run only
+    log = await_log(fsrv)
+    assert any("window action=old_ferry result=refused" in ln for ln in log)
+    assert any("window action=old_ferry result=ok" in ln for ln in log)
+
+
+def test_old_ferry_question_for_none_and_several():
+    """B335: app.js shows Copy/Skip for one found folder, a list for several and the chooser for none."""
+    with open(os.path.join(ROOT, "window", "page.html"), encoding="utf-8") as f:
+        html = f.read()
+    assert 'id="setup_old_list"' in html and ">Choose the old Ferry folder</button>" in html
+    with open(os.path.join(ROOT, "window", "app.js"), encoding="utf-8") as f:
+        js = f.read()
+    for t in ('"/local/old-ferry"', 'openChooser("old")', "Found more than one old Ferry",
+              "Did you use Ferry before?", 'show("setup_old_list", old.length > 1)'):
+        assert t in js, t

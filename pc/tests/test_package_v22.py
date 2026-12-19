@@ -164,7 +164,7 @@ def test_line_endings_guide_and_licence(pkg, tmp_path):
         for n in ("Ferry/README.txt", "Ferry/Ferry.bat", app + "LICENSE.txt"):
             d = zf.read(n)
             assert b"\r\n" in d and b"\n" not in d.replace(b"\r\n", b""), n
-        for n in (app + "ferry.py", app + "setup_win.py", "Ferry/launcher.pyw"):
+        for n in (app + "ferry.py", app + "setup_win.py"):      # (.pyw has no eol rule: CRLF on a Windows checkout)
             assert b"\r\n" not in zf.read(n), n
         assert zf.read(app + "Ferry-Guide.html") == guide.read_bytes()
         lic = zf.read(app + "LICENSE").replace(b"\r\n", b"\n")

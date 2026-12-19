@@ -302,7 +302,7 @@ def main(argv=None):
             fail("shortcuts were not made: %s" % [ln for ln in log.splitlines() if "shortcuts" in ln])
         print("ci_win_check: install OK (%s)" % ver)
         # Window: the first-run setup (no ferry-config.json yet), its Done, then the status page (CP228).
-        edge_window_check(work, "first-run", ("setup_inbox", "setup_outbox", "setup_address"))
+        edge_window_check(work, "first-run", ("setup_inbox", "setup_outbox", "setup_address", "setup_old_text"))
         st, j = local_http_json("GET", "/local/status")
         if not j.get("first_run"):
             fail("a new install is not in first-run setup: %r" % j.get("first_run"))

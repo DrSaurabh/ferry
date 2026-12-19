@@ -3870,6 +3870,7 @@ def make_app(cfg: Config, console: Console, primary: Optional[str], is_win: bool
         "status_extra": lambda: window_status_extra(app),
         "old_ferry": lambda: old_ferry_found(app),                       # 2.2 Ph26c (M207(6))
         "migrate": lambda src: migrate_old_ferry(app, src),
+        "add_old_ferry": lambda path: add_old_ferry(app, path),          # B335: chosen in the window
         "setup_done": lambda: first_run_done(app),
     })
     return app
@@ -3989,6 +3990,18 @@ def old_ferry_found(app: AppContext) -> List[str]:
     path = os.path.join(os.path.dirname(app.config_path), setup_win.FOUND_NAME)
     found = (setup_win.read_json(path) or {}).get("found")
     return [p for p in found if isinstance(p, str) and setup_win.is_old_ferry(p)] if isinstance(found, list) else []
+
+
+def add_old_ferry(app: AppContext, path: str) -> None:
+    """B335: a 2.1 folder the person chose in the window joins data\\migrate-found.json (first, no duplicate)."""
+    import setup_win
+    found_path = os.path.join(os.path.dirname(app.config_path), setup_win.FOUND_NAME)
+    found = (setup_win.read_json(found_path) or {}).get("found")
+    found = [p for p in found if isinstance(p, str)] if isinstance(found, list) else []
+    key = os.path.normcase(os.path.realpath(path))
+    found = [path] + [p for p in found if os.path.normcase(os.path.realpath(p)) != key]
+    os.makedirs(os.path.dirname(found_path), exist_ok=True)
+    setup_win.write_json(found_path, {"found": found})
 
 
 def migrate_old_ferry(app: AppContext, src: str) -> int:
