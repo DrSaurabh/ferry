@@ -32,7 +32,11 @@ class TvSlideshowTest {
             val names = listOf("photo1.jpg", "photo2.jpg", "photo3.jpg", "photo4.jpg", "photo5.jpg", "broken.jpg")
             t.waitOutbox(*names.toTypedArray())
             t.waitFocus("a card focused", 20_000) { t.current != null }
-            t.press("down") { it?.row == "photos" }
+            while (t.current?.row != "photos") { // Ph28a: PC row (Browse PC), Videos, then Photos
+                val r = t.current?.row
+                check(r == "pc" || r == "videos") { "no Photos row below ${t.describe()}" }
+                t.press("down") { it != null && it.row != r }
+            }
             t.focusFirstInRow()
             assertEquals(RowFocus("photos", 0), t.current)
             val slideshowCard = t.title!!

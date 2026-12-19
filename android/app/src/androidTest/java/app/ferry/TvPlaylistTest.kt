@@ -52,7 +52,8 @@ class TvPlaylistTest {
             val t = TvHelpers(sc)
             t.waitOutbox("big.mp4")
             SendHelpers.waitUntil("cast receiver listening", 15_000) { CastReceiverHost.listening }
-            t.waitFocus("first Videos card focused", 20_000) { t.current == RowFocus("videos", 0) }
+            t.focusCard("videos", t.vm.outbox.value!!.files.first { it.kind == "video_playable" }.name)
+            t.waitFocus("first Videos card focused") { t.current == RowFocus("videos", 0) }
             val videos = t.vm.outbox.value!!.files.filter { it.kind == "video_playable" }.map { it.name }
             Probe.record("playlist", videos.joinToString())
             check(videos.size >= 2) { "the outbox needs two videos: $videos" }

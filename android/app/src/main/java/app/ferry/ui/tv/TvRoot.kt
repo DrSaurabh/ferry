@@ -3,7 +3,10 @@ package app.ferry.ui.tv
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -11,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,16 +90,47 @@ private fun TvNoPcHeader() {
     }
 }
 
+/**
+ * 2.2 header (CO19, M236(e), mockup `tv-home`): the "Ferry" wordmark, the status chip (green dot "Connected to
+ * <PC>", amber while looking) and the clock (updated every 20 s).
+ */
 @Composable
 private fun TvHeader(conn: ConnectionState) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        val pc = (conn as? ConnectionState.Connected)?.name ?: "…"
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text(
-            stringResource(R.string.tv_header, pc),
-            style = MaterialTheme.typography.headlineSmall,
+            stringResource(R.string.app_name),
+            style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.testTag("tv-header"),
         )
-        Text("  ")
-        StatusDot(conn, 18.dp)
+        Spacer(Modifier.width(20.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceVariant, FerryTokens.shapeXl)
+                .padding(horizontal = 18.dp, vertical = 8.dp).testTag("tv-status-chip"),
+        ) {
+            StatusDot(conn, 14.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(statusText(conn), style = MaterialTheme.typography.titleMedium)
+        }
+        Spacer(Modifier.weight(1f))
+        TvClock()
     }
+}
+
+@Composable
+private fun TvClock() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var now by androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(20_000)
+            now = System.currentTimeMillis()
+        }
+    }
+    Text(
+        android.text.format.DateFormat.getTimeFormat(ctx).format(java.util.Date(now)),
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testTag("tv-clock"),
+    )
 }

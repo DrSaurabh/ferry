@@ -58,8 +58,9 @@ class TvLaunchAndFocusTest {
             assertEquals("video", t.vm.outbox.value!!.files.first { it.name == "old.avi" }.kind)
             assertEquals("text", t.vm.outbox.value!!.files.first { it.name == "notes.txt" }.kind) // Ph17b [E1]
 
-            // First visit: the first card of the first non-empty row (Videos) has focus.
-            t.waitFocus("first Videos card focused", 20_000) { t.current == RowFocus("videos", 0) }
+            // First visit: the first card of the first row has focus — 2.2 (Ph28a, CO19): "Browse PC" in the PC row.
+            t.waitFocus("Browse PC focused", 20_000) { t.current == RowFocus("pc", 0) }
+            assertEquals(ctx.getString(R.string.tv_browse_pc), t.title)
             SendHelpers.waitUntil("update offered", 30_000) { AppGraph.update.value is UpdateState.Available }
             val info = (AppGraph.update.value as UpdateState.Available).info
             val bannerText = ctx.getString(R.string.update_available, info.versionName)
@@ -69,6 +70,7 @@ class TvLaunchAndFocusTest {
             Shots.take("tv-home")
 
             // One press = one card [PA14].
+            t.press("down") { it == RowFocus("videos", 0) }
             t.press("right") { it == RowFocus("videos", 1) }
             t.press("down") { it?.row == "photos" }
             val p = t.current!!.index
@@ -150,7 +152,8 @@ class TvLaunchAndFocusTest {
             SendHelpers.settle()
             Shots.take("tv-home-back-from-player")
 
-            // The update banner takes focus (above the first row).
+            // The update banner takes focus (above the first row; 2.2: the PC row is the first).
+            t.press("up") { it?.row == "pc" }
             SendHelpers.device.pressDPadUp()
             SendHelpers.waitUntil("banner focused", 5_000) { t.vm.bannerFocused }
             assertEquals(null, t.current)

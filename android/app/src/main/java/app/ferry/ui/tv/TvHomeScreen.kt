@@ -62,7 +62,7 @@ import kotlinx.coroutines.withContext
 import app.ferry.ui.theme.FerryTokens
 
 /** What OK on a card does. */
-enum class CardKind { Video, Slideshow, Photo, Doc, Apk, Other }
+enum class CardKind { Browse, Video, Slideshow, Photo, Doc, Apk, Other }
 
 /** One card of a TV home row; [key] keeps the list diff stable across the 5 s refresh (outbox id). */
 class TvCardData(val key: Any, val kind: CardKind, val title: String, val sub: String, val file: OutFile?)
@@ -92,14 +92,20 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
             }
         }
     }
-    val rows = remember(outbox) { buildRows(outbox?.files.orEmpty(), ctx) }
+    // Ph28a (CO19, M236(e)): the PC row, titled with the PC's name, starts with "Browse PC" (a PC with the explorer).
+    val browse = if (app.ferry.ui.phone.pc.PcExplorer.api(conn) != null) conn.name else null
+    val outboxRows = remember(outbox) { buildRows(outbox?.files.orEmpty(), ctx) }
+    val rows = remember(outboxRows, browse) {
+        if (browse == null) outboxRows
+        else listOf(TvRowData("pc", browse, null, listOf(TvCardData("browse", CardKind.Browse, ctx.getString(R.string.tv_browse_pc), "", null)))) + outboxRows
+    }
     // The Photos row's files in row order, for the viewer and the slideshow (T3).
     val photos = remember(outbox, conn) {
         outbox?.files.orEmpty().filter { it.kind == "image" }
             .map { TvPhoto(it.name, conn.api.absoluteUrl(it.url), ResumeRule.key(it.name, it.size, it.mtime), dateMs = it.mtime) }
     }
     val counts = rows.map { it.key to it.cards.size }
-    val empty = outbox != null && rows.isEmpty()
+    val empty = outbox != null && outboxRows.isEmpty()
 
     // LazyColumn items: [empty state], then one item per row.
     val firstRowItem = if (empty) 1 else 0
@@ -190,7 +196,12 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
         vm.clicks.incrementAndGet()
         AppGraph.log("tv", "OK on $row/$i ${c.title}")
         val f = c.file
+        AppGraph.event("card.ok", *cardOk(c.kind, f)) // B20 (Ph28a): what this OK shows
         when (c.kind) {
+            CardKind.Browse -> {
+                app.ferry.ui.tv.explorer.TvExplorer.reset()
+                nav.push(Screen.TvExplorer)
+            }
             CardKind.Video -> if (f != null) { // B17 (Ph28a): the Videos row is the playlist (⏮/⏭)
                 val list = rows.firstOrNull { it.key == row }?.cards.orEmpty().mapNotNull { it.file }
                     .map { PlayItem(it.name, conn.api.absoluteUrl(it.url), ResumeRule.key(it.name, it.size, it.mtime)) }
@@ -232,6 +243,20 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
     }
     installing?.let { f -> TvInstallDialog(f, installer) { vm.installing.value = null } }
     installer.Overlay()
+}
+
+/** `card.ok` fields of a TV home card (B20): the screen it opens, or `shown=message` (Other files, H96). */
+private fun cardOk(kind: CardKind, f: OutFile?): Array<Pair<String, Any?>> {
+    val k = "kind" to (f?.kind ?: kind.name.lowercase())
+    return when (kind) {
+        CardKind.Browse -> arrayOf(k, "opened" to "tv_explorer")
+        CardKind.Video -> arrayOf(k, "opened" to "tv_player")
+        CardKind.Slideshow -> arrayOf(k, "opened" to "tv_slideshow")
+        CardKind.Photo -> arrayOf(k, "opened" to "tv_viewer")
+        CardKind.Doc -> arrayOf(k, "opened" to "tv_doc")
+        CardKind.Apk -> arrayOf(k, "opened" to "tv_install")
+        CardKind.Other -> arrayOf(k, "shown" to "message")
+    }
 }
 
 private val HOME_STATE = app.ferry.core.model.TvStateV2(screen = app.ferry.core.model.TvStateV2.SCREEN_HOME)

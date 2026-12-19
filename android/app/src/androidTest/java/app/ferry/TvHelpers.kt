@@ -130,9 +130,13 @@ class TvHelpers(private val sc: ActivityScenario<MainActivity>) {
     /** From the first visit's focus (Videos card 0), moves right along [row] until the card titled [title] has focus. */
     fun focusCard(row: String, title: String) {
         waitFocus("a card focused", 20_000) { current != null }
-        if (current?.row != row) {
-            check(row == "photos") { "focusCard supports videos and photos" }
-            press("down") { it?.row == "photos" }
+        // Ph28a: the first visit focuses "Browse PC" (the PC row above Videos); Down to the wanted row.
+        check(row == "videos" || row == "photos") { "focusCard supports videos and photos" }
+        var n = 0
+        while (current?.row != row) {
+            check(n++ < 3) { "no $row row below ${describe()}" }
+            val r = current?.row
+            press("down") { it != null && it.row != r }
         }
         repeat(12) {
             if (this.title == title) return
