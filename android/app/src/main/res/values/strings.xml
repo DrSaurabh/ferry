@@ -405,6 +405,16 @@
     <string name="tv_on">On</string>
     <string name="tv_off">Off</string>
     <string name="tv_zoom_mode_badge">Zoom %1$s — arrows move, Rewind / Fast-forward zoom, OK fit, Back done</string>
+    <string name="tv_explorer_loading">Loading…</string>
+    <string name="tv_explorer_failed">Couldn\'t open this folder on the PC. Press Back and try again.</string>
+    <string name="tv_explorer_choose">Choose a place on the left</string>
+    <string name="tv_explorer_no_photos">No photos in this folder</string>
+    <string name="tv_explorer_empty">This folder is empty</string>
+    <string name="tv_menu_sort">Sort</string>
+    <string name="tv_menu_sort_value">Sort: %1$s</string>
+    <string name="tv_sort_name">Name</string>
+    <string name="tv_sort_date">Date</string>
+    <string name="tv_menu_slideshow">Slideshow this folder</string>
     <string name="tv_first_video">First video</string>
     <string name="tv_last_video">Last video</string>
     <string name="tv_zoom_badge">Zoom %1$s · ☰ to change</string>

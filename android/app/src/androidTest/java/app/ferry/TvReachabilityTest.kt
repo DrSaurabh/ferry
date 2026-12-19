@@ -125,6 +125,18 @@ class TvReachabilityTest {
             backDone = { c -> onHome(c) },
         ),
         Row(
+            // Ph28a (X4): the explorer's places list (PC-T: the inbox and outbox links); Back at the top → home.
+            "tv_explorer", "tv_explorer", listOf("down", "up"), setOf("root:inbox", "root:outbox"),
+            reached = { app.ferry.ui.tv.explorer.TvExplorerProbe.focused }, backResult = "explorer closed, home",
+            open = { c ->
+                app.ferry.ui.tv.explorer.TvExplorerProbe.focused = null
+                c.t.main { app.ferry.ui.tv.explorer.TvExplorer.reset() }
+                c.t.push(Screen.TvExplorer)
+                SendHelpers.waitUntil("explorer places", 15_000) { app.ferry.ui.tv.explorer.TvExplorerProbe.focused?.startsWith("root:") == true }
+            },
+            backDone = { c -> onHome(c) },
+        ),
+        Row(
             "install_allow", "install_allow", listOf("down", "up"), setOf("install_allow.open_settings", "install_allow.cancel"),
             reached = { OverlayHost.focusedButton }, backResult = "overlay closed (nothing installed), home",
             open = { c ->

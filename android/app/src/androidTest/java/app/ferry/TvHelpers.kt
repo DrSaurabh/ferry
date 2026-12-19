@@ -101,6 +101,11 @@ class TvHelpers(private val sc: ActivityScenario<MainActivity>) {
         return s
     }
 
+    /** Shows [s] on top (Ph28a: the explorer until the TV home's Browse PC tile exists). */
+    fun push(s: Screen) {
+        sc.onActivity { a -> a.nav!!.push(s) }
+    }
+
     fun stackSize(): Int {
         var n = 0
         sc.onActivity { a -> n = a.nav?.stack?.size ?: 0 }

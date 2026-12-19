@@ -68,10 +68,9 @@ class EventCatalogueTest {
          * Catalogued 2.2 events of later phases (2.2 plan §3, CP213); emptied phase by phase, empty by Ph34.
          * (2.1's set was empty since Ph18.) Ph21b emits `refused` and `net.ifaces`.
          * Ph21c emits `verify` (UploadEngine, DownloadQueue) and `update.apk` (ApkCheck). Ph23 emits `tab`, `not_found`.
-         * Ph24a emits `select.mode`, `preview`.
+         * Ph24a emits `select.mode`, `preview`. Ph28a emits `card.ok` (TV explorer tiles).
          */
         val PENDING = setOf(
-            "card.ok", // Ph28a
             "slider", "speed", "loop", "frame", // Ph29a/b
             "front", "standby", "remote_needed", // Ph29c
             "book", // Ph30

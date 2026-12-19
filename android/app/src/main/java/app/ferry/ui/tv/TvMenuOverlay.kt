@@ -37,10 +37,12 @@ import java.util.concurrent.CopyOnWriteArrayList
 import app.ferry.ui.theme.FerryTokens
 
 /** The TV Menu's items (design §3 [H68], M22); About arrived with the About panel (Ph19, CP145 [E5]). */
-enum class TvMenuItem(val id: String) { ZOOM("zoom"), SPEED("speed"), SHUFFLE("shuffle"), DATE("date"), WRONG("wrong"), ABOUT("about") }
+enum class TvMenuItem(val id: String) {
+    ZOOM("zoom"), SPEED("speed"), SHUFFLE("shuffle"), DATE("date"), SORT("sort"), SLIDESHOW("slideshow"), WRONG("wrong"), ABOUT("about"),
+}
 
 /** Which screen the Menu is opened on (M22's groups). */
-enum class TvMenuKind { VIDEO, PHOTOS, PDF, TEXT, HOME, CAST, PC_NOT_FOUND }
+enum class TvMenuKind { VIDEO, PHOTOS, PDF, TEXT, HOME, CAST, PC_NOT_FOUND, EXPLORER }
 
 /** M22's items per screen, Zoom first (it gets the focus). Pure (`TvMenuItemsTest`). */
 object TvMenuItems {
@@ -49,6 +51,8 @@ object TvMenuItems {
         TvMenuKind.PHOTOS -> listOf(TvMenuItem.ZOOM, TvMenuItem.SPEED, TvMenuItem.SHUFFLE, TvMenuItem.DATE, TvMenuItem.WRONG, TvMenuItem.ABOUT)
         TvMenuKind.PDF -> listOf(TvMenuItem.ZOOM, TvMenuItem.WRONG, TvMenuItem.ABOUT)
         TvMenuKind.TEXT, TvMenuKind.HOME, TvMenuKind.CAST, TvMenuKind.PC_NOT_FOUND -> listOf(TvMenuItem.WRONG, TvMenuItem.ABOUT)
+        // Ph28a (design §4.4): Sort (Name/Date), Slideshow this folder, Something's wrong (+ About, M22).
+        TvMenuKind.EXPLORER -> listOf(TvMenuItem.SORT, TvMenuItem.SLIDESHOW, TvMenuItem.WRONG, TvMenuItem.ABOUT)
     }
 
     /** Up / Down in the menu: no wrap-around. */
@@ -155,7 +159,7 @@ object TvMenu {
                 AppGraph.shipper.afterMarker() // A7 (CO11)
                 noted.value++
             }
-            TvMenuItem.ZOOM -> {
+            TvMenuItem.ZOOM, TvMenuItem.SLIDESHOW -> {
                 close(item.id)
                 r.onPick(item)
             }
@@ -274,6 +278,8 @@ object TvMenu {
         TvMenuItem.SPEED -> R.string.tv_menu_speed
         TvMenuItem.SHUFFLE -> R.string.tv_menu_shuffle
         TvMenuItem.DATE -> R.string.tv_menu_date
+        TvMenuItem.SORT -> R.string.tv_menu_sort
+        TvMenuItem.SLIDESHOW -> R.string.tv_menu_slideshow
         TvMenuItem.WRONG -> R.string.wrong_menu
         TvMenuItem.ABOUT -> R.string.tv_menu_about
     }

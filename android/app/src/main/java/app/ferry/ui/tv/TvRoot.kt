@@ -48,6 +48,14 @@ fun TvRoot(nav: Navigator, vm: TvViewModel = viewModel()) {
             is Screen.TvPlayer -> TvPlaylistPlayer(s) { nav.pop() }
             is Screen.TvViewer -> TvViewerScreen(s, onBack = { nav.pop() })
             is Screen.TvDoc -> app.ferry.ui.tv.doc.TvDocScreen(s) { nav.pop() }
+            Screen.TvExplorer -> {
+                val c = conn
+                if (c is ConnectionState.Connected) {
+                    app.ferry.ui.tv.explorer.TvExplorerScreen(c, nav)
+                } else { // the PC went away: back to the home, which says so (B19 rules there)
+                    androidx.compose.runtime.LaunchedEffect(Unit) { nav.pop() }
+                }
+            }
             else -> Column(
                 Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 27.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),

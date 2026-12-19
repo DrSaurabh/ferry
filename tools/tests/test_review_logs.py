@@ -749,3 +749,16 @@ def test_ph27b_dest_events(tmp_path):
     _, sigs = run(tmp_path / "b", {"vivo (a3f9)": bad}, [])
     assert any("making a PC folder failed" in s.what for s in sigs if s.rule == "G12"), sigs
     assert [s for s in sigs if s.rule == "G1" and "O12" in s.what], sigs
+
+
+def test_ph28a_card_ok(tmp_path):
+    """B20 (Ph28a): O16 tap id=tv_explorer.item needs card.ok in 2 s; card.ok that opened/showed nothing is G12."""
+    ok = (Dev().at(1, "tap id=tv_explorer.item screen=tv_explorer").at(1, "card.ok kind=folder opened=tv_explorer")
+          .at(4, "tap id=tv_explorer.item screen=tv_explorer").at(4, "card.ok kind=apk shown=message").at(30, "app.bg"))
+    _, sigs = run(tmp_path / "a", {"tv (b1c2)": ok}, [])
+    assert not [s for s in sigs if s.rule in ("G1", "G12")], sigs
+
+    bad = (Dev().at(1, "card.ok kind=video").at(3, "tap id=tv_explorer.item screen=tv_explorer").at(30, "app.bg"))
+    _, sigs = run(tmp_path / "b", {"tv (b1c2)": bad}, [])
+    assert any("OK on a video tile showed nothing" in s.what for s in sigs if s.rule == "G12"), sigs
+    assert [s for s in sigs if s.rule == "G1" and "O16" in s.what], sigs

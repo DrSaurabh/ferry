@@ -667,7 +667,9 @@ def rule_device_22(devices):
     Ph23 (B19): ``not_found kind= name= unreachable_s=`` before 10 s of failure is a G12 failure (the rule is broken).
     Ph27a: ``fs.save`` not ``ok``/``cancelled`` and ``fs.list|fs.search|fs.open result=failed`` are G12.
     Ph27b: ``fs.mkdir result=failed`` (New folder / per-phone folder) is G12; ``dest result=fallback`` is no signal
-    (the design's honest fallback to the inbox, its note is on screen)."""
+    (the design's honest fallback to the inbox, its note is on screen).
+    Ph28a: ``card.ok`` with neither ``opened=`` nor ``shown=`` (OK on a TV tile did nothing visible) is G12; O16
+    (tap id=tv_explorer.item → card.ok) is the outcome rule."""
     sigs = []
     for dev in devices:
         refused, fired, mism = defaultdict(list), set(), Counter()
@@ -697,6 +699,9 @@ def rule_device_22(devices):
             if ln.event in ("fs.list", "fs.search", "fs.open") and ln.f.get("result") == "failed":
                 sigs.append(Signal("G12", ln, "PC folder %s failed (root %s, depth %s) on %s"
                                    % (ln.event[3:], ln.f.get("root"), ln.f.get("depth"), dev.name)))
+                continue
+            if ln.event == "card.ok" and not ln.f.get("opened") and not ln.f.get("shown"):
+                sigs.append(Signal("G12", ln, "OK on a %s tile showed nothing on %s" % (ln.f.get("kind") or "?", dev.name)))
                 continue
             if ln.event == "update.apk" and ln.f.get("signature") == "mismatch":
                 sigs.append(Signal("G17", ln, "an app file that isn't Ferry was offered as an update on %s%s"

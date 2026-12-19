@@ -29,6 +29,8 @@ sealed interface Screen {
         val name: String, val url: String, val resumeKey: String? = null,
         val list: List<app.ferry.ui.tv.PlayItem> = emptyList(), val index: Int = 0,
     ) : Screen
+    /** The TV explorer (Ph28a, X4): its folder lives in `TvExplorer.loc` (comes back the same after a player). */
+    object TvExplorer : Screen
     /** TV photo viewer (paused at [start]) or slideshow (auto-advance from [start]) (Ph8b). */
     data class TvViewer(val photos: List<app.ferry.ui.tv.TvPhoto>, val start: Int, val slideshow: Boolean) : Screen
     /** TV document (Ph17b, T8): a PDF or text file; [url] absolute; [kind] = [PDF] | [TEXT]. */
@@ -58,6 +60,7 @@ val Screen.logName: String
         Screen.Controller -> "controller"
         Screen.TvHome -> "tv_home"
         is Screen.TvPlayer -> "tv_player"
+        Screen.TvExplorer -> "tv_explorer"
         is Screen.TvViewer -> if (slideshow) "tv_slideshow" else "tv_viewer"
         is Screen.TvDoc -> "tv_doc"
     }
