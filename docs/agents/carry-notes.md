@@ -487,9 +487,16 @@
 - `--selftest` checks `SELFTEST_MODULES` (= the real imports, `test_selftest_imports.py` fails when a module adds an
   import: add it to the list) and HTTPS to api.github.com.
 - Review: an installed PC's logs (`…\Ferry\data\…`) are named "PC"; `launcher`/rollback/start-check failures are G12.
-## From Ph26c (partial, for the Ph26c resume, Ph31, Ph34)
-- Install step = `pc/setup_win.py` (in `app-<ver>\`), started by `pc/install/Ferry.bat` (becomes `pc/Ferry.bat` at the
-  flip, B322). Contract: everything copied under `.new` names first, `current.json` written last (pending:true);
+## From Ph26c (for Ph31, Ph32, Ph34)
+- **Layout flipped (B333)**: `package.py` builds only the 2.2 layout, named `Ferry-<ver>.zip` (no `--layout`, no
+  VERSION stamp: version.json). `android.yml` `package` uploads ONE artifact (`Ferry-<ver>[-UNVERIFIED]`); `package-win`
+  downloads that same artifact (`needs.package.outputs.name`) and `dist` publishes it. Ph31/Ph32's `Ferry-PC.zip`
+  for `/api/v1/pc-bundle` is still to be placed (B270). `pc/Ferry.bat` = the installer; the 2.1 `Ferry.bat`/`Ferry
+  self-test.bat` are gone; `ferry.sh` stays for Linux dev runs only (not zipped).
+- Old-Ferry question (B335): `POST /local/old-ferry {root, parts}` (first run only) adds a chosen 2.1 folder to
+  `data\migrate-found.json`; `/local/setup-done copy_from` still accepts only folders in that list.
+- `ferry.port_hint` (B334): installed copies point to `"port"` in `data\ferry-config.json`.
+- Install step = `pc/setup_win.py` (in `app-<ver>\`), started by `pc/Ferry.bat` (B322). Contract: everything copied under `.new` names first, `current.json` written last (pending:true);
   `data\` never touched; `stop_running` kills only `<install>\runtime\pythonw.exe` (CP230).
 - `data\migrate-found.json` `{"found":[paths]}` is written on the first install for the window's Copy/Skip question;
   `setup_win.copy_old_ferry(old, data)` copies state/config/logs without overwriting (run by /local/setup-done, B326/B330).
