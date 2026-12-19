@@ -211,6 +211,8 @@ data class TvStateV2(
         const val SCREEN_CAST_PHOTOS = "cast_photos"
         const val SCREEN_CAST_DOC = "cast_doc"
         const val SCREEN_PC_NOT_FOUND = "pc_not_found"
+        /** Ph28a (design §4.4): the TV explorer (its `path` comes with state v3, Ph29a). */
+        const val SCREEN_EXPLORER = "explorer"
         const val SCREEN_OTHER = "other"
         const val SOURCE_PC = "pc"
         const val SOURCE_PHONE = "phone"

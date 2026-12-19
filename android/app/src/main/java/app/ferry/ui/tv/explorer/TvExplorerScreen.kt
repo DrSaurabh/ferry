@@ -210,6 +210,7 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
         PcExplorer.opened(target, e.kind)
     }
 
+    app.ferry.ui.tv.TvStates.Publish("explorer", EXPLORER_STATE) // state v2: screen "explorer" (design §4.4)
     // Menu (☰, design §4.4): Sort Name ↔ Date (stays open showing the new value), Slideshow this folder.
     val res = ctx.resources
     TvMenu.Items(
@@ -332,6 +333,8 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
         }
     }
 }
+
+private val EXPLORER_STATE = app.ferry.core.model.TvStateV2(screen = app.ferry.core.model.TvStateV2.SCREEN_EXPLORER)
 
 /** One quick link or drive in the left list (focus ring and scale from [tvClickable]). */
 @Composable

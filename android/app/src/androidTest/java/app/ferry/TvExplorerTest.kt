@@ -48,6 +48,7 @@ class TvExplorerTest {
             val order = roots.filter { !it.isDrive } + roots.filter { it.isDrive }
             assertTrue("drive T listed: $order", order.any { it.id == "T" })
             focus("first place focused", "root:" + order.first().id)
+            assertEquals("explorer", app.ferry.ui.tv.TvStates.hub.snapshot().screen)
             SendHelpers.settle()
             Shots.take("tv-explorer-places")
 
