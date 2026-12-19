@@ -308,7 +308,7 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
                         columns = GridCells.Fixed(5),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
-                        contentPadding = PaddingValues(8.dp),
+                        contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 56.dp), // the hint line
                         modifier = Modifier.fillMaxSize().testTag("tv-explorer-grid"),
                     ) {
                         itemsIndexed(entries, key = { _, e -> "item:" + e.name }) { _, e ->
@@ -320,6 +320,14 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
                             ) { open(e) }
                         }
                     }
+                }
+                if (note == null) { // mockup `tv-explorer`: what the remote's keys do here
+                    Text(
+                        stringResource(R.string.tv_explorer_hint),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).testTag("tv-explorer-hint"),
+                    )
                 }
                 message?.let {
                     Text(
