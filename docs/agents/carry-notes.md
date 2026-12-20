@@ -604,5 +604,6 @@
 - Ph29a (partial): `ControlV3` (core cast) = v3 action names/rules/whys; `typealias TvStateV3 = TvStateV2` (v3 fields
   optional); pure `FrameStep`/`SpeedRules`/`LoopRules` in `cast/PlayerRules.kt`; frozen 2.1 TV `LegacyCastReceiverV2`
   (+ `LegacyTvStateV2`) in core/src/test for Ph29b's `ControllerApi2Test`. `CastSinkImpl.route` has an interim
-  `ControlV3.isV3 → ignored:no_player` guard to remove when the TV applies v3; switch state `api` to 3 only then.
+  `NEW_ACTIONS → ignored:no_player` guard (zoom/volume `level` already applied) to remove when the TV applies the
+  rest; switch state `api` to 3 only then. Frame step log: `frame dir=-1|1 ms=` (review_logs facts read it).
 
