@@ -25,6 +25,7 @@ class PdfPageRenderer(file: File) : AutoCloseable {
     val pageCount: Int = renderer.pageCount
     private var page: PdfRenderer.Page? = null
     private var bitmap: Bitmap? = null
+    private var closed = false
 
     /** Page [index]'s size in points (opens it). */
     fun pageSize(index: Int): Pair<Float, Float> = synchronized(lock) {
@@ -33,6 +34,7 @@ class PdfPageRenderer(file: File) : AutoCloseable {
     }
 
     private fun open(index: Int): PdfRenderer.Page {
+        check(!closed) { "PDF closed" } // CS13: a late render after the screen left (caught by the page's render)
         page?.let { if (it.index == index) return it; it.close() }
         return renderer.openPage(index).also { page = it }
     }
@@ -51,7 +53,10 @@ class PdfPageRenderer(file: File) : AutoCloseable {
         b.copy(Bitmap.Config.ARGB_8888, false)
     }
 
+    /** Idempotent (CS13: the screen's dispose and the next document may both close it). */
     override fun close() = synchronized(lock) {
+        if (closed) return@synchronized
+        closed = true
         page?.close()
         page = null
         renderer.close()
@@ -59,4 +64,37 @@ class PdfPageRenderer(file: File) : AutoCloseable {
         bitmap?.recycle()
         bitmap = null
     }
+}
+
+/**
+ * CS13 (Ph28b, design §5.6): at most one PDF is open on the TV. The document screen registers the renderer it opened
+ * with its owner (the screen); the renderer is closed when that screen leaves ([closeOwned], `onDispose`) **and**
+ * before the next document is opened ([closeCurrent]) — never left to the garbage collector. Any thread.
+ */
+object OpenPdf {
+    private var current: PdfPageRenderer? = null
+    private var owner: Any? = null
+
+    @Synchronized
+    fun set(o: Any, r: PdfPageRenderer) {
+        if (current !== r) current?.let { runCatching { it.close() } }
+        current = r
+        owner = o
+    }
+
+    @Synchronized
+    fun closeCurrent() {
+        current?.let { runCatching { it.close() } }
+        current = null
+        owner = null
+    }
+
+    @Synchronized
+    fun closeOwned(o: Any) {
+        if (owner === o) closeCurrent()
+    }
+
+    /** Tests: is a PDF open now? */
+    @Synchronized
+    fun isOpen(): Boolean = current != null
 }

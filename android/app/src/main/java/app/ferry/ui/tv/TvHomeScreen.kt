@@ -62,7 +62,7 @@ import kotlinx.coroutines.withContext
 import app.ferry.ui.theme.FerryTokens
 
 /** What OK on a card does. */
-enum class CardKind { Browse, Video, Slideshow, Photo, Doc, Apk, Other }
+enum class CardKind { Continue, Browse, Video, Slideshow, Photo, Doc, Apk, Other }
 
 /** One card of a TV home row; [key] keeps the list diff stable across the 5 s refresh (outbox id). */
 class TvCardData(val key: Any, val kind: CardKind, val title: String, val sub: String, val file: OutFile?)
@@ -95,8 +95,18 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
     // Ph28a (CO19, M236(e)): the PC row, titled with the PC's name, starts with "Browse PC" (a PC with the explorer).
     val browse = if (app.ferry.ui.phone.pc.PcExplorer.api(conn) != null) conn.name else null
     val outboxRows = remember(outbox) { buildRows(outbox?.files.orEmpty(), ctx) }
-    val rows = remember(outboxRows, browse) {
-        if (browse == null) outboxRows
+    // Ph28b (B319, design §5.1): the Continue row first — videos with a saved position, newest first; hidden when
+    // empty. Read each time Home is shown (back from the player); the PC row stays as in Ph28a.
+    val resumes = remember { AppGraph.resume.continueList() }
+    val continueRow = remember(resumes) {
+        if (resumes.isEmpty()) emptyList()
+        else listOf(TvRowData("continue", ctx.getString(R.string.tv_row_continue), null, resumes.map { (key, item, e) ->
+            val at = if (e.durMs > 0) ctx.getString(R.string.tv_continue_at, ResumeRule.clock(e.posMs), ResumeRule.clock(e.durMs)) else ResumeRule.clock(e.posMs)
+            TvCardData(key, CardKind.Continue, item.name, at, null)
+        }))
+    }
+    val rows = remember(outboxRows, browse, continueRow) {
+        continueRow + if (browse == null) outboxRows
         else listOf(TvRowData("pc", browse, null, listOf(TvCardData("browse", CardKind.Browse, ctx.getString(R.string.tv_browse_pc), "", null)))) + outboxRows
     }
     // The Photos row's files in row order, for the viewer and the slideshow (T3).
@@ -198,6 +208,10 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
         val f = c.file
         AppGraph.event("card.ok", *cardOk(c.kind, f)) // B20 (Ph28a): what this OK shows
         when (c.kind) {
+            CardKind.Continue -> resumes.firstOrNull { it.first == c.key }?.let { (key, item, _) ->
+                // The address of today's PC + the video's path on it; the player asks "Resume from …" (B14).
+                nav.push(Screen.TvPlayer(item.name, conn.api.absoluteUrl(item.path), key))
+            }
             CardKind.Browse -> {
                 app.ferry.ui.tv.explorer.TvExplorer.reset()
                 nav.push(Screen.TvExplorer)
@@ -249,6 +263,7 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
 private fun cardOk(kind: CardKind, f: OutFile?): Array<Pair<String, Any?>> {
     val k = "kind" to (f?.kind ?: kind.name.lowercase())
     return when (kind) {
+        CardKind.Continue -> arrayOf(k, "opened" to "tv_player")
         CardKind.Browse -> arrayOf(k, "opened" to "tv_explorer")
         CardKind.Video -> arrayOf(k, "opened" to "tv_player")
         CardKind.Slideshow -> arrayOf(k, "opened" to "tv_slideshow")

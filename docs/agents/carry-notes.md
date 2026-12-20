@@ -590,3 +590,13 @@
   slow; a file Windows can't picture shows its icon). Handoff: shell thumbnails on real family files (HEIC needs
   the HEIF extension from the Store; MP4 thumbnails on the CI runner: see Ph33 build log) are not provable on CI.
 - Friend-ready grep (Ph34): `pc/tools/thumbs-smoke.mp4` is a generated 5 KB ffmpeg testsrc clip (no metadata).
+## From Ph28b (for Ph29a–c, Ph30, Ph32, Ph34)
+- Resume (B14): `ResumeRule.keepAfterStop/watched/answersResume/TICK_MS`; `TvPlayerScreen.savePosition(why)` runs on
+  dispose, `ON_STOP`, the playing→not-playing edge and the 10 s tick. Ph29a's player changes must keep these paths.
+  Ph30 books: design says books appear in the Continue row too — `ResumeStore.save(key, …, item = Item(name, path))`
+  + `continueList()`; the row's cards are `CardKind.Continue` (opens `Screen.TvPlayer`; a book needs its own kind).
+- `FerryOverlay(onKey = { e -> … })`: a key the overlay takes before its buttons (TV only; used by "Resume?").
+- TV home rows now: `continue` (only when something to resume) · `pc` · outbox rows. With saved positions the first
+  focus is the Continue row — tests that leave a video > 30 s in should clear `AppGraph.resume` (cleanPrefs does).
+- `OpenPdf` (doc/PdfPageRenderer.kt): one open PDF; Ph30's book reader can follow the same owner pattern.
+- CO10: `CastItem.takenMs`, `TvStateV2.dateAvailable` (null = older TV), `DateLine.photoOf/available`.

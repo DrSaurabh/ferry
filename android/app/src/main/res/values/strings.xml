@@ -417,6 +417,8 @@
     <string name="tv_sort_date">Date</string>
     <string name="tv_menu_slideshow">Slideshow this folder</string>
     <string name="tv_browse_pc">Browse PC</string>
+    <string name="tv_row_continue">Continue</string>
+    <string name="tv_continue_at">%1$s of %2$s</string>
     <string name="tv_first_video">First video</string>
     <string name="tv_last_video">Last video</string>
     <string name="tv_zoom_badge">Zoom %1$s · ☰ to change</string>

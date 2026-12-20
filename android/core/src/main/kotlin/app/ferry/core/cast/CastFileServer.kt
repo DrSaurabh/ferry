@@ -11,7 +11,8 @@ import app.ferry.core.util.PercentEncode
 import app.ferry.core.util.Tokens
 
 /** One file offered to the TV; `:app` backs [source] with `ContentRangeSource` (MediaStore). */
-data class CastFile(val name: String, val mime: String, val source: RangeSource)
+/** [takenMs] (2.2, CO10): the photo's / video's `DATE_TAKEN`, sent with the cast item. */
+data class CastFile(val name: String, val mime: String, val source: RangeSource, val takenMs: Long? = null)
 
 /**
  * Phone side of casting (design §6): serves only [items] at `/c/<token>/<index>/<percent-encoded name>`,

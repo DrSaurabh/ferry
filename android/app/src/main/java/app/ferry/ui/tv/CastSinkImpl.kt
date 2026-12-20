@@ -119,7 +119,12 @@ object CastSinkImpl : CastSink {
         if (s.kind == CastRequest.DOCUMENT) return TvStates.hub.snapshot() // the document screen publishes `cast_doc` (Ph17b)
         val screen = if (s.kind == CastRequest.VIDEO) TvStateV2.SCREEN_CAST_VIDEO else TvStateV2.SCREEN_CAST_PHOTOS
         // Ph17a: the zoom of the cast's player / viewer (the phone zooms whatever is shown, R8).
-        return TvStates.hub.snapshot(TvStateV2.fromCast(s, screen).copy(zoom = TvZoom.currentInfo ?: ZoomInfo()))
+        val base = TvStateV2.fromCast(s, screen).copy(zoom = TvZoom.currentInfo ?: ZoomInfo())
+        // CO10 (Ph28b): a photo cast reports its shuffle / date line and whether any photo has a date.
+        val st = if (s.kind == CastRequest.PHOTOS && TvViewerState.open) {
+            base.copy(shuffle = TvViewerState.shuffle, dateLine = TvViewerState.dateLine, dateAvailable = TvViewerState.dateAvailable)
+        } else base
+        return TvStates.hub.snapshot(st)
     }
 
     /** Main thread: ends the cast on screen (Back on the TV, stop from the phone, phone lost, Ferry left the screen). */

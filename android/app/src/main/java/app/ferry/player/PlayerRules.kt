@@ -42,6 +42,39 @@ object ResumeRule {
         return others.entries.sortedWith(compareBy({ it.value }, { it.key })).take(over).map { it.key }
     }
 
+    // Ph28b (B14, design §5.6 [H132]): the position is saved on every stop and every 10 s while playing; a video
+    // watched to 95 % or more is cleared; play / toggle from the phone, OK or Play on the remote answer "Resume?".
+    const val TICK_MS = 10_000L
+    const val CONTINUE_MAX = 10
+
+    /** Watched (≥ 95 % of a known duration): the saved position is cleared. */
+    fun watched(posMs: Long, durMs: Long): Boolean = durMs > 0 && posMs * 100 >= durMs * 95
+
+    /** What a stop does with the saved position: true = save [posMs], false = clear it. */
+    fun keepAfterStop(ended: Boolean, posMs: Long, durMs: Long): Boolean = !ended && !watched(posMs, durMs)
+
+    /** The phone's actions that count as "Resume" while the question is open (B14). */
+    fun answersResume(action: String): Boolean = action == "toggle" || action == "play"
+
+    /** Where a video is, for the TV home's Continue row (B319): its URL path on the PC (the PC's address may change). */
+    data class Item(val name: String, val path: String)
+
+    fun pathOf(url: String): String = url.replaceFirst(Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://[^/]*"), "").ifEmpty { "/" }
+
+    fun encodeItem(i: Item): String = "${i.path}\n${i.name}"
+
+    fun decodeItem(s: String?): Item? {
+        val p = s?.split('\n', limit = 2) ?: return null
+        if (p.size != 2 || !p[0].startsWith("/") || p[1].isEmpty()) return null
+        return Item(p[1], p[0])
+    }
+
+    /** The Continue row (design §5.1): saved videos that would offer "Resume from …", newest first, at most [max]. */
+    fun continueKeys(saved: Map<String, Entry>, withItem: Set<String>, max: Int = CONTINUE_MAX): List<String> =
+        saved.entries.filter { it.key in withItem && offer(it.value.posMs, it.value.durMs) }
+            .sortedWith(compareByDescending<Map.Entry<String, Entry>> { it.value.savedAtMs }.thenBy { it.key })
+            .take(max).map { it.key }
+
     /** "0:40", "12:34", "1:02:03". */
     fun clock(ms: Long): String {
         val s = (ms.coerceAtLeast(0) / 1000)

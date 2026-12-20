@@ -31,6 +31,8 @@ app.ferry.NoSettingsButtonTest | |
 # Ph17b: TV viewing II — documents (PC-D), the TV without a PC; TvSlideshowTest gains shuffle / date line.
 app.ferry.PdfViewerTest | |
 app.ferry.TxtViewerTest | |
+# Ph28b (CS13): 20 PDFs in a row, open file descriptors stay flat.
+app.ferry.PdfFdTest | |
 app.ferry.TvNoPcHomeTest | |
 app.ferry.TvScreenshotTour | |
 # Ph21b (CP251, CP227): the TV receiver and a cast file server answer through the emulator's own address.

@@ -39,6 +39,8 @@ internal class OverlayEntry(val name: String) {
     var tag by mutableStateOf<String?>(null)
     var dismiss: () -> Unit = {}
     var dismissChoice: String = "dismiss"
+    /** Ph28b (B14): a key the overlay takes before its buttons (TV "Resume?": the remote's Play key); true = taken. */
+    var onKey: ((android.view.KeyEvent) -> Boolean)? = null
     /** Closed by the user's answer or [OverlayHost.closeAll]; it leaves the stack at once. */
     var closed = false
 }

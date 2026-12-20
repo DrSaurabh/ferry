@@ -55,6 +55,13 @@ import app.ferry.ui.theme.FerryTokens
 /** One photo of the viewer: [url] absolute, [key] = `name|size|mtime` (cache key); [dateMs] for the date line (T10, B177). */
 data class TvPhoto(val name: String, val url: String, val key: String, val dateMs: Long? = null)
 
+/** CO10 (Ph28b): the date line for casts — each cast item's `taken_ms`; the switch only when a photo has a date. */
+object DateLine {
+    fun photoOf(c: app.ferry.core.model.CastItem) = TvPhoto(c.name, c.url, key = c.url, dateMs = c.takenMs?.takeIf { it > 0 })
+
+    fun available(photos: List<TvPhoto>): Boolean = photos.any { (it.dateMs ?: 0L) > 0L }
+}
+
 /**
  * Photo viewer and slideshow (design §5.3 [T3], plan §4.10): full-screen photo decoded at screen size (Coil, EXIF
  * orientation honoured), 300 ms cross-fade (T10), the next 2 photos preloaded. Slideshow: auto-advance every 3/5/10 s
@@ -107,6 +114,7 @@ fun TvViewerScreen(
 
     DisposableEffect(s) {
         TvViewerState.open(n, s.slideshow)
+        TvViewerState.dateAvailable = DateLine.available(photos)
         if (n > 0) TvViewerState.moved(index, photos[index].name, "open")
         AppGraph.log("tv", "viewer: $n photos from ${s.start}, slideshow=${s.slideshow}, ${interval / 1000} s")
         onDispose { TvViewerState.close() }
@@ -156,6 +164,7 @@ fun TvViewerScreen(
             screen = TvStateV2.SCREEN_VIEWER, kind = CastRequest.PHOTOS, source = TvStateV2.SOURCE_PC,
             title = photos.getOrNull(index)?.name, index = index, count = n, playing = playing && n > 1,
             intervalMs = interval, shuffle = shuffle, dateLine = dateLine, zoom = zoom.info(),
+            dateAvailable = DateLine.available(photos),
         )
         TvStates.Publish("viewer", part)
     }
@@ -395,6 +404,8 @@ object TvViewerState {
     @Volatile var shuffle = false
     @Volatile var dateLine = false
     @Volatile var dateShown: String? = null
+    /** CO10: does any photo on show have a date (state `date_available`)? */
+    @Volatile var dateAvailable = false
     /** Tests (B178): the photo on screen and the time when shuffle was switched on (its first round starts there). */
     @Volatile var shuffleFrom = -1
     @Volatile var shuffleAtMs = 0L

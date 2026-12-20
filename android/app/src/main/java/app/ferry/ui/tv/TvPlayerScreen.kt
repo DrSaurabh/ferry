@@ -57,7 +57,7 @@ import app.ferry.ui.common.FerryTonalButton
  * shown in a media3 `PlayerView` whose controller is **display-only** (never focusable, descendants blocked) [A12].
  * The remote's keys come through [TvKeys] (B74): OK / Play-Pause toggle, Play, Pause; Left/Right −10/+10 s;
  * Rewind / Fast-forward −30/+30 s (held keys repeat); Up (and every handled key) shows the controller; Back saves
- * the position and returns to Home. Resume [A12]: the position is saved every 5 s and on leaving; a video opened
+ * the position and returns to Home. Resume [A12] (B14 since 2.2): the position is saved every 10 s and on every stop; a video opened
  * again more than 30 s in and more than 30 s before its end first asks "Resume from 12:34" / "Start over", with
  * the focus on Resume so one OK continues.
  */
@@ -97,15 +97,29 @@ fun TvPlayerScreen(
         }
     }
 
-    fun savePosition() {
+    // B14 (Ph28b): saved on every stop (pause, error, Back, next/prev, cast replaced, ON_STOP) and every 10 s while
+    // playing; cleared when the video ended or ≥ 95 % was watched ([ResumeRule.keepAfterStop]).
+    fun savePosition(why: String) {
         val key = s.resumeKey ?: return
         if (asking) return // nothing watched yet: keep the saved position
         val p = host.player
-        if (p.playbackState == Player.STATE_ENDED) {
+        val dur = p.duration.takeIf { it != C.TIME_UNSET } ?: -1
+        val pos = p.currentPosition
+        if (!ResumeRule.keepAfterStop(p.playbackState == Player.STATE_ENDED, pos, dur)) {
+            if (AppGraph.resume.get(key) != null) AppGraph.detailed("play", "event" to "resume_cleared", "why" to why)
             AppGraph.resume.remove(key)
-        } else if (p.playbackState != Player.STATE_IDLE || p.currentPosition > 0) {
-            AppGraph.resume.save(key, p.currentPosition, p.duration.takeIf { it != C.TIME_UNSET } ?: -1)
+        } else if (p.playbackState != Player.STATE_IDLE || pos > 0) {
+            AppGraph.resume.save(key, pos, dur, item = ResumeRule.Item(s.name, ResumeRule.pathOf(s.url)))
+            AppGraph.detailed("play", "event" to "resume_saved", "why" to why, "pos" to pos)
         }
+    }
+
+    fun answerResume(via: String) { // B14: OK / Play on the remote, play / toggle from the phone = Resume
+        if (!asking) return
+        asking = false
+        app.ferry.ui.common.logDialog("tv_resume", "resume")
+        AppGraph.log("player", "resume from ${offer?.posMs?.div(1000)} s ($via)")
+        host.player.play()
     }
 
     DisposableEffect(host) {
@@ -115,7 +129,7 @@ fun TvPlayerScreen(
         TvPlayerState.resumeOffer = offer?.posMs
         onDispose {
             TvPlayerState.closedAtMs = host.player.currentPosition
-            savePosition()
+            savePosition("close")
             AppGraph.log("player", "closed ${s.name} at ${host.player.currentPosition / 1000} s")
             AppGraph.event("play", "event" to "stop", "pos" to host.player.currentPosition, "dropped" to host.dropped.get())
             TvPlayerState.host = null
@@ -127,18 +141,27 @@ fun TvPlayerScreen(
     // A7 (CO21, V8): Home on the remote stops the picture; the video must not play on behind the launcher.
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
         host.player.pause()
-        savePosition()
+        savePosition("stop")
     }
     LaunchedEffect(host) {
         while (true) {
-            delay(5_000)
-            if (host.player.isPlaying) savePosition()
+            delay(ResumeRule.TICK_MS)
+            if (host.player.isPlaying) savePosition("tick")
+        }
+    }
+    // B14: a pause, the end or an error (playing → not playing) saves at once.
+    LaunchedEffect(host) {
+        var was = false
+        host.playing.collect { now ->
+            if (was && !now) savePosition(if (host.message.value != null) "error" else "pause")
+            was = now
         }
     }
     // 2.1 (CP118, H64): the phone's playback actions, for an outbox video as for a cast.
     ControlBus.Accept(*ControlBus.PLAYER, ControlRequest.ZOOM)
     LaunchedEffect(host) {
         ControlBus.requests.collect { c ->
+            if (asking && ResumeRule.answersResume(c.action)) { answerResume("phone"); return@collect } // B14
             when (c.action) {
                 ControlRequest.ZOOM -> { zoom.control(c); return@collect }
                 ControlRequest.TOGGLE -> host.toggle()
@@ -271,6 +294,7 @@ fun TvPlayerScreen(
                 AppGraph.log("player", "resume from ${offer.posMs / 1000} s")
                 host.player.play()
             },
+            onPlayKey = { answerResume("remote") },
             onStartOver = {
                 asking = false
                 AppGraph.log("player", "start over")
@@ -367,7 +391,7 @@ private fun removeSettings(v: PlayerView) {
  * list, the saved position unchanged — `savePosition` keeps it while the question is open). In-window since 2.2.
  */
 @Composable
-private fun ResumeDialog(posMs: Long, onResume: () -> Unit, onStartOver: () -> Unit, onDismiss: () -> Unit) {
+private fun ResumeDialog(posMs: Long, onResume: () -> Unit, onPlayKey: () -> Unit, onStartOver: () -> Unit, onDismiss: () -> Unit) {
     app.ferry.ui.overlay.FerryOverlay(
         name = "tv_resume",
         title = null,
@@ -380,6 +404,12 @@ private fun ResumeDialog(posMs: Long, onResume: () -> Unit, onStartOver: () -> U
         dismiss = onDismiss,
         dismissChoice = "back",
         tag = "tv-resume-dialog",
+        // B14 (Ph28b): the remote's Play / Play-Pause key answers Resume too (OK presses the focused button).
+        onKey = { e ->
+            val play = e.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY || e.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+            if (play && e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) onPlayKey()
+            play
+        },
     )
 }
 

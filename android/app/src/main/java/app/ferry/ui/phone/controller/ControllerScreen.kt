@@ -373,9 +373,12 @@ private fun PhotosCard(st: TvStateV2, send: (ControlRequest) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.ctl_shuffle), Modifier.weight(1f))
         Switch(st.shuffle, onCheckedChange = { on -> app.ferry.ui.common.TapLog.tap("controller.shuffle"); send(ControlRequest(ControlRequest.SHUFFLE, on = on)) }, modifier = Modifier.testTag("ctl-shuffle"))
-        Spacer(Modifier.width(16.dp))
-        Text(stringResource(R.string.ctl_date), Modifier.weight(1f))
-        Switch(st.dateLine, onCheckedChange = { on -> app.ferry.ui.common.TapLog.tap("controller.date_line"); send(ControlRequest(ControlRequest.DATE_LINE, on = on)) }, modifier = Modifier.testTag("ctl-date"))
+        // CO10 (Ph28b): no Date switch when no photo on show has a date (`date_available: false`; absent = older TV).
+        if (st.dateAvailable != false) {
+            Spacer(Modifier.width(16.dp))
+            Text(stringResource(R.string.ctl_date), Modifier.weight(1f))
+            Switch(st.dateLine, onCheckedChange = { on -> app.ferry.ui.common.TapLog.tap("controller.date_line"); send(ControlRequest(ControlRequest.DATE_LINE, on = on)) }, modifier = Modifier.testTag("ctl-date"))
+        }
     }
 }
 

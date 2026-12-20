@@ -85,7 +85,7 @@ object TvRemoteBridge {
         val start = (c.start ?: 0).coerceIn(0, (items.size - 1).coerceAtLeast(0))
         val screen = when (c.kind) {
             CastRequest.VIDEO -> Screen.TvPlayer(items[start].name, items[start].url, resumeKey = null, list = items.map { PlayItem(it.name, it.url) }, index = start) // B17
-            CastRequest.PHOTOS -> Screen.TvViewer(items.map { TvPhoto(it.name, it.url, key = it.url) }, start, slideshow = c.intervalMs != null)
+            CastRequest.PHOTOS -> Screen.TvViewer(items.map { DateLine.photoOf(it) }, start, slideshow = c.intervalMs != null)
             CastRequest.DOCUMENT -> Screen.TvDoc(items[start].name, items[start].url, Screen.TvDoc.kindOf(items[start].name))
             else -> return ControlResult.ignored(ControlResult.NO_PLAYER)
         }

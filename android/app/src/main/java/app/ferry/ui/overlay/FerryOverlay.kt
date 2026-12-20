@@ -27,6 +27,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,18 +58,19 @@ fun FerryOverlay(
     dismiss: () -> Unit,
     dismissChoice: String = "dismiss",
     tag: String? = null,
+    onKey: ((android.view.KeyEvent) -> Boolean)? = null,
     content: (@Composable () -> Unit)? = null,
 ) {
     val host = LocalOverlayHost.current
     val entry = remember(name) {
         OverlayEntry(name).also {
             it.title = title; it.body = body; it.buttons = buttons; it.content = content; it.tag = tag
-            it.dismiss = dismiss; it.dismissChoice = dismissChoice
+            it.dismiss = dismiss; it.dismissChoice = dismissChoice; it.onKey = onKey
         }
     }
     SideEffect {
         entry.title = title; entry.body = body; entry.buttons = buttons; entry.content = content; entry.tag = tag
-        entry.dismiss = dismiss; entry.dismissChoice = dismissChoice
+        entry.dismiss = dismiss; entry.dismissChoice = dismissChoice; entry.onKey = onKey
     }
     DisposableEffect(entry, host) {
         host?.stack?.add(entry)
@@ -102,6 +104,7 @@ internal fun OverlayCard(h: OverlayHostState?, e: OverlayEntry) {
             .pointerInput(e) { detectTapGestures { dismissOf(e) } } // the scrim takes every touch
             .then(if (tv) Modifier else Modifier.navigationBarsPadding()) // phone: the card stays above the gesture bar
             .imePadding()
+            .onPreviewKeyEvent { k -> e.onKey?.invoke(k.nativeKeyEvent) ?: false } // B14: e.g. Play on "Resume?"
             .testTag("overlay-scrim"),
         contentAlignment = if (tv) Alignment.Center else Alignment.BottomCenter,
     ) {

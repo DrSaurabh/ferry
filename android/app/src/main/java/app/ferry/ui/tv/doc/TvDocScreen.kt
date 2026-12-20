@@ -81,15 +81,17 @@ private sealed interface DocUi {
 fun TvDocScreen(s: Screen.TvDoc, cast: Boolean = false, onBack: () -> Unit) {
     val ctx = LocalContext.current
     var ui by remember(s) { mutableStateOf<DocUi>(DocUi.Loading) }
+    val gone = remember(s) { java.util.concurrent.atomic.AtomicBoolean(false) }
     LaunchedEffect(s) {
-        ui = withContext(Dispatchers.IO) { load(ctx.cacheDir, s) }
+        ui = withContext(Dispatchers.IO) { load(ctx.cacheDir, s, gone) }
         TvDocState.message = (ui as? DocUi.Message)?.let { ctx.getString(it.text) }
     }
     DisposableEffect(s) {
         TvDocState.open(s.kind)
         AppGraph.event("doc", "event" to if (cast) "open_cast" else "open", "kind" to s.kind)
         onDispose {
-            (ui as? DocUi.Pdf)?.r?.let { r -> runCatching { r.close() } }
+            gone.set(true) // CS13: a load still running closes what it opens
+            OpenPdf.closeOwned(gone)
             TvDocState.close()
         }
     }
@@ -250,7 +252,8 @@ private fun PdfPage(r: PdfPageRenderer, page: Int, zoom: TvZoom, viewW: Int, vie
 private const val MAX_BYTES = 100L * 1024 * 1024
 
 /** Downloads [s] into `cacheDir/docs/` (only this file is kept) and opens it. */
-private fun load(cacheDir: File, s: Screen.TvDoc): DocUi {
+private fun load(cacheDir: File, s: Screen.TvDoc, gone: java.util.concurrent.atomic.AtomicBoolean): DocUi {
+    OpenPdf.closeCurrent() // CS13: the previous document's renderer and its file descriptor, before its file goes
     val dir = File(cacheDir, "docs").apply { mkdirs() }
     dir.listFiles()?.forEach { it.delete() }
     val f = File(dir, if (s.kind == Screen.TvDoc.PDF) "doc.pdf" else "doc.txt")
@@ -291,7 +294,12 @@ private fun load(cacheDir: File, s: Screen.TvDoc): DocUi {
             if (r.pageCount < 1) {
                 r.close()
                 DocUi.Message(R.string.tv_doc_pdf_broken)
+            } else if (gone.get()) { // the screen left while this loaded: nothing to show
+                r.close()
+                DocUi.Message(R.string.tv_doc_failed)
             } else {
+                OpenPdf.set(gone, r)
+                if (gone.get()) OpenPdf.closeOwned(gone) // left between the check and the registration
                 AppGraph.event("doc", "event" to "ready", "kind" to "pdf", "pages" to r.pageCount)
                 DocUi.Pdf(r)
             }

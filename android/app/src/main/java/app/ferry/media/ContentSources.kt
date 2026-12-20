@@ -97,9 +97,11 @@ object CastFiles {
             var mime = if (p.isVideo) "video/mp4" else "image/jpeg"
             var size = -1L
             var date = 0L
+            var taken: Long? = null
             cr.query(
                 uri,
-                arrayOf(MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_MODIFIED),
+                // CO10 (Ph28b): DATE_TAKEN (ms) for the TV's date line; "datetaken" on every API level.
+                arrayOf(MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_MODIFIED, MediaStore.Images.ImageColumns.DATE_TAKEN),
                 null, null, null,
             )?.use { c ->
                 if (c.moveToFirst()) {
@@ -107,10 +109,11 @@ object CastFiles {
                     c.getString(1)?.takeIf { it.contains('/') }?.let { mime = it }
                     if (!c.isNull(2)) size = c.getLong(2)
                     if (!c.isNull(3)) date = c.getLong(3)
+                    if (!c.isNull(4)) taken = c.getLong(4).takeIf { it > 0 }
                 }
             }
             cr.openFileDescriptor(uri, "r")?.use { if (it.statSize >= 0) size = it.statSize }
-            if (size < 0) null else CastFile(name, mime, ContentRangeSource(cr, uri, size, "$size-$date"))
+            if (size < 0) null else CastFile(name, mime, ContentRangeSource(cr, uri, size, "$size-$date"), taken)
         } catch (e: Exception) { // gone or unreadable: left out of the cast
             AppGraph.log("cast", "can't offer ${p.id}: $e")
             null

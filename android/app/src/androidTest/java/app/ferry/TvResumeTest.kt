@@ -13,8 +13,10 @@ import org.junit.runner.RunWith
 
 /**
  * TV suite class 3 (plan §4.14) [T2] [A12]: play `big.mp4` to about 40 s (D-pad Right ×4), Back; the position is
- * saved; OK on the same card → "Resume from 0:4x" with the focus on Resume (app state, B69); one OK → playback goes
- * on at about that position. Then Back, reopen, Left → "Start over", OK → playback from the start.
+ * saved; OK on the same card → "Resume from 0:4x" with the focus on Resume (app state, B69). Ph28b (B14, adapted as
+ * the plan says): the phone's `toggle` answers the question (= Resume) → playback goes on at about that position; a
+ * pause from the phone saves at once. Back → the TV home has a **Continue** row (B319) with big.mp4; OK on it →
+ * the question again; Down → "Start over", OK → playback from the start.
  */
 @RunWith(AndroidJUnit4::class)
 class TvResumeTest {
@@ -67,15 +69,34 @@ class TvResumeTest {
             Shots.take("tv-resume-dialog")
             val host2 = checkNotNull(TvPlayerState.host)
             assertTrue("waits for the answer", t.main { !host2.player.playWhenReady })
-            SendHelpers.device.pressDPadCenter()
-            SendHelpers.waitUntil("playing after Resume", 15_000) { t.main { host2.player.isPlaying } }
+            // B14: the phone's play/pause (`toggle`) counts as Resume — the question closes, playback goes on there.
+            val phone = PhoneRemote(t)
+            phone.control("toggle")
+            SendHelpers.waitUntil("question closed by the phone's toggle", 10_000) { phone.top() == null }
+            SendHelpers.waitUntil("playing after the phone's toggle", 15_000) { t.main { host2.player.isPlaying } }
             val at = t.main { host2.player.currentPosition }
             Probe.record("resume_playing_at", "$at ms (saved ${saved.posMs})")
             assertTrue("resumed near the saved position", at in (saved.posMs - 1_000)..(saved.posMs + 8_000))
             Thread.sleep(2_000)
+            // B14: a pause saves at once (not only on leaving or the 10 s tick).
+            val beforePause = System.currentTimeMillis()
+            phone.control("pause")
+            SendHelpers.waitUntil("paused", 10_000) { t.main { !host2.player.isPlaying } }
+            val pausedAt = t.main { host2.player.currentPosition }
+            SendHelpers.waitUntil("saved at the pause", 5_000) {
+                AppGraph.resume.get(key)?.let { it.savedAtMs >= beforePause && it.posMs in (pausedAt - 500)..(pausedAt + 500) } == true
+            }
             SendHelpers.device.pressBack()
             SendHelpers.waitUntil("home again", 10_000) { t.screen() is Screen.TvHome }
             t.waitFocus("focus back on big.mp4") { t.current == card }
+
+            // B319: the Continue row (first row) holds big.mp4; OK on it → the question again.
+            assertEquals("Continue row from the store", key, AppGraph.resume.continueList().firstOrNull()?.first)
+            SendHelpers.waitText(Probe.context.getString(R.string.tv_row_continue), 10_000)
+            repeat(4) { if (t.current?.row != "continue") phone.key("up") }
+            t.waitFocus("on the Continue row") { t.current?.row == "continue" && t.title == "big.mp4" }
+            SendHelpers.settle()
+            Shots.take("tv-home-continue")
 
             // "Start over": Down from Resume (2.2 overlays stack their buttons on the TV, design §1.8), OK → from the start.
             t.ok("player a third time") { it is Screen.TvPlayer }

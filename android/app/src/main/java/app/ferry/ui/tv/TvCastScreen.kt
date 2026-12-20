@@ -85,7 +85,7 @@ private fun CastDoc(show: CastSinkImpl.Show) {
 
 @Composable
 private fun CastPhotos(show: CastSinkImpl.Show) {
-    val photos = remember(show.id) { show.req.items.map { TvPhoto(it.name, it.url, key = it.url) } }
+    val photos = remember(show.id) { show.req.items.map { DateLine.photoOf(it) } // CO10: taken_ms → the date line }
     val screen = remember(show.id) { Screen.TvViewer(photos, show.req.start, slideshow = true) }
     TvViewerScreen(screen, onBack = { CastSinkImpl.stop("Back on the TV") }, intervalMs = show.req.intervalMs, publish = false, menu = TvMenuKind.CAST)
     LaunchedEffect(show.id) {

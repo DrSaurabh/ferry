@@ -5,13 +5,17 @@ import kotlinx.serialization.Serializable
 
 // Phone → TV casting (design §5.5, §6).
 
-/** One file the TV fetches from the phone's `CastFileServer`. */
+/**
+ * One file the TV fetches from the phone's `CastFileServer`. [takenMs] (2.2, CO10): the phone's `DATE_TAKEN` for the
+ * TV's date line (left out when unknown; older TVs ignore it).
+ */
 @Serializable
 data class CastItem(
     val url: String,
     val name: String,
     val mime: String,
     val size: Long = -1,
+    @SerialName("taken_ms") val takenMs: Long? = null,
 )
 
 /**
@@ -197,6 +201,8 @@ data class TvStateV2(
     val caps: CapsInfo = CapsInfo(),
     val page: PageInfo? = null,
     @SerialName("time_ms") val timeMs: Long = 0,
+    /** 2.2 (CO10): false = no photo on show has a date (the phone hides its Date switch); null = an older TV. */
+    @SerialName("date_available") val dateAvailable: Boolean? = null,
 ) {
     /** The 2.0 view of this state (what a 2.0 phone reads). */
     fun toCastState() = CastState(kind, index, count, title, playing, positionMs, durationMs, intervalMs)

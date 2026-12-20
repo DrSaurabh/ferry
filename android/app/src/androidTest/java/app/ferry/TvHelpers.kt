@@ -106,6 +106,11 @@ class TvHelpers(private val sc: ActivityScenario<MainActivity>) {
         sc.onActivity { a -> a.nav!!.push(s) }
     }
 
+    /** Leaves the screen on top as Back would (no emulator key: Ph28b PdfFdTest's 20 rounds). */
+    fun pop() {
+        sc.onActivity { a -> a.nav!!.pop() }
+    }
+
     fun stackSize(): Int {
         var n = 0
         sc.onActivity { a -> n = a.nav?.stack?.size ?: 0 }

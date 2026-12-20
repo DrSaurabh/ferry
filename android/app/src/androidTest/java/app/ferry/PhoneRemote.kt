@@ -42,6 +42,13 @@ class PhoneRemote(private val t: TvHelpers) {
         runBlocking { client.cast(CastRequest(CastRequest.PHOTOS, "CI phone", 5_000, 0, listOf(item))) }
     }
 
+    /** One playback action as the phone's Remote sends it (`toggle`, `play`, `pause`, …); returns the TV's answer. */
+    fun control(action: String): String {
+        val r = runBlocking { client.controlV2(ControlRequest(action)) }
+        Probe.record("phone_control", "$action → $r (top=${top()})")
+        return r.toString()
+    }
+
     fun stopCast() {
         runCatching { runBlocking { client.controlV2(ControlRequest(ControlRequest.STOP)) } }
     }
