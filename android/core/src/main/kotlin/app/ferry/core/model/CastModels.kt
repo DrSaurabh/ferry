@@ -62,6 +62,19 @@ data class ControlRequest(
     val items: List<CastItem>? = null,
     val start: Int? = null,
     val source: String? = null,
+    // TV control API v3 (2.2, design §5.3; plan §2.3). Which action needs which: `ControlV3` (app.ferry.core.cast).
+    /** `zoom` (absolute scale, 1–4; books 0.8–2.0) or `volume` (absolute step, whole number 0..max). */
+    val level: Double? = null,
+    /** `scrub`: start | move | end (with [positionMs]). */
+    val phase: String? = null,
+    /** `frame`: −1 or 1. */
+    val dir: Int? = null,
+    /** `speed`: 0.5 | 0.75 | 1 | 1.25 | 1.5 | 2. */
+    val value: Double? = null,
+    /** `loop`: set_a | set_b | clear (or [aMs] + [bMs]). */
+    val op: String? = null,
+    @SerialName("a_ms") val aMs: Long? = null,
+    @SerialName("b_ms") val bMs: Long? = null,
 ) {
     companion object {
         const val TOGGLE = "toggle"
@@ -203,6 +216,24 @@ data class TvStateV2(
     @SerialName("time_ms") val timeMs: Long = 0,
     /** 2.2 (CO10): false = no photo on show has a date (the phone hides its Date switch); null = an older TV. */
     @SerialName("date_available") val dateAvailable: Boolean? = null,
+    // State v3 (2.2, design §5.3; plan §2.3 `TvStateV3`): all optional, so null = an older TV (or not filled yet) and
+    // the JSON a v2 TV writes is unchanged (`explicitNulls = false`). See `TvStateV3` in app.ferry.core.cast.
+    /** M201: false = Ferry is not in front on the TV (only state, info and `front` are answered). */
+    val foreground: Boolean? = null,
+    /** Name of the overlay on the TV (e.g. "menu"), null = none. */
+    val overlay: String? = null,
+    /** Playback speed (R23), 1.0 = normal. */
+    val speed: Double? = null,
+    /** A–B loop (R24), null = none. */
+    val loop: LoopInfo? = null,
+    /** Frame interval the TV steps by (R22, M210). */
+    @SerialName("frame_ms") val frameMs: Long? = null,
+    /** Explorer path for the phone's status line (design §4.4: "C: › Videos"). */
+    val path: String? = null,
+    /** EPUB book (T21, Ph30). */
+    val book: BookInfo? = null,
+    /** Playlist position (B17). */
+    val playlist: PlaylistInfo? = null,
 ) {
     /** The 2.0 view of this state (what a 2.0 phone reads). */
     fun toCastState() = CastState(kind, index, count, title, playing, positionMs, durationMs, intervalMs)
@@ -232,8 +263,27 @@ data class TvStateV2(
     }
 }
 
+/** [min], [max], [kind] (`view` | `text`): state v3 (2.2); null on older TVs (the phone then uses 1–4, `view`). */
 @Serializable
-data class ZoomInfo(val zoomable: Boolean = false, val level: Double = 1.0)
+data class ZoomInfo(
+    val zoomable: Boolean = false,
+    val level: Double = 1.0,
+    val min: Double? = null,
+    val max: Double? = null,
+    val kind: String? = null,
+)
+
+/** State v3 `loop` (R24). */
+@Serializable
+data class LoopInfo(@SerialName("a_ms") val aMs: Long, @SerialName("b_ms") val bMs: Long)
+
+/** State v3 `book` (T21): [percent] 0–100. */
+@Serializable
+data class BookInfo(val title: String, val percent: Int)
+
+/** State v3 `playlist` (B17). */
+@Serializable
+data class PlaylistInfo(val index: Int, val count: Int)
 
 @Serializable
 data class VolumeInfo(val level: Int = 0, val max: Int = 0, val muted: Boolean = false)
