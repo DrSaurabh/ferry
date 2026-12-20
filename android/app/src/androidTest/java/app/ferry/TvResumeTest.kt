@@ -92,9 +92,16 @@ class TvResumeTest {
 
             // B319: the Continue row (first row) holds big.mp4; OK on it → the question again.
             assertEquals("Continue row from the store", key, AppGraph.resume.continueList().firstOrNull()?.first)
-            SendHelpers.waitText(Probe.context.getString(R.string.tv_row_continue), 10_000)
-            repeat(4) { if (t.current?.row != "continue") phone.key("up") }
+            var ups = 0
+            while (t.current?.row != "continue") { // the phone's Up (no emulator key loss), one row at a time
+                check(ups++ < 4) { "no Continue row above (${t.describe()})" }
+                val r = t.current?.row
+                phone.key("up")
+                t.waitFocus("above $r") { t.current?.row != r }
+            }
             t.waitFocus("on the Continue row") { t.current?.row == "continue" && t.title == "big.mp4" }
+            // The row is scrolled in once it has the focus (the list was placed on Videos, below it).
+            SendHelpers.waitText(Probe.context.getString(R.string.tv_row_continue), 10_000)
             SendHelpers.settle()
             Shots.take("tv-home-continue")
 
