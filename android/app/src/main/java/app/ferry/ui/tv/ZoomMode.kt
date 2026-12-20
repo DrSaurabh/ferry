@@ -135,6 +135,14 @@ class TvZoom(val owner: String, private val onZoomStart: () -> Unit = {}) {
 
     /** The phone's `zoom` action (design §1.1): in / out / fit, or pan_dx / pan_dy as a fraction of the view. */
     fun control(c: ControlRequest) {
+        // v3 (design §5.3, R21): an absolute level (1–4× here; zoomTo clamps), continuous like a pinch.
+        c.level?.let { lvl ->
+            val before = state.scale
+            state.zoomTo(lvl.toFloat())
+            if (state.scale > 1f && before == 1f) onZoomStart()
+            if (state.scale != before) logLevel("phone")
+            publish()
+        }
         when (c.zoom) {
             "in" -> apply(ZoomAction.ZOOM_IN, "phone")
             "out" -> apply(ZoomAction.ZOOM_OUT, "phone")

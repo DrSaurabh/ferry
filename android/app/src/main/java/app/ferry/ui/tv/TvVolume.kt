@@ -46,5 +46,25 @@ object TvVolume {
         }
     }
 
+    /**
+     * v3 (design §5.3, R21): absolute step [level] (clamped to 0..max) with `setStreamVolume(…, 0)`; logged as
+     * `volume action=level level=<n>` (slider start/end values come from the phone's `slider` lines).
+     */
+    fun set(level: Int): ControlResult {
+        val a = am
+        if (a == null || a.isVolumeFixed) {
+            AppGraph.event("volume", "action" to "level", "result" to "fixed")
+            return ControlResult.ignored(ControlResult.VOLUME_FIXED)
+        }
+        return try {
+            a.setStreamVolume(STREAM, level.coerceIn(0, a.getStreamMaxVolume(STREAM)), 0)
+            AppGraph.event("volume", "action" to "level", "level" to a.getStreamVolume(STREAM), "result" to "applied")
+            ControlResult.APPLIED
+        } catch (e: SecurityException) { // Do Not Disturb
+            AppGraph.event("volume", "action" to "level", "result" to "refused")
+            ControlResult.ignored(ControlResult.VOLUME_FIXED)
+        }
+    }
+
     private const val STREAM = AudioManager.STREAM_MUSIC
 }

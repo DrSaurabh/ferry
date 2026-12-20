@@ -89,9 +89,9 @@ object CastSinkImpl : CastSink {
     }
 
     private fun route(c: ControlRequest): ControlResult {
-        // Ph29a interim: the v3 forms (design §5.3) pass the server's checks but are not applied on the TV yet; the
-        // state still says api 2, so no phone sends them. Answered like any control with nothing to act on.
-        if (ControlV3.isV3(c)) return ControlResult.ignored(ControlResult.NO_PLAYER)
+        // Ph29a interim: the new v3 actions (design §5.3) pass the server's checks but are not applied on the TV yet
+        // (absolute zoom/volume levels are); the state still says api 2, so no phone sends them.
+        if (c.action in ControlV3.NEW_ACTIONS) return ControlResult.ignored(ControlResult.NO_PLAYER)
         val casting = snapshot.kind != CastState.IDLE
         return when (c.action) {
             ControlRequest.STOP -> when {
@@ -104,7 +104,7 @@ object CastSinkImpl : CastSink {
                 else -> ControlResult.APPLIED // nothing showing: as 2.0 (200)
             }
             ControlRequest.KEY -> TvRemoteBridge.key(c.key!!)
-            ControlRequest.VOLUME -> TvVolume.adjust(c.volume!!)
+            ControlRequest.VOLUME -> c.level?.let { TvVolume.set(it.toInt()) } ?: TvVolume.adjust(c.volume!!)
             ControlRequest.TEXT -> TvTextTargets.apply(c.text!!, c.submit == true)
             ControlRequest.OPEN -> TvRemoteBridge.open(c)
             else -> when {
