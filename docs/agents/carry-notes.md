@@ -600,3 +600,4 @@
   focus is the Continue row — tests that leave a video > 30 s in should clear `AppGraph.resume` (cleanPrefs does).
 - `OpenPdf` (doc/PdfPageRenderer.kt): one open PDF; Ph30's book reader can follow the same owner pattern.
 - CO10: `CastItem.takenMs`, `TvStateV2.dateAvailable` (null = older TV), `DateLine.photoOf/available`.
+- Main lock: a `main` run waiting behind another shows `status=pending` (not `queued`) — check both before a ff.
