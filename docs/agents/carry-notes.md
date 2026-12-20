@@ -579,3 +579,14 @@
   `TvHelpers.push(screen)` opens a screen directly. `card.ok kind= opened=|shown=` on every home/explorer OK.
 - Not built (B319/B320): Continue row (→ Ph28b, needs a resume store that knows the item), From phones (→ Ph32),
   category tiles in the PC row (B318), TV explorer search (slip).
+
+## From Ph33 (for Ph34 and 2.2.x)
+- `pc/thumbs.py` = the Windows shell thumbnail worker (`python -I thumbs.py`, JSON lines) + `ShellThumbs` manager
+  (`app.thumbs`, Windows only, created in `main()`; `None` in `make_app`/test servers/Linux) + `ThumbCache`
+  (`data_dir()\thumbs\`, LRU 200 MB). `fsapi.thumb` = EXIF first, then `app.thumbs.get`, else 404 (icon); on Windows
+  fs/list `thumb:true` for every M205 extension. Request outcome `thumb ms= result=exif|shell|cache|none|busy|
+  timeout|crash|bad|off`; EVENT lines `thumb ms= result=timeout|crash|off` (only `off` is a review signal, G12).
+- Ph34 guide: thumbnails of photos AND videos in the PC tab come from Windows itself (first view of a folder can be
+  slow; a file Windows can't picture shows its icon). Handoff: shell thumbnails on real family files (HEIC needs
+  the HEIF extension from the Store; MP4 thumbnails on the CI runner: see Ph33 build log) are not provable on CI.
+- Friend-ready grep (Ph34): `pc/tools/thumbs-smoke.mp4` is a generated 5 KB ffmpeg testsrc clip (no metadata).
