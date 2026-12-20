@@ -359,11 +359,12 @@ SHELL_THUMB_EXT = (".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".heic", ".
                    ".mkv", ".webm", ".avi", ".3gp")
 
 
-def thumb_possible(e: "Entry") -> bool:
-    """fs/list `thumb`: a JPEG that is on the disk (not online-only: opening one downloads it, §8.2.3). The EXIF
-    thumbnail may still be missing; fs/thumb then answers 404 and the client shows the type icon."""
+def thumb_possible(e: "Entry", media: bool = False) -> bool:
+    """fs/list `thumb`: a JPEG (with the shell worker, Ph33: any SHELL_THUMB_EXT media file) that is on the disk
+    (not online-only: opening one downloads it, §8.2.3). The thumbnail may still be missing; fs/thumb then answers
+    404 and the client shows the type icon."""
     return (not e.is_dir and not e.online_only and e.allowed
-            and os.path.splitext(e.name)[1].lower() in EXIF_THUMB_EXT)
+            and os.path.splitext(e.name)[1].lower() in (SHELL_THUMB_EXT if media else EXIF_THUMB_EXT))
 
 
 class FsGuard:
@@ -513,7 +514,7 @@ class FsGuard:
         return self.resolve_entry(root, parts)[2]
 
     # -- fs/list ----------------------------------------------------------------------------------------------
-    def listing(self, root, parts, sort="name", offset=0, limit=LIST_LIMIT) -> dict:
+    def listing(self, root, parts, sort="name", offset=0, limit=LIST_LIMIT, media: bool = False) -> dict:
         r, entry, real = self.resolve_entry(root, parts)
         if entry is not None and not entry.is_dir:
             raise not_found()
@@ -532,7 +533,7 @@ class FsGuard:
         return {"path": [head] + list(parts),
                 "entries": [{"name": e.name, "kind": "folder" if e.is_dir else entry_kind(e.name),
                              "size": e.size, "mtime_ms": e.mtime_ns // 1_000_000,
-                             "thumb": thumb_possible(e), "online_only": e.online_only} for e in page],
+                             "thumb": thumb_possible(e, media), "online_only": e.online_only} for e in page],
                 "total": len(ordered)}
 
     # -- destinations (§8.3, M206, M212, M244) -------------------------------------------------------------------

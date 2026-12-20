@@ -47,6 +47,13 @@ jobs:
         run: |
           python tools/package.py --no-apk --out ../dist-v22
           python tools/ci_win_check.py ../dist-v22/Ferry-*.zip
+      # 2.2 Ph33 (plan §3 Ph33): the real shell thumbnail worker on generated PNG/BMP/JPEG/MP4. Not gating
+      # (continue-on-error); the lines are recorded in the build log.
+      - name: Shell thumbnails smoke (not gating)
+        if: matrix.os == 'windows-latest'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python tools/thumbs_smoke.py
       - name: Collect logs
         if: failure()
         shell: python

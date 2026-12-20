@@ -705,6 +705,21 @@ def test_ph31_update_rows(tmp_path):
     assert g12 == ["PC program: the update to 2.2.301 couldn't be unpacked (zip)"]
 
 
+def test_ph33_thumb_rows(tmp_path):
+    """Ph33 (§8.4, CP235): a worker killed after a hang or a crash is quiet (that file shows its icon); the worker
+    switched off after repeated failures is G12; thumb request outcomes (404 = icon) are no signal."""
+    data = tmp_path / "Local" / "Ferry" / "data"
+    (data / "logs").mkdir(parents=True)
+    (data / "logs" / "ferry-log.txt").write_text("\n".join([
+        pc_row(0, "thumb ms=5000 result=timeout"),
+        pc_row(1, "thumb ms=0 result=crash"),
+        pc_row(2, "thumb ms=0 result=off")]) + "\n", encoding="utf-8")
+    report, sigs = rl.review([str(tmp_path / "Local")])
+    g12 = [s.what for s in sigs if s.rule == "G12"]
+    assert g12 == ["PC program: photo thumbnails switched off for 10 min (the thumbnail helper kept failing; "
+                   "icons shown instead)"]
+
+
 def test_pc_names_of_21_layout_and_ci_folders_unchanged():
     assert rl._pc_name_for(["Family-PC", "data", "logs", "ferry-log.txt"]) == "Family-PC"
     assert rl._pc_name_for(["Ferry", "logs", "ferry-log.txt"]) == "Ferry"           # a 2.1 unzipped folder

@@ -1,5 +1,6 @@
 """Ferry 2.2 PC explorer endpoints (design §8.3-§8.4; requirements X1-X3, X5, S3): fs/roots, fs/list, fs/file,
-fs/hash, fs/thumb (EXIF thumbnails, M205), fs/search and POST fs/mkdir. Every path comes from fsguard.FsGuard;
+fs/hash, fs/thumb (EXIF thumbnails, then the Windows thumbnail worker in thumbs.py, Ph33, M205), fs/search and
+POST fs/mkdir. Every path comes from fsguard.FsGuard;
 files are opened read-only and only streamed, never executed or shell-opened. The one writer here is `mkdir`
 (os.mkdir of one new folder inside a checked destination); nothing renames or deletes (test_fs_readonly_grep.py)."""
 from __future__ import annotations
@@ -10,6 +11,7 @@ import os
 import shutil
 import stat
 import threading
+import time
 from typing import List, Optional, Tuple
 from urllib.parse import parse_qs, urlsplit
 
@@ -63,7 +65,8 @@ def listing(handler) -> None:
         q = handler.q
         sort = "date" if q.get("sort") == "date" else "name"
         res = handler.app.fsguard.listing(root, parts, sort=sort, offset=_int(q.get("offset"), 0),
-                                          limit=_int(q.get("limit"), fsguard.LIST_LIMIT))
+                                          limit=_int(q.get("limit"), fsguard.LIST_LIMIT),
+                                          media=shell_thumbs(handler) is not None)
     except FsError as e:
         return send_error(handler, e)
     handler._outcome = "fs list %s (%d parts) %d entries" % (root, len(parts), res["total"])
@@ -342,25 +345,44 @@ def jpeg_size(data: bytes) -> Optional[Tuple[int, int]]:
         return None
 
 
+def shell_thumbs(handler):
+    """The Windows shell thumbnail worker manager (thumbs.ShellThumbs, Ph33) or None (not Windows, test servers)."""
+    return getattr(handler.app, "thumbs", None)
+
+
 def thumb(handler) -> None:
+    """§8.4: (1) a JPEG's EXIF thumbnail, else (2) the shell worker's PNG (media files only, M205; any failure, hang
+    or crash of the worker is a 404 here), else 404 and the client shows the type icon. Logged as `thumb ms= result=`
+    (M241) in the request line's outcome."""
+    t0 = time.monotonic()
+    result = "none"
     try:
         root, parts = location(handler)
         _r, entry, real = handler.app.fsguard.resolve_entry(root, parts)
-        if entry is None or not fsguard.thumb_possible(entry):
+        worker = shell_thumbs(handler)
+        if entry is None or not fsguard.thumb_possible(entry, worker is not None):
             raise fsguard.not_found()
-        try:
-            fd = os.open(real, O_READ)
-        except OSError:
-            raise fsguard.not_found()
-        try:
-            with os.fdopen(fd, "rb") as f:
-                data = f.read(THUMB_READ)
-        except OSError:
-            raise fsguard.not_found()
-        img = exif_thumbnail(data)
+        img, ctype = None, "image/jpeg"
+        if os.path.splitext(entry.name)[1].lower() in fsguard.EXIF_THUMB_EXT:
+            try:
+                fd = os.open(real, O_READ)
+            except OSError:
+                raise fsguard.not_found()
+            try:
+                with os.fdopen(fd, "rb") as f:
+                    data = f.read(THUMB_READ)
+            except OSError:
+                raise fsguard.not_found()
+            img = exif_thumbnail(data)
+            result = "exif" if img is not None else "none"
+        if img is None and worker is not None:
+            size = max(32, min(512, _int(handler.q.get("size"), 256)))
+            img, result = worker.get(real, size, "%s|%d|%d|%d" % (real, entry.size, entry.mtime_ns, size))
+            ctype = "image/png"
         if img is None:
             raise fsguard.not_found()
     except FsError as e:
+        handler._outcome = "thumb ms=%d result=%s" % ((time.monotonic() - t0) * 1000, result)
         return send_error(handler, e)
-    handler._outcome = "fs thumb exif %d bytes" % len(img)
-    handler.send_bytes(200, img, "image/jpeg", {"Cache-Control": "max-age=300"})
+    handler._outcome = "thumb ms=%d result=%s %d bytes" % ((time.monotonic() - t0) * 1000, result, len(img))
+    handler.send_bytes(200, img, ctype, {"Cache-Control": "max-age=300"})

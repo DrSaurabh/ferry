@@ -55,6 +55,7 @@ import guard  # noqa: E402
 import homenet  # noqa: E402
 import local_api  # noqa: E402
 import paths  # noqa: E402
+import thumbs  # noqa: E402
 import updater  # noqa: E402
 
 try:  # bundled QR generator (optional)
@@ -109,13 +110,13 @@ ERROR_LOG_NAME = "ferry-error.log"
 SELFTEST_NAME = "ferry-selftest.txt"
 # 2.2 (CP242, M222, PS208): --selftest imports every standard-library module the PC program imports
 # (test_selftest_imports.py keeps this list equal to the real imports) plus the compiled ones it relies on.
-SELFTEST_MODULES = ["__future__", "argparse", "collections", "collections.abc", "copy", "ctypes", "dataclasses",
+SELFTEST_MODULES = ["__future__", "argparse", "base64", "collections", "collections.abc", "copy", "ctypes", "dataclasses",
                     "email.utils", "errno", "hashlib", "hmac", "http.client", "http.server", "importlib", "io", "ipaddress",
                     "itertools", "json", "mimetypes", "msvcrt", "os", "platform", "queue", "re", "secrets", "select",
                     "shutil", "socket", "socketserver", "ssl", "stat", "struct", "subprocess", "sys", "tempfile",
                     "threading", "time", "traceback", "typing", "unicodedata", "urllib.error", "urllib.parse",
                     "urllib.request", "uuid", "webbrowser",
-                    "winreg", "zipfile"]
+                    "winreg", "zipfile", "zlib"]
 SELFTEST_COMPILED = ["_ctypes", "_socket", "_ssl", "select", "zlib", "winreg"]
 SELFTEST_WIN_ONLY = {"msvcrt", "winreg"}
 SELFTEST_HTTPS_HOST = "api.github.com"
@@ -3850,6 +3851,7 @@ def make_app(cfg: Config, console: Console, primary: Optional[str], is_win: bool
                                                        test_root=fs_test_root)),
         fsguard.default_blocked(HERE))
     app.temp_folders = TempFolders(os.path.join(data_dir or DATA_DIR, TEMP_FOLDERS_NAME))   # 2.2 (CP229)
+    app.thumbs = None                                               # Ph33: main() starts it on Windows only
     app.dest_inboxes = collections.OrderedDict()
     app.dest_lock = threading.Lock()
     app.bundle_dirs = [HERE, os.path.dirname(HERE)]                 # 2.2 (M1): install folder or beside ferry.py
@@ -4259,6 +4261,10 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
     n_temps = app.temp_folders.cleanup()         # 2.2 (CP229): leftovers in chosen folders
     if n_temps:
         reqlog.event("removed %d unfinished file%s from chosen folders" % (n_temps, "" if n_temps == 1 else "s"))
+    if IS_WIN:                                   # 2.2 Ph33 (§8.4, M205/M239): worker starts on the first request
+        app.thumbs = thumbs.ShellThumbs(thumbs.worker_command(),
+                                        thumbs.ThumbCache(os.path.join(DATA_DIR, thumbs.CACHE_DIR_NAME)),
+                                        log=reqlog.event)
     app.outbox.start_scan()
     show_qr = not state.data.get("first_phone_seen")
     keys = KeyListener.available()
@@ -4320,6 +4326,8 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
         pass
     finally:
         update_stop.set()
+        if app.thumbs is not None:
+            app.thumbs.stop()
         if icon is not None:
             icon.stop()
         if discovery is not None:

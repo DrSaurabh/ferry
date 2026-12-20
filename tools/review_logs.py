@@ -724,7 +724,8 @@ def rule_device_22(devices):
 
 
 PC_PROGRAM_EVENTS = ("tray", "window", "runkey", "launcher", "update.start_check", "update",   # + Ph26b (launcher.log)
-                     "pc.setup", "migrate", "net.hint")                                     # + Ph26c (install step)
+                     "pc.setup", "migrate", "net.hint",                                     # + Ph26c (install step)
+                     "thumb")                                                               # + Ph33 (shell worker)
 
 
 def rule_pc_program(pc_lines):
@@ -743,6 +744,11 @@ def rule_pc_program(pc_lines):
             sigs.append(Signal("G12", ln, "PC program: phones couldn't reach this PC (%s)"
                                % {"firewall": "Windows Firewall?", "public_network": "Wi-Fi set to Public"}
                                .get(f.get("shown"), f.get("shown"))))
+            continue
+        if word == "thumb":                       # Ph33 (§8.4): one hang/crash is quiet (that file gets its icon);
+            if f.get("result") == "off":          # 5 in a minute switched the worker off for 10 min -> G12
+                sigs.append(Signal("G12", ln, "PC program: photo thumbnails switched off for 10 min (the thumbnail "
+                                              "helper kept failing; icons shown instead)"))
             continue
         if word == "update":                      # Ph31 (design §11): G16 = a download that failed its check
             if f.get("step") == "launch" and f.get("result") == "rolled_back":
