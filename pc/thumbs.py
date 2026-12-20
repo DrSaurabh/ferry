@@ -458,11 +458,10 @@ class ShellThumbs:
             proc.kill()
         except OSError:
             pass
-        for f in (proc.stdin, proc.stdout):
-            try:
-                f.close()
-            except (OSError, ValueError, AttributeError):
-                pass
+        try:        # stdout is left to the reader thread: it sees EOF once the process is gone (closing it here
+            proc.stdin.close()      # could wait on the reader's buffer lock)
+        except (OSError, ValueError, AttributeError):
+            pass
         try:
             proc.wait(2)
         except Exception:           # noqa: BLE001

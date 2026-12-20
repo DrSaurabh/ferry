@@ -2,7 +2,8 @@
 
 NOT gating (pc.yml runs it with continue-on-error): it prints one line per generated file so the build log can
 record what the runner's shell gives. Files are generated here (no user files, PO218): PNG and BMP with the
-standard library, JPEG through PowerShell's System.Drawing, MP4 with ffmpeg when the runner has it.
+standard library, JPEG through PowerShell's System.Drawing, MP4 with ffmpeg when the runner has it, else the
+committed 5 KB thumbs-smoke.mp4 (ffmpeg testsrc, 1 s, made the same way; windows-latest has no ffmpeg).
 Usage: python tools/thumbs_smoke.py [folder]
 """
 import os
@@ -60,8 +61,9 @@ def make_files(folder):
                            timeout=120, check=False)
         except (OSError, subprocess.SubprocessError) as e:
             print("thumbs smoke: no MP4 (%s)" % type(e).__name__)
-    else:
-        print("thumbs smoke: no MP4 (ffmpeg not on this runner)")
+    if not os.path.isfile(mp4):
+        shutil.copyfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "thumbs-smoke.mp4"), mp4)
+        print("thumbs smoke: MP4 = committed thumbs-smoke.mp4 (no ffmpeg on this runner)")
     if os.path.isfile(mp4):
         made["mp4"] = mp4
     return made
