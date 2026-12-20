@@ -601,3 +601,8 @@
 - `OpenPdf` (doc/PdfPageRenderer.kt): one open PDF; Ph30's book reader can follow the same owner pattern.
 - CO10: `CastItem.takenMs`, `TvStateV2.dateAvailable` (null = older TV), `DateLine.photoOf/available`.
 - Main lock: a `main` run waiting behind another shows `status=pending` (not `queued`) — check both before a ff.
+- Ph29a (partial): `ControlV3` (core cast) = v3 action names/rules/whys; `typealias TvStateV3 = TvStateV2` (v3 fields
+  optional); pure `FrameStep`/`SpeedRules`/`LoopRules` in `cast/PlayerRules.kt`; frozen 2.1 TV `LegacyCastReceiverV2`
+  (+ `LegacyTvStateV2`) in core/src/test for Ph29b's `ControllerApi2Test`. `CastSinkImpl.route` has an interim
+  `ControlV3.isV3 → ignored:no_player` guard to remove when the TV applies v3; switch state `api` to 3 only then.
+
