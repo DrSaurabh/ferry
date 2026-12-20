@@ -940,7 +940,33 @@ def facts(devices):
     section("app.start exit reasons:", ["%s ×%d" % (k, v) for k, v in sorted(ex.items())])
     caps = Counter("%s: codec=%s max=%s" % (ln.device, ln.f.get("codec"), ln.f.get("max")) for ln in lines if ln.event == "caps")
     section("caps (TV decoders, M7):", ["%s ×%d" % (k, v) for k, v in sorted(caps.items())])
+    section("frame steps on the TV (R22 [uncertain] back-step time, M210; the TV shows … after %d ms):" % FRAME_BADGE_MS,
+            frame_rows(devices))
     return out
+
+
+FRAME_BADGE_MS = 400
+
+
+def frame_rows(devices):
+    """Ph29a (CP235): per TV and direction, `frame dir= ms=` count, median, p90 (nearest rank) and max; a p90 above
+    the badge time is marked. This is how the uncertain back step on the stick is judged (plan Ph29a, R22)."""
+    rows = []
+    for d in devices:
+        by_dir = {"back": [], "forward": []}
+        for ln in d.lines:
+            ms = ln.f.get("ms") or ""
+            if ln.event == "frame" and ms.isdigit():
+                by_dir["back" if ln.f.get("dir") in ("-1", "back") else "forward"].append(int(ms))
+        for name, ms in by_dir.items():
+            if not ms:
+                continue
+            ms.sort()
+            p90 = ms[max(0, -(-9 * len(ms) // 10) - 1)]
+            rows.append("%s %s: %d steps, median %d / p90 %d / max %d ms%s" % (
+                d.name, name, len(ms), ms[len(ms) // 2], p90, ms[-1],
+                " — p90 over %d ms" % FRAME_BADGE_MS if p90 > FRAME_BADGE_MS else ""))
+    return rows
 
 
 # ---------------------------------------------------------------- report

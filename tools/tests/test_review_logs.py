@@ -777,3 +777,23 @@ def test_ph28a_card_ok(tmp_path):
     _, sigs = run(tmp_path / "b", {"tv (b1c2)": bad}, [])
     assert any("OK on a video tile showed nothing" in s.what for s in sigs if s.rule == "G12"), sigs
     assert [s for s in sigs if s.rule == "G1" and "O16" in s.what], sigs
+
+
+# ------------------------------------------------------------------ 2.2 frame step time (Ph29a, CP235)
+
+def test_frame_step_p90_in_facts(tmp_path):
+    """R22 [uncertain]: the back-step time on the stick is judged from `frame dir= ms=` lines: per TV and direction
+    count / median / p90 / max, p90 above the 400 ms badge time marked; no signal."""
+    tv = Dev(layout="tv")
+    for i, ms in enumerate([120, 150, 900, 300, 310, 320, 330, 340, 350, 1500]):
+        tv.at(10 + i, "frame dir=-1 ms=%d" % ms)
+    for i in range(5):
+        tv.at(30 + i, "frame dir=1 ms=40")
+    report, sigs = run(tmp_path, {"Fire-TV (77aa)": tv}, [])
+    assert sigs == []
+    facts = report.split("FACTS TO CHECK")[1]
+    assert "Fire-TV (77aa) back: 10 steps, median 330 / p90 900 / max 1500 ms — p90 over 400 ms" in facts
+    assert "Fire-TV (77aa) forward: 5 steps, median 40 / p90 40 / max 40 ms\n" in facts + "\n"
+    quiet, _ = run(tmp_path / "q", {"Fire-TV (77aa)": Dev(layout="tv")}, [])
+    assert "frame steps on the TV" in quiet and "back:" not in quiet.split("frame steps on the TV")[1]
+
