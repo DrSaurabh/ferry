@@ -8,6 +8,7 @@ import app.ferry.AppGraph
 import app.ferry.R
 import app.ferry.cast.CastStateMapper
 import app.ferry.core.cast.CastSink
+import app.ferry.core.cast.ControlV3
 import app.ferry.core.model.CastRequest
 import app.ferry.core.model.CastState
 import app.ferry.core.model.ControlRequest
@@ -80,14 +81,17 @@ object CastSinkImpl : CastSink {
     private fun describe(c: ControlRequest): String = "control ${c.action}" + when (c.action) {
         ControlRequest.KEY -> " ${c.key}"
         ControlRequest.SEEK_TO -> " ${c.positionMs}"
-        ControlRequest.ZOOM -> " " + (c.zoom ?: "pan")
-        ControlRequest.VOLUME -> " ${c.volume}"
+        ControlRequest.ZOOM -> " " + (c.zoom ?: c.level?.let { "level $it" } ?: "pan")
+        ControlRequest.VOLUME -> " " + (c.volume ?: "level ${c.level?.toInt()}")
         ControlRequest.TEXT -> " ${c.text}" + if (c.submit == true) " submit" else ""
         ControlRequest.OPEN -> " ${c.kind} ×${c.items?.size ?: 0} start=${c.start ?: 0}"
         else -> ""
     }
 
     private fun route(c: ControlRequest): ControlResult {
+        // Ph29a interim: the v3 forms (design §5.3) pass the server's checks but are not applied on the TV yet; the
+        // state still says api 2, so no phone sends them. Answered like any control with nothing to act on.
+        if (ControlV3.isV3(c)) return ControlResult.ignored(ControlResult.NO_PLAYER)
         val casting = snapshot.kind != CastState.IDLE
         return when (c.action) {
             ControlRequest.STOP -> when {

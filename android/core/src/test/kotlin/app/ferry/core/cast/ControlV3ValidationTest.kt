@@ -4,9 +4,14 @@ import app.ferry.core.FerryJson
 import app.ferry.core.HostPort
 import app.ferry.core.model.CastRequest
 import app.ferry.core.model.ControlRequest
+import app.ferry.core.model.ControlResult
 import app.ferry.core.model.ControlValidation
+import app.ferry.core.model.TvStateV2
 import app.ferry.core.net.FerryHttp
 import kotlinx.coroutines.runBlocking
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -146,6 +151,42 @@ class ControlV3ValidationTest {
             // 2.1 forms still apply; a 2.2 phone's state reader sees api 2 → no v3 controls.
             assertEquals(CastClient.Answer.Applied, client.controlV2(ControlRequest(ControlRequest.ZOOM, id = 8, zoom = "in")))
             assertEquals(2, client.stateV2().api)
+        } finally {
+            tv.close()
+        }
+    }
+
+    /** The 2.2 TV server checks v3 bodies with [ControlV3] (400 + reason) and passes valid ones to the sink. */
+    @Test
+    fun newTvChecksV3Bodies() {
+        val seen = Collections.synchronizedList(mutableListOf<ControlRequest>())
+        val tv = CastReceiverServer(object : CastSink {
+            override fun onCast(req: CastRequest, fromIp: String) = true
+            override fun onControl(c: ControlRequest): ControlResult = ControlResult.APPLIED.also { seen += c }
+            override fun state() = TvStateV2(api = TvStateV2.API)
+        }, 0)
+        val port = tv.start()
+        val http = FerryHttp.newClient(null, "test")
+        fun post(body: String): Int = http.newCall(
+            Request.Builder().url("http://127.0.0.1:$port/api/v1/control")
+                .post(body.toRequestBody("application/json; charset=utf-8".toMediaType())).build(),
+        ).execute().use { it.code }
+        try {
+            for (body in listOf(
+                """{"action":"zoom","id":1,"level":2.5}""", """{"action":"volume","id":2,"level":7}""",
+                """{"action":"scrub","id":3,"phase":"end","position_ms":5000}""", """{"action":"frame","id":4,"dir":-1}""",
+                """{"action":"speed","id":5,"value":0.75}""", """{"action":"loop","id":6,"a_ms":0,"b_ms":3000}""",
+            )) assertEquals(body, 200, post(body))
+            for (body in listOf(
+                """{"action":"zoom","id":7,"level":9}""", """{"action":"volume","id":8,"level":2.5}""",
+                """{"action":"scrub","id":9,"phase":"end"}""", """{"action":"frame","id":10,"dir":3}""",
+                """{"action":"speed","id":11,"value":3}""", """{"action":"loop","id":12,"op":"flip"}""",
+            )) assertEquals(body, 400, post(body))
+            // 2.1 forms unchanged.
+            assertEquals(200, post("""{"action":"zoom","id":13,"zoom":"in"}"""))
+            assertEquals(400, post("""{"action":"zoom","id":14}"""))
+            assertEquals(listOf(1L, 2L, 3L, 4L, 5L, 6L, 13L), seen.map { it.id })
+            assertEquals(2.5, seen[0].level!!, 0.0)
         } finally {
             tv.close()
         }

@@ -71,7 +71,8 @@ class CastReceiverServer(
 
     private fun control(req: HttpRequest, res: HttpResponder) {
         val c = parse(req, res, ControlRequest.serializer()) ?: return
-        val problem = ControlValidation.problem(c)
+        // v3 bodies (2.2, design §5.3) by ControlV3's rules; 2.0/2.1 forms exactly as before.
+        val problem = if (ControlV3.isV3(c)) ControlV3.problem(c) else ControlValidation.problem(c)
         if (problem != null) {
             log("control ${c.action} id=${c.id} refused: $problem")
             return bad(res, "invalid control request: $problem")
