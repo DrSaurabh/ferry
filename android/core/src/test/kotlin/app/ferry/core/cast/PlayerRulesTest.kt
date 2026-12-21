@@ -139,3 +139,20 @@ class LoopRulesTest {
         assertEquals(0, l.jumps)
     }
 }
+
+/** R24 [PS220b]: the loop marks on the TV's seek bar — which times are drawn and where they sit. */
+class LoopMarksTest {
+    @Test fun marksDrawnForWhatIsSet() {
+        assertEquals(listOf<Long>(), LoopMarks.times(null, null).toList())
+        assertEquals(listOf(2_000L), LoopMarks.times(2_000, null).toList())
+        assertEquals(listOf(5_000L), LoopMarks.times(null, 5_000).toList())
+        assertEquals(listOf(2_000L, 5_000L), LoopMarks.times(2_000, 5_000).toList())
+    }
+
+    @Test fun positionsOnTheBar() {
+        assertEquals(0.25f, LoopMarks.fraction(15_000, 60_000), 0.0001f)
+        assertEquals(0.75f, LoopMarks.fraction(45_000, 60_000), 0.0001f)
+        assertEquals(1f, LoopMarks.fraction(70_000, 60_000), 0.0001f) // past the end: at the end
+        assertEquals(0f, LoopMarks.fraction(5_000, 0), 0.0001f) // duration not known yet
+    }
+}

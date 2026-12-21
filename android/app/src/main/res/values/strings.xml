@@ -429,6 +429,16 @@
     <string name="about_text">Ferry %1$s · © 2026 Saurabh Sawhney · MIT Licence · Built with Claude (Anthropic)</string>
     <string name="about_notices">Third-party notices</string>
     <string name="tv_menu_about">About</string>
+    <!-- Ph29a (M228, R23, R24): the video player's Menu rows and badges. -->
+    <string name="tv_menu_frame">Frame by frame</string>
+    <string name="tv_menu_play_speed">Speed</string>
+    <string name="tv_menu_play_speed_value">Speed · %1$s  (← →)</string>
+    <string name="tv_menu_loop_start">Loop: set start</string>
+    <string name="tv_menu_loop_end">Loop: set end</string>
+    <string name="tv_menu_loop_clear">Loop: clear</string>
+    <string name="tv_frame_badge">Frame by frame · ← → = 1 frame · Back to leave</string>
+    <string name="tv_loop_chip">Loop %1$s – %2$s</string>
+    <string name="tv_loop_too_short">The loop must be at least 1 second</string>
     <string name="tv_about_back">Press Back to close</string>
     <!-- 2.2 (Ph23, N1): bottom bar and More tab (design §2, mockup phone-more) -->
     <string name="tab_send">Send</string>

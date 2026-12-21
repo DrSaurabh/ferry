@@ -77,4 +77,47 @@ class CastSkewTest {
             tv.close()
         }
     }
+
+    /**
+     * Ph29a (plan §1 "§0.3 mixed versions"): a 2.1 phone (control v2 bodies, frozen v2 state parser) against the 2.2
+     * TV that reports `api:3`: every 2.1 body is still taken as before (none is mistaken for a v3 form), and the 2.1
+     * parser reads the v3 state (api 3 ≥ 2, so its 2.1 controls stay on; the v3 fields are ignored).
+     */
+    @Test
+    fun v2PhoneV3Tv(): Unit = runBlocking {
+        val controls = Collections.synchronizedList(mutableListOf<ControlRequest>())
+        val tv = CastReceiverServer(object : CastSink {
+            override fun onCast(req: CastRequest, fromIp: String) = true
+            override fun onControl(c: ControlRequest): ControlResult = ControlResult.APPLIED.also { controls += c }
+            override fun state() = TvStateV2(
+                api = ControlV3.API, screen = "player", kind = "video", source = "pc", title = "a.mp4", playing = true,
+                positionMs = 9_000, durationMs = 60_000, zoom = app.ferry.core.model.ZoomInfo(true, 2.0, 1.0, 4.0, ControlV3.ZOOM_KIND_VIEW),
+                volume = app.ferry.core.model.VolumeInfo(7, 15, false), speed = 1.5,
+                loop = app.ferry.core.model.LoopInfo(2_000, 4_000), frameMs = 33,
+            )
+        }, 0)
+        val port = tv.start()
+        try {
+            fun post(body: String): Int = http.newCall(
+                Request.Builder().url("http://127.0.0.1:$port/api/v1/control").post(body.toRequestBody("application/json; charset=utf-8".toMediaType())).build(),
+            ).execute().use { it.code }
+            // The exact bodies a 2.1 phone sends (2.1 design §1.1).
+            assertEquals(200, post("""{"action":"zoom","id":1,"zoom":"in"}"""))
+            assertEquals(200, post("""{"action":"zoom","id":2,"pan_dx":0.2,"pan_dy":0}"""))
+            assertEquals(200, post("""{"action":"volume","id":3,"volume":"up"}"""))
+            assertEquals(200, post("""{"action":"seek_to","id":4,"position_ms":12000}"""))
+            assertEquals(200, post("""{"action":"key","id":5,"key":"menu"}"""))
+            assertEquals(listOf("zoom", "zoom", "volume", "seek_to", "key"), controls.map { it.action })
+            assertEquals(false, controls.any { ControlV3.isV3(it) })
+            val text = http.newCall(Request.Builder().url("http://127.0.0.1:$port/api/v1/state").build()).execute().use { it.body!!.string() }
+            val old = FerryJson.decodeFromString(LegacyTvStateV2.serializer(), text)
+            assertEquals(3, old.api)
+            assertEquals("player", old.screen)
+            assertEquals(9_000L, old.positionMs)
+            assertEquals(LegacyTvStateV2.Zoom(true, 2.0), old.zoom)
+            assertEquals(LegacyTvStateV2.Volume(7, 15, false), old.volume)
+        } finally {
+            tv.close()
+        }
+    }
 }

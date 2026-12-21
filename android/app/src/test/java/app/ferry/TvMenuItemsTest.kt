@@ -11,7 +11,8 @@ class TvMenuItemsTest {
     private fun ids(k: TvMenuKind) = TvMenuItems.forScreen(k).map { it.id }
 
     @Test fun itemsPerScreen() {
-        assertEquals(listOf("zoom", "wrong", "about"), ids(TvMenuKind.VIDEO))
+        // Ph29a (M228, R23, R24): Frame by frame, Speed, Loop set start / set end / clear on the video player.
+        assertEquals(listOf("zoom", "frame", "play_speed", "loop_start", "loop_end", "loop_clear", "wrong", "about"), ids(TvMenuKind.VIDEO))
         assertEquals(listOf("zoom", "speed", "shuffle", "date", "wrong", "about"), ids(TvMenuKind.PHOTOS))
         assertEquals(listOf("zoom", "wrong", "about"), ids(TvMenuKind.PDF))
         assertEquals(listOf("wrong", "about"), ids(TvMenuKind.TEXT))

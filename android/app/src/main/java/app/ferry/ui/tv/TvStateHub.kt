@@ -35,8 +35,19 @@ class TvStateHub(private val globals: (TvStateV2) -> TvStateV2 = { it }) {
 /** The app's hub and the composable that publishes a screen's part. */
 object TvStates {
     val hub = TvStateHub { s ->
+        val h = TvPlayerState.host
+        val video = h != null && s.kind == app.ferry.core.model.CastRequest.VIDEO
         s.copy(
-            api = TvStateV2.API,
+            api = app.ferry.core.cast.ControlV3.API, // Ph29a: every v3 action is applied (`front` from Ph29c)
+            // state v3 (design §5.3): the video player's speed / loop / frame interval; the Menu or About on show
+            speed = if (video) h!!.speedNow else s.speed,
+            loop = if (video) h!!.loopNow else s.loop,
+            frameMs = if (video) h!!.frameMsNow ?: h.frameMsGuess() else s.frameMs,
+            overlay = s.overlay ?: when {
+                TvMenu.about.value -> "about"
+                TvMenu.open.value != null -> "menu"
+                else -> null
+            },
             app = BuildConfig.VERSION_NAME, // M25-C8
             device = AppGraph.deviceName, // M25-C15
             volume = TvVolume.state(),

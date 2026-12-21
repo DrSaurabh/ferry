@@ -18,6 +18,16 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
 import app.ferry.AppGraph
+import androidx.media3.exoplayer.PlayerMessage
+import androidx.media3.exoplayer.SeekParameters
+import app.ferry.core.cast.ControlV3
+import app.ferry.core.cast.FrameStep
+import app.ferry.core.cast.LoopMarks
+import app.ferry.core.cast.LoopRules
+import app.ferry.core.cast.SpeedRules
+import app.ferry.core.model.ControlRequest
+import app.ferry.core.model.ControlResult
+import app.ferry.core.model.LoopInfo
 import app.ferry.R
 import app.ferry.player.CodecName
 import app.ferry.player.PlayerRules
@@ -80,13 +90,52 @@ class PlayerHost(ctx: Context, val url: String, val title: String) {
             .readTimeout(20, TimeUnit.SECONDS)
             .build()
         val sources = DefaultMediaSourceFactory(OkHttpDataSource.Factory(client)).setLoadErrorHandlingPolicy(FerryLoadErrorPolicy)
-        val load = DefaultLoadControl.Builder().setBufferDurationsMs(15_000, 50_000, 2_500, 5_000).build()
+        // M219(2): 5 s of back buffer from the key frame, so a frame step back (R22) needs no new download.
+        val load = DefaultLoadControl.Builder().setBufferDurationsMs(15_000, 50_000, 2_500, 5_000)
+            .setBackBuffer(5_000, true).build()
         ExoPlayer.Builder(ctx).setMediaSourceFactory(sources).setLoadControl(load)
             .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000) // the controller's icons match the D-pad's ±10 s
             .build()
     }
 
+    // ---- Ph29a: control v3 on the TV (design §5.2.4, M210, M219, R22–R24). Main thread unless noted.
+    /** M210: rendered frames' PTS (fed on the playback thread by the metadata listener; guarded by itself). */
+    val frames = FrameStep { formatFps.takeIf { it > 0f } }
+    /** The rendered format's frame rate (any thread; from the metadata listener, never from the player). */
+    @Volatile private var formatFps = -1f
+    /** R24: the A–B loop. */
+    val loop = LoopRules()
+    private var loopMessage: PlayerMessage? = null
+    /** R22: frame mode (Menu › Frame by frame, M228): ←/→ step one frame. */
+    val frameMode = MutableStateFlow(false)
+    /** R22: a step has been pending > 400 ms (the "…" badge). */
+    val stepSlow = MutableStateFlow(false)
+    /** R23: the speed now (1.0 = normal); the badge shows [speedBadge] for 2 s after a change. */
+    val speed = MutableStateFlow(1.0)
+    val speedBadge = MutableStateFlow(0)
+    /** R24: the loop marks on show (null = none), for the bar marks and the state. */
+    val loopMarks = MutableStateFlow<LoopInfo?>(null)
+    /** The marks set so far (A and/or B), for the Menu labels. */
+    val loopSet = MutableStateFlow<Pair<Long?, Long?>>(null to null)
+    private var stepStartedAt = 0L
+    private var stepDir = 0
+    private var stepQueued = 0
+    private var stepsDropped = 0
+    /** Tests: PTS (µs) of the frame shown after each finished step, in order. */
+    val stepPts = java.util.concurrent.CopyOnWriteArrayList<Long>()
+    /** State v3 snapshots for the server threads ([TvStates]). */
+    @Volatile var frameMsNow: Long? = null
+        private set
+    val speedNow: Double get() = speed.value
+    val loopNow: LoopInfo? get() = loopMarks.value
+    /** Any thread: the frame interval measured so far (ms). */
+    fun frameMsGuess(): Long = synchronized(frames) { frames.frameMs() }
+
     init {
+        player.setVideoFrameMetadataListener { presentationTimeUs, _, format, _ ->
+            formatFps = format.frameRate
+            synchronized(frames) { frames.onFrame(presentationTimeUs) } // playback thread; nothing allocated
+        }
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 playbackError = error
@@ -143,6 +192,7 @@ class PlayerHost(ctx: Context, val url: String, val title: String) {
                 }
                 frameShown = true
                 trackLine?.let { clearTrackLine(it, "the video does play") }
+                if (stepStartedAt > 0) main.post { stepDone() } // after the listener saw the frame's PTS
             }
         })
         player.addAnalyticsListener(object : AnalyticsListener {
@@ -188,7 +238,138 @@ class PlayerHost(ctx: Context, val url: String, val title: String) {
         val dur = player.duration
         var to = player.currentPosition + deltaMs
         if (dur != C.TIME_UNSET && dur > 0) to = to.coerceAtMost(dur - 1_000)
-        player.seekTo(to.coerceAtLeast(0))
+        userSeekTo(to.coerceAtLeast(0))
+    }
+
+    /** A seek the user asked for (remote ±10/30 s, phone seek / seek_to / scrub end): outside [A, B] clears the loop. */
+    fun userSeekTo(toMs: Long) {
+        player.setSeekParameters(SeekParameters.EXACT)
+        player.seekTo(toMs.coerceAtLeast(0))
+        if (loop.onUserSeek(toMs)) loopChanged("seek_outside")
+    }
+
+    /**
+     * The v3 playback actions (design §5.3): scrub, frame, speed, loop. Main thread; the answer is the `ignored`
+     * reason, or null = applied.
+     */
+    fun v3(c: ControlRequest): String? = when (c.action) {
+        ControlV3.SCRUB -> {
+            val to = c.positionMs ?: 0L
+            if (c.phase == ControlV3.PHASE_END) {
+                player.setSeekParameters(SeekParameters.EXACT)
+                userSeekTo(to)
+            } else {
+                player.setSeekParameters(SeekParameters.CLOSEST_SYNC) // B16: fast while the finger moves
+                player.seekTo(to.coerceAtLeast(0))
+            }
+            null
+        }
+        ControlV3.FRAME -> { frame(c.dir ?: 1, "phone"); null }
+        ControlV3.SPEED -> setSpeed(c.value ?: 1.0, "phone")
+        ControlV3.LOOP -> {
+            val r = if (c.op != null) loop.op(c.op!!, player.currentPosition) else loop.marks(c.aMs!!, c.bMs!!)
+            AppGraph.event("loop", "op" to (c.op ?: "marks"), "a_ms" to loop.a, "b_ms" to loop.b, "result" to (r ?: "applied"))
+            if (r == null) loopChanged(c.op ?: "marks")
+            r
+        }
+        else -> ControlResult.NO_PLAYER
+    }
+
+    /** R23: speed [value] (pitch kept); read back (M219(4)): not applied → `passthrough`, speed back to 1×. */
+    fun setSpeed(value: Double, src: String): String? {
+        player.setPlaybackSpeed(value.toFloat())
+        val applied = player.playbackParameters.speed.toDouble()
+        val r = SpeedRules.result(value, applied)
+        if (r != null) player.setPlaybackSpeed(1f)
+        speed.value = if (r == null) value else 1.0
+        speedBadge.value++
+        AppGraph.event("speed", "value" to value, "result" to (r ?: "applied"), "src" to src)
+        return r
+    }
+
+    /** Menu › Loop (remote): set start / set end / clear at the current position. */
+    fun loopOp(op: String): String? {
+        val r = loop.op(op, player.currentPosition)
+        AppGraph.event("loop", "op" to op, "a_ms" to loop.a, "b_ms" to loop.b, "result" to (r ?: "applied"), "src" to "remote")
+        if (r == null) loopChanged(op)
+        return r
+    }
+
+    /** The marks changed: the `PlayerMessage` at B (main looper, kept after delivery) jumps back to A. */
+    private fun loopChanged(why: String) {
+        loopMessage?.cancel()
+        loopMessage = null
+        val active = loop.active
+        loopMarks.value = active?.let { LoopInfo(it.first, it.second) }
+        loopSet.value = loop.a to loop.b
+        if (active == null) {
+            if (why != "set_a" && why != "set_b" && loop.jumps > 0) AppGraph.event("loop", "op" to "ended", "jumps" to loop.jumps, "why" to why)
+        } else {
+            loopMessage = player.createMessage { _, _ -> loop.onReachedB()?.let { player.seekTo(it) } }
+                .setLooper(android.os.Looper.getMainLooper()).setPosition(active.second).setDeleteAfterDelivery(false).send()
+        }
+        view?.let { v -> // R24 [PS220b]: the marks on the TV's seek bar
+            val marks = LoopMarks.times(loop.a, loop.b)
+            v.setExtraAdGroupMarkers(marks, BooleanArray(marks.size))
+        }
+    }
+
+    /**
+     * R22, M210: one frame in [dir] (pauses first); EXACT seek to the middle of the neighbouring frame. While a step
+     * is pending one more is queued (holding keeps stepping), further ones are dropped.
+     */
+    fun frame(dir: Int, src: String) {
+        if (stepStartedAt > 0) {
+            if (stepQueued == 0) stepQueued = dir else stepsDropped++
+            return
+        }
+        player.pause()
+        val posUs = player.currentPosition * 1_000
+        val target = synchronized(frames) {
+            val pts = frames.lastPtsUs()
+            // the PTS is media time; if it is not near the position (an offset), step from the position instead
+            if (pts != null && kotlin.math.abs(pts - posUs) <= 1_000_000) frames.targetUs(dir, pts)
+            else posUs + frames.intervalUs() * dir
+        }
+        frameMsNow = synchronized(frames) { frames.frameMs() }
+        stepStartedAt = android.os.SystemClock.elapsedRealtime()
+        stepDir = dir
+        player.setSeekParameters(SeekParameters.EXACT)
+        player.seekTo((target / 1_000).coerceAtLeast(0))
+        main.postDelayed(slowCheck, SLOW_STEP_MS)
+        main.postDelayed(stepTimeout, STEP_TIMEOUT_MS)
+        AppGraph.log("player", "frame $dir ($src) → ${target / 1_000} ms")
+    }
+
+    private val slowCheck = Runnable { if (stepStartedAt > 0) stepSlow.value = true }
+    private val stepTimeout = Runnable { if (stepStartedAt > 0) stepDone() } // no new frame drawn (end, error)
+
+    private fun stepDone() {
+        if (stepStartedAt == 0L) return
+        val ms = android.os.SystemClock.elapsedRealtime() - stepStartedAt
+        stepStartedAt = 0
+        main.removeCallbacks(slowCheck)
+        main.removeCallbacks(stepTimeout)
+        stepSlow.value = false
+        synchronized(frames) { frames.lastPtsUs() }?.let { stepPts += it }
+        AppGraph.detailed("frame", "dir" to stepDir, "ms" to ms, "pending_dropped" to stepsDropped.takeIf { it > 0 })
+        stepsDropped = 0
+        val next = stepQueued
+        stepQueued = 0
+        if (next != 0) frame(next, "queued")
+    }
+
+    fun enterFrameMode(src: String) {
+        if (frameMode.value) return
+        player.pause()
+        frameMode.value = true
+        AppGraph.log("player", "frame mode on ($src)")
+    }
+
+    fun leaveFrameMode(why: String) {
+        if (!frameMode.value) return
+        frameMode.value = false
+        AppGraph.log("player", "frame mode off ($why)")
     }
 
     /** M2 fallback, only with [RotationTransform.MANUAL_ROTATION]: the TextureView's matrix from the rotation tag. */
@@ -223,6 +404,8 @@ class PlayerHost(ctx: Context, val url: String, val title: String) {
 
     private companion object {
         const val SOUND_NOTE_MS = 8_000L
+        const val SLOW_STEP_MS = 400L
+        const val STEP_TIMEOUT_MS = 3_000L
     }
 
     private fun codec(f: Format?): String = CodecName.of(f?.sampleMimeType, f?.codecs)

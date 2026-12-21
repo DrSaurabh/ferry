@@ -61,11 +61,16 @@ class MenuOverlayTest {
             t.ok("player") { it is Screen.TvPlayer }
             SendHelpers.waitUntil("playing", 30_000) { t.main { TvPlayerState.player?.isPlaying == true } }
             openMenu(t)
-            assertEquals(listOf("zoom", "wrong", "about"), TvMenu.openItems)
+            // Ph29a (M228, R23, R24): Frame by frame, Speed, Loop rows before Something's wrong.
+            assertEquals(listOf("zoom", "frame", "play_speed", "loop_start", "loop_end", "loop_clear", "wrong", "about"), TvMenu.openItems)
             SendHelpers.settle()
             Shots.take("menu-player")
-            t.key(KeyEvent.KEYCODE_DPAD_DOWN)
-            SendHelpers.waitUntil("Something's wrong selected", 3_000) { TvMenu.selected.value == 1 }
+            val wrongAt = TvMenu.openItems.indexOf("wrong")
+            repeat(wrongAt) { i ->
+                t.key(KeyEvent.KEYCODE_DPAD_DOWN)
+                SendHelpers.waitUntil("row ${i + 1} selected", 3_000) { TvMenu.selected.value == i + 1 }
+            }
+            SendHelpers.waitUntil("Something's wrong selected", 3_000) { TvMenu.selected.value == wrongAt }
             t.key(KeyEvent.KEYCODE_DPAD_CENTER)
             SendHelpers.waitUntil("wrong logged on the player", 5_000) { SendHelpers.logged("wrong screen=tv_player") }
             assertTrue("OK on the menu did not pause the video", t.main { TvPlayerState.player?.playWhenReady == true })

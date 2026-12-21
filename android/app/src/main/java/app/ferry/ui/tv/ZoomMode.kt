@@ -60,6 +60,17 @@ object ZoomModeKeys {
         else -> 0f to 0f
     }
 
+    /** Design §5.2.2: holding ⏪/⏩ zooms ×1.5 per second (from the key-repeat events). */
+    const val HOLD_PER_SECOND = 1.5
+    /** A gap longer than this between two repeats counts as this (a stalled repeat must not jump). */
+    const val HOLD_MAX_GAP_MS = 200L
+
+    /** The scale after holding for [gapMs] more (zoom in or out), clamped 1–4×. Pure (`ZoomModeKeysTest`). */
+    fun holdScale(scale: Float, gapMs: Long, zoomIn: Boolean): Float {
+        val f = Math.pow(HOLD_PER_SECOND, gapMs.coerceIn(0, HOLD_MAX_GAP_MS) / 1000.0).toFloat()
+        return app.ferry.ui.common.ZoomMath.clampScale(if (zoomIn) scale * f else scale / f)
+    }
+
     /** "2×", "1.5×". */
     fun levelText(level: Float): String =
         if (level % 1f == 0f) "${level.toInt()}×" else String.format(Locale.US, "%.1f×", level)
@@ -75,11 +86,18 @@ class TvZoom(val owner: String, private val onZoomStart: () -> Unit = {}) {
     val state = ZoomState()
     var mode by mutableStateOf(false)
         private set
+    private var lastKeyAt = 0L
+    private var holding = false
     private var viewW = 0f
     private var viewH = 0f
 
     val level: Float get() = state.scale
-    fun info() = ZoomInfo(zoomable = true, level = state.scale.toDouble())
+    /** State v3 adds min / max / kind (design §5.3; a view zooms 1–4×). */
+    fun info() = ZoomInfo(
+        zoomable = true, level = state.scale.toDouble(),
+        min = app.ferry.core.cast.ControlV3.ZOOM_VIEW_MIN, max = app.ferry.core.cast.ControlV3.ZOOM_VIEW_MAX,
+        kind = app.ferry.core.cast.ControlV3.ZOOM_KIND_VIEW,
+    )
 
     fun setSizes(viewW: Float, viewH: Float, contentW: Float, contentH: Float) {
         this.viewW = viewW
@@ -113,7 +131,22 @@ class TvZoom(val owner: String, private val onZoomStart: () -> Unit = {}) {
     fun key(e: KeyEvent): Boolean {
         if (!mode) return false
         val a = ZoomModeKeys.action(e.keyCode) ?: return false
-        if (e.action == KeyEvent.ACTION_DOWN) apply(a, "remote")
+        if (e.action != KeyEvent.ACTION_DOWN) {
+            if (holding) { holding = false; logLevel("remote_hold") }
+            return true
+        }
+        val zoomKey = a == ZoomAction.ZOOM_IN || a == ZoomAction.ZOOM_OUT
+        if (zoomKey && e.repeatCount > 0) { // held: smooth ×1.5 per second (design §5.2.2, Ph29a)
+            val before = state.scale
+            state.zoomTo(ZoomModeKeys.holdScale(before, e.eventTime - lastKeyAt, a == ZoomAction.ZOOM_IN))
+            lastKeyAt = e.eventTime
+            if (state.scale > 1f && before == 1f) onZoomStart()
+            holding = true
+            publish()
+            return true
+        }
+        lastKeyAt = e.eventTime
+        apply(a, "remote")
         return true
     }
 

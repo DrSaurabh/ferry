@@ -89,9 +89,10 @@ object CastSinkImpl : CastSink {
     }
 
     private fun route(c: ControlRequest): ControlResult {
-        // Ph29a interim: the new v3 actions (design §5.3) pass the server's checks but are not applied on the TV yet
-        // (absolute zoom/volume levels are); the state still says api 2, so no phone sends them.
-        if (c.action in ControlV3.NEW_ACTIONS) return ControlResult.ignored(ControlResult.NO_PLAYER)
+        // Ph29a (design §5.3): scrub / frame / speed / loop go to the video player on show (main thread, answered
+        // with its reason, B355); `front` is Ph29c's (until then: no_player, the phone sends it only from Ph29c).
+        if (c.action in PLAYER_V3) return playerV3(c)
+        if (c.action == ControlV3.FRONT) return ControlResult.ignored(ControlResult.NO_PLAYER)
         val casting = snapshot.kind != CastState.IDLE
         return when (c.action) {
             ControlRequest.STOP -> when {
@@ -115,6 +116,29 @@ object CastSinkImpl : CastSink {
                 else -> ControlResult.ignored(ControlResult.NO_PLAYER)
             }
         }
+    }
+
+    private val PLAYER_V3 = setOf(ControlV3.SCRUB, ControlV3.FRAME, ControlV3.SPEED, ControlV3.LOOP)
+
+    /**
+     * B355: the v3 player actions run on the main thread and the server thread waits for the answer (≤ 2 s), so the
+     * phone gets `ignored:loop_too_short` / `passthrough` as designed. No video player on show → `no_player`.
+     */
+    private fun playerV3(c: ControlRequest): ControlResult {
+        if (TvPlayerState.host == null) return ControlResult.ignored(ControlResult.NO_PLAYER)
+        val answer = java.util.concurrent.atomic.AtomicReference<String?>(ControlResult.NO_PLAYER)
+        val done = java.util.concurrent.CountDownLatch(1)
+        main.post {
+            try {
+                val h = TvPlayerState.host
+                answer.set(h?.v3(c) ?: ControlResult.NO_PLAYER)
+                if (h != null && c.action != ControlV3.FRAME) h.view?.showController()
+            } finally {
+                done.countDown()
+            }
+        }
+        if (!done.await(2, java.util.concurrent.TimeUnit.SECONDS)) return ControlResult.ignored(ControlResult.NO_PLAYER)
+        return answer.get()?.let { ControlResult.ignored(it) } ?: ControlResult.APPLIED
     }
 
     override fun state(): TvStateV2 {

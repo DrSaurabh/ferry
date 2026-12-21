@@ -65,7 +65,7 @@ class ControllerTest {
         PhoneNav.tapTab(sc, app.ferry.ui.nav.Tab.Tv)
         PhoneNav.waitScreen(sc, Screen.Controller)
         val vm = ctrlVm(sc)
-        SendHelpers.waitUntil("controller connected", 15_000) { vm.state.value?.api == 2 }
+        SendHelpers.waitUntil("controller connected", 15_000) { (vm.state.value?.api ?: 0) >= 2 } // Ph29a: the loopback TV says 3
     }
 
     /** Browse opens by itself on an idle TV (after the first fresh answer): wait for it, then close it with Back. */

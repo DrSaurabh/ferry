@@ -60,7 +60,7 @@ class TvControlV2Test {
             val vm = t.vm
             SendHelpers.waitUntil("cast receiver listening", 15_000) { CastReceiverHost.listening }
             SendHelpers.waitUntil("PC not found", 60_000) { AppGraph.connection.state.value is ConnectionState.NotFound }
-            waitState("state pc_not_found") { it.screen == TvStateV2.SCREEN_PC_NOT_FOUND && it.api == 2 && it.textField == null }
+            waitState("state pc_not_found") { it.screen == TvStateV2.SCREEN_PC_NOT_FOUND && it.api == app.ferry.core.cast.ControlV3.API && it.textField == null }
             assertEquals(BuildConfig.VERSION_NAME, state().app)
             assertEquals(CastClient.Answer.Ignored("no_text_field"), ctl(ControlRequest(ControlRequest.TEXT, text = "1.2.3.4")))
 

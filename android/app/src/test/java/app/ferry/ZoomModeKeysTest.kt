@@ -38,4 +38,17 @@ class ZoomModeKeysTest {
         assertEquals("1.5×", ZoomModeKeys.levelText(1.5f))
         assertEquals("1×", ZoomModeKeys.levelText(1f))
     }
+
+    /** Ph29a [PS220a] (design §5.2.2): holding ⏪/⏩ zooms ×1.5 per second from the key repeats, clamped 1–4×. */
+    @Test fun holdRepeatZoomsOneAndAHalfPerSecond() {
+        var s = 1f
+        repeat(20) { s = ZoomModeKeys.holdScale(s, 50, zoomIn = true) } // 20 repeats 50 ms apart = 1 s held
+        assertEquals(1.5f, s, 0.01f)
+        repeat(20) { s = ZoomModeKeys.holdScale(s, 50, zoomIn = false) }
+        assertEquals(1f, s, 0.01f)
+        assertEquals(4f, ZoomModeKeys.holdScale(3.9f, 200, zoomIn = true), 0.0001f) // clamped
+        assertEquals(1f, ZoomModeKeys.holdScale(1f, 200, zoomIn = false), 0.0001f)
+        // a stalled repeat (2 s gap) counts as 200 ms, not a jump
+        assertEquals(ZoomModeKeys.holdScale(2f, 200, true), ZoomModeKeys.holdScale(2f, 2_000, true), 0.0001f)
+    }
 }

@@ -71,7 +71,7 @@ class EventCatalogueTest {
          * Ph24a emits `select.mode`, `preview`. Ph28a emits `card.ok` (TV explorer tiles).
          */
         val PENDING = setOf(
-            "slider", "speed", "loop", "frame", // Ph29a/b
+            "slider", // Ph29b (Ph29a emits `speed`, `loop`, `frame` on the TV)
             "front", "standby", "remote_needed", // Ph29c
             "book", // Ph30
             "setup.server", // Ph32

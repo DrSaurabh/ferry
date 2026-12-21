@@ -30,7 +30,7 @@ class CapsReportTest {
             val hw = TvCaps.hardwareNames
             Probe.record("caps", s.caps)
             Probe.record("caps_case", if (hw.isEmpty()) "software only" else "hardware: $hw")
-            assertEquals(2, s.api)
+            assertEquals(app.ferry.core.cast.ControlV3.API, s.api) // Ph29a: api 3
             assertEquals(TvCaps.info(), s.caps)
             if (hw.isEmpty()) {
                 assertTrue("software-only log line", SendHelpers.logged("software decoders only"))

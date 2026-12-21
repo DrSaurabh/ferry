@@ -41,6 +41,9 @@ import androidx.media3.ui.PlayerView
 import app.ferry.AppGraph
 import app.ferry.R
 import app.ferry.core.model.CastRequest
+import app.ferry.core.cast.ControlV3
+import app.ferry.core.cast.SpeedRules
+import app.ferry.core.model.PlaylistInfo
 import app.ferry.core.model.ControlRequest
 import app.ferry.core.model.TvStateV2
 import app.ferry.player.ResumeRule
@@ -84,8 +87,38 @@ fun TvPlayerScreen(
     // Ph17a (design §3, T7, R8): zoom of the video view; Menu › Zoom (remote) or the phone's `zoom`.
     val zoom = remember(host) { TvZoom("tv_player") }
     zoom.Shown()
-    TvMenu.Items(if (menu == TvMenuKind.CAST) "tv_cast" else "tv_player", menu) { item ->
-        if (item == TvMenuItem.ZOOM) zoom.enterMode("remote")
+    // Ph29a (M228, R23, R24): Frame by frame, Speed (←/→ in its row), Loop set start / set end / clear.
+    val speedNow by host.speed.collectAsState()
+    val loopSet by host.loopSet.collectAsState()
+    val speedText = stringResource(R.string.tv_menu_play_speed_value, SpeedRules.label(speedNow))
+    val loopStartText = stringResource(R.string.tv_menu_loop_start)
+    val loopEndText = stringResource(R.string.tv_menu_loop_end)
+    val tooShort = stringResource(R.string.tv_loop_too_short)
+    var loopNote by remember(host) { mutableIntStateOf(0) }
+    TvMenu.Items(
+        if (menu == TvMenuKind.CAST) "tv_cast" else "tv_player", menu,
+        label = { item ->
+            when (item) {
+                TvMenuItem.PLAY_SPEED -> speedText
+                TvMenuItem.LOOP_START -> loopSet.first?.let { "$loopStartText · ${ResumeRule.clock(it)}" }
+                TvMenuItem.LOOP_END -> loopSet.second?.let { "$loopEndText · ${ResumeRule.clock(it)}" }
+                else -> null
+            }
+        },
+        adjust = { item, dir ->
+            if (item == TvMenuItem.PLAY_SPEED) host.setSpeed(SpeedRules.step(host.speed.value, dir), "remote")
+            item == TvMenuItem.PLAY_SPEED
+        },
+    ) { item ->
+        when (item) {
+            TvMenuItem.ZOOM -> zoom.enterMode("remote")
+            TvMenuItem.FRAME -> host.enterFrameMode("remote")
+            TvMenuItem.PLAY_SPEED -> host.setSpeed(SpeedRules.step(host.speed.value, 1).let { if (it == host.speed.value) ControlV3.SPEEDS.first() else it }, "remote")
+            TvMenuItem.LOOP_START -> if (host.loopOp(ControlV3.LOOP_SET_A) != null) loopNote++
+            TvMenuItem.LOOP_END -> if (host.loopOp(ControlV3.LOOP_SET_B) != null) loopNote++
+            TvMenuItem.LOOP_CLEAR -> host.loopOp(ControlV3.LOOP_CLEAR)
+            else -> {}
+        }
     }
     LaunchedEffect(host) {
         while (true) { // view and picture sizes for the zoom's pan limits (the content frame is the fitted picture)
@@ -168,7 +201,7 @@ fun TvPlayerScreen(
                 ControlRequest.PLAY -> host.player.play()
                 ControlRequest.PAUSE -> host.player.pause()
                 ControlRequest.SEEK -> host.seekBy(c.deltaMs ?: 0L)
-                ControlRequest.SEEK_TO -> host.player.seekTo(c.positionMs ?: 0L)
+                ControlRequest.SEEK_TO -> host.userSeekTo(c.positionMs ?: 0L)
                 else -> return@collect
             }
             view?.showController()
@@ -187,6 +220,7 @@ fun TvPlayerScreen(
                         screen = TvStateV2.SCREEN_PLAYER, kind = CastRequest.VIDEO, source = TvStateV2.SOURCE_PC, title = s.name,
                         index = position.first, count = position.second, playing = p.playWhenReady && p.playbackState != Player.STATE_ENDED,
                         positionMs = p.currentPosition.coerceAtLeast(0), durationMs = dur, zoom = zoom.info(),
+                        playlist = PlaylistInfo(position.first, position.second), // state v3 (B17)
                     ),
                 )
                 delay(500)
@@ -195,7 +229,14 @@ fun TvPlayerScreen(
     }
     val isPlaying by host.playing.collectAsState()
     KeepScreenOn.Pinned(active = isPlaying) // paused / ended: the 30-minute rule (audit O4)
-    BackHandler { if (zoom.mode) zoom.leaveMode() else onBack() } // zoom mode → Back leaves it, keeping the zoom
+    val frameMode by host.frameMode.collectAsState()
+    BackHandler { // zoom mode → Back leaves it, keeping the zoom; frame mode → Back leaves it (M228)
+        when {
+            zoom.mode -> zoom.leaveMode()
+            host.frameMode.value -> host.leaveFrameMode("back")
+            else -> onBack()
+        }
+    }
 
     fun show() {
         view?.showController()
@@ -206,6 +247,15 @@ fun TvPlayerScreen(
         val code = e.keyCode
         when {
             zoom.key(e) -> true // zoom mode: arrows pan, ⏪/⏩ zoom, OK fit
+            // M228: frame mode — ←/→ one frame (held keys keep stepping, one queued), Play / OK leaves it and plays.
+            frameMode && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) -> {
+                if (down) { host.frame(if (code == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1, "remote"); show() }
+                true
+            }
+            frameMode && (TvKeys.isOk(code) || code == KeyEvent.KEYCODE_MEDIA_PLAY || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) -> {
+                if (first) { host.leaveFrameMode("play"); host.player.play(); show() }
+                true
+            }
             TvKeys.isOk(code) || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { if (first) { host.toggle(); show() }; true }
             code == KeyEvent.KEYCODE_MEDIA_PLAY -> { if (first) { host.player.play(); show() }; true }
             code == KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (first) { host.player.pause(); show() }; true }
@@ -267,6 +317,7 @@ fun TvPlayerScreen(
             )
         }
         ZoomBadge(zoom)
+        PlayerV3Badges(host, loopNote, tooShort)
         badge?.let { // B17: "First video" / "Last video" at the ends of the playlist
             Text(
                 it,
@@ -429,6 +480,68 @@ object TvPlayerState {
     @Volatile var controllerVisible = false
     /** B17: the "First video" / "Last video" badge on show (tests). */
     @Volatile var playlistBadge: String? = null
+    /** Ph29a: the frame-mode hint, the speed chip and the loop chip on show (tests, tour). */
+    @Volatile var frameBadge: String? = null
+    @Volatile var speedChip: String? = null
+    @Volatile var loopChip: String? = null
     /** Playback position when the player screen last closed (tests: what the resume store should hold). */
     @Volatile var closedAtMs: Long? = null
+}
+
+/**
+ * Ph29a badges over the player (design §5.2.4, M228, mockup `tv-player`): frame mode's hint (with "…" while a step
+ * takes > 400 ms), the speed badge for 2 s after a change and a small permanent chip while ≠ 1× (R23), the loop's
+ * span while one is set and "The loop must be at least 1 second" for 2 s (R24).
+ */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.PlayerV3Badges(host: PlayerHost, loopNote: Int, tooShort: String) {
+    val frameMode by host.frameMode.collectAsState()
+    val slow by host.stepSlow.collectAsState()
+    val speed by host.speed.collectAsState()
+    val tick by host.speedBadge.collectAsState()
+    val loop by host.loopMarks.collectAsState()
+    var bigSpeed by remember { mutableStateOf(false) }
+    LaunchedEffect(tick) {
+        if (tick == 0) return@LaunchedEffect
+        bigSpeed = true
+        delay(2_000)
+        bigSpeed = false
+    }
+    var note by remember { mutableStateOf(false) }
+    LaunchedEffect(loopNote) {
+        if (loopNote == 0) return@LaunchedEffect
+        note = true
+        delay(2_000)
+        note = false
+    }
+    val frameText = if (frameMode) stringResource(R.string.tv_frame_badge) + if (slow) "  …" else "" else null
+    val loopText = loop?.let { stringResource(R.string.tv_loop_chip, ResumeRule.clock(it.aMs), ResumeRule.clock(it.bMs)) }
+    DisposableEffect(frameText, speed, loopText) {
+        TvPlayerState.frameBadge = frameText
+        TvPlayerState.speedChip = if (SpeedRules.showChip(speed)) SpeedRules.label(speed) else null
+        TvPlayerState.loopChip = loopText
+        onDispose { TvPlayerState.frameBadge = null; TvPlayerState.speedChip = null; TvPlayerState.loopChip = null }
+    }
+    androidx.compose.foundation.layout.Column(
+        Modifier.align(Alignment.BottomStart).padding(horizontal = 48.dp, vertical = 96.dp),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+    ) {
+        val chip = listOfNotNull(if (SpeedRules.showChip(speed)) SpeedRules.label(speed) else null, loopText).joinToString("  ·  ")
+        if (chip.isNotEmpty()) {
+            Text(chip, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.background(FerryTokens.scrim, FerryTokens.shapeXs).padding(8.dp).testTag("tv-player-chip"))
+        }
+        frameText?.let {
+            Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.background(FerryTokens.scrimStrong, FerryTokens.shapeS).padding(10.dp).testTag("tv-frame-badge"))
+        }
+        if (note) {
+            Text(tooShort, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.background(FerryTokens.scrimStrong, FerryTokens.shapeS).padding(10.dp).testTag("tv-loop-note"))
+        }
+    }
+    if (bigSpeed) {
+        Text(SpeedRules.label(speed), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.align(Alignment.Center).background(FerryTokens.scrimStrong, FerryTokens.shapeS).padding(24.dp).testTag("tv-speed-badge"))
+    }
 }

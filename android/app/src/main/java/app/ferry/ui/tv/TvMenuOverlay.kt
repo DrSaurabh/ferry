@@ -38,7 +38,9 @@ import app.ferry.ui.theme.FerryTokens
 
 /** The TV Menu's items (design §3 [H68], M22); About arrived with the About panel (Ph19, CP145 [E5]). */
 enum class TvMenuItem(val id: String) {
-    ZOOM("zoom"), SPEED("speed"), SHUFFLE("shuffle"), DATE("date"), SORT("sort"), SLIDESHOW("slideshow"), WRONG("wrong"), ABOUT("about"),
+    ZOOM("zoom"), SPEED("speed"),
+    // Ph29a (M228, R23, R24): the video player's frame mode, playback speed and A–B loop.
+    FRAME("frame"), PLAY_SPEED("play_speed"), LOOP_START("loop_start"), LOOP_END("loop_end"), LOOP_CLEAR("loop_clear"), SHUFFLE("shuffle"), DATE("date"), SORT("sort"), SLIDESHOW("slideshow"), WRONG("wrong"), ABOUT("about"),
 }
 
 /** Which screen the Menu is opened on (M22's groups). */
@@ -47,7 +49,10 @@ enum class TvMenuKind { VIDEO, PHOTOS, PDF, TEXT, HOME, CAST, PC_NOT_FOUND, EXPL
 /** M22's items per screen, Zoom first (it gets the focus). Pure (`TvMenuItemsTest`). */
 object TvMenuItems {
     fun forScreen(kind: TvMenuKind): List<TvMenuItem> = when (kind) {
-        TvMenuKind.VIDEO -> listOf(TvMenuItem.ZOOM, TvMenuItem.WRONG, TvMenuItem.ABOUT)
+        TvMenuKind.VIDEO -> listOf(
+            TvMenuItem.ZOOM, TvMenuItem.FRAME, TvMenuItem.PLAY_SPEED, TvMenuItem.LOOP_START, TvMenuItem.LOOP_END,
+            TvMenuItem.LOOP_CLEAR, TvMenuItem.WRONG, TvMenuItem.ABOUT,
+        )
         TvMenuKind.PHOTOS -> listOf(TvMenuItem.ZOOM, TvMenuItem.SPEED, TvMenuItem.SHUFFLE, TvMenuItem.DATE, TvMenuItem.WRONG, TvMenuItem.ABOUT)
         TvMenuKind.PDF -> listOf(TvMenuItem.ZOOM, TvMenuItem.WRONG, TvMenuItem.ABOUT)
         TvMenuKind.TEXT, TvMenuKind.HOME, TvMenuKind.CAST, TvMenuKind.PC_NOT_FOUND -> listOf(TvMenuItem.WRONG, TvMenuItem.ABOUT)
@@ -75,6 +80,8 @@ object TvMenu {
         val kind: TvMenuKind,
         val label: (TvMenuItem) -> String?,
         val onPick: (TvMenuItem) -> Unit,
+        /** ←/→ on a row (Speed, R23): true = taken. */
+        val adjust: (TvMenuItem, Int) -> Boolean = { _, _ -> false },
     ) {
         val items = TvMenuItems.forScreen(kind)
     }
@@ -96,11 +103,18 @@ object TvMenu {
     private fun top(): Reg? = regs.lastOrNull()
 
     @Composable
-    fun Items(screen: String, kind: TvMenuKind, label: (TvMenuItem) -> String? = { null }, onPick: (TvMenuItem) -> Unit = {}) {
+    fun Items(
+        screen: String,
+        kind: TvMenuKind,
+        label: (TvMenuItem) -> String? = { null },
+        adjust: (TvMenuItem, Int) -> Boolean = { _, _ -> false },
+        onPick: (TvMenuItem) -> Unit = {},
+    ) {
         val pick by rememberUpdatedState(onPick)
         val lab by rememberUpdatedState(label)
+        val adj by rememberUpdatedState(adjust)
         DisposableEffect(screen, kind) {
-            val r = Reg(screen, kind, { lab(it) }, { pick(it) })
+            val r = Reg(screen, kind, { lab(it) }, { pick(it) }, { i, d -> adj(i, d) })
             regs += r
             onDispose {
                 regs -= r
@@ -146,6 +160,13 @@ object TvMenu {
             code == KeyEvent.KEYCODE_DPAD_UP -> if (down) selected.value = TvMenuItems.move(selected.value, o.items.size, down = false)
             code == KeyEvent.KEYCODE_DPAD_DOWN -> if (down) selected.value = TvMenuItems.move(selected.value, o.items.size, down = true)
             TvKeys.isOk(code) -> if (first) pick(o, o.items[selected.value.coerceIn(0, o.items.size - 1)])
+            code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT -> if (first) {
+                val item = o.items[selected.value.coerceIn(0, o.items.size - 1)]
+                if (o.adjust(item, if (code == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)) {
+                    TapLog.tap("tv_menu.${item.id}")
+                    app.ferry.ui.common.logDialog("tv_menu", item.id)
+                }
+            }
         }
         return true
     }
@@ -159,7 +180,7 @@ object TvMenu {
                 AppGraph.shipper.afterMarker() // A7 (CO11)
                 noted.value++
             }
-            TvMenuItem.ZOOM, TvMenuItem.SLIDESHOW -> {
+            TvMenuItem.ZOOM, TvMenuItem.SLIDESHOW, TvMenuItem.FRAME -> {
                 close(item.id)
                 r.onPick(item)
             }
@@ -282,5 +303,10 @@ object TvMenu {
         TvMenuItem.SLIDESHOW -> R.string.tv_menu_slideshow
         TvMenuItem.WRONG -> R.string.wrong_menu
         TvMenuItem.ABOUT -> R.string.tv_menu_about
+        TvMenuItem.FRAME -> R.string.tv_menu_frame
+        TvMenuItem.PLAY_SPEED -> R.string.tv_menu_play_speed
+        TvMenuItem.LOOP_START -> R.string.tv_menu_loop_start
+        TvMenuItem.LOOP_END -> R.string.tv_menu_loop_end
+        TvMenuItem.LOOP_CLEAR -> R.string.tv_menu_loop_clear
     }
 }

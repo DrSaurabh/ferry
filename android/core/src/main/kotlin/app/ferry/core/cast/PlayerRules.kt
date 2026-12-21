@@ -170,3 +170,13 @@ class LoopRules {
         jumps = 0
     }
 }
+
+/** R24 [PS220b]: the loop marks on the TV's seek bar (drawn as the bar's extra markers) and where they sit. */
+object LoopMarks {
+    /** The mark times to draw: A and/or B, whichever is set, in order. */
+    fun times(a: Long?, b: Long?): LongArray = listOfNotNull(a, b).sorted().toLongArray()
+
+    /** Where a mark at [timeMs] sits on a bar of [durationMs], 0..1 (unknown duration → 0). */
+    fun fraction(timeMs: Long, durationMs: Long): Float =
+        if (durationMs <= 0) 0f else (timeMs.toDouble() / durationMs).coerceIn(0.0, 1.0).toFloat()
+}
