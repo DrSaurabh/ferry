@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -42,7 +43,7 @@ import app.ferry.ui.theme.FerryTokens
  * playing pauses first, §5.2.4) and `Speed · Loop` (Loop opens Set start / Set end / Clear loop). Only for a v3 TV.
  */
 @Composable
-fun MoreControls(st: TvStateV2, open: Boolean, onOpen: (Boolean) -> Unit, send: (ControlRequest) -> Unit) {
+fun MoreControls(st: TvStateV2, open: Boolean, onOpen: (Boolean) -> Unit, send: (ControlRequest) -> Unit, trailing: @Composable () -> Unit = {}) {
     val speed = st.speed ?: 1.0
     val loop = st.loop
     var loopRow by remember { mutableStateOf(false) }
@@ -55,9 +56,12 @@ fun MoreControls(st: TvStateV2, open: Boolean, onOpen: (Boolean) -> Unit, send: 
                 if (speed != 1.0) FerryChip(selected = true, onClick = onClickLogged("controller.speed_chip") { onOpen(true) }, label = stringResource(R.string.ctl_speed_value, speedText(speed)))
                 if (loop != null) LoopChip(loop.aMs, loop.bMs) { onOpen(true); loopRow = true }
             }
+            Spacer(Modifier.weight(1f))
+            trailing()
         }
         if (!open) return@Column
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // B363: frame buttons, Speed and Loop in one row (no scrolling at 360×800; the mockup has two rows).
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             FrameButton("controller.frame_back", R.string.ctl_frame_back_short, R.string.ctl_frame_back, Modifier.weight(1f)) {
                 if (st.playing) send(ControlRequest(ControlRequest.PAUSE))
                 send(ControlRequest(ControlV3.FRAME, dir = -1))
@@ -66,8 +70,6 @@ fun MoreControls(st: TvStateV2, open: Boolean, onOpen: (Boolean) -> Unit, send: 
                 if (st.playing) send(ControlRequest(ControlRequest.PAUSE))
                 send(ControlRequest(ControlV3.FRAME, dir = 1))
             }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             var sheet by remember { mutableStateOf(false) }
             Box {
                 FerryChip(
@@ -120,7 +122,7 @@ private fun LoopChip(aMs: Long, bMs: Long, onClick: () -> Unit) {
 private fun FrameButton(id: String, label: Int, desc: Int, modifier: Modifier, onClick: () -> Unit) {
     val d = stringResource(desc)
     OutlinedButton(onClick = onClickLogged(id, onClick), modifier = modifier.heightIn(min = 40.dp).semantics { contentDescription = d }.testTag(id),
-        contentPadding = ButtonDefaults.TextButtonContentPadding) { Text(stringResource(label)) }
+        contentPadding = ButtonDefaults.TextButtonContentPadding) { Text(stringResource(label), maxLines = 1) }
 }
 
 @Composable

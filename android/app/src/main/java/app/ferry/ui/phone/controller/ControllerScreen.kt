@@ -329,24 +329,30 @@ private fun ContextCard(view: ControllerView, st: TvStateV2, casting: Boolean, s
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (!more.v3 && view.volume && st.volume != null) VolumeRow(st, send)
             when (view.card) {
-                CardKind.Video -> VideoCard(st, send, more)
+                CardKind.Video -> VideoCard(st, send, more) { StopButton(casting, send, stopCast, compact = true) }
                 CardKind.Photos -> PhotosCard(st, send)
                 CardKind.Doc -> DocCard(st, send, more.v3)
                 CardKind.None -> {}
             }
-            if (view.card == CardKind.Video || view.card == CardKind.Photos) {
-                val ctx = LocalContext.current
-                Button(
-                    onClick = onClickLogged("controller.stop") { if (casting) stopCast() else send(ControlRequest(ControlRequest.STOP)) },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics { contentDescription = ctx.getString(R.string.remote_stop) },
-                ) {
-                    Icon(painterResource(R.drawable.ic_stop), contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.remote_stop))
-                }
-            }
+            // v3 video: Stop sits at the end of the "More controls" line (no scrolling at 360×800, B363).
+            if ((view.card == CardKind.Video && !more.v3) || view.card == CardKind.Photos) StopButton(casting, send, stopCast, compact = false)
         }
+    }
+}
+
+/** Stop (red): the full-width button, or compact at the end of the v3 video card's "More controls" line. */
+@Composable
+private fun StopButton(casting: Boolean, send: (ControlRequest) -> Unit, stopCast: () -> Unit, compact: Boolean) {
+    val ctx = LocalContext.current
+    Button(
+        onClick = onClickLogged("controller.stop") { if (casting) stopCast() else send(ControlRequest(ControlRequest.STOP)) },
+        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+        modifier = (if (compact) Modifier else Modifier.fillMaxWidth()).heightIn(min = 40.dp).semantics { contentDescription = ctx.getString(R.string.remote_stop) },
+        contentPadding = if (compact) ButtonDefaults.TextButtonContentPadding else ButtonDefaults.ContentPadding,
+    ) {
+        Icon(painterResource(R.drawable.ic_stop), contentDescription = null)
+        Spacer(Modifier.width(if (compact) 4.dp else 8.dp))
+        Text(stringResource(R.string.remote_stop))
     }
 }
 
@@ -354,8 +360,14 @@ private fun ContextCard(view: ControllerView, st: TvStateV2, casting: Boolean, s
 class MoreArgs(val v3: Boolean, val open: Boolean, val onOpen: (Boolean) -> Unit, val sendLatest: (ControlRequest) -> Unit)
 
 @Composable
-private fun VideoCard(st: TvStateV2, send: (ControlRequest) -> Unit, more: MoreArgs) {
-    Text(st.title ?: "", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("remote-item"))
+private fun VideoCard(st: TvStateV2, send: (ControlRequest) -> Unit, more: MoreArgs, stop: @Composable () -> Unit) {
+    // v3: the times sit on the title line (no scrolling at 360×800, B363); 2.1 TV: under the seek bar as before.
+    val titleRow = @Composable { times: String? ->
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(st.title ?: "", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).testTag("remote-item"))
+            if (times != null) Text(times, style = MaterialTheme.typography.bodyMedium, maxLines = 1, modifier = Modifier.padding(start = 8.dp).testTag("remote-progress"))
+        }
+    }
     // The slider follows the TV; while the finger is on it only the local thumb moves. A v3 TV gets `scrub`
     // start/move/end (moves conflated ≤ 5/s, B16); an older TV `seek_to` on release. After release the chosen
     // position stays until the TV is within ±1.5 s of it or 4 s pass (pending seek, B16).
@@ -365,6 +377,9 @@ private fun VideoCard(st: TvStateV2, send: (ControlRequest) -> Unit, more: MoreA
     val tvPos = pending.shown(st.positionMs)
     val pos = dragging ?: (tvPos.toFloat() / dur).coerceIn(0f, 1f)
     val seekDesc = stringResource(R.string.ctl_seek)
+    val shownPos = dragging?.let { (it * dur).toLong() } ?: tvPos
+    val times = if (st.durationMs > 0) ResumeRule.clock(shownPos) + " / " + ResumeRule.clock(st.durationMs) else ResumeRule.clock(shownPos)
+    titleRow(if (more.v3) times else null)
     androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth()) {
         Slider(
             value = pos,
@@ -390,11 +405,7 @@ private fun VideoCard(st: TvStateV2, send: (ControlRequest) -> Unit, more: MoreA
         )
         st.loop?.takeIf { st.durationMs > 0 }?.let { LoopMarks(it.aMs.toFloat() / dur, it.bMs.toFloat() / dur, Modifier.matchParentSize()) }
     }
-    val shownPos = dragging?.let { (it * dur).toLong() } ?: tvPos
-    Text(
-        if (st.durationMs > 0) ResumeRule.clock(shownPos) + " / " + ResumeRule.clock(st.durationMs) else ResumeRule.clock(shownPos),
-        style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("remote-progress"),
-    )
+    if (!more.v3) Text(times, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("remote-progress"))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         IconBtn("controller.back10", R.drawable.ic_replay_10, R.string.remote_back10, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.SEEK, deltaMs = -10_000)) }
         IconBtn("controller.prev", R.drawable.ic_skip_previous, R.string.remote_prev, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.PREV)) }
@@ -404,7 +415,7 @@ private fun VideoCard(st: TvStateV2, send: (ControlRequest) -> Unit, more: MoreA
         IconBtn("controller.next", R.drawable.ic_skip_next, R.string.remote_next, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.NEXT)) }
         IconBtn("controller.fwd10", R.drawable.ic_forward_10, R.string.remote_fwd10, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.SEEK, deltaMs = 10_000)) }
     }
-    if (more.v3) MoreControls(st, more.open, more.onOpen, send)
+    if (more.v3) MoreControls(st, more.open, more.onOpen, send, stop)
 }
 
 /** R24 / M235: amber A and B flags on the seek bar and the tinted segment between them (not draggable: B359). */

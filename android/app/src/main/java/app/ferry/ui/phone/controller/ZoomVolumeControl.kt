@@ -100,7 +100,7 @@ fun ZoomVolumeControl(
     fun valueText(m: SliderMode, z: Double, v: Int) = if (m == SliderMode.Zoom) SliderMath.zoomText(z) else v.toString()
 
     Card(Modifier.fillMaxWidth().testTag("ctl-zv")) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val segs = listOf(stringResource(R.string.ctl_seg_zoom), stringResource(R.string.ctl_seg_volume))
             if (canZoom && vol != null) {
                 FerrySegmented(
@@ -123,7 +123,7 @@ fun ZoomVolumeControl(
                     text -> stringResource(R.string.ctl_text_size_label, SliderMath.percentText(zoomNow))
                     else -> stringResource(R.string.ctl_zoom_label, SliderMath.zoomText(zoomNow))
                 }
-                Text(label, style = MaterialTheme.typography.headlineSmall, color = tone, modifier = Modifier.weight(1f).testTag("ctl-zv-label"))
+                Text(label, style = MaterialTheme.typography.titleLarge, color = tone, modifier = Modifier.weight(1f).testTag("ctl-zv-label"))
                 if (mode == SliderMode.Volume && vol != null) {
                     // M230: a labelled toggle "Mute" / "Muted" (filled when muted).
                     val muted = vol.muted
@@ -160,7 +160,7 @@ fun ZoomVolumeControl(
                 val plusId = if (mode == SliderMode.Zoom) "controller.zoom_in" else "controller.volume_up"
                 val minusDesc = stringResource(if (mode == SliderMode.Zoom) R.string.ctl_zoom_out else R.string.ctl_vol_down)
                 val plusDesc = stringResource(if (mode == SliderMode.Zoom) R.string.ctl_zoom_in else R.string.ctl_vol_up)
-                OutlinedButton(onClick = onClickLogged(minusId) { nudge(-1) }, modifier = Modifier.size(44.dp).semantics { contentDescription = minusDesc },
+                OutlinedButton(onClick = onClickLogged(minusId) { nudge(-1) }, modifier = Modifier.size(40.dp).semantics { contentDescription = minusDesc },
                     contentPadding = ButtonDefaults.TextButtonContentPadding) { Text("−", style = MaterialTheme.typography.titleLarge) }
                 val fraction = if (mode == SliderMode.Zoom) SliderMath.fraction(zoomNow, range) else vol?.let { volNow.toFloat() / it.max } ?: 0f
                 var dragStart by remember { mutableStateOf("") }
@@ -184,7 +184,7 @@ fun ZoomVolumeControl(
                     },
                     modifier = Modifier.weight(1f),
                 )
-                OutlinedButton(onClick = onClickLogged(plusId) { nudge(1) }, modifier = Modifier.size(44.dp).semantics { contentDescription = plusDesc },
+                OutlinedButton(onClick = onClickLogged(plusId) { nudge(1) }, modifier = Modifier.size(40.dp).semantics { contentDescription = plusDesc },
                     contentPadding = ButtonDefaults.TextButtonContentPadding) { Text("+", style = MaterialTheme.typography.titleLarge) }
             }
         }
@@ -220,7 +220,7 @@ private fun StepSlider(
     val tick = MaterialTheme.colorScheme.outline
     val desc = stringResource(R.string.ctl_zv_slider)
     Box(
-        modifier.height(48.dp).testTag("ctl-zv-slider")
+        modifier.height(40.dp).testTag("ctl-zv-slider")
             .semantics {
                 contentDescription = desc
                 progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f, ticks.coerceAtLeast(0))
