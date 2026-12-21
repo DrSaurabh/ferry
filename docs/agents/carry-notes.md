@@ -626,3 +626,16 @@
   `foreground` (Ph29c).
 - Fixture `android/ci/fixtures/frame-counter.mp4` (PC-D outbox, 30 fps, 20 s, GOP 1 s); `PlayerV3Helpers.withClip`
   opens it with the phone's `open`.
+
+## From Ph29b (for Ph29c, Ph30, Ph34)
+- Phone controller v3 parts are gated by `ControllerStateMap.v3(st)` (state `api ≥ 3`); a 2.1 TV keeps the 2.1 rows.
+  Ph29c's "Open Ferry on the TV" banner belongs in `ControllerScreen` above the card (design §5.2.1: replaces 2–4 when
+  `foreground == false`); `ControllerApi2Test` is the place for its "hidden on a 2.1 TV" row.
+- All phone commands go through `ControllerViewModel.send` (serial `CommandChannel`, CS12) or `sendLatest`
+  (conflated slot per action). Ph29c's `front` should use `send` too.
+- `ZoomVolumeControl` already reads `zoom.kind == "text"` (label "Text size 130 %", range 0.8–2.0, Fit = 100 %):
+  Ph30 only has to fill `zoom {kind:"text", min, max, level}` in the TV state for books.
+- New tap ids: `controller.slider_mode_zoom|volume`, `controller.slider_drag`, `controller.slider_tap`,
+  `controller.more_open|more_close`, `controller.frame_back|frame_fwd`, `controller.speed`, `controller.speed_<v>`,
+  `controller.speed_chip`, `controller.loop`, `controller.loop_chip`, `controller.loop_set_a|set_b|clear`,
+  `controller.pad_pinch`, `controller.mute`, `controller.zoom_fit`. Event `slider mode= start= end=` (one per gesture).
