@@ -1,6 +1,7 @@
 package app.ferry.ui.phone.controller
 
 import app.ferry.core.cast.CastClient
+import app.ferry.core.model.ControlRequest
 import app.ferry.core.model.ControlResult
 import app.ferry.core.model.TvStateV2
 
@@ -28,7 +29,7 @@ data class ControllerView(
 )
 
 /** A note under the status line after a command, from the TV's answer (plan §2.4 [PO14, H95]). */
-enum class AckNote { None, NotForeground, OldTv }
+enum class AckNote { None, NotForeground, OldTv, Passthrough, LoopTooShort }
 
 object ControllerStateMap {
     fun map(st: TvStateV2?, lost: Boolean = false): ControllerView {
@@ -55,9 +56,39 @@ object ControllerStateMap {
         )
     }
 
+    /** A continuous value (absolute zoom/volume, a scrub move): no state poll after each one. */
+    fun continuous(c: ControlRequest): Boolean =
+        c.level != null || (c.action == app.ferry.core.cast.ControlV3.SCRUB && c.phase == app.ferry.core.cast.ControlV3.PHASE_MOVE)
+
+    /** The TV takes control API v3 (absolute zoom/volume, scrub, frame, speed, loop); a 2.1 TV answers 400 to them. */
+    fun v3(st: TvStateV2?): Boolean = st != null && st.api >= app.ferry.core.cast.ControlV3.API
+
+    /**
+     * Which slider the Zoom | Volume control shows (design §5.2.2, M230/M236(a)): the remembered choice for this
+     * kind of screen, else video → Fire TV volume, else Zoom; Zoom only when the TV's screen is zoomable, Volume
+     * only when its volume is not fixed; null = neither (no control).
+     */
+    fun sliderMode(st: TvStateV2, card: CardKind, remembered: SliderMode?): SliderMode? {
+        val canZoom = st.zoom.zoomable
+        val canVol = st.volume != null && st.volume!!.max > 0
+        val want = remembered ?: if (card == CardKind.Video) SliderMode.Volume else SliderMode.Zoom
+        return when {
+            want == SliderMode.Zoom && canZoom -> SliderMode.Zoom
+            want == SliderMode.Volume && canVol -> SliderMode.Volume
+            canZoom -> SliderMode.Zoom
+            canVol -> SliderMode.Volume
+            else -> null
+        }
+    }
+
     /** `ignored:not_foreground` → the status note; any other `ignored` → nothing (it is in the log); old TV → its message. */
     fun note(a: CastClient.Answer): AckNote = when (a) {
-        is CastClient.Answer.Ignored -> if (a.why == ControlResult.NOT_FOREGROUND) AckNote.NotForeground else AckNote.None
+        is CastClient.Answer.Ignored -> when (a.why) {
+            ControlResult.NOT_FOREGROUND -> AckNote.NotForeground
+            app.ferry.core.cast.ControlV3.PASSTHROUGH -> AckNote.Passthrough // R23 [uncertain]
+            app.ferry.core.cast.ControlV3.LOOP_TOO_SHORT -> AckNote.LoopTooShort // R24
+            else -> AckNote.None
+        }
         CastClient.Answer.OldTv -> AckNote.OldTv
         CastClient.Answer.Applied -> AckNote.None
     }

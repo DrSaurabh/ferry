@@ -5,7 +5,6 @@ import app.ferry.core.model.ControlRequest
 import app.ferry.ui.phone.controller.CommandChannel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -21,7 +20,7 @@ class ConflateTest {
             ch.sendLatest(ControlRequest(ControlRequest.VOLUME, level = i.toDouble()))
             delay(10)
         }
-        advanceUntilIdle()
+        delay(5_000) // lets the background worker run (advanceUntilIdle ignores backgroundScope)
         assertTrue("≤ 12 sends in 1.1 s: ${at.size}", at.size <= 12)
         at.zipWithNext().forEach { (a, b) -> assertTrue("100 ms apart: $a $b", b.first - a.first >= 100) }
         assertEquals(100, at.last().second)
@@ -36,7 +35,7 @@ class ConflateTest {
             delay(20)
         }
         ch.send(ControlRequest(ControlV3.SCRUB, phase = ControlV3.PHASE_END, positionMs = 50_000))
-        advanceUntilIdle()
+        delay(5_000) // lets the background worker run (advanceUntilIdle ignores backgroundScope)
         val moves = got.filter { it.second.phase == ControlV3.PHASE_MOVE }
         assertEquals(ControlV3.PHASE_START, got.first().second.phase)
         assertEquals(ControlV3.PHASE_END, got.last().second.phase)
@@ -50,7 +49,7 @@ class ConflateTest {
         val ch = CommandChannel(backgroundScope, { testScheduler.currentTime }) { c -> got += c }
         ch.sendLatest(ControlRequest(ControlRequest.ZOOM, level = 2.0))
         ch.sendLatest(ControlRequest(ControlRequest.VOLUME, level = 5.0))
-        advanceUntilIdle()
+        delay(5_000) // lets the background worker run (advanceUntilIdle ignores backgroundScope)
         assertEquals(setOf(ControlRequest.ZOOM, ControlRequest.VOLUME), got.map { it.action }.toSet())
     }
 }

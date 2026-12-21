@@ -24,7 +24,7 @@ import java.io.IOException
  * screen reads the session's state instead (no second poller). [reconnect] (entry, `ON_RESUME`, Try again) asks the
  * TV at once. 2.2 (B19, design §6.3): only when every poll of the last 10 s failed → [lost] ("TV not found — is Ferry
  * open on the TV?") and one `not_found kind=tv name=<the TV tried>` line; polling goes on, so
- * the TV is found again by itself. Commands go through [ControlSender] (`ctl.tx`/`ctl.ack`); the answer's note
+ * the TV is found again by itself. Commands go through [CommandChannel] (CS12) and [ControlSender] (`ctl.tx`/`ctl.ack`); the answer's note
  * (`not_foreground`, old TV) is shown under the status line.
  */
 class ControllerViewModel : ViewModel() {
@@ -100,20 +100,50 @@ class ControllerViewModel : ViewModel() {
         }
     }
 
-    /** One command to the TV (the screen's buttons and pad). */
-    fun send(c: ControlRequest) {
+    /**
+     * CS12 (design §5.2.3): every command goes through one serial channel (one in flight, in order); continuous
+     * values (absolute zoom/volume, scrub moves) through its latest slot ([sendLatest]).
+     */
+    private val channel = CommandChannel(viewModelScope, { SystemClock.elapsedRealtime() }) { deliver(it) }
+
+    /** One command to the TV (the screen's buttons and pad), in order after the ones before it. */
+    fun send(c: ControlRequest) = channel.send(c)
+
+    /** A continuous value (slider drag, pinch, scrub move): only the newest is sent, ≤ 10/s (scrub ≤ 5/s). */
+    fun sendLatest(c: ControlRequest) = channel.sendLatest(c)
+
+    private suspend fun deliver(c: ControlRequest) {
         val cl = client ?: return
-        viewModelScope.launch {
-            try {
-                val a = ControlSender.send(cl, c)
-                note.value = ControllerStateMap.note(a)
-                if (a == CastClient.Answer.Applied && !AppGraph.casting.active) reconnect() // the screen follows at once
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: IOException) {
-                AppGraph.log("cast", "controller: ${c.action} not sent: $e")
-            }
+        try {
+            val a = ControlSender.send(cl, c)
+            note.value = ControllerStateMap.note(a)
+            // The screen follows at once after a discrete command (not after every slider value: no poll storm).
+            if (a == CastClient.Answer.Applied && !AppGraph.casting.active && !ControllerStateMap.continuous(c)) reconnect()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            AppGraph.log("cast", "controller: ${c.action} not sent: $e")
         }
+    }
+
+    /** Zoom | Volume choice per TV screen kind (design §5.2.2: video → Fire TV volume, photo/PDF → Zoom; M230). */
+    val sliderModes = MutableStateFlow<Map<CardKind, SliderMode>>(emptyMap())
+
+    fun setSliderMode(kind: CardKind, m: SliderMode) {
+        sliderModes.value = sliderModes.value + (kind to m)
+    }
+
+    /** M230: "More controls" open or closed, remembered (prefs). */
+    val moreOpen = MutableStateFlow(AppGraph.prefs.ctlMoreOpen)
+
+    fun setMoreOpen(open: Boolean) {
+        moreOpen.value = open
+        AppGraph.prefs.ctlMoreOpen = open
+    }
+
+    /** B20: one `slider` line per gesture (start and end value, not every step; requirements §7). */
+    fun sliderEvent(mode: SliderMode, start: String, end: String) {
+        AppGraph.event("slider", "mode" to mode.name.lowercase(), "start" to start, "end" to end)
     }
 
     override fun onCleared() {

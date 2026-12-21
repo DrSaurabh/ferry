@@ -953,6 +953,16 @@ def facts(devices):
         elif ln.event == "loop" and ln.f.get("jumps"):
             sl["%s loop ended after %s jumps (%s)" % (ln.device, ln.f.get("jumps"), ln.f.get("why"))] += 1
     section("speed and A–B loop (R23 passthrough [uncertain], R24):", ["%s ×%d" % (k, v) for k, v in sorted(sl.items())])
+    # Ph29b (CP235, B360): the phone's Zoom | Volume control — gestures per device and mode, and how many ended where
+    # they began (a slider touched without effect: R21's "big slider" is checked by hand from this count).
+    sg = Counter()
+    for ln in lines:
+        if ln.event == "slider":
+            mode = ln.f.get("mode")
+            sg["%s %s gestures" % (ln.device, mode)] += 1
+            if ln.f.get("start") == ln.f.get("end"):
+                sg["%s %s unchanged" % (ln.device, mode)] += 1
+    section("Zoom | Volume slider (R21):", ["%s ×%d" % (k, v) for k, v in sorted(sg.items())])
     return out
 
 

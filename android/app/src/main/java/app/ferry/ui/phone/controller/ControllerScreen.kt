@@ -155,6 +155,15 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
         }
     }
     val send: (ControlRequest) -> Unit = { vm.send(it) }
+    val sendLatest: (ControlRequest) -> Unit = { vm.sendLatest(it) }
+    // 2.2 (Ph29b): a v3 TV gets the one Zoom | Volume control, More controls, scrub and continuous pinch.
+    val v3 = ControllerStateMap.v3(st)
+    val modes by vm.sliderModes.collectAsState()
+    val moreOpen by vm.moreOpen.collectAsState()
+    val sliderMode = st?.takeIf { v3 }?.let { ControllerStateMap.sliderMode(it, view.card, modes[view.card]) }
+    var pinch by remember { mutableStateOf<Double?>(null) }
+    var pinchFrom by remember { mutableStateOf(1.0) }
+    val more = MoreArgs(v3, moreOpen, { vm.setMoreOpen(it) }, sendLatest)
 
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 16.dp, vertical = 8.dp)
@@ -182,6 +191,8 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
         when (note) {
             AckNote.NotForeground -> Text(stringResource(R.string.ctl_not_foreground), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("ctl-note"))
             AckNote.OldTv -> Text(stringResource(R.string.ctl_old_tv), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("ctl-note"))
+            AckNote.Passthrough -> Text(stringResource(R.string.ctl_passthrough), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("ctl-note"))
+            AckNote.LoopTooShort -> Text(stringResource(R.string.ctl_loop_too_short), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("ctl-note"))
             AckNote.None -> {}
         }
         if (tv == null && !finding && castVm.findsDone > 0) { // not before the first look (no false "not found")
@@ -200,7 +211,18 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
             LogError(msg)
             Text(msg, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("ctl-old-tv"))
         }
-        if (view.cardOnTop && st != null) ContextCard(view, st, casting, send) { castVm.stop(ctx) }
+        if (view.cardOnTop && st != null) ContextCard(view, st, casting, send, more) { castVm.stop(ctx) }
+        if (v3 && st != null && sliderMode != null && view.pad) {
+            ZoomVolumeControl(
+                st = st,
+                mode = if (pinch != null) SliderMode.Zoom else sliderMode,
+                onMode = { vm.setSliderMode(view.card, it) },
+                send = send,
+                sendLatest = sendLatest,
+                onSlider = { m, a, b -> vm.sliderEvent(m, a, b) },
+                pinchLevel = pinch,
+            )
+        }
         if (view.pad) {
             TouchPad(
                 zoomLevel = st?.zoom?.level ?: 1.0,
@@ -209,6 +231,19 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
                 onKey = { send(ControlRequest(ControlRequest.KEY, key = it)) },
                 onPan = { dx, dy -> send(ControlRequest(ControlRequest.ZOOM, panDx = dx, panDy = dy)) },
                 onZoom = { send(ControlRequest(ControlRequest.ZOOM, zoom = it)) },
+                // R21 [PS220a]: a v3 TV zooms continuously with the pinch (absolute levels, conflated); the control
+                // shows Zoom while pinching.
+                onPinch = st?.takeIf { v3 && it.zoom.zoomable }?.let { s0 -> { ratio: Float? ->
+                    if (ratio == null) {
+                        pinch?.let { vm.sliderEvent(SliderMode.Zoom, SliderMath.zoomText(pinchFrom), SliderMath.zoomText(it)) }
+                        pinch = null
+                    } else {
+                        if (pinch == null) pinchFrom = s0.zoom.level
+                        val lv = SliderMath.pinchLevel(pinchFrom, ratio, SliderMath.zoomRange(s0.zoom.min, s0.zoom.max, s0.zoom.kind))
+                        pinch = lv
+                        sendLatest(ControlRequest(ControlRequest.ZOOM, level = lv))
+                    }
+                } },
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TvKeyButton("controller.tv_back", R.string.ctl_tv_back, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.KEY, key = "back")) }
@@ -218,10 +253,10 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
         } else {
             Spacer(Modifier.weight(1f))
         }
-        if (!view.cardOnTop && st != null && view.card != CardKind.None) ContextCard(view, st, casting, send) { castVm.stop(ctx) }
-        if (view.zoomRow && view.card != CardKind.Doc) ZoomRow(send)
+        if (!view.cardOnTop && st != null && view.card != CardKind.None) ContextCard(view, st, casting, send, more) { castVm.stop(ctx) }
+        if (!v3 && view.zoomRow && view.card != CardKind.Doc) ZoomRow(send)
         view.textField?.let { TextFieldRow(it, send) }
-        if (!view.cardOnTop && view.volume && st?.volume != null) VolumeRow(st, send)
+        if (!v3 && !view.cardOnTop && view.volume && st?.volume != null) VolumeRow(st, send)
         FerryButton(
             onClick = onClickLogged("controller.browse") { browse = true },
             enabled = tv != null,
@@ -289,14 +324,14 @@ private fun TvKeyButton(id: String, label: Int, modifier: Modifier, onClick: () 
 
 /** What the TV shows (design §2 context card): video, slideshow or document; volume in its header (M20). */
 @Composable
-private fun ContextCard(view: ControllerView, st: TvStateV2, casting: Boolean, send: (ControlRequest) -> Unit, stopCast: () -> Unit) {
+private fun ContextCard(view: ControllerView, st: TvStateV2, casting: Boolean, send: (ControlRequest) -> Unit, more: MoreArgs, stopCast: () -> Unit) {
     Card(Modifier.fillMaxWidth().testTag("ctl-card")) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (view.volume && st.volume != null) VolumeRow(st, send)
+            if (!more.v3 && view.volume && st.volume != null) VolumeRow(st, send)
             when (view.card) {
-                CardKind.Video -> VideoCard(st, send)
+                CardKind.Video -> VideoCard(st, send, more)
                 CardKind.Photos -> PhotosCard(st, send)
-                CardKind.Doc -> DocCard(st, send)
+                CardKind.Doc -> DocCard(st, send, more.v3)
                 CardKind.None -> {}
             }
             if (view.card == CardKind.Video || view.card == CardKind.Photos) {
@@ -315,25 +350,47 @@ private fun ContextCard(view: ControllerView, st: TvStateV2, casting: Boolean, s
     }
 }
 
+/** The v3 parts of the context card (M230 More controls, B16 scrub, the latest slot). */
+class MoreArgs(val v3: Boolean, val open: Boolean, val onOpen: (Boolean) -> Unit, val sendLatest: (ControlRequest) -> Unit)
+
 @Composable
-private fun VideoCard(st: TvStateV2, send: (ControlRequest) -> Unit) {
+private fun VideoCard(st: TvStateV2, send: (ControlRequest) -> Unit, more: MoreArgs) {
     Text(st.title ?: "", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("remote-item"))
-    // The slider follows the TV; while the finger is on it only the local thumb moves; release → seek_to.
+    // The slider follows the TV; while the finger is on it only the local thumb moves. A v3 TV gets `scrub`
+    // start/move/end (moves conflated ≤ 5/s, B16); an older TV `seek_to` on release. After release the chosen
+    // position stays until the TV is within ±1.5 s of it or 4 s pass (pending seek, B16).
     var dragging by remember { mutableStateOf<Float?>(null) }
+    val pending = remember { PendingSeek { SystemClock.elapsedRealtime() } }
     val dur = st.durationMs.coerceAtLeast(1)
-    val pos = dragging ?: (st.positionMs.toFloat() / dur).coerceIn(0f, 1f)
+    val tvPos = pending.shown(st.positionMs)
+    val pos = dragging ?: (tvPos.toFloat() / dur).coerceIn(0f, 1f)
     val seekDesc = stringResource(R.string.ctl_seek)
-    Slider(
-        value = pos,
-        onValueChange = { dragging = it },
-        onValueChangeFinished = {
-            dragging?.let { send(ControlRequest(ControlRequest.SEEK_TO, positionMs = (it * dur).toLong())) }
-            dragging = null
-        },
-        enabled = st.durationMs > 0,
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = seekDesc }.testTag("ctl-slider"),
-    )
-    val shownPos = dragging?.let { (it * dur).toLong() } ?: st.positionMs
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth()) {
+        Slider(
+            value = pos,
+            onValueChange = {
+                if (more.v3) {
+                    val ms = (it * dur).toLong()
+                    if (dragging == null) send(ControlRequest(app.ferry.core.cast.ControlV3.SCRUB, phase = app.ferry.core.cast.ControlV3.PHASE_START, positionMs = ms))
+                    else more.sendLatest(ControlRequest(app.ferry.core.cast.ControlV3.SCRUB, phase = app.ferry.core.cast.ControlV3.PHASE_MOVE, positionMs = ms))
+                }
+                dragging = it
+            },
+            onValueChangeFinished = {
+                dragging?.let {
+                    val ms = (it * dur).toLong()
+                    pending.set(ms)
+                    if (more.v3) send(ControlRequest(app.ferry.core.cast.ControlV3.SCRUB, phase = app.ferry.core.cast.ControlV3.PHASE_END, positionMs = ms))
+                    else send(ControlRequest(ControlRequest.SEEK_TO, positionMs = ms))
+                }
+                dragging = null
+            },
+            enabled = st.durationMs > 0,
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = seekDesc }.testTag("ctl-slider"),
+        )
+        st.loop?.takeIf { st.durationMs > 0 }?.let { LoopMarks(it.aMs.toFloat() / dur, it.bMs.toFloat() / dur, Modifier.matchParentSize()) }
+    }
+    val shownPos = dragging?.let { (it * dur).toLong() } ?: tvPos
     Text(
         if (st.durationMs > 0) ResumeRule.clock(shownPos) + " / " + ResumeRule.clock(st.durationMs) else ResumeRule.clock(shownPos),
         style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("remote-progress"),
@@ -346,6 +403,22 @@ private fun VideoCard(st: TvStateV2, send: (ControlRequest) -> Unit) {
         }
         IconBtn("controller.next", R.drawable.ic_skip_next, R.string.remote_next, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.NEXT)) }
         IconBtn("controller.fwd10", R.drawable.ic_forward_10, R.string.remote_fwd10, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.SEEK, deltaMs = 10_000)) }
+    }
+    if (more.v3) MoreControls(st, more.open, more.onOpen, send)
+}
+
+/** R24 / M235: amber A and B flags on the seek bar and the tinted segment between them (not draggable: B359). */
+@Composable
+private fun LoopMarks(a: Float, b: Float, modifier: Modifier) {
+    val amber = app.ferry.ui.theme.FerryTokens.loop
+    androidx.compose.foundation.Canvas(modifier.testTag("ctl-loop-marks")) {
+        val inset = 10.dp.toPx() // the Slider's thumb radius: its track starts there
+        val w = size.width - 2 * inset
+        val y = size.height / 2
+        val xa = inset + w * a.coerceIn(0f, 1f)
+        val xb = inset + w * b.coerceIn(0f, 1f)
+        drawRect(amber.copy(alpha = 0.45f), androidx.compose.ui.geometry.Offset(xa, y - 3.dp.toPx()), androidx.compose.ui.geometry.Size((xb - xa).coerceAtLeast(0f), 6.dp.toPx()))
+        for (x in listOf(xa, xb)) drawRect(amber, androidx.compose.ui.geometry.Offset(x - 1.5.dp.toPx(), y - 12.dp.toPx()), androidx.compose.ui.geometry.Size(3.dp.toPx(), 24.dp.toPx()))
     }
 }
 
@@ -383,14 +456,14 @@ private fun PhotosCard(st: TvStateV2, send: (ControlRequest) -> Unit) {
 }
 
 @Composable
-private fun DocCard(st: TvStateV2, send: (ControlRequest) -> Unit) {
+private fun DocCard(st: TvStateV2, send: (ControlRequest) -> Unit, v3: Boolean) {
     Text(st.title ?: "", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconBtn("controller.page_prev", R.drawable.ic_skip_previous, R.string.ctl_page_prev, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.KEY, key = "left")) }
         Text(st.page?.let { "${it.n} / ${it.of}" } ?: "", style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("ctl-page"))
         IconBtn("controller.page_next", R.drawable.ic_skip_next, R.string.ctl_page_next, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.KEY, key = "right")) }
     }
-    if (st.zoom.zoomable) ZoomRow(send)
+    if (st.zoom.zoomable && !v3) ZoomRow(send) // v3: the Zoom | Volume control below the card
 }
 
 /** − · Fit · + for any zoomable screen (design §2, R8). */

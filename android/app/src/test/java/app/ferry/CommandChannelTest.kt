@@ -4,7 +4,6 @@ import app.ferry.core.model.ControlRequest
 import app.ferry.ui.phone.controller.CommandChannel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -28,7 +27,7 @@ class CommandChannelTest {
         ch.send(ControlRequest(ControlRequest.KEY, key = "right"))
         ch.send(ControlRequest(ControlRequest.KEY, key = "ok"))
         ch.send(ControlRequest(ControlRequest.NEXT))
-        advanceUntilIdle()
+        delay(5_000) // lets the background worker run (advanceUntilIdle ignores backgroundScope)
         assertEquals(listOf("toggle", "keyright", "keyok", "next"), got)
         assertEquals(1, maxInFlight)
     }
@@ -41,7 +40,7 @@ class CommandChannelTest {
         }
         ch.send(ControlRequest(ControlRequest.PREV))
         ch.send(ControlRequest(ControlRequest.NEXT))
-        advanceUntilIdle()
+        delay(5_000) // lets the background worker run (advanceUntilIdle ignores backgroundScope)
         assertEquals(listOf("next"), got)
     }
 
@@ -53,7 +52,7 @@ class CommandChannelTest {
             delay(50)
         }
         ch.send(ControlRequest(ControlRequest.ZOOM, zoom = "fit"))
-        advanceUntilIdle()
+        delay(5_000) // lets the background worker run (advanceUntilIdle ignores backgroundScope)
         val levels = got.mapNotNull { it.level }
         assertTrue("few levels to a slow TV: ${levels.size}", levels.size <= 7)
         assertEquals(3.0, levels.last(), 1e-9) // the drag's last value is delivered

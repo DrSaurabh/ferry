@@ -488,4 +488,27 @@
     <string name="pc_selected_n">%1$d selected</string>
     <string name="pc_clear">Clear the selection</string>
     <string name="pc_online_only">Online only</string>
+    <!-- Ph29b (design §5.2.2–§5.2.4, M219, M229, M230) -->
+    <string name="ctl_passthrough">This video\'s sound can\'t change speed on this TV</string>
+    <string name="ctl_loop_too_short">The loop must be at least 1 second</string>
+    <string name="ctl_seg_zoom">Zoom</string>
+    <string name="ctl_seg_volume">Fire TV volume</string>
+    <string name="ctl_zoom_label">Zoom %1$s×</string>
+    <string name="ctl_text_size_label">Text size %1$s %%</string>
+    <string name="ctl_volume_label">Fire TV volume %1$d / %2$d</string>
+    <string name="ctl_muted">Muted</string>
+    <string name="ctl_zv_slider">Zoom or volume slider</string>
+    <string name="ctl_nothing_to_zoom">Nothing to zoom on the TV</string>
+    <string name="ctl_more">More controls</string>
+    <string name="ctl_frame_back">1 frame back</string>
+    <string name="ctl_frame_fwd">1 frame forward</string>
+    <string name="ctl_frame_back_short">◀ 1 frame</string>
+    <string name="ctl_frame_fwd_short">1 frame ▶</string>
+    <string name="ctl_speed">Speed</string>
+    <string name="ctl_speed_value">%1$s×</string>
+    <string name="ctl_loop">Loop</string>
+    <string name="ctl_loop_value">Loop %1$s–%2$s</string>
+    <string name="ctl_loop_set_a">Set start</string>
+    <string name="ctl_loop_set_b">Set end</string>
+    <string name="ctl_loop_clear">Clear loop</string>
 </resources>

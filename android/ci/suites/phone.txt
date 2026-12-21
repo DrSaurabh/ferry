@@ -74,6 +74,8 @@ app.ferry.SaveToPhoneTest | |
 # 2.2 Ph27b (X3, M233, M234, M244(3)): destination chip, folder chooser, New folder, send into T: › Send here, refused
 # .bat → Send to Ferry inbox instead (PC-F; PICK_ photos from above).
 app.ferry.SendToFolderTest | |
+# 2.2 Ph29b (B18, M230): the controller fits at 360×800 with More controls closed and open; one Zoom | Volume slider.
+app.ferry.ControllerNoScrollTest | |
 # Ph10: screenshot tour (states the other classes do not reach; dialogs drawn on their own).
 app.ferry.PhoneScreenshotTour | |
 app.ferry.PhoneDialogsTour | |

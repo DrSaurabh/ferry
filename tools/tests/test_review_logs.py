@@ -814,3 +814,17 @@ def test_speed_and_loop_in_facts(tmp_path):
     assert "Fire-TV (77aa) speed 1.5× → applied ×1" in facts
     assert "Fire-TV (77aa) loop marks → loop_too_short ×1" in facts
     assert "Fire-TV (77aa) loop ended after 7 jumps (clear) ×1" in facts
+
+
+def test_slider_in_facts(tmp_path):
+    """Ph29b (CP235, B360): `slider` gestures per device and mode in the facts, with the unchanged ones; no signal."""
+    ph = Dev()
+    ph.at(10, "slider mode=volume start=7 end=9")
+    ph.at(11, "slider mode=volume start=9 end=9")
+    ph.at(12, "slider mode=zoom start=1.0 end=2.3")
+    report, sigs = run(tmp_path, {"Pixel (12ab)": ph}, [])
+    assert sigs == []
+    facts = report.split("FACTS TO CHECK")[1]
+    assert "Pixel (12ab) volume gestures ×2" in facts
+    assert "Pixel (12ab) volume unchanged ×1" in facts
+    assert "Pixel (12ab) zoom gestures ×1" in facts

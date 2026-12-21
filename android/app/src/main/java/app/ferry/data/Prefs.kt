@@ -48,6 +48,11 @@ class Prefs(ctx: Context) : PcStore {
         get() = sp.getBoolean(K_PER_PHONE, false)
         set(v) = sp.edit().putBoolean(K_PER_PHONE, v).apply()
 
+    /** 2.2 controller (M230): "More controls" open (true) or closed (default), remembered. */
+    var ctlMoreOpen: Boolean
+        get() = sp.getBoolean(K_CTL_MORE, false)
+        set(v) = sp.edit().putBoolean(K_CTL_MORE, v).apply()
+
     /** The TV used last for Play on TV [A24] (Ph9). */
     var lastTv: HostPort?
         get() = host(K_LAST_TV)
@@ -149,6 +154,7 @@ class Prefs(ctx: Context) : PcStore {
         const val K_FS_LAST = "fs_last_folder" // 2.2 (Ph27a), default null
         const val K_SEND_DEST = "send_dest" // 2.2 (Ph27b), default null = inbox
         const val K_PER_PHONE = "per_phone_folder" // 2.2 (Ph27b, M3), default false
+        const val K_CTL_MORE = "ctl_more_open" // 2.2 (Ph29b, M230), default false
 
         fun newInstallId(): String = String.format(java.util.Locale.US, "%04x", java.security.SecureRandom().nextInt(0x10000))
     }

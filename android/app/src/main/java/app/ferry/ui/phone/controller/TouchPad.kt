@@ -40,6 +40,8 @@ fun TouchPad(
     onKey: (String) -> Unit,
     onPan: (Double, Double) -> Unit,
     onZoom: (String) -> Unit,
+    /** 2.2 (R21, v3 TV): continuous pinch — the finger-distance ratio since the pinch began, null when it ends. */
+    onPinch: ((Float?) -> Unit)? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current.density
@@ -47,6 +49,7 @@ fun TouchPad(
     val key by rememberUpdatedState(onKey)
     val pan by rememberUpdatedState(onPan)
     val zoom by rememberUpdatedState(onZoom)
+    val pinchC by rememberUpdatedState(onPinch)
     val arrow = MaterialTheme.colorScheme.onSurfaceVariant
     fun send(k: String) {
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -84,6 +87,7 @@ fun TouchPad(
                     var multi = false
                     var panFrom = down.position
                     var pinchBase = 0f
+                    var pinchStart = 0f
                     down.consume()
                     while (true) {
                         val ev = withTimeoutOrNull(PadGestures.REPEAT_MS) { awaitPointerEvent() }
@@ -97,6 +101,16 @@ fun TouchPad(
                         if (pressed.size >= 2) {
                             multi = true
                             val d = (pressed[0].position - pressed[1].position).getDistance()
+                            val cont = pinchC
+                            if (cont != null) { // continuous: the ratio since the pinch began
+                                if (pinchStart <= 0f) {
+                                    pinchStart = d
+                                    TapLog.tap("controller.pad_pinch")
+                                } else if (d > 0f) {
+                                    cont(d / pinchStart)
+                                }
+                                continue
+                            }
                             if (pinchBase <= 0f) {
                                 pinchBase = d
                             } else {
@@ -129,6 +143,7 @@ fun TouchPad(
                             }
                         }
                     }
+                    if (pinchStart > 0f) pinchC?.invoke(null)
                     if (!moved && !multi) send(PadGestures.tap(down.position.x, down.position.y, w, h, PadGestures.bandPx(w, h, density)))
                 }
             },

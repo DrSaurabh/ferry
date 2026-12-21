@@ -143,16 +143,18 @@ class ControllerTest {
             SendHelpers.settle()
             Shots.take("controller-video-playing")
 
-            // seek_to: a tap at the middle of the slider (release → seek_to).
+            // A tap at the middle of the seek bar: a 2.2 TV (api 3) gets `scrub` start/end (B16, Ph29b adapted;
+            // 2.1: release → seek_to).
             val slider = SendHelpers.findDesc(str(R.string.ctl_seek)).visibleBounds
             d.click(slider.left + slider.width() / 2, slider.centerY())
-            received("control seek_to")
+            received("control scrub")
             SendHelpers.waitUntil("TV at ~30 s", 8_000) { tv.positionMs in 22_000..45_000 }
 
-            // Volume (R5): the row is in the card header while a video plays.
-            if (AppGraph.casting.session.value?.tvV2?.volume != null) {
+            // Volume (R5): with a video the Zoom | Volume control shows Fire TV volume (M230; Ph29b adapted: + sends
+            // the absolute `volume {level}`, R21).
+            if (AppGraph.casting.session.value?.tvV2?.volume?.let { it.max > 0 } == true) {
                 SendHelpers.clickDesc(str(R.string.ctl_vol_up))
-                received("control volume up")
+                received("control volume level")
             } else {
                 Probe.record("controller_volume", "fixed volume on this emulator: row hidden (M13)")
             }
