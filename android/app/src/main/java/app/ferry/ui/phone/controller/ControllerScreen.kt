@@ -170,8 +170,11 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
             .testTag("controller"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        PhoneTopBar(stringResource(R.string.controller_title), showBack = nav.stack.size > 1)
-        StatusLine(tv?.name, view, st, finding && tv == null)
+        // B364: with a v3 TV's video card the tab-root title and the "Playing …" line are left out (mockup
+        // `phone-tv-more`: the card names the video; no scrolling at 360×800); a pushed controller keeps its Back.
+        val compactTop = v3 && view.card == CardKind.Video
+        if (!compactTop || nav.stack.size > 1) PhoneTopBar(stringResource(R.string.controller_title), showBack = nav.stack.size > 1)
+        StatusLine(tv?.name, view, st, finding && tv == null, nameOnly = compactTop)
         // How the phone's cast seen on this screen ended (2.0 Remote's line): "Stopped on the TV.", "Lost connection…".
         var seenCast by remember { mutableStateOf<Int?>(null) }
         if (casting) seenCast = session?.id
@@ -270,7 +273,7 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
 
 /** "Living room TV · Playing video.mp4", "Slideshow 3/41", "Ferry home". */
 @Composable
-private fun StatusLine(tvName: String?, view: ControllerView, st: TvStateV2?, finding: Boolean) {
+private fun StatusLine(tvName: String?, view: ControllerView, st: TvStateV2?, finding: Boolean, nameOnly: Boolean = false) {
     val text = when {
         finding -> stringResource(R.string.cast_finding)
         view.status == StatusKind.Connecting -> stringResource(R.string.ctl_connecting)
@@ -286,7 +289,7 @@ private fun StatusLine(tvName: String?, view: ControllerView, st: TvStateV2?, fi
     }
     Column {
         if (tvName != null) Text(tvName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("ctl-tv"))
-        if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("ctl-status"))
+        if (text.isNotEmpty() && !nameOnly) Text(text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("ctl-status"))
     }
 }
 
