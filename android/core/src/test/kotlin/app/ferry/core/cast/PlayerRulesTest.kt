@@ -16,22 +16,26 @@ class FrameStepTest {
         List(120) { i -> t.also { t += gaps[i % gaps.size] } }
     }
 
-    /** EXACT seek shows the last frame with PTS ≤ target. */
-    private fun shown(frames: List<Long>, targetUs: Long): Int = frames.indexOfLast { it <= targetUs }.coerceAtLeast(0)
+    /** B356: ExoPlayer's EXACT seek shows the first frame with PTS ≥ target; M210's model was the last one ≤ target. */
+    private fun shown(frames: List<Long>, targetUs: Long, atOrAfter: Boolean): Int =
+        if (atOrAfter) frames.indexOfFirst { it >= targetUs }.let { if (it < 0) frames.lastIndex else it }
+        else frames.indexOfLast { it <= targetUs }.coerceAtLeast(0)
 
     /**
      * Plays to [startIndex] (frames rendered one by one), then steps [dir] [steps] times, rendering each landed frame
      * as the player would; every step must move exactly one frame.
      */
     private fun walk(frames: List<Long>, fps: Float?, startIndex: Int, dir: Int, steps: Int) {
-        val fs = FrameStep { fps }
-        for (i in 0..startIndex) fs.onFrame(frames[i])
-        var at = startIndex
-        repeat(steps) { n ->
-            val landed = shown(frames, fs.targetUs(dir, frames[at]))
-            assertEquals("step ${n + 1} dir $dir from frame $at", at + dir, landed)
-            at = landed
-            fs.onFrame(frames[at])
+        for (atOrAfter in listOf(true, false)) {
+            val fs = FrameStep(atOrAfter) { fps }
+            for (i in 0..startIndex) fs.onFrame(frames[i])
+            var at = startIndex
+            repeat(steps) { n ->
+                val landed = shown(frames, fs.targetUs(dir, frames[at]), atOrAfter)
+                assertEquals("step ${n + 1} dir $dir from frame $at (atOrAfter=$atOrAfter)", at + dir, landed)
+                at = landed
+                fs.onFrame(frames[at])
+            }
         }
     }
 

@@ -7,6 +7,7 @@ Writes: gps.jpg (EXIF with GPS, checked with ferry.exif_gps_status == "present")
 photo1..5.jpg, broken.jpg, small.mp4, report.pdf (Ph7: the From PC download test), cast.mp4 (Ph9: 60 s,
 for the cast loopback test), portrait.mp4 (Ph17a: rotation tag 90, CP120), three-pages.pdf, notes-long.txt,
 broken.pdf (Ph17b, CP121: the TV's document screen; `--docs` writes only these three, no Pillow/ffmpeg needed).
+frame-counter.mp4 (2.2 Ph29a: 30 fps numbered frames for the frame-step test; `--frame-counter` writes only it).
 
 2.2 Ph25b (CP217): `python3 make_fixtures.py fs-tree <dir>` GENERATES the explorer tree that PC-F serves as its test
 drive "T" (run by run_instrumented.sh in CI, stdlib only, nothing committed): folders, a 600-photo folder (small
@@ -121,6 +122,18 @@ def portrait_mp4(path):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-display_rotation", "90", "-i", tmp,
                     "-c", "copy", "-movflags", "+faststart", path], check=True)
     os.remove(tmp)
+
+
+def frame_counter_mp4(path):
+    """2.2 Ph29a (R22, M210): 30 fps numbered frames (testsrc's counter in seconds with 2 decimals is different on every
+    frame: 0.00, 0.03, 0.07, ...), 20 s, a key frame every second (a back step must decode from it), with a tone (the
+    speed test hears nothing, but the audio track is there, as in a real video)."""
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error",
+                    "-f", "lavfi", "-i", "testsrc=size=320x240:rate=30:decimals=2",
+                    "-f", "lavfi", "-i", "sine=frequency=550",
+                    "-t", "20", "-c:v", "libx264", "-preset", "veryfast", "-crf", "32", "-pix_fmt", "yuv420p",
+                    "-g", "30", "-keyint_min", "30", "-sc_threshold", "0",
+                    "-c:a", "aac", "-b:a", "32k", "-movflags", "+faststart", path], check=True)
 
 
 # 2.2 Ph25b fs-tree: a 320x240 JPEG and its 160x120 EXIF thumbnail (made once with Pillow, embedded as base64 so CI
@@ -263,6 +276,7 @@ def main():
 
     cast_mp4(os.path.join(OUT, "cast.mp4"))
     portrait_mp4(os.path.join(OUT, "portrait.mp4"))
+    frame_counter_mp4(os.path.join(OUT, "frame-counter.mp4"))
     docs()
 
     sys.path.insert(0, PC)
@@ -279,6 +293,8 @@ def main():
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "fs-tree":
         fs_tree(sys.argv[2])
+    elif "--frame-counter" in sys.argv:  # Ph29a: only the new clip (the others stay byte-identical)
+        frame_counter_mp4(os.path.join(OUT, "frame-counter.mp4"))
     elif "--docs" in sys.argv:
         docs()
     else:

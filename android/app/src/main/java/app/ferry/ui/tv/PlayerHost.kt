@@ -128,6 +128,8 @@ class PlayerHost(ctx: Context, val url: String, val title: String) {
         private set
     val speedNow: Double get() = speed.value
     val loopNow: LoopInfo? get() = loopMarks.value
+    /** Any thread: the PTS (µs) of the last frame drawn (tests: the frame step's primary evidence, PO221). */
+    fun lastFramePtsUs(): Long? = synchronized(frames) { frames.lastPtsUs() }
     /** Any thread: the frame interval measured so far (ms). */
     fun frameMsGuess(): Long = synchronized(frames) { frames.frameMs() }
 

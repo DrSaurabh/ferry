@@ -41,7 +41,26 @@ class TvReachabilityTest {
         val backResult: String,
         val open: (Ctx) -> Unit,
         val backDone: (Ctx) -> Boolean,
+        /** Ph29a: after [backDone], back to the TV home (a mode's Back leaves the mode, not the player). */
+        val leave: (Ctx) -> Unit = {},
     )
+
+    /** Ph29a: the player (big.mp4), then Menu › [item] picked with the phone's keys. */
+    private fun playerMenuItem(c: Ctx, item: String) {
+        AppGraph.resume.remove(c.resumeKey)
+        toRow(c, "videos", "big.mp4")
+        c.phone.key("ok")
+        SendHelpers.waitUntil("player", 15_000) { c.t.screen() is Screen.TvPlayer && c.phone.top() == null }
+        c.phone.key("menu"); SendHelpers.waitUntil("menu", 5_000) { TvMenu.open.value != null }
+        repeat(TvMenu.openItems.indexOf(item)) { c.phone.key("down") }
+        check(TvMenu.openItems.getOrNull(TvMenu.selected.value) == item) { "menu row $item not selected (${TvMenu.selected.value})" }
+        c.phone.key("ok")
+    }
+
+    private fun leavePlayer(c: Ctx) {
+        c.phone.key("back")
+        SendHelpers.waitUntil("player closed, home", 10_000) { onHome(c) }
+    }
 
     private fun onHome(c: Ctx) = c.t.screen() is Screen.TvHome && CastSinkImpl.show.value == null && c.phone.top() == null &&
         TvMenu.open.value == null && !TvMenu.about.value
@@ -115,6 +134,30 @@ class TvReachabilityTest {
             backDone = { c -> onHome(c) },
         ),
         Row(
+            // Ph29a (M228): Menu › Frame by frame; → steps one frame; Back leaves frame mode (the player stays).
+            "tv_player_frame", "tv_player", listOf("right"), setOf("frame"),
+            reached = { if (app.ferry.ui.tv.TvPlayerState.host?.frameMode?.value == true) "frame" else null },
+            backResult = "frame mode left, player stays",
+            open = { c ->
+                playerMenuItem(c, "frame")
+                SendHelpers.waitUntil("frame mode", 5_000) { app.ferry.ui.tv.TvPlayerState.host?.frameMode?.value == true }
+            },
+            backDone = { c -> app.ferry.ui.tv.TvPlayerState.host?.frameMode?.value == false && c.t.screen() is Screen.TvPlayer },
+            leave = { c -> leavePlayer(c) },
+        ),
+        Row(
+            // Ph29a: Menu › Zoom on the player; arrows pan; Back leaves zoom mode (the player stays).
+            "tv_player_zoom", "tv_player", listOf("right"), setOf("zoom"),
+            reached = { if (app.ferry.ui.tv.TvZoomEvidence.mode) "zoom" else null },
+            backResult = "zoom mode left, player stays",
+            open = { c ->
+                playerMenuItem(c, "zoom")
+                SendHelpers.waitUntil("zoom mode", 5_000) { app.ferry.ui.tv.TvZoomEvidence.mode }
+            },
+            backDone = { c -> !app.ferry.ui.tv.TvZoomEvidence.mode && c.t.screen() is Screen.TvPlayer },
+            leave = { c -> leavePlayer(c) },
+        ),
+        Row(
             "tv_viewer", "tv_viewer", listOf("right", "left"), emptySet(),
             reached = { null }, backResult = "viewer closed, home",
             open = { c ->
@@ -186,6 +229,7 @@ class TvReachabilityTest {
                     if (row.name != "tv_home") {
                         phone.key("back")
                         SendHelpers.waitUntil("${row.name}: Back → ${row.backResult}", 10_000) { row.backDone(c) }
+                        row.leave(c)
                     }
                     // B256: the next rows start from a card; say so here if the Ups left the list.
                     if (row.name == "tv_home") c.t.waitFocus("tv_home: back on the first row", 5_000) {

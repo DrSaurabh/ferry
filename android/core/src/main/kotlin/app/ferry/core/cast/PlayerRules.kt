@@ -4,11 +4,20 @@ package app.ferry.core.cast
  * M210 (R22): where a frame step lands. The TV feeds the presentation time of each rendered frame ([onFrame], from
  * `ExoPlayer.setVideoFrameMetadataListener`; the last [KEEP] values in a fixed ring, nothing allocated per frame).
  * Interval = median of the deltas (fallback: the format's frame rate, then 33 ms). A step seeks with
- * `SeekParameters.EXACT` to the **middle** of the neighbouring frame: forward `pts + 1.5 × interval`, back
- * `pts − 0.5 × interval` (EXACT shows the last frame with PTS ≤ target), so no step repeats or skips a frame.
+ * `SeekParameters.EXACT` to the **middle** between two frames so that EXACT lands on the neighbour: ExoPlayer shows the
+ * first frame with PTS ≥ target (B356), so forward `pts + 0.5 × interval`, back `pts − 1.5 × interval` (M210's
+ * `+1.5 / −0.5` is kept for a player that shows the last frame ≤ target); no step repeats or skips a frame.
  * Not thread-safe: use it on the player's (main) thread.
  */
-class FrameStep(private val formatFps: () -> Float? = { null }) {
+class FrameStep(
+    /**
+     * B356: what an EXACT seek shows. ExoPlayer skips the decoded frames before the seek position, so it shows the
+     * **first frame with PTS ≥ target** (true, the default); M210 assumed the last frame ≤ target (false). Either way
+     * the target is the middle between two frames, so rounded or uneven timestamps cannot skip or repeat a frame.
+     */
+    private val atOrAfter: Boolean = true,
+    private val formatFps: () -> Float? = { null },
+) {
     private val ptsUs = LongArray(KEEP)
     private var count = 0
     private var next = 0
@@ -70,7 +79,10 @@ class FrameStep(private val formatFps: () -> Float? = { null }) {
     fun targetUs(dir: Int, positionUs: Long): Long {
         val pts = lastPtsUs() ?: positionUs
         val i = intervalUs()
-        val t = if (dir > 0) pts + i * 3 / 2 else pts - i / 2
+        val t = when {
+            atOrAfter -> if (dir > 0) pts + i / 2 else pts - i * 3 / 2
+            else -> if (dir > 0) pts + i * 3 / 2 else pts - i / 2
+        }
         return t.coerceAtLeast(0)
     }
 

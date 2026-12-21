@@ -448,7 +448,7 @@ cat "$OUT/device.txt" >> "$RESULTS"
 case $suite in
   tv) { start_pc_tv && start_pc E 18768 && start_pc_fs &&   # PC-E: empty outbox (Ph10 tour: empty TV home); PC-F explorer tree
         start_pc D 18770 "$CI/fixtures/portrait.mp4" "$CI/fixtures/report.pdf" "$CI/fixtures/three-pages.pdf" \
-          "$CI/fixtures/notes-long.txt" "$CI/fixtures/broken.pdf"; } || exit 1 ;;   # PC-D (Ph17a/b, CP135): the new TV fixtures
+          "$CI/fixtures/notes-long.txt" "$CI/fixtures/broken.pdf" "$CI/fixtures/frame-counter.mp4"; } || exit 1 ;;   # PC-D (Ph17a/b, CP135; Ph29a frame-counter.mp4): the new TV fixtures
 
   phone) { start_pc A 18765 &&
            start_pc B 18766 "$CI/fixtures/report.pdf" "$CI/fixtures/small.mp4" "$CI/fixtures/photo1.jpg" &&

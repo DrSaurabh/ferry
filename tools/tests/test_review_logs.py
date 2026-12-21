@@ -797,3 +797,20 @@ def test_frame_step_p90_in_facts(tmp_path):
     quiet, _ = run(tmp_path / "q", {"Fire-TV (77aa)": Dev(layout="tv")}, [])
     assert "frame steps on the TV" in quiet and "back:" not in quiet.split("frame steps on the TV")[1]
 
+
+def test_speed_and_loop_in_facts(tmp_path):
+    """Ph29a (CP235, B357): `speed` and `loop` results per device in the facts (passthrough is R23's uncertain
+    case); no signal."""
+    tv = Dev(layout="tv")
+    tv.at(10, "speed value=1.5 result=applied src=phone")
+    tv.at(11, "speed value=1.5 result=passthrough src=phone")
+    tv.at(12, "loop op=marks a_ms=2000 b_ms=2500 result=loop_too_short")
+    tv.at(13, "loop op=marks a_ms=2000 b_ms=4000 result=applied")
+    tv.at(40, "loop op=ended jumps=7 why=clear")
+    report, sigs = run(tmp_path, {"Fire-TV (77aa)": tv}, [])
+    assert sigs == []
+    facts = report.split("FACTS TO CHECK")[1]
+    assert "Fire-TV (77aa) speed 1.5× → passthrough ×1" in facts
+    assert "Fire-TV (77aa) speed 1.5× → applied ×1" in facts
+    assert "Fire-TV (77aa) loop marks → loop_too_short ×1" in facts
+    assert "Fire-TV (77aa) loop ended after 7 jumps (clear) ×1" in facts

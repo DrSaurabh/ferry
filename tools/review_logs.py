@@ -942,6 +942,17 @@ def facts(devices):
     section("caps (TV decoders, M7):", ["%s ×%d" % (k, v) for k, v in sorted(caps.items())])
     section("frame steps on the TV (R22 [uncertain] back-step time, M210; the TV shows … after %d ms):" % FRAME_BADGE_MS,
             frame_rows(devices))
+    # Ph29a (CP235, B357): speed and loop results per device ("speed value=1.5 result=passthrough" = R23 [uncertain]
+    # passthrough sound; "loop … result=loop_too_short" = marks under 1 s); loop jumps when a loop ended.
+    sl = Counter()
+    for ln in lines:
+        if ln.event == "speed":
+            sl["%s speed %s× → %s" % (ln.device, ln.f.get("value"), ln.f.get("result"))] += 1
+        elif ln.event == "loop" and ln.f.get("result"):
+            sl["%s loop %s → %s" % (ln.device, ln.f.get("op"), ln.f.get("result"))] += 1
+        elif ln.event == "loop" and ln.f.get("jumps"):
+            sl["%s loop ended after %s jumps (%s)" % (ln.device, ln.f.get("jumps"), ln.f.get("why"))] += 1
+    section("speed and A–B loop (R23 passthrough [uncertain], R24):", ["%s ×%d" % (k, v) for k, v in sorted(sl.items())])
     return out
 
 

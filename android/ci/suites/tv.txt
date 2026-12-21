@@ -24,6 +24,11 @@ app.ferry.TvControlV2Test | |
 app.ferry.PortraitVideoTest | |
 app.ferry.ZoomPanTest | |
 app.ferry.MenuOverlayTest | |
+# Ph29a (R21–R24, M210, M228): control v3 on PC-D's frame-counter.mp4 — absolute zoom/volume, frame step, speed, A–B loop.
+app.ferry.ZoomVolumeV3Test | |
+app.ferry.FrameStepTest | |
+app.ferry.SpeedTest | |
+app.ferry.LoopTest | |
 # Ph19 (A2, CP145): Menu › About on the TV home.
 app.ferry.TvAboutTest | |
 app.ferry.TvBackLevelsTest | |
