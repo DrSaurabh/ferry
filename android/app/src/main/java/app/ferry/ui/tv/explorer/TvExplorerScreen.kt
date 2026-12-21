@@ -210,7 +210,9 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
         PcExplorer.opened(target, e.kind)
     }
 
-    app.ferry.ui.tv.TvStates.Publish("explorer", EXPLORER_STATE) // state v2: screen "explorer" (design §4.4)
+    // state v2: screen "explorer" (design §4.4); state v3 (Ph29a): `path` "C: › Videos" for the phone's status line
+    val statePath = listing?.path?.takeIf { it.isNotEmpty() }?.joinToString(" › ")
+    app.ferry.ui.tv.TvStates.Publish("explorer", EXPLORER_STATE.copy(path = statePath))
     // Menu (☰, design §4.4): Sort Name ↔ Date (stays open showing the new value), Slideshow this folder.
     val res = ctx.resources
     TvMenu.Items(

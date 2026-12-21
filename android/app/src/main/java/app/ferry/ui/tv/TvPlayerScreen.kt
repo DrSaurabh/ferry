@@ -522,15 +522,17 @@ private fun androidx.compose.foundation.layout.BoxScope.PlayerV3Badges(host: Pla
         TvPlayerState.loopChip = loopText
         onDispose { TvPlayerState.frameBadge = null; TvPlayerState.speedChip = null; TvPlayerState.loopChip = null }
     }
+    // mockup `tv-player`: the speed / loop chips sit top right, under the zoom badge
+    val chip = listOfNotNull(if (SpeedRules.showChip(speed)) SpeedRules.label(speed) else null, loopText).joinToString("  ·  ")
+    if (chip.isNotEmpty()) {
+        Text(chip, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.align(Alignment.TopEnd).padding(start = 48.dp, end = 48.dp, top = 84.dp)
+                .background(FerryTokens.scrimStrong, FerryTokens.shapeS).padding(10.dp).testTag("tv-player-chip"))
+    }
     androidx.compose.foundation.layout.Column(
         Modifier.align(Alignment.BottomStart).padding(horizontal = 48.dp, vertical = 96.dp),
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
     ) {
-        val chip = listOfNotNull(if (SpeedRules.showChip(speed)) SpeedRules.label(speed) else null, loopText).joinToString("  ·  ")
-        if (chip.isNotEmpty()) {
-            Text(chip, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.background(FerryTokens.scrim, FerryTokens.shapeXs).padding(8.dp).testTag("tv-player-chip"))
-        }
         frameText?.let {
             Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.background(FerryTokens.scrimStrong, FerryTokens.shapeS).padding(10.dp).testTag("tv-frame-badge"))

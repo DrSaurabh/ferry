@@ -7,7 +7,6 @@ import app.ferry.net.ConnectionState
 import app.ferry.probe.Probe
 import app.ferry.probe.Shots
 import app.ferry.ui.nav.Screen
-import app.ferry.ui.tv.RowFocus
 import app.ferry.ui.tv.TvPlayerState
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,7 +34,8 @@ class PortraitVideoTest {
             val t = TvHelpers(sc)
             t.waitOutbox("portrait.mp4")
             t.focusCard("videos", "portrait.mp4") // Ph28a: from "Browse PC" Down to the Videos row
-            t.waitFocus("portrait.mp4 focused", 20_000) { t.current == RowFocus("videos", 0) && t.title == "portrait.mp4" }
+            // Ph29a: PC-D's Videos row also has frame-counter.mp4 (before portrait.mp4 by name)
+            t.waitFocus("portrait.mp4 focused", 20_000) { t.current?.row == "videos" && t.title == "portrait.mp4" }
             t.ok("player") { it is Screen.TvPlayer }
             val host = checkNotNull(TvPlayerState.host)
             SendHelpers.waitUntil("first frame logged", 30_000) { SendHelpers.logged("play event=first_frame") }

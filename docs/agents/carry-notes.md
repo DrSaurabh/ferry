@@ -607,3 +607,22 @@
   `NEW_ACTIONS → ignored:no_player` guard (zoom/volume `level` already applied) to remove when the TV applies the
   rest; switch state `api` to 3 only then. Frame step log: `frame dir=-1|1 ms=` (review_logs facts read it).
 
+
+## From Ph29a (for Ph29b, Ph29c, Ph30, Ph34)
+- The TV reports `api:3` (`TvStates` globals use `ControlV3.API`; `TvStateV2.API` stays 2 for the 2.1 shapes/tests).
+  Phone tests that waited for `api == 2` must accept ≥ 2 (ControllerTest adapted).
+- v3 player actions (`scrub`, `frame`, `speed`, `loop`) are answered synchronously from the main thread
+  (`CastSinkImpl.playerV3`, ≤ 2 s; B355): `ignored:loop_too_short`, `ignored:passthrough`, `no_player`. `front` still
+  answers `no_player` and `foreground` is null — Ph29c replaces both (M201).
+- `PlayerHost` owns the v3 player state: `frames` (FrameStep), `loop` (LoopRules), `speed`, `frameMode`, `stepSlow`,
+  `loopMarks`; `userSeekTo()` is the user-seek path (clears a loop outside [A, B]). Tests read `stepPts` /
+  `lastFramePtsUs()` (PTS from the metadata listener).
+- B356: EXACT shows the first frame with PTS ≥ target on ExoPlayer; `FrameStep(atOrAfter = true)` targets
+  `+0.5 / −1.5 × interval` (M210's `+1.5 / −0.5` kept behind `false`).
+- TV Menu `Reg` has `adjust(item, dir)` for ←/→ on a row (video Speed). Video Menu order: zoom, frame, play_speed,
+  loop_start, loop_end, loop_clear, wrong, about (Ph30 books: add Text size the same way).
+- State v3 filled by Ph29a: speed / loop / frame_ms (video on show), zoom min/max/kind (views: 1–4, "view"),
+  playlist {index,count} (outbox player), overlay "menu"|"about", `path` (explorer breadcrumb). Not filled: `book` (Ph30),
+  `foreground` (Ph29c).
+- Fixture `android/ci/fixtures/frame-counter.mp4` (PC-D outbox, 30 fps, 20 s, GOP 1 s); `PlayerV3Helpers.withClip`
+  opens it with the phone's `open`.

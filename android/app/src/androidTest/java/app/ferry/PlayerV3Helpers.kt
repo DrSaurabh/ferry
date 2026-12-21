@@ -58,6 +58,7 @@ class PlayerV3Helpers {
             val item = CastItem(api.absoluteUrl(f.url), f.name, "video/mp4", f.size)
             check(ctl(ControlRequest(ControlRequest.OPEN, kind = "video", items = listOf(item), source = "pc")) == CastClient.Answer.Applied)
             SendHelpers.waitUntil("player on screen", 10_000) { t.screen() is Screen.TvPlayer }
+            SendHelpers.waitUntil("player host set", 10_000) { TvPlayerState.host != null }
             val host = checkNotNull(TvPlayerState.host)
             SendHelpers.waitUntil("first frame", 30_000) { SendHelpers.logged("play event=first_frame") }
             SendHelpers.waitUntil("playing", 30_000) { t.main { host.player.isPlaying } }
