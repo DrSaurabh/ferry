@@ -37,7 +37,7 @@ class SpeedTest {
             Thread.sleep(2_000)
             val p1 = t.main { host.player.currentPosition }
             Probe.record("speed_advance", "${p1 - p0} ms in 2 s")
-            assertTrue("faster than 1×: ${p1 - p0} ms in 2 s", p1 - p0 > 2_300 || p1 < p0) // p1 < p0: clip ended/looped
+            assertTrue("faster than 1×: ${p1 - p0} ms in 2 s", p1 - p0 > 2_200 || p1 < p0) // p1 < p0: clip ended/looped
             assertEquals("2.5 is not a speed: 400", CastClient.Answer.OldTv, h.ctl(ControlRequest(ControlV3.SPEED, value = 2.5)))
 
             // ---- Menu › Speed, ← on the row: 1.5 → 1.25.

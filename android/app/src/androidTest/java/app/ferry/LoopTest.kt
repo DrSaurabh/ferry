@@ -50,7 +50,7 @@ class LoopTest {
             h.waitState("loop cleared by the seek") { it.loop == null }
             // op form: set_a now, set_b 1.5 s later, then clear
             assertEquals(CastClient.Answer.Applied, h.ctl(ControlRequest(ControlV3.LOOP, op = ControlV3.LOOP_SET_A)))
-            Thread.sleep(1_500)
+            Thread.sleep(2_500) // ≥ 1 s of playing even if the seek to 10 s buffers a moment
             assertEquals(CastClient.Answer.Applied, h.ctl(ControlRequest(ControlV3.LOOP, op = ControlV3.LOOP_SET_B)))
             h.waitState("loop from set_a / set_b") { (it.loop?.let { l -> l.bMs - l.aMs } ?: 0) >= 1_000 }
             assertEquals(CastClient.Answer.Applied, h.ctl(ControlRequest(ControlV3.LOOP, op = ControlV3.LOOP_CLEAR)))

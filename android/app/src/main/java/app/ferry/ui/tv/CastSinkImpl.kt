@@ -131,7 +131,7 @@ object CastSinkImpl : CastSink {
         main.post {
             try {
                 val h = TvPlayerState.host
-                answer.set(h?.v3(c) ?: ControlResult.NO_PLAYER)
+                answer.set(if (h == null) ControlResult.NO_PLAYER else h.v3(c)) // null = applied
                 if (h != null && c.action != ControlV3.FRAME) h.view?.showController()
             } finally {
                 done.countDown()
