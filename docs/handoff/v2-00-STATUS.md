@@ -1,8 +1,15 @@
 # Ferry v2: live status
 
-_Updated: 2026-12-22 ~21:15 IST (third hand-started run 22 Dec, H200). **Stage B (Ferry 2.2), B6 code**: 25 of 26 phases done — **Ph32** Devices done (main af84428 + records 51c52d0, android #353 51089259196 green incl. package/package-win/dist, pc #127 51089259144 green, **Ferry-2.2.353** on dist 5bdf0ca; B386–B394, no slips; side branch `ph32-build` left on remote). **Next: Ph34** (logging/guide/finish) → B7 code audit → delivery. Free B-ids: **B395+**. Read `00-HANDOFF.md` first in a new session._
+_Updated: 2026-12-23 ~01:40 IST (scheduled run 22 Dec 16:22 UTC, H201). **Stage B (Ferry 2.2), B6 code**: the 26 planned phases are done — **Ph34** (main 358d8f2, android #359 green incl. package/package-win/dist, **Ferry-2.2.359** on dist d6c7c1c; B395–B399). **Next: Ph35** ("Play on TV" from the phone's PC tab, gap in X2, H201) → B7 code audit (`docs/v2.2-07-audit-brief.md`) → delivery. Free B-ids: **B400+**. Read `00-HANDOFF.md` first in a new session._
 
 ## Morning summary (for the user)
+**22 Dec (night, automatic run):** the last planned build step is finished and in the main version (test build **Ferry-2.2.359** passed all automatic tests on phone, Fire TV and PC; two phone tests passed only on their automatic second try, and the cause is looked into next):
+- **The guide** is rewritten for 2.2 with 32 fresh pictures, in the order PC → phone → TV, and the messages in Ferry use plainer words.
+- **Logs**: every new feature is now covered by the log review, so problems can be found from your logs.
+- Buttons and texts were corrected for small phones with large text.
+- **Something was missing:** from the phone's PC tab you can't yet send a video, photo or book straight to the TV ("Play on TV"). You asked for this, so it gets one extra build step before the code check. (Browsing the PC on the TV itself already works.)
+Nothing for you to do. Left: that extra step, the code check, delivery.
+
 **22 Dec (third day run, started by hand):** one more build step finished and in the main version (test build **Ferry-2.2.353** passed all automatic tests on phone, Fire TV and PC):
 - **Set up another device** (in More): the phone itself hands out Ferry to a new phone or Fire TV, and the PC program (fetched from GitHub and checked by its fingerprint).
 - **Copy a file to the TV** (APK, PDF, book) from the phone, checked to arrive intact; the TV shows a **From phones** row, and the phone can **update Ferry on the TV**.
@@ -112,6 +119,7 @@ Nothing for you to do. One phone test was wobbly tonight (passed on re-run); it 
   - ✅ android #333 (51001575435, main 9fe5f80) confirmed green (22 Dec second day run, H198)
   - ✅ Ph30 EPUB books on the TV (`:core` EPUB checks, ZipLimits, TV book reader via WebView with network blocked; open from Browse PC, outbox, phone open/cast; Continue row; G15 review rule): [emu] 51026605459 green attempt 1; main 51fd3ce run 339 (android 51031972725 incl. package-win + pc 51031972717) green, **Ferry-2.2.339** on dist a552deb; B381–B385. Slipped: EPUB chapter menu (B382). Uncertain: Amazon WebView on Fire OS 6/7
   - ✅ Ph32 Devices (More › Set up another device = phone setup server with APK/PC zip (GitHub digest-checked B387); copy a file to the TV with hash check + From phones row + Update Ferry on the TV (FrontFirst); M3 PC/TV chooser chips; api-2 TV honest text): [emu] 51082568811 green on af84428; main af84428 run 353 (android 51089259196 incl. package-win + pc 51089259144) green, **Ferry-2.2.353** on dist 5bdf0ca; B386–B394 (B394 test-only EpubReaderTest wait). No slips
-  - ☐ Next: Ph34 → B7 code audit → delivery. Watch: `SendToFolderTest.chooseNewFolderSendAndRefusedScript:113` (stale-view flake family)
+  - ✅ Ph34 log-review completeness, guide (32 pictures), friend-ready check, wording, `docs/v2.2-handoff.md`: main 7511f36 run 357, then 358d8f2 run 359 (android 51142970671) green, pc #130 green after one re-run, **Ferry-2.2.359** on dist d6c7c1c; B395–B399. #357's phone job was red until its re-run (SetupServerTest, fixed B399); #359's needed its built-in 2nd attempt
+  - ☐ Next: **Ph35** "Play on TV" from the phone's PC tab (X2) and Send tab (B262) — H201, plan §3; also find the cause of `TabsBackTest:88` → B7 code audit → delivery. Watch: `SendToFolderTest.chooseNewFolderSendAndRefusedScript:113` (stale-view flake family)
 
 Repo: https://github.com/DrSaurabh/ferry (public; signing passphrase backup in `v2-signing-key-BACKUP.md`).
