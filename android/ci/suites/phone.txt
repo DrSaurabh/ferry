@@ -62,6 +62,9 @@ app.ferry.PreviewTest | push_cast_media |
 app.ferry.AboutTest | |
 # 2.2 Ph32 (M1, M225): More › Set up another device: /Ferry.apk = the installed APK, /tv → 302, server only while shown.
 app.ferry.SetupServerTest | |
+# 2.2 Ph32 (M2, S2 phone → TV): copy to the loopback TV (CastService `kind:"copy"`), damaged/unhashed copies refused.
+app.ferry.CopyToTvTest | |
+app.ferry.CopyToTvIntegrityTest | |
 app.ferry.BackEverywhereTest | |
 app.ferry.PickerDiscardTest | |
 # 2.2 Ph23 (N1): the bottom bar's tabs and Back rules (design §2.1); PICK_ photos from above.

@@ -76,8 +76,9 @@ object ReceivedFiles {
 
     /** [onProgress] (bytes written, the answer's length or −1) is called while the bytes arrive. */
     fun receive(
-        get: HttpGetter, url: String, name: String, dir: File, onVerify: (String) -> Unit = {},
+        get: HttpGetter, url: String, name: String, dir: File,
         onProgress: (Long, Long) -> Unit = { _, _ -> },
+        onVerify: (String) -> Unit = {},
     ): Result {
         val clean = cleanName(name)
         dir.mkdirs()

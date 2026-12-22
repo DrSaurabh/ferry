@@ -202,6 +202,45 @@ class TvReachabilityTest {
             backDone = { c -> onHome(c) },
         ),
         Row(
+            // Ph32 (M2, CP252): the From phones row (a file a phone copied); OK on a PDF opens the document screen.
+            "tv_phones", "tv_home", listOf("ok"), setOf("phones", "tv_doc"),
+            reached = { c -> if (c.t.screen() is Screen.TvDoc) "tv_doc" else c.t.current?.row }, backResult = "document closed, home",
+            open = { c ->
+                val dir = app.ferry.core.cast.ReceivedFiles.dir(Probe.context.filesDir).apply { mkdirs() }
+                java.io.File(dir, "From phone.pdf").writeBytes("%PDF-1.4 not a real document".toByteArray())
+                c.t.main { app.ferry.ui.tv.TvCopy.kept.value = app.ferry.ui.tv.TvCopy.kept.value + 1 }
+                SendHelpers.settle() // the row is read again at once (TvCopy.kept)
+                toRow(c, "phones", "From phone.pdf")
+            },
+            backDone = { c -> onHome(c) },
+            leave = { c ->
+                app.ferry.core.cast.ReceivedFiles.dir(Probe.context.filesDir).deleteRecursively()
+                c.t.main { app.ferry.ui.tv.TvCopy.kept.value = app.ferry.ui.tv.TvCopy.kept.value + 1 }
+            },
+        ),
+        Row(
+            // Ph32 (M2, CP252): the copy overlay at its end ("Saved on this TV"); OK / Back close it.
+            "tv_copy", "tv_copy", listOf("down", "up"), setOf("tv_copy.ok"),
+            reached = { OverlayHost.focusedButton }, backResult = "overlay closed, home",
+            open = { c ->
+                c.t.main { app.ferry.ui.tv.TvCopy.info.value = app.ferry.core.model.CopyInfo(9001, "copy", "a.pdf", "ok", 10, 10, from = "Pixel") }
+                SendHelpers.waitUntil("copy overlay", 10_000) { c.phone.top() == "tv_copy" && OverlayHost.focusedButton != null }
+            },
+            backDone = { c -> onHome(c) },
+            leave = { c -> c.t.main { app.ferry.ui.tv.TvCopy.resetForTest() } },
+        ),
+        Row(
+            // Ph32 (M2, CP252): the Ferry update overlay ("This isn't a Ferry update — not installed").
+            "tv_update", "tv_update", listOf("down", "up"), setOf("tv_update.ok"),
+            reached = { OverlayHost.focusedButton }, backResult = "overlay closed, home",
+            open = { c ->
+                c.t.main { app.ferry.ui.tv.TvCopy.info.value = app.ferry.core.model.CopyInfo(9002, "install", "Ferry.apk", "not_ferry", 10, 10, from = "Pixel") }
+                SendHelpers.waitUntil("update overlay", 10_000) { c.phone.top() == "tv_update" && OverlayHost.focusedButton != null }
+            },
+            backDone = { c -> onHome(c) },
+            leave = { c -> c.t.main { app.ferry.ui.tv.TvCopy.resetForTest() } },
+        ),
+        Row(
             "tv_cast", "tv_cast", listOf("right"), emptySet(),
             reached = { null }, backResult = "cast ended, home",
             open = { c ->
