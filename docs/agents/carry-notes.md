@@ -709,15 +709,14 @@
   TvReachabilityTest). The guide uses `setup-device`.
 
 ## From Ph34 (for the code audit and 2.2.x)
-- **Read `docs/v2.2-handoff.md` first**: unproven items, slips, release steps, and the X2 gap (B396: no "Play on TV" in the
-  phone's PC tab; the TV's `open` action already takes any PC file address).
+- **Read `docs/v2.2-handoff.md` first**: unproven items, slips, release steps (the X2 gap B396 was built in Ph35).
 - Friend-ready check: `tools/tests/test_friend_ready_grep.py`. New user-visible text must pass it; a new example address
   goes into `EXAMPLE_ADDRESSES`; a new guide picture must be taken by an androidTest `Shots.take`.
 - A new signal or outcome row in `docs/v2.2-log-events.md` needs a rule and, for a signal, a case in `SIGNAL_CASES`
   (`test_review_logs.py`); outcome rows are tested from the table itself.
 - `hasObject` waits for text that appears in place are the B289 flake (now also `SetupServerTest`, B399): use
   `SendHelpers.hasFresh`.
-- Next free B-id **B400**.
+- Next free B-id **B406**.
 - Ph35: anything another tab wants on the TV goes through `CastViewModel.pending` (`TvPending`); the controller hands it over.
   `TvOpen` builds every `open` for PC files (body limit, resume date). A test that pushes a screen and then presses Back must
   wait until that screen is drawn (B400).

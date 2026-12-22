@@ -84,11 +84,24 @@ class CastViewModel : ViewModel() {
     @Volatile var findsDone = 0
         private set
 
+    /**
+     * B405: a look replaced by a newer one (entering the TV tab starts two) must not end the newer one's "Looking…":
+     * the screen said "TV not found" while it was still looking.
+     */
+    private var findNo = 0
+
+    private fun findEnded(n: Int) {
+        if (n != findNo) return
+        finding.value = false
+        findsDone++
+    }
+
     fun find() {
         findJob?.cancel()
         chosen.value = null
         found.value = emptyList()
         finding.value = true
+        val n = ++findNo
         findJob = viewModelScope.launch {
             try {
                 // B19 (design §6.3): "TV not found" only when the remembered TV and the broadcast failed for 10 s in
@@ -124,8 +137,7 @@ class CastViewModel : ViewModel() {
                     delay(1_000)
                 }
             } finally {
-                finding.value = false
-                findsDone++
+                findEnded(n)
             }
         }
     }
@@ -180,6 +192,7 @@ class CastViewModel : ViewModel() {
         chosen.value = null
         found.value = emptyList()
         finding.value = true
+        val n = ++findNo
         findJob = viewModelScope.launch {
             try {
                 if (answers(hp)) {
@@ -193,8 +206,7 @@ class CastViewModel : ViewModel() {
                     AppGraph.log("cast", "typed TV address $hp does not answer")
                 }
             } finally {
-                finding.value = false
-                findsDone++
+                findEnded(n)
             }
         }
     }

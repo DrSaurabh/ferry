@@ -16,6 +16,7 @@ import app.ferry.ui.phone.CastViewModel
 import app.ferry.ui.phone.pc.PcExplorer
 import app.ferry.ui.phone.pc.PcProbe
 import app.ferry.ui.phone.send.PreviewProbe
+import app.ferry.ui.tv.CastReceiverHost
 import app.ferry.ui.tv.CastSinkImpl
 import app.ferry.ui.tv.TvRemoteBridge
 import okhttp3.Request
@@ -51,7 +52,9 @@ class PlayOnTvTest {
     private fun folder(sc: ActivityScenario<MainActivity>, loc: FsLoc) {
         PhoneNav.select(sc, Tab.Pc)
         PcProbe.loc = null
-        sc.onActivity { it.nav!!.replaceAll(Screen.PcRoot); PcExplorer.openDeep(it.nav!!, loc) }
+        sc.onActivity { it.nav!!.replaceAll(Screen.PcRoot) }
+        SendHelpers.settle() // drawn: two folders at the same depth never follow each other in one frame in the app
+        sc.onActivity { PcExplorer.openDeep(it.nav!!, loc) }
         SendHelpers.waitUntil("listing of $loc", 15_000) { PcProbe.loc == loc && PhoneNav.screen(sc) == Screen.PcFolder(loc) }
         SendHelpers.settle()
     }
@@ -218,8 +221,13 @@ class PlayOnTvTest {
                 SendHelpers.waitText(str(R.string.tv_open_waiting, "report.pdf"), 10_000)
             }
 
+            // The loopback TV answers this phone's broadcast too (run 51162549751), so it is off until the last part.
+            CastReceiverHost.stopForTest()
+            SendHelpers.waitUntil("receiver off", 10_000) { !CastReceiverHost.listening }
+
             // No TV answers: it waits and says so; Cancel drops it.
             choose()
+            assertTrue("still looking: not called missing yet (B405)", vm!!.finding.value)
             SendHelpers.waitText(str(R.string.ctl_not_found), 30_000)
             SendHelpers.settle()
             Shots.take("pc-tv-waiting")
@@ -235,6 +243,8 @@ class PlayOnTvTest {
             // Chosen again, then the TV is found (its address typed): it opens there.
             choose()
             assertEquals(null, TvRemoteBridge.lastOpen)
+            CastReceiverHost.startForTest()
+            SendHelpers.waitUntil("receiver on", 10_000) { CastReceiverHost.listening }
             sc.onActivity { vm!!.tryAddress("127.0.0.1") }
             SendHelpers.waitUntil("the TV took the open", 20_000) { TvRemoteBridge.lastOpen?.items?.firstOrNull()?.name == "report.pdf" }
             SendHelpers.waitUntil("nothing waits any more", 5_000) { vm!!.pending.value == null }
