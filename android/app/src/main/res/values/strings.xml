@@ -536,4 +536,18 @@
     <string name="ctl_loop_set_a">Set start</string>
     <string name="ctl_loop_set_b">Set end</string>
     <string name="ctl_loop_clear">Clear loop</string>
+    <!-- Ph32 (M1, M225, design §6.5): More › Set up another device (screen not wired yet) -->
+    <string name="setup_title">Set up another device</string>
+    <string name="setup_pc">A PC</string>
+    <string name="setup_tv">A Fire TV</string>
+    <string name="setup_phone">Another phone</string>
+    <string name="setup_pc_hint">On the PC, open the browser and type</string>
+    <string name="setup_tv_hint">In Downloader on the TV, type</string>
+    <string name="setup_phone_hint">On the other phone, open the browser and type</string>
+    <string name="setup_get_pc_zip">Get the PC program (40 MB)</string>
+    <string name="setup_getting_pc_zip">Getting the PC program…</string>
+    <string name="setup_pc_zip_offline">Connect to the internet once to get the PC program.</string>
+    <string name="setup_split_apk">This phone\'s copy of Ferry can\'t be shared — get Ferry from the guide.</string>
+    <string name="setup_no_wifi">Connect this phone to your home Wi-Fi first.</string>
+    <string name="setup_cant_start">Ferry couldn\'t start sharing. Close this screen and open it again.</string>
 </resources>

@@ -72,9 +72,7 @@ class EventCatalogueTest {
          * Ph29b emits `slider` (phone Zoom | Volume control). Ph29c emits `front`, `standby`, `remote_needed`.
          * Ph30 emits `book` (TV book reader).
          */
-        val PENDING = setOf(
-            "setup.server", // Ph32
-        )
+        val PENDING = emptySet<String>() // Ph32 wrote `setup.server` (app/setup/SetupHost.kt)
 
         /** Written outside `EventLog.event` (LogReader's `gap`, M8). */
         val NOT_VIA_EVENT = setOf("gap")

@@ -671,3 +671,16 @@
 - Ph34 guide: EPUB books open on the TV from Browse PC / the outbox / the phone; ←/→ turn pages, Menu › Text size;
   the place is remembered (Continue row). Locked (DRM) books say so. Handoff: Amazon WebView on Fire OS 6/7 is judged
   from `book event=open|page` lines (review facts "EPUB books on the TV").
+## From Ph32 — PARTIAL (for the Ph32 resume, Ph34)
+- Ph32 is **not done**: branch `ph32` holds `:core` pieces only (nothing reachable by the user); resume from it
+  (rebase onto origin/main), read the build-log Ph32 section "What is left". No `[emu]` run yet, main not touched.
+- Built: `core/setup/SetupServer.kt` (+ `SetupPage`, `FileRangeSource`), `core/setup/PcZipFetch.kt` (`fromGitHub`,
+  `fromPc`, `PcZipStore`, `HttpGetter`/`Got`), `core/setup/OkHttpGetter.kt`, `core/cast/ReceivedFiles.kt` (TV copy
+  download, hash required), `HttpResponder.html/redirect/file(extra)`.
+- B386: `CastFile.sha256` → `X-Ferry-Sha256: <hex>` on the phone's cast answers; `CastFiles.document` hashes
+  documents/books ≤ 200 MB; the TV `BookLoader` verifies cast books against it (B381 closed for 2.2 phones). The copy
+  path must build its `CastFile` with `sha256` too (ReceivedFiles refuses a copy without it).
+- `CastFileServer` and `SetupServer` both default to port 8767 (CastFileServer falls back over 9 ports). If the setup
+  screen and a cast can run at once, give SetupServer `portFallback` too and show the bound port in the address.
+- Ph34 friend-ready grep: `core/setup/PcZipFetch.kt` holds `REPO = "DrSaurabh/ferry"` (M227, like `pc/updater.py`):
+  allow-list it.
