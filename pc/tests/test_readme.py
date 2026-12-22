@@ -67,8 +67,8 @@ def test_vivo_steps_point_to_the_app():
 def test_points_to_the_guide_and_2_1_essentials():
     """Ph19 (A3, B4, L7, A1): the guide file and /guide, the TV address /tv, the Z key, the licence."""
     text = readme()
-    # 2.2 (M207, Ph26c flip B333): no console any more - "Zip logs for Claude" is the window's Logs button.
-    for must in ("Ferry-Guide.html", "8765/guide", "8765/tv", "click \"Zip logs for Claude\"", "ferry-logs-",
+    # 2.2 (M207, Ph26c flip B333): no console any more - "Zip logs to send for help" is the window's Logs button.
+    for must in ("Ferry-Guide.html", "8765/guide", "8765/tv", "click \"Zip logs to send for help\"", "ferry-logs-",
                  "LICENSE", "Saurabh Sawhney", "MIT Licence", "Built with", "Claude (Anthropic)", "Something's wrong"):
         assert must in text, must
     assert len(text.splitlines()) < 160, "README.txt is the short version (the guide has the details)"

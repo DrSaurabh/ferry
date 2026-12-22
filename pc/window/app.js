@@ -276,7 +276,7 @@
   $("btn_open_logs").addEventListener("click", function () { openFolder("logs"); });
   $("btn_zip_logs").addEventListener("click", function () {
     post("/local/zip-logs").then(function (j) {
-      msg("logs_msg", j.result === "ok" ? "Logs for Claude: " + j.path : j.message, j.result !== "ok");
+      msg("logs_msg", j.result === "ok" ? "Logs to send for help: " + j.path : j.message, j.result !== "ok");
     });
   });
 

@@ -31,7 +31,7 @@ def test_zip_to_console(tmp_path):
     c = ferry.Console(stream=out)
     p = ferry.zip_logs_to_console(c, str(tmp_path / "logs"))
     c.stop()
-    assert p and "Logs for Claude: " + p in out.getvalue()
+    assert p and "Logs to send for help: " + p in out.getvalue()
 
 
 def test_only_the_newest_zips_stay(tmp_path):

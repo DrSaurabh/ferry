@@ -53,4 +53,4 @@ def test_banner_after_first_phone():
     assert "  App page:  http://192.168.1.2:8765/app" in later
     no_keys = ferry.build_banner(cfg, url, qr, 0, "App: x", show_qr=False, keys=False)
     assert not any("press A" in l for l in no_keys) and not any("zip logs" in l for l in no_keys)
-    assert any("Z = zip logs for Claude" in l for l in later)
+    assert any("Z = zip logs to send for help" in l for l in later)

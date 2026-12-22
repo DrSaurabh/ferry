@@ -298,7 +298,8 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
                     }
                 }
             }
-            Box(Modifier.weight(1f).fillMaxHeight()) {
+            // B395 (Ph34): the hint line has its own place under the grid (it was drawn over the last row's names).
+            Column(Modifier.weight(1f).fillMaxHeight()) {
                 val note = when {
                     rootsFailed || listFailed -> stringResource(R.string.tv_explorer_failed)
                     roots == null || (loc != null && listing == null) -> stringResource(R.string.tv_explorer_loading)
@@ -306,25 +307,35 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
                     entries.isEmpty() -> stringResource(R.string.tv_explorer_empty)
                     else -> null
                 }
-                if (note != null) {
-                    Text(note, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(12.dp).testTag("tv-explorer-note"))
-                } else {
-                    val here = loc!!
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(COLUMNS),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 56.dp), // the hint line
-                        modifier = Modifier.fillMaxSize().testTag("tv-explorer-grid"),
-                    ) {
-                        itemsIndexed(entries, key = { _, e -> "item:" + e.name }) { _, e ->
-                            val key = "item:" + e.name
-                            Tile(
-                                api, here, e,
-                                modifier = Modifier.focusRequester(req(key)),
-                                onFocus = { if (it) { focused = key; TvExplorerProbe.focused = key } },
-                            ) { open(e) }
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    if (note != null) {
+                        Text(note, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(12.dp).testTag("tv-explorer-note"))
+                    } else {
+                        val here = loc!!
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(COLUMNS),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                            contentPadding = PaddingValues(8.dp),
+                            modifier = Modifier.fillMaxSize().testTag("tv-explorer-grid"),
+                        ) {
+                            itemsIndexed(entries, key = { _, e -> "item:" + e.name }) { _, e ->
+                                val key = "item:" + e.name
+                                Tile(
+                                    api, here, e,
+                                    modifier = Modifier.focusRequester(req(key)),
+                                    onFocus = { if (it) { focused = key; TvExplorerProbe.focused = key } },
+                                ) { open(e) }
+                            }
                         }
+                    }
+                    message?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                                .background(FerryTokens.scrimStrong, FerryTokens.shapeS).padding(16.dp).testTag("tv-explorer-message"),
+                        )
                     }
                 }
                 if (note == null) { // mockup `tv-explorer`: what the remote's keys do here
@@ -332,15 +343,8 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
                         stringResource(R.string.tv_explorer_hint),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).testTag("tv-explorer-hint"),
-                    )
-                }
-                message?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                            .background(FerryTokens.scrimStrong, FerryTokens.shapeS).padding(16.dp).testTag("tv-explorer-message"),
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 8.dp, top = 8.dp).testTag("tv-explorer-hint"),
                     )
                 }
             }

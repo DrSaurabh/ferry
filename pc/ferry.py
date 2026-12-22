@@ -3643,7 +3643,7 @@ def build_banner(cfg: Config, url: Optional[str], qr_lines: List[str], outbox_co
         cfg.inbox_label, cfg.outbox_label, outbox_count, "" if outbox_count == 1 else "s"))
     lines.append("  " + app_line)
     lines.append("  Keep this window open. Ctrl+C to stop.   Help: Ferry-Guide.html" +
-                 ("   Z = zip logs for Claude" if keys else ""))
+                 ("   Z = zip logs to send for help" if keys else ""))
     lines.append(RULE)
     return lines
 
@@ -3717,7 +3717,7 @@ def zip_logs_to_console(console: Console, logs_dir: str, reqlog: Optional[Reques
     except Exception as e:
         console.note("! Couldn't zip the logs: %s" % e)
         return None
-    console.note("Logs for Claude: " + path)
+    console.note("Logs to send for help: " + path)
     return path
 
 

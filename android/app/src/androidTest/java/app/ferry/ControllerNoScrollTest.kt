@@ -17,7 +17,8 @@ import org.junit.runner.RunWith
  * api 3) fits without scrolling with "More controls" closed **and** open: Browse (the last element) fully on screen,
  * the pad keeps a usable height, and there is exactly **one** Zoom | Volume slider with its label (Fire TV volume
  * by default for a video, M236(a)). Screenshots `controller-more-closed` / `controller-more-open` (mockups
- * `phone-tv`, `phone-tv-more`).
+ * `phone-tv`, `phone-tv-more`). Ph34 [PO213]: the Send tab, the PC tab and the controller once more at 360×800 dp with big
+ * text (font scale 1.3), photographed for the review (`small-send`, `small-pc`, `small-controller`).
  */
 @RunWith(AndroidJUnit4::class)
 class ControllerNoScrollTest {
@@ -27,6 +28,7 @@ class ControllerNoScrollTest {
 
     @After fun resetDensity() {
         SendHelpers.shell("wm density reset")
+        SendHelpers.shell("settings put system font_scale 1.0")
         AppGraph.prefs.ctlMoreOpen = false
     }
 
@@ -45,10 +47,44 @@ class ControllerNoScrollTest {
         assertTrue("$state: the label names what it changes ($label …)", d.hasObject(By.textStartsWith(label)))
     }
 
-    @Test
-    fun fitsWithMoreControlsClosedAndOpen() {
+    private fun density360() {
         val widthPx = SendHelpers.shell("wm size").substringAfterLast(":").trim().substringBefore("x").toIntOrNull() ?: 1080
         SendHelpers.shell("wm density ${widthPx * 160 / 360}")
+    }
+
+    /** [PO213] The screens as someone with a small phone and big text sees them; app state is asserted, the look is shot. */
+    @Test
+    fun smallScreenWithBigText() {
+        density360()
+        SendHelpers.shell("settings put system font_scale 1.3")
+        LaunchHelpers.cleanPrefs(welcomeDone = true)
+        AppGraph.prefs.lastTv = CastHelpers.loopback
+        AppGraph.prefs.lastTvName = "Loopback TV"
+        CastHelpers.launchLoopback().use { sc ->
+            SendHelpers.waitConnected()
+            PhoneNav.waitSend(sc)
+            sc.onActivity { assertEquals("font scale", 1.3f, it.resources.configuration.fontScale, 0.01f) }
+            SendHelpers.settle()
+            Shots.take("small-send")
+            PhoneNav.select(sc, app.ferry.ui.nav.Tab.Pc)
+            SendHelpers.waitUntil("PC places", 15_000) { d.hasObject(By.text(str(R.string.pc_quick_links))) }
+            SendHelpers.settle()
+            Shots.take("small-pc")
+            PhoneNav.select(sc, app.ferry.ui.nav.Tab.Tv)
+            PhoneNav.waitScreen(sc, Screen.Controller)
+            SendHelpers.waitText(str(R.string.browse_from_phone), 15_000)
+            d.pressBack() // Browse closes
+            CastHelpers.startCast(sc, CastRequest.VIDEO, listOf("CAST_60s.mp4"))
+            SendHelpers.waitUntil("video card", 15_000) { d.hasObject(By.desc(str(R.string.ctl_seek))) }
+            SendHelpers.settle()
+            Shots.take("small-controller")
+            sc.onActivity { app.ferry.service.CastService.stop(it) }
+        }
+    }
+
+    @Test
+    fun fitsWithMoreControlsClosedAndOpen() {
+        density360()
         LaunchHelpers.cleanPrefs(welcomeDone = true)
         AppGraph.prefs.lastTv = CastHelpers.loopback
         AppGraph.prefs.lastTvName = "Loopback TV"

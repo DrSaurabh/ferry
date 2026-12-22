@@ -22,7 +22,7 @@ Files from the phone arrive in **Downloads\Phone**. Files you want on the phone 
 
 When setup is done, Ferry finds the PC by itself and shows its name at the top.
 
-![Home, connected to the PC](shot:tour-home-connected.png)
+![Home, connected to the PC](shot:tour-send.png)
 
 If the phone ever stops a send when the screen goes off, Ferry says so and shows the steps for your phone (also in Ferry's Settings > **Still stopping?**).
 
@@ -145,7 +145,7 @@ Phone: Settings > **About Ferry**. TV: Menu key > **About**. Both show the versi
 - The firewall must allow "Python" on private networks (Ferry uses TCP and UDP port 8765).
 - Still not found: type the PC's address once, on the phone in Settings > PC address, on the TV with **Enter address** (for example `192.168.1.5`).
 
-![PC not found on the phone](shot:tour-home-not-found.png) ![PC not found on the TV](shot:tv-pc-not-found.png)
+![PC not found on the phone](shot:tour-pc-not-found.png) ![PC not found on the TV](shot:tv-pc-not-found.png)
 
 **"TV not found"** on the phone: open Ferry on the TV and leave it on its home screen, then tap Try again.
 

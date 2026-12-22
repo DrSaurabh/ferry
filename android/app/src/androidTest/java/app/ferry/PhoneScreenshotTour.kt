@@ -66,7 +66,7 @@ class PhoneScreenshotTour {
         LaunchHelpers.launch().use { sc ->
             SendHelpers.waitConnected()
             SendHelpers.waitUntil("Send tab", 10_000) { screen(sc) == PhoneNav.sendRoot }
-            shot("home-connected") // Ph23: the Send tab (name kept for the guide until Ph34)
+            shot("send") // the Send tab (Ph34: named after the tabs, not 2.1's Home)
             go(sc, Screen.More)
             shot("more")
             go(sc, Screen.PcRoot) // Ph27a: the explorer's root (quick links, drives) on PC-A
@@ -78,11 +78,11 @@ class PhoneScreenshotTour {
             // ---- The PC tab (2.1 Home's status card, Ph23): the "not connected" states, M232's other network.
             val conn = AppGraph.connection
             val states = listOf(
-                "home-not-found" to ConnectionState.NotFound(emptyList()),
-                "home-no-wifi" to ConnectionState.NoWifi,
-                "home-old-pc" to ConnectionState.OldPc(HostPort.parse(Probe.pc)!!),
+                "pc-not-found" to ConnectionState.NotFound(emptyList()),
+                "pc-no-wifi" to ConnectionState.NoWifi,
+                "pc-old" to ConnectionState.OldPc(HostPort.parse(Probe.pc)!!),
                 "pc-not-home" to ConnectionState.NotHome(HostPort.parse(Probe.pc)!!, "Family-PC"),
-                "send-looking" to ConnectionState.Looking,
+                "pc-looking" to ConnectionState.Looking,
             )
             for ((name, s) in states) {
                 Probe.instrumentation.runOnMainSync { conn.showForTest(s) }
@@ -95,7 +95,7 @@ class PhoneScreenshotTour {
             // ---- The Send tab after vivo stopped a transfer (interrupted card with the vivo steps) [A8].
             go(sc, PhoneNav.sendRoot)
             AppGraph.interrupted.value = 3
-            shot("home-interrupted")
+            shot("send-interrupted")
             AppGraph.interrupted.value = 0
 
             // ---- Settings with "Still stopping?" open.

@@ -93,9 +93,9 @@ def test_the_real_guide_has_the_a3_sections_and_builds():
                  "Files from the PC", "Play on the TV and the phone as remote", "Watching on the TV",
                  "Updating the TV", "Something's wrong and logs", "About", "Troubleshooting", "Rare items to check once"):
         assert must in heads, must
-    # 2.2 (M207, Ph26c flip B333): no console - the logs zip is the window's "Zip logs for Claude" button; the
+    # 2.2 (M207, Ph26c flip B333): no console - the logs zip is the window's "Zip logs to send for help" button; the
     # install is Ferry.bat with "click Run" (no Unblock, no Python to install).
-    assert "8765/tv" in md and "Zoom" in md and "PDF" in md and "**Zip logs for Claude**" in md
+    assert "8765/tv" in md and "Zoom" in md and "PDF" in md and "**Zip logs to send for help**" in md
     assert "If Windows asks whether to run Ferry.bat, click **Run**" in md and "Unblock" not in md
     assert "python.org" not in md
     rare = md.split("## Rare items to check once")[1]
