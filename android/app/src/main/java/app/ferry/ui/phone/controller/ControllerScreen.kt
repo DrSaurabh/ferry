@@ -329,7 +329,8 @@ private fun TvKeyButton(id: String, label: Int, modifier: Modifier, onClick: () 
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 6.dp)) {
         Icon(painterResource(R.drawable.ic_stat_cast), contentDescription = null, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(3.dp))
-        Text(stringResource(label), maxLines = 1, style = MaterialTheme.typography.labelMedium)
+        // B398: two lines with big text on a small phone ("Ferry home" was cut to "Ferry"); one line normally.
+        Text(stringResource(label), maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelMedium)
     }
 }
 

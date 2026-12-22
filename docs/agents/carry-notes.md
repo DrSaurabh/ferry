@@ -707,3 +707,12 @@
 - `SetupHost` now gives the setup server `portFallback = 9` (B393): the address on screen carries the bound port.
 - Shots for the guide/tour: `setup-device` (phone, SetupServerTest), `tv-home-from-phones`, `tv-copy-overlay` (TV,
   TvReachabilityTest). The guide uses `setup-device`.
+
+## From Ph34 (for the code audit and 2.2.x)
+- **Read `docs/v2.2-handoff.md` first**: unproven items, slips, release steps, and the X2 gap (B396: no "Play on TV" in the
+  phone's PC tab; the TV's `open` action already takes any PC file address).
+- Friend-ready check: `tools/tests/test_friend_ready_grep.py`. New user-visible text must pass it; a new example address
+  goes into `EXAMPLE_ADDRESSES`; a new guide picture must be taken by an androidTest `Shots.take`.
+- A new signal or outcome row in `docs/v2.2-log-events.md` needs a rule and, for a signal, a case in `SIGNAL_CASES`
+  (`test_review_logs.py`); outcome rows are tested from the table itself.
+- Next free B-id **B399**.

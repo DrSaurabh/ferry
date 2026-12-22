@@ -429,7 +429,7 @@ private fun Tile(api: FerryApi, here: FsLoc, e: FsEntry, modifier: Modifier, onF
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 6.dp, vertical = 10.dp), // B395: "Documents" on one line
+                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp), // B395: "Documents" on one line
             )
         }
     }
