@@ -76,7 +76,9 @@ def test_disconnect_mid_upload_leaves_no_temp(srv):
     time.sleep(0.2)
     s.close()
     deadline = time.time() + 5
-    while time.time() < deadline and os.listdir(srv.inbox):
+    # B380 (Ph29c): the temp file goes before the "stopped" line is written (Windows 3.8 saw the assert in between,
+    # main pc #118 twice): wait for both within the same 5 s.
+    while time.time() < deadline and (os.listdir(srv.inbox) or "stopped" not in srv.log()):
         time.sleep(0.1)
     assert os.listdir(srv.inbox) == []
     assert "stopped" in srv.log()
