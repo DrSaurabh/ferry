@@ -1,6 +1,6 @@
 # Ferry v2: live status
 
-_Updated: 2026-12-22 ~21:10 IST (third hand-started day run 22 Dec, H199). **Stage B (Ferry 2.2), B6 code**: 25 of 26 phases done — **Ph32** Devices done (main af84428 + records 51c52d0, android #353 51089259196 green incl. package/package-win/dist, pc #127 51089259144 green, **Ferry-2.2.353** on dist 5bdf0ca; B386–B394, no slips; side branch `ph32-build` left on remote). **Next: Ph34** (logging/guide/finish) → B7 code audit → delivery. Free B-ids: **B395+**. Read `00-HANDOFF.md` first in a new session._
+_Updated: 2026-12-22 ~21:15 IST (third hand-started run 22 Dec, H200). **Stage B (Ferry 2.2), B6 code**: 25 of 26 phases done — **Ph32** Devices done (main af84428 + records 51c52d0, android #353 51089259196 green incl. package/package-win/dist, pc #127 51089259144 green, **Ferry-2.2.353** on dist 5bdf0ca; B386–B394, no slips; side branch `ph32-build` left on remote). **Next: Ph34** (logging/guide/finish) → B7 code audit → delivery. Free B-ids: **B395+**. Read `00-HANDOFF.md` first in a new session._
 
 ## Morning summary (for the user)
 **22 Dec (third day run, started by hand):** one more build step finished and in the main version (test build **Ferry-2.2.353** passed all automatic tests on phone, Fire TV and PC):
