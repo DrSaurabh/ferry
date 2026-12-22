@@ -46,7 +46,8 @@ def run(argv, root=ROOT, exe=sys.executable, spawn=subprocess.Popen, alive=alive
     def log(text):                          # a PC log EVENT row (tools/review_logs.py reads it)
         with open(os.path.join(data, "launcher.log"), "a", encoding="utf-8") as f:
             f.write("\t".join([time.strftime("%Y-%m-%d %H:%M:%S.000"), "-", "-", "EVENT"] + ["-"] * 5 + [text, "-"]) + "\n")
-    apps = sorted((d for d in os.listdir(root) if d.startswith("app-") and os.path.isdir(os.path.join(root, d))),
+    apps = sorted((d for d in os.listdir(root) if d.startswith("app-") and not d.endswith((".new", ".old"))
+                   and os.path.isdir(os.path.join(root, d))),
                   key=lambda d: [int(x) if x.isdigit() else -1 for x in d[4:].split(".")])
     cur = read_json(cur_path)
     if not cur or cur.get("app") not in apps:   # M247(4): the last good version, else the highest one
@@ -75,7 +76,7 @@ def run(argv, root=ROOT, exe=sys.executable, spawn=subprocess.Popen, alive=alive
         sleep(0.25)
     rc = child.poll()
     if marker() == want or rc == 0:         # rc 0 before the marker: it handed over to a running Ferry
-        if pending:                         # the first good start of a new version: keep at most three folders
+        if pending and marker() == want:    # the first good start of a new version (a hand-over is none: CX1)
             write_json(cur_path, dict(cur, pending=False))
             for old in [a for a in apps if a not in (cur["app"], prev)][:-1]:
                 shutil.rmtree(os.path.join(root, old), ignore_errors=True)
@@ -85,6 +86,7 @@ def run(argv, root=ROOT, exe=sys.executable, spawn=subprocess.Popen, alive=alive
     child.kill() if pending and rc is None else None    # M208: a new version without its marker is stopped …
     if pending and prev in apps:            # … and the previous one starts again (once: no loop)
         write_json(cur_path, {"app": prev, "previous": None, "pending": False})
+        write_json(os.path.join(data, "update-result.json"), {"version": want, "ok": False})   # for the window (M208)
         start(prev)
         log("update step=launch result=rolled_back reason=%s from=%s to=%s" % (reason, cur["app"], prev))
         return 1

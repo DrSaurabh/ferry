@@ -661,6 +661,35 @@ def _label(base: str, leaf: str) -> str:
     return os.path.join(os.path.basename(os.path.normpath(base)) or base, leaf)
 
 
+def folder_problem(p: str, write: bool) -> Optional[str]:
+    """Why Ferry can't use folder ``p`` right now (made when missing; ``write``: a file can be saved), else None."""
+    try:
+        os.makedirs(p, exist_ok=True)
+        if write:
+            probe = os.path.join(p, ".ferry-probe-%d" % os.getpid())
+            with open(probe, "wb") as f:
+                f.write(b"x")
+            os.unlink(probe)
+    except OSError as e:
+        return e.strerror or str(e)
+    return None
+
+
+def folders_from_config(args, conf: dict, problems: List[str]) -> None:
+    """The settings file's inbox / outbox for this start. One that is missing now (a USB stick or second drive that
+    isn't plugged in) must not stop Ferry: default folder + plain words; the setting itself stays (CS201)."""
+    for which in ("inbox", "outbox"):
+        want = conf.get(which)
+        if getattr(args, which) or not want:
+            continue
+        why = folder_problem(want, which == "inbox")
+        if why is None:
+            setattr(args, which, want)
+        else:
+            problems.append("Ferry can't use %s right now (%s) - using the default folder. When it is back, restart "
+                            "Ferry." % (want, why))
+
+
 def resolve_folders(args, state: State, is_win: bool = IS_WIN, env=None,
                     known=win_known_folder, home: Optional[str] = None) -> Config:
     env = os.environ if env is None else env
@@ -4055,6 +4084,32 @@ def window_url(port: int) -> str:
     return "http://127.0.0.1:%d/local/" % port
 
 
+def take_over_older(port: int, log: Callable[[str], None], folder: str = HERE, version: str = VERSION,
+                    fetch=None, post_quit=None, sleep=time.sleep, tries: int = 40) -> bool:
+    """CX1: right after an update an older copy of Ferry can still get the port first (a start that overlapped the
+    update). The installed current version then asks it to quit and takes over instead of handing over to it. True =
+    the port is free now. A newer or equal Ferry, or a copy that isn't the installed current one, changes nothing."""
+    if not paths.installed(folder):
+        return False
+    folder = os.path.normpath(folder)
+    cur = updater.read_json(os.path.join(os.path.dirname(folder), "current.json")) or {}
+    fetch = fetch or local_info_version
+    running = fetch(port)
+    if cur.get("app") != os.path.basename(folder) or not updater.is_newer(version, running):
+        return False
+    if post_quit is None:
+        import setup_win
+        post_quit = setup_win.post_quit
+    post_quit(port)
+    for _ in range(tries):
+        if fetch(port) is None:
+            log("update step=take_over result=ok from=%s to=%s" % (running, version))
+            return True
+        sleep(0.25)
+    log("update step=take_over result=failed from=%s to=%s" % (running, version))
+    return False
+
+
 def ask_running_to_open(port: int) -> bool:
     """Design §9.1: a second start asks the running Ferry to open its window (POST /local/open, no token)."""
     try:
@@ -4193,8 +4248,7 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
     state = State.load(data_path(STATE_NAME))
     conf_path = data_path(config.CONFIG_NAME)    # 2.2 (design §9.2, CP233): data\ferry-config.json
     conf, conf_problems = config.load_config(conf_path, fsguard.dest_rule)
-    args.inbox = args.inbox or conf.get("inbox")
-    args.outbox = args.outbox or conf.get("outbox")
+    folders_from_config(args, conf, conf_problems)
     port = args.port if args.port is not None else conf["port"]
     harness = bool(args.data_dir)                # test harnesses always pass --data-dir [B24]: no tray/window/Run key
     try:
@@ -4209,7 +4263,12 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
                        fs_test_root=os.path.abspath(args.fs_test_root) if args.fs_test_root else None)
         app.inbox.flip_hash = args.test_flip_hash or 0      # CI only (CP223)
         app.inbox.flip_down = args.test_flip_hash or 0      # CI only (Ph27a): the next n fs/hash answers too
-        server = bind_server(cfg.port, app)
+        try:
+            server = bind_server(cfg.port, app)
+        except FatalError as e:
+            if harness or not getattr(e, "running", False) or not take_over_older(cfg.port, reqlog.event):
+                raise
+            server = bind_server(cfg.port, app)
     except FatalError as e:
         if getattr(e, "running", False) and not harness and (args.background or ask_running_to_open(port)):
             console.print("  Ferry is already running - its window is opening.")
@@ -4244,6 +4303,7 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
         return how
     app.local.hooks.update({"open_window": open_window, "quit": quit_ferry, "restart": restart_ferry})
     app.updater.install_dir = install_dir()      # 2.2 Ph31: only an installed copy can swap itself
+    app.updater.load_result()                    # M208: "Updated to …" / "The update … didn't start"
     app.updater.quit = quit_ferry
     app.updater.log = reqlog.event
     threading.Thread(target=app.bundle.status, name="ferry-app-warmup", daemon=True).start()   # [PB24]

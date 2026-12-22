@@ -649,12 +649,16 @@ def test_installed_22_pc_is_not_named_ferry_and_launcher_log_is_read(tmp_path):
     (data / "launcher.log").write_text("\n".join([
         pc_row(0, "launcher result=ok app=app-2.2.214"),
         pc_row(5, "update step=launch result=rolled_back reason=no_marker from=app-2.2.250 to=app-2.2.214"),
-        pc_row(8, "launcher result=failed reason=exited_1 app=app-2.2.214")]) + "\n", encoding="utf-8")
+        pc_row(8, "launcher result=failed reason=exited_1 app=app-2.2.214"),
+        pc_row(10, "update step=take_over result=ok from=2.2.210 to=2.2.214"),
+        pc_row(11, "update step=take_over result=failed from=2.2.211 to=2.2.214")]) + "\n", encoding="utf-8")
     report, sigs = rl.review([str(tmp_path / "Local")])
     assert "PC Ferry" not in report and "PC PC" in report
     g12 = [s.what for s in sigs if s.rule == "G12"]
     assert any("app-2.2.250 didn't start, Ferry went back to app-2.2.214 (no_marker)" in w for w in g12)
     assert any("starting Ferry" in w and "exited_1" in w for w in g12)
+    assert [w for w in g12 if "take over" in w] == [
+        "PC program: 2.2.214 couldn't take over from the older Ferry 2.2.211 that was still running"]     # B7 (CX1)
     assert any("didn't start completely" in w and "tray=failed" in w for w in g12)
     assert not any("result=ok" in w or "info=ok udp=ok tray=ok" in w for w in g12)
 

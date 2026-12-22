@@ -181,7 +181,8 @@ def test_shortcuts_made_on_windows_install(tmp_path):
 
 
 class Procs:
-    def __init__(self, image, dies_on_quit=False):
+    def __init__(self, image, dies_on_quit=False, answer=200):
+        self.answer = answer
         self.live, self.image, self.dies, self.killed, self.quits = True, image, dies_on_quit, [], 0
         self.t = 0.0
 
@@ -192,6 +193,7 @@ class Procs:
         self.quits += 1
         if self.dies:
             self.live = False
+        return self.answer                       # None = nothing answers on Ferry's port
 
     def kill(self, pid):
         self.killed.append(pid)
@@ -228,6 +230,26 @@ def test_stop_never_kills_a_foreign_image(tmp_path, image):
     p = Procs(image)
     how, _ = stop_with(tmp_path, p)
     assert how == "foreign" and p.killed == []
+
+
+def test_stale_pid_of_another_program_does_not_block_the_update(tmp_path):
+    """CS203: after a crash or power cut ferry.pid stays and its number may belong to another program."""
+    p = Procs(r"C:\Windows\notepad.exe", answer=None)
+    how, _ = stop_with(tmp_path, p)
+    assert how == "not_running" and p.killed == [] and p.t == 0.0
+    p = Procs(None, answer=None)                 # its program can't be read: stay careful
+    assert stop_with(tmp_path, p)[0] == "foreign" and p.killed == []
+    p = Procs(str(tmp_path / "Ferry" / "runtime" / "pythonw.exe"), answer=None)      # our own Ferry that hangs
+    assert stop_with(tmp_path, p)[0] == "killed"
+
+
+def test_quit_goes_to_the_port_in_the_settings(tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    assert S.conf_port(str(data)) == 8765
+    for text, port in (('{"port": 9100}', 9100), ('{"port": "x"}', 8765), ("{broken", 8765), ('{"port": true}', 8765)):
+        (data / "ferry-config.json").write_text(text)
+        assert S.conf_port(str(data)) == port
 
 
 def test_stop_without_pid_file_or_dead_pid(tmp_path):

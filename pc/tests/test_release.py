@@ -70,3 +70,12 @@ def test_release_check_refuses_bad_ones(tmp_path):
     json.dump(rel, open(api, "w"))
     with pytest.raises(Exception):
         RC.check(assets, "2.2.300", api)
+
+
+def test_release_needs_green_windows_tests_too():
+    """CS212: the Windows / Python 3.14 tests are only in pc.yml, which android.yml's green run says nothing about."""
+    with open(YML, encoding="utf-8") as f:
+        find = f.read().split("- name: Find the android.yml run", 1)[1].split("- name:", 1)[0]
+    line = next(ln for ln in find.splitlines() if "workflows/pc.yml/runs" in ln)
+    assert "head_sha=$SHA" in line and "status=success" in line
+    assert 'if [ -z "$PC" ]' in find and "exit 1" in find.split('if [ -z "$PC" ]', 1)[1].splitlines()[0]

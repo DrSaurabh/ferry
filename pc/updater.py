@@ -42,6 +42,15 @@ UPDATES_DIR = "updates"
 BUNDLE_NAME = "Ferry-PC.zip"             # B270: /api/v1/pc-bundle serves the verified zip from the install folder
 ZIP_RE = re.compile(r"^Ferry-PC-(\d+\.\d+\.\d+)\.zip$")
 MSG_BAD = "The update didn't download correctly \u2014 Ferry will try again tomorrow."
+MSG_REASON = {                            # V5: the real cause (every other reason: MSG_BAD)
+    "offline": "Ferry couldn't reach the internet to get the update \u2014 it will try again tomorrow.",
+    "disk": "Ferry couldn't save the update. Check that this PC has free disk space, then click Install again.",
+    "launcher": "Ferry couldn't restart itself for the update, so it keeps running as it is. Click Install to try again.",
+}
+MSG_WAIT = "Ferry %s is ready. It is installed as soon as the running transfer ends."
+MSG_ROLLED_BACK = "The update to %s didn't start \u2014 back on %s."          # M208
+MSG_UPDATED = "Updated to %s \u00b7 phones and TV are offered it next"      # M208
+RESULT_NAME = "update-result.json"       # data\\: {"version", "ok"}, written before the swap; launcher.pyw: ok false
 MSG_NO_INFO = "No update information yet."
 MSG_NOT_INSTALLED = "This copy of Ferry isn't installed. To update it, run Ferry.bat from the new zip."
 MSG_NO_DIGEST = ("GitHub gave no checksum for this update; Ferry checks it against the release's own list. "
@@ -49,7 +58,8 @@ MSG_NO_DIGEST = ("GitHub gave no checksum for this update; Ferry checks it again
 
 
 class UpdateError(Exception):
-    """``reason``: no_release | no_access | offline | bad_answer | http_url | too_big | sums | digest | zip | disk."""
+    """``reason``: no_release | no_access | offline | bad_answer | http_url | too_big | sums | digest | zip | disk |
+    launcher."""
 
     def __init__(self, reason: str, detail: str = ""):
         super().__init__(reason + (": " + detail if detail else ""))
@@ -174,7 +184,10 @@ def download_verify(release: Release, dest_dir: str, opener=None) -> str:
         raise UpdateError("sums", "no line for %s" % release.zip_name)
     if release.digest is not None and release.digest != want:
         raise UpdateError("digest", "API digest and SHA256SUMS differ")
-    os.makedirs(dest_dir, exist_ok=True)
+    try:
+        os.makedirs(dest_dir, exist_ok=True)
+    except OSError as e:
+        raise UpdateError("disk", type(e).__name__)
     part = os.path.join(dest_dir, release.version + ".zip.part")
     final = os.path.join(dest_dir, release.version + ".zip")
     h, n = hashlib.sha256(), 0
@@ -299,7 +312,7 @@ def swap(install_dir: str, version: str, current_app: str, spawn=subprocess.Pope
     except OSError:
         if old is not None:
             write_json(cur_path, old)
-        raise UpdateError("disk", "launcher")
+        raise UpdateError("launcher")
 
 
 class Updater:
@@ -309,20 +322,40 @@ class Updater:
     def __init__(self, version: str, install_dir: Optional[str], data_dir: str, log: Callable[[str], None],
                  quit: Callable[[], None], busy: Callable[[], bool] = lambda: False,
                  last_request: Callable[[], float] = time.time, opener_factory=default_opener,
-                 spawn=subprocess.Popen, clock=time.time, notify: Callable[[str], None] = lambda text: None):
+                 spawn=subprocess.Popen, clock=time.time, notify: Callable[[str], None] = lambda text: None,
+                 sleep=time.sleep):
         self.version, self.install_dir, self.data_dir = version, install_dir, data_dir
         self.log, self.quit, self.busy, self.last_request = log, quit, busy, last_request
         self.opener_factory, self.spawn, self.clock, self.notify = opener_factory, spawn, clock, notify
+        self.sleep = sleep
         self.lock = threading.Lock()
         self.release: Optional[Release] = None
         self.state: Dict = {"state": "idle", "message": "", "version": None, "warning": ""}
         self.last_check = 0.0
         self.failed_version: Optional[str] = None   # a failed download waits for the next daily check
         self.notified: Optional[str] = None
+        self.rolled_back: Optional[str] = None      # this version was installed and didn't start (on disk)
+        self.news = ""
+
+    def _result_path(self) -> str:
+        return os.path.join(self.data_dir, RESULT_NAME)
+
+    def load_result(self) -> None:
+        """M208: what became of the last update; called once by the Ferry that really runs. A version that didn't
+        start is never installed by itself again, also after a restart (only a click on Install tries it)."""
+        r = read_json(self._result_path())
+        v = r.get("version") if r else None
+        if r and r.get("ok") is False and isinstance(v, str) and is_newer(v, self.version):
+            self.rolled_back = v
+            self._set(state="failed", version=v, message=MSG_ROLLED_BACK % (v, self.version))
+            return
+        if r and r.get("ok") is True and v == self.version:
+            self.news = MSG_UPDATED % v
+        _remove(self._result_path())
 
     def snapshot(self) -> dict:
         with self.lock:
-            return dict(self.state, installed=self.install_dir is not None)
+            return dict(self.state, installed=self.install_dir is not None, news=self.news)
 
     def _set(self, **kw) -> None:
         with self.lock:
@@ -340,7 +373,11 @@ class Updater:
             rel = check_latest(self.opener_factory())
         except UpdateError as e:
             self.log("update step=check result=%s why=%s" % (e.reason, why))
-            self._set(state="none", message=MSG_NO_INFO)      # CP220: no error, no retry storm
+            if self.rolled_back:
+                self._set(state="failed", version=self.rolled_back,
+                          message=MSG_ROLLED_BACK % (self.rolled_back, self.version))
+            else:
+                self._set(state="none", message=MSG_NO_INFO)  # CP220: no error, no retry storm
             return self.snapshot()
         if not is_newer(rel.version, self.version):
             self.log("update step=check result=current version=%s why=%s" % (rel.version, why))
@@ -349,6 +386,9 @@ class Updater:
         self.release = rel
         self.log("update step=check result=newer version=%s digest=%s why=%s"
                  % (rel.version, "yes" if rel.digest else "no", why))
+        if rel.version == self.rolled_back:
+            self._set(state="failed", version=rel.version, message=MSG_ROLLED_BACK % (rel.version, self.version))
+            return self.snapshot()
         self._set(state="available", version=rel.version, message="Ferry %s is ready" % rel.version,
                   warning="" if rel.digest else MSG_NO_DIGEST)
         if self.notified != rel.version:     # tray balloon once per version (design §9.3)
@@ -359,6 +399,8 @@ class Updater:
     def install(self, background: bool = False) -> dict:
         """Download, verify, stage, swap; on success the caller's quit() ends this Ferry (the launcher starts the new
         one). Any failure deletes what was made and leaves this Ferry running."""
+        if self.release is None and self.rolled_back:       # Install clicked before (or without) a check
+            self.check("now")
         rel = self.release
         if rel is None:
             return self.snapshot()
@@ -382,6 +424,15 @@ class Updater:
             except OSError:
                 _remove(path)
             step = "swap"
+            if self.busy():                  # V6: a transfer that began meanwhile is never cut off by the restart
+                self.log("update step=wait result=transfer_running version=%s" % rel.version)
+                self._set(state="installing", version=rel.version, message=MSG_WAIT % rel.version)
+                while self.busy():
+                    self.sleep(1.0)
+            try:                             # before the launcher starts: it turns this into ok:false on a rollback
+                write_json(self._result_path(), {"version": rel.version, "ok": True})
+            except OSError:
+                pass
             cur = (read_json(os.path.join(self.install_dir, "current.json")) or {}).get("app") or "app-" + self.version
             swap(self.install_dir, rel.version, cur, spawn=self.spawn, background=background)
         except UpdateError as e:
@@ -389,9 +440,10 @@ class Updater:
                 step = "verify"
             if step != "download":           # stage/swap failed: the (newer, never current) folder must not linger
                 shutil.rmtree(os.path.join(self.install_dir, "app-" + rel.version), ignore_errors=True)
+                _remove(self._result_path())
             self.log("update step=%s result=failed reason=%s version=%s" % (step, e.reason, rel.version))
             self.failed_version = rel.version
-            self._set(state="failed", version=rel.version, message=MSG_BAD)
+            self._set(state="failed", version=rel.version, message=MSG_REASON.get(e.reason, MSG_BAD))
             return self.snapshot()
         self.log("update step=swap result=ok from=%s to=%s" % (self.version, rel.version))
         self._set(state="restarting", version=rel.version, message="Ferry is restarting with version %s\u2026"

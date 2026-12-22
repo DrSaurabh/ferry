@@ -202,8 +202,21 @@ def post_quit(port: int = PORT) -> Optional[int]:
         return None
 
 
+def conf_port(data: str) -> int:
+    """The port in data\\ferry-config.json (the window's setting), else 8765."""
+    p = (read_json(os.path.join(data, "ferry-config.json")) or {}).get("port")
+    return p if isinstance(p, int) and not isinstance(p, bool) and 1 <= p <= 65535 else PORT
+
+
+def same_program(a: str, b: str) -> bool:
+    try:
+        return os.path.samefile(a, b)        # also a short (8.3) and a long spelling of one path
+    except OSError:
+        return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
 def stop_running(dest: str, alive: Callable[[int], bool], image: Callable[[int], Optional[str]],
-                 kill: Callable[[int], bool], quit_=post_quit, sleep=time.sleep, now=time.time,
+                 kill: Callable[[int], bool], quit_=None, sleep=time.sleep, now=time.time,
                  wait_s: float = QUIT_WAIT_S) -> str:
     """Make sure no Ferry of this install runs. Returns not_running | quit | killed | foreign.
     The PID fallback kills only this install's runtime\\pythonw.exe (CP230): never another program that got the PID."""
@@ -214,15 +227,18 @@ def stop_running(dest: str, alive: Callable[[int], bool], image: Callable[[int],
         pid = 0
     if not pid or not alive(pid):
         return "not_running"
-    quit_()
+    want = os.path.join(dest, "runtime", "pythonw.exe")
+    answer = (quit_ or (lambda: post_quit(conf_port(os.path.join(dest, "data")))))()
+    img = image(pid) if answer is None else None
+    if img and not same_program(img, want) and alive(pid):
+        return "not_running"                 # CS203: a stale ferry.pid; another program got the number since
     t0 = now()
     while alive(pid) and now() - t0 < wait_s:
         sleep(0.25)
     if not alive(pid):
         return "quit"
-    want = os.path.normcase(os.path.abspath(os.path.join(dest, "runtime", "pythonw.exe")))
     img = image(pid)
-    if not img or os.path.normcase(os.path.abspath(img)) != want:
+    if not img or not same_program(img, want):
         return "foreign"
     kill(pid)
     t0 = now()

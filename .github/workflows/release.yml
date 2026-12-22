@@ -41,6 +41,9 @@ jobs:
                 --jq ".workflow_runs[] | select(.run_number == $RUN) | .id" | head -n 1)
           if [ -z "$RID" ]; then echo "android.yml run $RUN is not a green run on main"; exit 1; fi
           SHA=$(gh api "repos/$REPO/actions/runs/$RID" --jq .head_sha)
+          # The Windows and Python 3.14 tests run in pc.yml, not in android.yml: both must be green for this commit.
+          PC=$(gh api "repos/$REPO/actions/workflows/pc.yml/runs?head_sha=$SHA&status=success&per_page=10" --jq '.workflow_runs[0].id // ""')
+          if [ -z "$PC" ]; then echo "pc.yml has no green run for $SHA (run the pc workflow on main by hand, then release again)"; exit 1; fi
           NAMES=$(gh api "repos/$REPO/actions/runs/$RID/artifacts?per_page=100" --jq '.artifacts[] | select(.expired == false) | .name')
           echo "$NAMES"
           echo "$NAMES" | grep -qx "Ferry-2.2.$RUN" || { echo "no verified Ferry-2.2.$RUN artifact (unverified or expired)"; exit 1; }

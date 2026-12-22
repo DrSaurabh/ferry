@@ -122,9 +122,10 @@
     show("port_pending", st.settings.port !== st.port);
     show("btn_restart", !!st.can_restart);
     var up = st.update || {};                       // Ph31 (design §9.3)
-    var ready = up.state === "available" || up.state === "installing" || up.state === "failed" || up.state === "restarting";
+    var ready = up.state === "available" || up.state === "installing" || up.state === "failed" || up.state === "restarting" || !!up.news;
     show("update_banner", ready);
-    text("update_text", up.state === "available" && up.installed ? "Ferry " + up.version + " is ready" : up.message);
+    text("update_text", up.state === "available" && up.installed ? "Ferry " + up.version + " is ready" :
+        up.news && ["installing", "failed", "restarting"].indexOf(up.state) < 0 ? up.news : up.message);
     show("btn_install_update", up.state === "available" && !!up.installed || up.state === "failed");
     text("update_warning", up.warning || "");
     text("update_state", up.state === "checking" ? "Checking\u2026" : (up.message || ""));

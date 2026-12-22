@@ -790,6 +790,9 @@ def rule_pc_program(pc_lines):
             elif f.get("step") == "verify" and f.get("result") != "ok":
                 sigs.append(Signal("G16", ln, "PC update %s failed its check (%s)"
                                    % (f.get("version"), f.get("reason"))))
+            elif f.get("step") == "take_over" and f.get("result") != "ok":     # B7 (CX1)
+                sigs.append(Signal("G12", ln, "PC program: %s couldn't take over from the older Ferry %s that was still running"
+                                   % (f.get("to"), f.get("from"))))
             elif f.get("step") in ("stage", "swap") and f.get("result") == "failed":
                 sigs.append(Signal("G12", ln, "PC program: the update to %s couldn't be %s (%s)"
                                    % (f.get("version"), "unpacked" if f.get("step") == "stage" else "started",

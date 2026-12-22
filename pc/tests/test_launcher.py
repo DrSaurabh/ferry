@@ -118,6 +118,23 @@ def test_pending_without_marker_rolls_back_once(tmp_path):
     assert e.current() == {"app": "app-2.2.185", "previous": None, "pending": False}
     assert "update step=launch result=rolled_back reason=no_marker from=app-2.2.214 to=app-2.2.185" in e.log()
     assert not e.boxes
+    assert json.loads((e.root / "data" / "update-result.json").read_text()) == {"version": "2.2.214", "ok": False}
+
+
+def test_hand_over_is_not_the_good_start_of_a_new_version(tmp_path):
+    """CX1: an older Ferry kept the port; the new version never ran, so it stays pending (tried and checked again)."""
+    cur = {"app": "app-2.2.214", "previous": "app-2.2.185", "pending": True}
+    e = Env(tmp_path, ["app-2.2.100", "app-2.2.150", "app-2.2.185", "app-2.2.214"], cur,
+            behaviour={"app-2.2.214": ("exit", 0)})
+    assert e.run() == 0 and not e.boxes
+    assert e.current() == cur and (e.root / "app-2.2.100").is_dir()
+    assert "launcher result=handed_over app=app-2.2.214" in e.log()
+
+
+def test_half_copied_folders_are_never_started(tmp_path):
+    e = Env(tmp_path, ["app-2.2.299", "app-2.2.300.new", "app-2.2.298.old"])       # CS205: current.json is gone
+    assert e.run() == 0
+    assert e.spawned[0][1] == "app-2.2.299"
 
 
 def test_crash_at_boot_rolls_back_and_does_not_loop(tmp_path):

@@ -368,3 +368,108 @@ def test_updater_check_off(tmp_path):
     u, root, logs, quits, spawned = make_updater(tmp_path, {API: 404})
     u.tick({"updates": {"check": False, "auto_install": False}})
     assert logs == [] and u.snapshot()["state"] == "idle"
+
+
+# ---------------------------------------------------------------- B7 (CS202/CO207, CS204, CO213)
+def restarted(root, version, r, clock):
+    """The Ferry that runs after a restart: a new Updater on the same data folder."""
+    logs, quits, spawned = [], [], []
+    u = updater.Updater(version, str(root), str(root / "data"), logs.append, lambda: quits.append(1),
+                        opener_factory=lambda: Opener(r), spawn=lambda cmd, **k: spawned.append(cmd),
+                        clock=lambda: clock[0], last_request=lambda: 0.0)
+    u.load_result()
+    return u, logs, spawned
+
+
+def test_rolled_back_version_is_not_installed_again_by_itself(tmp_path):
+    z = make_zip()
+    clock = [100000.0]
+    u, root, logs, quits, spawned = make_updater(tmp_path, routes(z), clock=lambda: clock[0], last_request=lambda: 0.0)
+    conf = {"updates": {"check": True, "auto_install": True}}
+    u.tick(conf)
+    assert len(spawned) == 1
+    res = root / "data" / updater.RESULT_NAME
+    assert json.loads(res.read_text()) == {"version": "2.2.300", "ok": True}
+    res.write_text(json.dumps({"version": "2.2.300", "ok": False}))    # what launcher.pyw writes on a rollback
+    for _ in range(3):                                                 # restarts, and days, later
+        u, logs, spawned = restarted(root, "2.2.291", routes(z), clock)
+        said = []
+        u.notify = said.append
+        assert u.snapshot()["message"] == "The update to 2.2.300 didn't start \u2014 back on 2.2.291."
+        for _ in range(3):
+            clock[0] += updater.CHECK_EVERY_S
+            u.tick(conf)
+        s = u.snapshot()
+        assert s["state"] == "failed" and "back on 2.2.291" in s["message"] and not spawned and not said
+    u, logs, spawned = restarted(root, "2.2.291", {API: 404}, clock)
+    u.tick(conf)
+    assert "back on 2.2.291" in u.snapshot()["message"]                # offline: the sentence stays
+    u, logs, spawned = restarted(root, "2.2.291", routes(z), clock)
+    assert u.install()["state"] == "restarting" and len(spawned) == 1  # a click still tries it again
+
+
+def test_a_newer_release_after_a_rollback_is_offered_and_installed(tmp_path):
+    z = make_zip()
+    clock = [100000.0]
+    root = install_tree(tmp_path)
+    (root / "data").mkdir(exist_ok=True)
+    (root / "data" / updater.RESULT_NAME).write_text('{"version": "2.2.299", "ok": false}')
+    u, logs, spawned = restarted(root, "2.2.291", routes(z), clock)
+    u.tick({"updates": {"check": True, "auto_install": True}})
+    assert len(spawned) == 1
+
+
+def test_finished_update_is_said_once(tmp_path):
+    root = install_tree(tmp_path)
+    (root / "data").mkdir(exist_ok=True)
+    res = root / "data" / updater.RESULT_NAME
+    res.write_text('{"version": "2.2.300", "ok": true}')
+    u, _, _ = restarted(root, "2.2.300", {API: 404}, [1.0])
+    assert u.snapshot()["news"] == "Updated to 2.2.300 \u00b7 phones and TV are offered it next" and not res.exists()
+    u, _, _ = restarted(root, "2.2.300", {API: 404}, [1.0])
+    assert u.snapshot()["news"] == ""
+    for bad in ("{broken", "[]", '{"version": 3, "ok": false}'):
+        res.write_text(bad)
+        u, _, _ = restarted(root, "2.2.300", {API: 404}, [1.0])
+        assert u.snapshot()["news"] == "" and u.snapshot()["state"] == "idle"
+
+
+def test_install_waits_for_a_running_transfer(tmp_path):
+    z = make_zip()
+    left = [3]
+    seen = []
+
+    def sleep(s):
+        left[0] -= 1
+        seen.append((u.snapshot()["message"], len(spawned)))
+    u, root, logs, quits, spawned = make_updater(tmp_path, routes(z), busy=lambda: left[0] > 0, sleep=sleep)
+    u.check("now")
+    assert u.install()["state"] == "restarting" and quits == [1]
+    assert seen == [(updater.MSG_WAIT % "2.2.300", 0)] * 3             # nothing restarted while it ran
+    assert "update step=wait result=transfer_running version=2.2.300" in logs
+
+
+def test_update_failure_names_its_cause(tmp_path):
+    z = make_zip()
+    r = routes(z)
+    u, root, logs, quits, spawned = make_updater(tmp_path, r)
+    u.check()
+
+    def no_launcher(cmd, **kw):
+        raise OSError("x")
+    u.spawn = no_launcher
+    s = u.install()
+    assert s["message"] == updater.MSG_REASON["launcher"] and not (root / "data" / updater.RESULT_NAME).exists()
+    (root / "data" / "updates").rmdir()
+    (root / "data" / "updates").write_text("a file in the way")
+    assert u.install()["message"] == updater.MSG_REASON["disk"]
+
+
+def test_offline_update_says_so(tmp_path, monkeypatch):
+    u, root, logs, quits, spawned = make_updater(tmp_path, routes(make_zip()))
+    u.check()
+
+    def offline(*a, **k):
+        raise updater.UpdateError("offline", "x")
+    monkeypatch.setattr(updater, "download_verify", offline)
+    assert u.install()["message"] == updater.MSG_REASON["offline"] and not quits
