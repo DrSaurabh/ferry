@@ -672,11 +672,17 @@
   the place is remembered (Continue row). Locked (DRM) books say so. Handoff: Amazon WebView on Fire OS 6/7 is judged
   from `book event=open|page` lines (review facts "EPUB books on the TV").
 ## From Ph32 — PARTIAL (for the Ph32 resume, Ph34)
-- Ph32 is **not done**: branch `ph32` holds `:core` pieces only (nothing reachable by the user); resume from it
+- Ph32 is **not done**: branch `ph32` (head 1a1703f, fast jobs green) holds pieces nothing reaches yet; resume from it
   (rebase onto origin/main), read the build-log Ph32 section "What is left". No `[emu]` run yet, main not touched.
-- Built: `core/setup/SetupServer.kt` (+ `SetupPage`, `FileRangeSource`), `core/setup/PcZipFetch.kt` (`fromGitHub`,
-  `fromPc`, `PcZipStore`, `HttpGetter`/`Got`), `core/setup/OkHttpGetter.kt`, `core/cast/ReceivedFiles.kt` (TV copy
-  download, hash required), `HttpResponder.html/redirect/file(extra)`.
+- Built (unwired): `core/setup/SetupServer.kt` (+ `SetupPage`, `FileRangeSource`), `core/setup/PcZipFetch.kt`
+  (`fromGitHub`, `fromPc`, `PcZipStore`, `HttpGetter`/`Got`), `core/setup/OkHttpGetter.kt`, `core/cast/ReceivedFiles.kt`
+  (TV copy download, hash required; `list`/`kindOf` for From phones), `core/discovery/ChooserDefault.kt` (M3),
+  `CastRequest.COPY`, app `setup/SetupHost.kt`, `ui/phone/more/SetupDeviceScreen.kt`, `CastFiles.copy`.
+  `HttpResponder.html/redirect/file(extra)` are live API additions (defaults keep old callers unchanged).
+- GitHub calls from the phone use a plain OkHttp client (`SetupHost.getPcZipFromGitHub`): never `AppGraph.httpClient()`
+  there, it adds the device name/id headers.
+- Live behaviour change already on the branch (needs the `[emu]` proof before ff): phone document/book casts are hashed
+  first and the TV verifies cast books (`EpubReaderTest` phone-cast rows, if any, should now log `verify result=ok`).
 - B386: `CastFile.sha256` → `X-Ferry-Sha256: <hex>` on the phone's cast answers; `CastFiles.document` hashes
   documents/books ≤ 200 MB; the TV `BookLoader` verifies cast books against it (B381 closed for 2.2 phones). The copy
   path must build its `CastFile` with `sha256` too (ReceivedFiles refuses a copy without it).
@@ -684,3 +690,4 @@
   screen and a cast can run at once, give SetupServer `portFallback` too and show the bound port in the address.
 - Ph34 friend-ready grep: `core/setup/PcZipFetch.kt` holds `REPO = "DrSaurabh/ferry"` (M227, like `pc/updater.py`):
   allow-list it.
+- Next free B-id **B388**.
