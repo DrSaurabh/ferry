@@ -639,3 +639,19 @@
   `controller.more_open|more_close`, `controller.frame_back|frame_fwd`, `controller.speed`, `controller.speed_<v>`,
   `controller.speed_chip`, `controller.loop`, `controller.loop_chip`, `controller.loop_set_a|set_b|clear`,
   `controller.pad_pinch`, `controller.mute`, `controller.zoom_fit`. Event `slider mode= start= end=` (one per gesture).
+
+## From Ph29c (for Ph30, Ph32, Ph34)
+- The TV's cast receiver is holder-counted: `CastReceiverHost.hold(ctx, holder)` / `release(holder)` (holders
+  `activity`, `standby`). On a **real** TV (`DeviceMode.isTv` without the debug UI override) `TvStandbyService`
+  (FGS `specialUse`) holds it from the first `onStart` (or `BOOT_COMPLETED` with `tv_opened_once` + switch on) until
+  the process dies; the API 25 tv_mode suite and the phone loopback keep the 2.1 activity-only lifetime (B368).
+- `CastReceiverHost.listening` = server up **and** Ferry in front (tests keep waiting on it); `serverRunning` = server
+  up; `inFront` = activity started; `resumed`. Not in front: `state` = `{api:3, app, device, foreground:false}`,
+  `front` → `TvFront.front()`, everything else → 409 `not_in_front` (`CastReceiverServer(inFront=)`).
+- Ph32 "front before cast": `cast/FrontFirst.ensure(client)` (front → wait ≤ 5 s for `foreground:true`) is already
+  called by `CastService` before `cast` and by `ControllerViewModel` before an `open`; copy-to-TV should call it too.
+- Phone: `ControllerView.notInFront` hides card / slider / pad; `FrontBanner` in `ControllerScreen`; blocked TVs in
+  `Prefs.frontBlockedTvs` (by host). Tap ids `controller.front`, `controller.front_blocked_ok`; TV `tv_menu.standby`.
+- TV Home menu = wrong, about, **standby** (B366) — tests that list the Home menu must expect three rows.
+- Host step `front_check ok|any` and `appops_overlay allow|deny` in `run_instrumented.sh` (B369); Ph34 guide: the
+  phone can open Ferry on the TV; on Fire OS 8 sticks that block it the phone shows the remote steps once (M242).
