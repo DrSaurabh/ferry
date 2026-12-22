@@ -76,6 +76,7 @@ class CastViewModel : ViewModel() {
                     if (last != null && answers(last)) {
                         chosen.value = TvChoice(last, AppGraph.prefs.lastTvName ?: last.host)
                         AppGraph.log("cast", "remembered TV $last answers")
+                        scanOthers() // M3: are there more TVs? (the TV chip offers the chooser then)
                         return@launch
                     }
                     if (last != null) AppGraph.log("cast", "remembered TV $last does not answer: broadcast")
@@ -88,7 +89,10 @@ class CastViewModel : ViewModel() {
                             AppGraph.event("not_found", "kind" to "tv", "name" to name, "unreachable_s" to unreachable.unreachableS())
                         }
                         found.value = tvs
-                        if (tvs.size == 1) chosen.value = tvs[0]
+                        others.value = tvs
+                        // M3 (Ph32): one TV → it; several → the remembered default if it is among them, else the
+                        // person picks (NoTvCard's list).
+                        app.ferry.core.discovery.ChooserDefault.pick(tvs, AppGraph.prefs.lastTvName) { it.name }?.let { chosen.value = it }
                         return@launch
                     }
                     delay(1_000)
@@ -178,8 +182,27 @@ class CastViewModel : ViewModel() {
         false
     }
 
+    /** M3 (Ph32): the chosen TV is the default from now on (global, by name and address; rule 12). */
     fun choose(t: TvChoice) {
         chosen.value = t
+        if (AppGraph.prefs.lastTv != t.hp || AppGraph.prefs.lastTvName != t.name) {
+            AppGraph.prefs.lastTv = t.hp
+            AppGraph.prefs.lastTvName = app.ferry.core.discovery.ChooserDefault.choose(t) { it.name }
+        }
+    }
+
+    /** M3 (Ph32): every TV that answered the last broadcast (the TV chip opens the chooser when more than one). */
+    val others = MutableStateFlow<List<TvChoice>>(emptyList())
+    private var othersAt = 0L
+
+    /** A quiet broadcast for other TVs, at most once a minute. */
+    fun scanOthers() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (othersAt != 0L && now - othersAt < 60_000) return
+        othersAt = now
+        viewModelScope.launch {
+            others.value = AppGraph.connection.discoverTvs().map { TvChoice(HostPort(it.host, it.port), it.name) }.distinctBy { it.hp }
+        }
     }
 
     /** U7 (Ph18): the picked videos the last TV can't decode; the screen asks "Play anyway" before the cast. */

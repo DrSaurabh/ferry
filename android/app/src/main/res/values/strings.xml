@@ -578,4 +578,10 @@
     <string name="tv_update_press_ok">On the TV remote press ▶ OK to confirm the update.</string>
     <string name="tv_update_not_ferry">The TV didn\'t accept this copy of Ferry.</string>
     <string name="tv_update_split">This phone\'s copy of Ferry can\'t be shared — get Ferry from the guide.</string>
+    <string name="choose_pc_chip">PC: %1$s</string>
+    <string name="choose_pc_none">choose</string>
+    <string name="choose_pc_title">Which PC?</string>
+    <string name="choose_tv_chip">TV: %1$s</string>
+    <string name="choose_tv_title">Which TV?</string>
+    <string name="choose_current">In use now</string>
 </resources>

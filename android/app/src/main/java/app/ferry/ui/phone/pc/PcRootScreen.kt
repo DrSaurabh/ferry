@@ -86,6 +86,7 @@ fun PcRootScreen(nav: Navigator) {
         // The PC's name as the title when connected (which PC this is; M236(e) for the TV, CP243's update check).
         val title = (conn as? ConnectionState.Connected)?.name ?: stringResource(R.string.tab_pc)
         PhoneTopBar(title, showBack = nav.stack.size > 1, modifier = Modifier.padding(top = 4.dp))
+        app.ferry.ui.phone.PcChooserChip("pc") // M3 (Ph32): more than one PC at home → "PC: <name> ▾"
         when {
             conn !is ConnectionState.Connected -> {
                 Row(verticalAlignment = Alignment.CenterVertically) {

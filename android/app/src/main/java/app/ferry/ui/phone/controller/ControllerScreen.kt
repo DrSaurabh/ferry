@@ -176,6 +176,7 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
         val compactTop = v3 && view.card == CardKind.Video
         if (!compactTop || nav.stack.size > 1) PhoneTopBar(stringResource(R.string.controller_title), showBack = nav.stack.size > 1)
         StatusLine(tv?.name, view, st, finding && tv == null, nameOnly = compactTop)
+        if (!casting) TvChooserChip(castVm, tv) // M3 (Ph32): more than one TV → "TV: <name> ▾"
         // How the phone's cast seen on this screen ended (2.0 Remote's line): "Stopped on the TV.", "Lost connection…".
         var seenCast by remember { mutableStateOf<Int?>(null) }
         if (casting) seenCast = session?.id
@@ -676,4 +677,24 @@ private fun CopyLine(s: app.ferry.cast.CastSession) {
     }
     if (s.phase == CastPhase.Ended && s.problem != null) LogError(text)
     Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("ctl-copy"))
+}
+
+/** M3 (Ph32, design §6.6): "TV: Living room ▾" when more than one TV answered; the pick is the default from now on. */
+@Composable
+private fun TvChooserChip(castVm: CastViewModel, tv: TvChoice?) {
+    val others by castVm.others.collectAsState()
+    if (!app.ferry.core.discovery.ChooserDefault.showsChooser(others)) return
+    var open by remember { mutableStateOf(false) }
+    app.ferry.ui.common.FerryChip(
+        selected = false,
+        onClick = onClickLogged("controller.choose_tv") { open = true },
+        label = stringResource(R.string.choose_tv_chip, tv?.name ?: "?") + " ▾",
+        modifier = Modifier.testTag("tv-chooser-chip"),
+    )
+    if (open) {
+        app.ferry.ui.phone.ChooserOverlay(
+            "tv_chooser", stringResource(R.string.choose_tv_title), others.map { it.name }, current = tv?.name,
+            onPick = { i -> castVm.choose(others[i]) }, onClose = { open = false },
+        )
+    }
 }
