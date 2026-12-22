@@ -35,6 +35,21 @@ class StaleFilesTest {
         assertFalse(future.exists())
     }
 
+    /** B7 (CO206): a copy cut off by a power cut goes at the next start; finished files and a running copy stay. */
+    @Test
+    fun leftOverPartFilesAreDeletedAtStart() {
+        val dir = tmp.newFolder("received")
+        val now = 1_800_000_000_000L
+        val left = file(dir, ".copy-123.part", now - 60_000)
+        val clock = file(dir, "download-9.part", now + 86_400_000) // written before the TV's clock was set back
+        val running = file(dir, ".copy-456.part", now - 1_000)
+        val kept = file(dir, "film.mp4", now - 60_000)
+        assertEquals(2, StaleFiles.deleteParts(dir, now))
+        assertFalse(left.exists() || clock.exists())
+        assertTrue(running.exists() && kept.exists())
+        assertEquals(0, StaleFiles.deleteParts(File(tmp.root, "nope"), now))
+    }
+
     @Test
     fun missingFolderIsNothingToDo() {
         assertEquals(0, StaleFiles.deleteOld(File(tmp.root, "nope"), 1_800_000_000_000L))

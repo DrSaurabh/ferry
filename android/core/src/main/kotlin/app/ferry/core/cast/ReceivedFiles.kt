@@ -16,6 +16,9 @@ import java.security.MessageDigest
 object ReceivedFiles {
     const val MAX_BYTES = 2L * 1024 * 1024 * 1024
     const val DIR = "received"
+
+    /** Left free on the TV after a copy (Android itself needs some). */
+    const val SPARE_BYTES = 50L * 1024 * 1024
     private val HEX64 = Regex("^[0-9a-f]{64}$")
 
     sealed class Result {
@@ -77,6 +80,7 @@ object ReceivedFiles {
     /** [onProgress] (bytes written, the answer's length or −1) is called while the bytes arrive. */
     fun receive(
         get: HttpGetter, url: String, name: String, dir: File,
+        free: () -> Long = { dir.usableSpace },
         onProgress: (Long, Long) -> Unit = { _, _ -> },
         onVerify: (String) -> Unit = {},
     ): Result {
@@ -84,7 +88,7 @@ object ReceivedFiles {
         dir.mkdirs()
         val part = File(dir, ".copy-${System.nanoTime()}.part")
         return try {
-            attempts(get, url, clean, dir, part, onVerify, onProgress)
+            attempts(get, url, clean, dir, part, onVerify, onProgress, free)
         } catch (e: Fail) {
             Result.Failed(e.why)
         } catch (e: IOException) {
@@ -96,11 +100,11 @@ object ReceivedFiles {
 
     private fun attempts(
         get: HttpGetter, url: String, clean: String, dir: File, part: File, onVerify: (String) -> Unit,
-        onProgress: (Long, Long) -> Unit,
+        onProgress: (Long, Long) -> Unit, free: () -> Long,
     ): Result {
         var mismatches = 0
         while (true) {
-            val (got, want) = download(get, url, part, onProgress)
+            val (got, want) = download(get, url, part, onProgress, free)
             if (got == want) {
                 onVerify(if (mismatches > 0) "retry_ok" else "ok")
                 synchronized(this) {
@@ -119,15 +123,17 @@ object ReceivedFiles {
     }
 
     /** (hash of the bytes written, the phone's hash). */
-    private fun download(get: HttpGetter, url: String, part: File, onProgress: (Long, Long) -> Unit): Pair<String, String> {
+    private fun download(get: HttpGetter, url: String, part: File, onProgress: (Long, Long) -> Unit, free: () -> Long): Pair<String, String> {
         get.get(url, "*/*").use { g ->
             if (g.code != 200) throw Fail("bad_answer")
             val want = g.header(CastFile.HASH_HEADER)?.trim()?.lowercase()?.takeIf { HEX64.matches(it) }
                 ?: throw Fail("no_hash")
             if (g.length > MAX_BYTES) throw Fail("too_big")
+            // B7 (CO205): a full TV is not a lost connection: asked before the download, and every write error is "disk".
+            if (g.length > 0 && g.length + SPARE_BYTES > free()) throw Fail("disk")
             val md = MessageDigest.getInstance("SHA-256")
             var total = 0L
-            part.outputStream().use { out ->
+            disk { part.outputStream() }.use { out ->
                 val b = ByteArray(64 * 1024)
                 while (true) {
                     val n = g.body.read(b)
@@ -135,12 +141,18 @@ object ReceivedFiles {
                     total += n
                     if (total > MAX_BYTES) throw Fail("too_big")
                     md.update(b, 0, n)
-                    out.write(b, 0, n)
+                    disk { out.write(b, 0, n) }
                     onProgress(total, g.length)
                 }
             }
             if (g.length >= 0 && total != g.length) throw IOException("cut short")
             return Hex.encode(md.digest()) to want
         }
+    }
+
+    private inline fun <T> disk(write: () -> T): T = try {
+        write()
+    } catch (e: IOException) {
+        throw Fail("disk")
     }
 }

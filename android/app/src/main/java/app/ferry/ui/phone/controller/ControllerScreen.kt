@@ -721,6 +721,7 @@ private fun CopyLine(s: app.ferry.cast.CastSession) {
         cp?.state == app.ferry.core.model.CopyInfo.INSTALLER -> stringResource(R.string.tv_update_press_ok)
         cp?.state == app.ferry.core.model.CopyInfo.NOT_FERRY -> stringResource(R.string.tv_update_not_ferry)
         cp?.why == "too_big" -> stringResource(R.string.copy_too_big)
+        cp?.why == "disk" -> stringResource(R.string.copy_no_room, name)
         s.problem == app.ferry.cast.CastProblem.LostTv -> stringResource(R.string.cast_lost_tv)
         else -> stringResource(R.string.copy_failed, name.ifEmpty { "it" })
     }

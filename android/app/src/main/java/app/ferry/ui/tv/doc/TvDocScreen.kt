@@ -58,6 +58,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import app.ferry.core.cast.CastFile
+import app.ferry.core.download.HashingStream
+import app.ferry.core.download.Verdict
+import app.ferry.ui.tv.book.BookLoader
 import java.io.File
 import java.io.IOException
 import app.ferry.ui.theme.FerryTokens
@@ -83,7 +87,7 @@ fun TvDocScreen(s: Screen.TvDoc, cast: Boolean = false, onBack: () -> Unit) {
     var ui by remember(s) { mutableStateOf<DocUi>(DocUi.Loading) }
     val gone = remember(s) { java.util.concurrent.atomic.AtomicBoolean(false) }
     LaunchedEffect(s) {
-        ui = withContext(Dispatchers.IO) { load(ctx.cacheDir, s, gone) }
+        ui = withContext(Dispatchers.IO) { load(ctx.cacheDir, s, cast, gone) }
         TvDocState.message = (ui as? DocUi.Message)?.let { ctx.getString(it.text) }
     }
     DisposableEffect(s) {
@@ -252,7 +256,7 @@ private fun PdfPage(r: PdfPageRenderer, page: Int, zoom: TvZoom, viewW: Int, vie
 private const val MAX_BYTES = 100L * 1024 * 1024
 
 /** Downloads [s] into `cacheDir/docs/` (only this file is kept) and opens it. */
-private fun load(cacheDir: File, s: Screen.TvDoc, gone: java.util.concurrent.atomic.AtomicBoolean): DocUi {
+private suspend fun load(cacheDir: File, s: Screen.TvDoc, cast: Boolean, gone: java.util.concurrent.atomic.AtomicBoolean): DocUi {
     OpenPdf.closeCurrent() // CS13: the previous document's renderer and its file descriptor, before its file goes
     val dir = File(cacheDir, "docs").apply { mkdirs() }
     dir.listFiles()?.forEach { it.delete() }
@@ -274,28 +278,11 @@ private fun load(cacheDir: File, s: Screen.TvDoc, gone: java.util.concurrent.ato
             return DocUi.Message(R.string.tv_doc_failed)
         }
     } else try {
-        AppGraph.httpClient().newCall(Request.Builder().url(s.url).build()).execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
-            val body = resp.body ?: throw IOException("no body")
-            if (body.contentLength() > MAX_BYTES) return DocUi.Message(R.string.tv_doc_too_large)
-            var total = 0L
-            body.byteStream().use { inp ->
-                f.outputStream().use { out ->
-                    val buf = ByteArray(64 * 1024)
-                    while (true) {
-                        val n = inp.read(buf)
-                        if (n < 0) break
-                        total += n
-                        if (total > MAX_BYTES) {
-                            out.close()
-                            f.delete()
-                            AppGraph.event("doc", "event" to "error", "kind" to s.kind, "error" to "too_large")
-                            return DocUi.Message(R.string.tv_doc_too_large)
-                        }
-                        out.write(buf, 0, n)
-                    }
-                }
-            }
+        for (attempt in 1..2) { // B7 (CS211, S2): checked like a book; other bytes = once more, then said
+            val (hex, phoneHash) = fetch(s, f) ?: return DocUi.Message(R.string.tv_doc_too_large)
+            if (verdict(s, cast, f.length(), hex, phoneHash, attempt)) break
+            f.delete()
+            if (attempt == 2) return DocUi.Message(R.string.tv_doc_not_intact)
         }
     } catch (e: IOException) {
         AppGraph.log("tv", "document download failed: ${s.name}: $e")
@@ -328,6 +315,53 @@ private fun load(cacheDir: File, s: Screen.TvDoc, gone: java.util.concurrent.ato
         AppGraph.event("doc", "event" to "ready", "kind" to "text", "pages" to t.lines.size)
         DocUi.Txt(t)
     }
+}
+
+/** Downloads [s] to [f]: its SHA-256 and the phone's own hash of it (a 2.2 phone's cast), or null = too large. */
+private fun fetch(s: Screen.TvDoc, f: File): Pair<String, String?>? {
+    AppGraph.httpClient().newCall(Request.Builder().url(s.url).build()).execute().use { resp ->
+        if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+        val body = resp.body ?: throw IOException("no body")
+        var total = 0L
+        val out = HashingStream(f.outputStream())
+        var tooLarge = body.contentLength() > MAX_BYTES
+        out.use {
+            body.byteStream().use { inp ->
+                val buf = ByteArray(64 * 1024)
+                while (!tooLarge) {
+                    val n = inp.read(buf)
+                    if (n < 0) break
+                    total += n
+                    if (total > MAX_BYTES) tooLarge = true else out.write(buf, 0, n)
+                }
+            }
+        }
+        if (tooLarge) {
+            f.delete()
+            AppGraph.event("doc", "event" to "error", "kind" to s.kind, "error" to "too_large")
+            return null
+        }
+        return out.hex() to resp.header(CastFile.HASH_HEADER)?.trim()?.lowercase()?.takeIf { it.length == 64 }
+    }
+}
+
+/**
+ * true = show it. Unlike a book (kept in the cache) a document is only looked at, so "couldn't check" (a 2.1 phone or
+ * PC, the PC busy) still shows it, logged `unverified`; only other bytes than the original are refused.
+ */
+private suspend fun verdict(s: Screen.TvDoc, cast: Boolean, size: Long, hex: String, phoneHash: String?, attempt: Int): Boolean {
+    val v = when {
+        cast -> if (phoneHash == null) Verdict.Unverified else if (phoneHash == hex) Verdict.Ok else Verdict.Mismatch
+        else -> BookLoader.askPc(hex, s.name, size, null, s.kind, s.url, BookLoader.fsLocOf(s.url), BookLoader.outboxIdOf(s.url), limitMs = 10_000)
+    }
+    val result = when (v) {
+        Verdict.Ok -> if (attempt > 1) "retry_ok" else "ok"
+        Verdict.Mismatch -> "mismatch"
+        Verdict.Changed -> "mismatch" // replaced on the PC meanwhile: the second download gets the new one
+        Verdict.Timeout, Verdict.Unverified -> "unverified"
+    }
+    AppGraph.event("verify", "dir" to "down", "result" to result, "size" to size, "name" to s.name)
+    return result != "mismatch"
 }
 
 /** Test evidence (main thread writes): the document on screen. */

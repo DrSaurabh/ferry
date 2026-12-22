@@ -71,6 +71,24 @@ class ReceivedFilesTest {
         assertEquals(0, dir.list()!!.size)
     }
 
+    /** B7 (CO205): a full TV is said, not "the phone went away"; nothing is downloaded that can't fit. */
+    @Test
+    fun aFullTvIsNotALostConnection() {
+        val dir = tmp.newFolder("r")
+        var read = false
+        val get = HttpGetter { url, _ ->
+            Got(200, url, object : ByteArrayInputStream(bytes) {
+                override fun read(b: ByteArray, off: Int, len: Int): Int { read = true; return super.read(b, off, len) }
+            }, bytes.size.toLong()) { hex }
+        }
+        assertEquals(ReceivedFiles.Result.Failed("disk"), ReceivedFiles.receive(get, "u", "a.pdf", dir, free = { ReceivedFiles.SPARE_BYTES }))
+        assertEquals("nothing downloaded", false, read)
+        assertTrue(ReceivedFiles.receive(get, "u", "a.pdf", dir, free = { ReceivedFiles.SPARE_BYTES + bytes.size }) is ReceivedFiles.Result.Ok)
+        // The part file can't be written: the folder is gone (stands in for a disk that fills up meanwhile).
+        val gone = java.io.File(tmp.newFile("file"), "received")
+        assertEquals(ReceivedFiles.Result.Failed("disk"), ReceivedFiles.receive(get, "u", "a.pdf", gone, free = { Long.MAX_VALUE }))
+    }
+
     @Test
     fun namesAreCleaned() {
         assertEquals("evil.apk", ReceivedFiles.cleanName("../../evil.apk"))

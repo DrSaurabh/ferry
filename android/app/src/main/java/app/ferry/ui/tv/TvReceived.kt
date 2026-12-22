@@ -103,7 +103,15 @@ object TvReceived {
         }
         val key = Hex.encode(md.digest()).lowercase()
         val dest = BookLoader.cached(ctx.cacheDir, key)
-        if (!dest.isFile) f.copyTo(dest, overwrite = true)
+        if (!dest.isFile) { // B7 (CS208): a half copy never gets the book's name
+            val part = BookLoader.newPart(ctx.cacheDir)
+            try {
+                f.copyTo(part, overwrite = true)
+                if (!part.renameTo(dest)) throw java.io.IOException("rename")
+            } finally {
+                part.delete()
+            }
+        }
         key
     } catch (e: Exception) {
         AppGraph.log("tv", "book from a phone not opened: $e")

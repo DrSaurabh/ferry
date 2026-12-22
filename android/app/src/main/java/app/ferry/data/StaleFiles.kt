@@ -20,4 +20,16 @@ object StaleFiles {
         }
         return n
     }
+
+    /**
+     * B7 (CO206, S2): part files (`*.part`) in [dir] that a killed process or a power cut left behind; run once at start,
+     * when no download of this process is older than [startMs]. The 2 s: file times can be rounded down to a second.
+     */
+    fun deleteParts(dir: File, startMs: Long): Int {
+        var n = 0
+        for (f in dir.listFiles() ?: return 0) {
+            if (f.isFile && f.name.endsWith(".part") && kotlin.math.abs(startMs - f.lastModified()) > 2_000 && f.delete()) n++
+        }
+        return n
+    }
 }

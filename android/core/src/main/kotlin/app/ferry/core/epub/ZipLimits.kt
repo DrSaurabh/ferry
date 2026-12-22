@@ -15,7 +15,7 @@ class ZipLimitException(message: String) : IOException(message)
  * Ph30 (design §5.5, M218(3)): zip-bomb limits of a book. [check] looks at the declared entry list (≤ 10 000
  * entries, ≤ 300 MB in all, ≤ 50 MB and ≤ 100:1 per entry); [counting] serves one entry through a stream that counts
  * the **inflated** bytes and stops at `min(declared size, 50 MB)` — a header that understates the size fails the read
- * — while [Budget] stops the whole book at 300 MB. Pure Kotlin (`ZipLimitsTest`).
+ * — while [Budget] stops one opening / one chapter at 300 MB. Pure Kotlin (`ZipLimitsTest`).
  */
 data class ZipLimits(
     val maxEntries: Int = 10_000,

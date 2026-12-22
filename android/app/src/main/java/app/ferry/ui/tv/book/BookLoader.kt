@@ -40,10 +40,13 @@ object BookLoader {
 
     fun dir(cacheDir: File) = File(cacheDir, "books").apply { mkdirs() }
 
+    /** B7 (CS210): every download has its own part file (two may overlap); left-overs go at the next start (`AppGraph`). */
+    fun newPart(cacheDir: File): File = File(dir(cacheDir), "download-${System.nanoTime()}.part")
+
     fun cached(cacheDir: File, key: String): File = File(dir(cacheDir), "$key.epub")
 
     suspend fun load(cacheDir: File, s: Screen.TvBook, gone: AtomicBoolean): BookUi {
-        val file = s.key?.let { cached(cacheDir, it) }?.takeIf { it.isFile } ?: when (val d = downloadChecked(cacheDir, s)) {
+        val file = s.key?.let { cached(cacheDir, it) }?.takeIf { it.isFile } ?: when (val d = downloadChecked(cacheDir, s, gone)) {
             is Got.File -> d.file
             is Got.Fail -> return BookUi.Message(d.text)
         }
@@ -83,14 +86,14 @@ object BookLoader {
         class Fail(val text: Int) : Got
     }
 
-    private suspend fun downloadChecked(cacheDir: File, s: Screen.TvBook): Got {
+    private suspend fun downloadChecked(cacheDir: File, s: Screen.TvBook, gone: AtomicBoolean): Got {
         val d = dir(cacheDir)
-        val part = File(d, "download.part")
+        val part = newPart(cacheDir)
         var mismatches = 0
         while (true) {
             var phoneHash: String? = null
             val hex = try {
-                download(s.url, part) { phoneHash = it } ?: return Got.Fail(R.string.tv_book_too_big)
+                download(s.url, part, gone) { phoneHash = it } ?: return Got.Fail(R.string.tv_book_too_big)
             } catch (e: CancellationException) {
                 part.delete()
                 throw e
@@ -100,15 +103,12 @@ object BookLoader {
                 return Got.Fail(R.string.tv_book_failed)
             }
             val size = part.length()
-            val api = AppGraph.connection.api()
-            val file = OutFile(s.outboxId ?: 0, s.name, if (s.size >= 0) s.size else size, s.mtimeMs, "book", s.url)
             // A phone's `open` of a PC file carries only the URL: the outbox id / PC folder are read from it.
             val loc = s.fsLoc ?: if (s.key == null && !s.cast) fsLocOf(s.url) else null
             val oid = s.outboxId ?: if (s.key == null && !s.cast) outboxIdOf(s.url) else null
             val verdict: Verdict = when {
                 s.key != null -> if (hex.equals(s.key, ignoreCase = true)) Verdict.Ok else Verdict.Changed
-                loc != null && api != null -> VerifiedDownload.verify(hex, file, { api.fsHash(loc, 30_000) }, log = { AppGraph.log("tv", it) })
-                oid != null && api != null -> VerifiedDownload.verify(hex, file, { api.outboxHash(oid, 30_000) }, log = { AppGraph.log("tv", it) })
+                loc != null || oid != null -> askPc(hex, s.name, if (s.size >= 0) s.size else size, s.mtimeMs, "book", s.url, loc, oid)
                 // Ph32 (B386, closes B381): a 2.2 phone sends the book's hash; a 2.1 phone sends none.
                 s.cast && phoneHash != null -> if (hex.equals(phoneHash, ignoreCase = true)) Verdict.Ok else Verdict.Mismatch
                 s.cast -> Verdict.Unverified
@@ -148,11 +148,26 @@ object BookLoader {
         }
     }
 
+    /** S2: [hex] against the PC's own hash of the file at [loc] / outbox [oid]; no PC = [Verdict.Timeout]. */
+    suspend fun askPc(
+        hex: String, name: String, size: Long, mtimeMs: Long?, kind: String, url: String,
+        loc: app.ferry.core.fs.FsLoc?, oid: Int?, limitMs: Long = VerifiedDownload.waitLimitMs(size),
+    ): Verdict {
+        val api = AppGraph.connection.api() ?: return Verdict.Timeout
+        val file = OutFile(oid ?: 0, name, size, mtimeMs, kind, url)
+        val log = { m: String -> AppGraph.log("tv", m) }
+        return when {
+            loc != null -> VerifiedDownload.verify(hex, file, { api.fsHash(loc, 30_000) }, limitMs, log = log)
+            oid != null -> VerifiedDownload.verify(hex, file, { api.outboxHash(oid, 30_000) }, limitMs, log = log)
+            else -> Verdict.Timeout
+        }
+    }
+
     /**
      * Downloads [url] to [part]; the SHA-256 (hex) of what was written, or null when it is over [MAX_BYTES].
      * [onHash] gets a valid `X-Ferry-Sha256` answer header (a 2.2 phone's cast, Ph32).
      */
-    private fun download(url: String, part: File, onHash: (String) -> Unit = {}): String? {
+    private fun download(url: String, part: File, gone: AtomicBoolean, onHash: (String) -> Unit = {}): String? {
         AppGraph.httpClient().newCall(Request.Builder().url(url).build()).execute().use { resp ->
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
             resp.header(CastFile.HASH_HEADER)?.trim()?.lowercase()?.takeIf { HEX64.matches(it) }?.let(onHash)
@@ -164,6 +179,7 @@ object BookLoader {
                 body.byteStream().use { inp ->
                     val buf = ByteArray(64 * 1024)
                     while (true) {
+                        if (gone.get()) throw CancellationException("the reader left") // B7: no reading on for nobody
                         val n = inp.read(buf)
                         if (n < 0) break
                         total += n

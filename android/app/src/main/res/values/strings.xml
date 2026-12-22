@@ -207,6 +207,7 @@
     <string name="tv_doc_opening">Opening…</string>
     <string name="tv_doc_too_large">Too large to show on the TV</string>
     <string name="tv_doc_pdf_broken">This PDF can\'t be shown on the TV</string>
+    <string name="tv_doc_not_intact">This file didn\'t arrive intact. Try again.</string>
     <string name="tv_doc_failed">Can\'t open this file</string>
     <!-- Ph30 (T21, design §5.5, M218): EPUB books on the TV -->
     <string name="tv_book_failed">Can\'t open this book</string>
@@ -541,7 +542,7 @@
     <string name="tv_update_installer">Press OK on the remote to install the update.</string>
     <string name="tv_copy_not_intact">The file arrived damaged twice — it was not kept. Try again from the phone.</string>
     <string name="tv_copy_too_big">This file is too big for the TV (2 GB at most).</string>
-    <string name="tv_copy_disk">The TV has no room for this file. Delete something on the TV and try again.</string>
+    <string name="tv_copy_disk">The TV has no room for this file. Free some space in the Fire TV\'s Settings (apps you don\'t use), then try again.</string>
     <string name="tv_copy_failed">The copy stopped — the phone went away. Try again from the phone.</string>
     <string name="tv_copy_hide">Hide</string>
     <string name="tv_received_other">The TV can open PDF files and EPUB books from here; Ferry updates can be installed.</string>
@@ -549,6 +550,7 @@
     <string name="copy_old_tv">Ferry on the TV is too old to take files from the phone. Update Ferry on the TV first.</string>
     <string name="copy_running">Copying %1$s to the TV… %2$s</string>
     <string name="copy_done">%1$s is on the TV — in From phones on Ferry\'s home.</string>
+    <string name="copy_no_room">The TV has no room for %1$s. Free some space in the Fire TV\'s Settings, then try again.</string>
     <string name="copy_failed">The TV couldn\'t keep %1$s. Try again.</string>
     <string name="copy_too_big">This file is too big for the TV (2 GB at most).</string>
     <string name="tv_update_button">Update Ferry on the TV</string>

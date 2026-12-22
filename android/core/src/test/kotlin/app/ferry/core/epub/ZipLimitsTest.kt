@@ -105,6 +105,18 @@ class ZipLimitsTest {
         book.close()
     }
 
+    /** B7 (CO215): paging back and forth reads the same chapters again; that never makes a book "too big". */
+    @Test fun readingAChapterAgainAndAgainIsNotTooBig() {
+        val f = tmp.newFile()
+        f.writeBytes(EpubFixtures.book(chapters = 2, paragraphs = 200))
+        val total = java.util.zip.ZipFile(f).use { z -> z.entries().asSequence().sumOf { it.size } }
+        val r = EpubBook.open(ZipFileAccess(f), ZipLimits(maxTotal = total), RegexXml)
+        val book = (r as EpubResult.Ok).book
+        val n = book.read("OEBPS/text/ch2.xhtml")!!.size
+        repeat(20) { assertEquals(n, book.read("OEBPS/text/ch2.xhtml")!!.size) }
+        book.close()
+    }
+
     @Test fun brokenZipAndMissingPartsAreReported() {
         assertEquals("parse_error", open(EpubFixtures.zip(listOf("mimetype" to "application/epub+zip".toByteArray()))).logName)
         try {

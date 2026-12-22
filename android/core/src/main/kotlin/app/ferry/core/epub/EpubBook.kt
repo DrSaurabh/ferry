@@ -58,7 +58,6 @@ class EpubBook internal constructor(
     private val sizes: Map<String, Long>,
     private val types: Map<String, String>,
     val limits: ZipLimits,
-    val budget: ZipLimits.Budget,
 ) : java.io.Closeable {
     fun has(path: String): Boolean = path in names
 
@@ -68,10 +67,14 @@ class EpubBook internal constructor(
     /** Declared (central directory) size of [path], -1 = unknown entry. */
     fun declaredSize(path: String): Long = sizes[path] ?: -1
 
-    /** A counting stream of [path] (normalised), null = not in the book. */
+    /**
+     * A counting stream of [path] (normalised), null = not in the book. B7 (CO215): its own budget, not one for the
+     * whole time the book is open (paging back reads chapters again); [open] checked the declared total, and no entry
+     * gives more than its declared size.
+     */
     fun stream(path: String): InputStream? {
         val raw = names[path] ?: return null
-        return limits.counting(zip.open(raw), sizes[path] ?: -1, budget)
+        return limits.counting(zip.open(raw), sizes[path] ?: -1, limits.budget())
     }
 
     /** All bytes of [path] through the limits (throws [ZipLimitException] / [IOException]). */
@@ -136,7 +139,7 @@ class EpubBook internal constructor(
             }
             val spine = opf.spine.mapNotNull { byId[it] }.filter { it in names }
             if (spine.isEmpty()) return EpubResult.ParseError("empty_spine")
-            return EpubResult.Ok(EpubBook(zip, opf.title?.trim()?.takeIf { it.isNotEmpty() }, spine, names, sizes, types, limits, budget))
+            return EpubResult.Ok(EpubBook(zip, opf.title?.trim()?.takeIf { it.isNotEmpty() }, spine, names, sizes, types, limits))
         }
     }
 }

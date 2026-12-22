@@ -13,6 +13,8 @@ class TransferLockRuleTest {
         assertTrue(TransferLockRule.wantLocks(uploading = true, phase = Phase.Checking, downloading = false))
         assertFalse(TransferLockRule.wantLocks(uploading = true, phase = Phase.WaitingForPc, downloading = false))
         assertTrue("a download still runs", TransferLockRule.wantLocks(uploading = true, phase = Phase.WaitingForPc, downloading = true))
+        assertFalse("a download that waits for the PC (B7)", TransferLockRule.wantLocks(uploading = false, phase = null, downloading = true, downloadWaits = true))
+        assertTrue("a send runs", TransferLockRule.wantLocks(uploading = true, phase = Phase.Sending, downloading = true, downloadWaits = true))
         assertFalse(TransferLockRule.wantLocks(uploading = false, phase = Phase.Finished, downloading = false))
     }
 }
