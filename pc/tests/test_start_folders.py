@@ -2,8 +2,16 @@
 import argparse
 import json
 import os
+import shutil
+import socket
+import subprocess
+import sys
+import time
+
+import pytest
 
 import ferry
+from helpers import ROOT
 
 
 def args():
@@ -88,3 +96,54 @@ def test_older_ferry_that_does_not_quit_is_reported(tmp_path):
     p = Port("2.2.0", stays=True)
     ok, logs = take(installed(tmp_path, "app-2.2.1", "app-2.2.1"), p)
     assert not ok and logs == ["update step=take_over result=failed from=2.2.0 to=2.2.1"]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="starts real installed copies (tray, window); Windows: ci_win_check.py")
+def test_two_real_copies_the_newer_one_ends_up_running(tmp_path):
+    """CX1 with real processes: 2.2.0 has the port, 2.2.1 (the installed current one) starts: 2.2.0 quits, 2.2.1 runs and
+    writes its good-start marker (which the launcher waits for)."""
+    root = tmp_path / "Ferry"
+    for v in ("2.2.0", "2.2.1"):
+        app = root / ("app-" + v)
+        app.mkdir(parents=True)
+        for n in os.listdir(ROOT):
+            if n.endswith(".py"):
+                shutil.copy(os.path.join(ROOT, n), str(app))
+        shutil.copytree(os.path.join(ROOT, "window"), str(app / "window"))
+        (app / "version.json").write_text('{"version": "%s"}' % v)
+    (root / "current.json").write_text('{"app": "app-2.2.1", "previous": "app-2.2.0", "pending": true}')
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    env = dict(os.environ, HOME=str(tmp_path))
+    procs = []
+
+    def start(v):
+        cmd = [sys.executable, str(root / ("app-" + v) / "ferry.py"), "--port", str(port), "--discovery-port", "0",
+               "--background", "--inbox", str(tmp_path / "in"), "--outbox", str(tmp_path / "out")]
+        procs.append(subprocess.Popen(cmd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                      stderr=subprocess.DEVNULL))
+        return procs[-1]
+
+    def wait(what, ok):
+        t0 = time.time()
+        while not ok():
+            assert time.time() - t0 < 30, what
+            time.sleep(0.2)
+    try:
+        old = start("2.2.0")
+        wait("the older Ferry runs", lambda: ferry.local_info_version(port) == "2.2.0")
+        new = start("2.2.1")
+        wait("the newer Ferry runs", lambda: ferry.local_info_version(port) == "2.2.1")
+        wait("the older one has quit", lambda: old.poll() is not None)
+        assert old.returncode == 0 and new.poll() is None
+        marker = root / "app-2.2.1" / ferry.START_OK_NAME       # on Windows: data\\start-ok.json
+        wait("its good start", marker.exists)
+        assert json.loads(marker.read_text())["version"] == "2.2.1"
+        assert start("2.2.0").wait(30) == 0                     # an older start now only asks for the window
+        assert ferry.local_info_version(port) == "2.2.1"
+    finally:
+        for p in procs:
+            if p.poll() is None:
+                p.terminate()
+            p.wait(10)

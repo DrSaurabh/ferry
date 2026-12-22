@@ -259,4 +259,30 @@ class PlayOnTvTest {
             SendHelpers.waitUntil("nothing waits any more", 5_000) { vm!!.pending.value == null }
         }
     }
+
+    /** B7 (CO201): an album of 600 photos cast from this phone: the TV takes the first part, and the phone says so. */
+    @Test
+    fun aBigAlbumFromThePhoneIsNotRefused() {
+        prefs(CastHelpers.loopback)
+        val one = app.ferry.media.CastFiles.build(ctx.contentResolver, listOf(CastHelpers.pick("CAST_1.jpg", false))).single()
+        val files = List(600) { app.ferry.core.cast.CastFile("Holiday photo %04d.jpg".format(it), "image/jpeg", one.source) }
+        CastHelpers.launchLoopback().use { sc ->
+            PhoneNav.waitSend(sc)
+            PhoneNav.select(sc, Tab.Tv)
+            sc.onActivity {
+                val id = AppGraph.casting.handOver(app.ferry.cast.CastPlan(CastHelpers.loopback, "Loopback TV", "photos", files, 5_000))
+                app.ferry.service.CastService.start(it, id)
+            }
+            SendHelpers.waitUntil("slideshow on the TV", 20_000) { CastHelpers.tv.let { it.kind == "photos" && it.playing } }
+            val s = AppGraph.casting.session.value!!
+            Probe.record("cast_cut", "count=${s.count} tv=${CastHelpers.tv.count}")
+            assertTrue("cut: ${s.count}", s.cut && s.count in 100..599)
+            assertEquals(s.count, CastHelpers.tv.count)
+            SendHelpers.waitText(str(R.string.tv_open_cut), 10_000)
+            SendHelpers.settle()
+            Shots.take("cast-cut")
+            sc.onActivity { app.ferry.service.CastService.stop(it) }
+            SendHelpers.waitUntil("cast over", 15_000) { AppGraph.casting.session.value?.phase == app.ferry.cast.CastPhase.Ended }
+        }
+    }
 }

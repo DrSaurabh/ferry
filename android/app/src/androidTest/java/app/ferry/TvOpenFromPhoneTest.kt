@@ -57,6 +57,8 @@ class TvOpenFromPhoneTest {
             SendHelpers.waitUntil("player", 15_000) { t.screen() is Screen.TvPlayer && TvPlayerState.host != null }
             assertEquals(key, (t.screen() as Screen.TvPlayer).resumeKey)
             SendHelpers.waitUntil("playing", 30_000) { t.main { TvPlayerState.host?.player?.isPlaying == true } }
+            // B7 (CO203): what the phone's cast service reads to end its own session.
+            assertEquals("pc", runBlocking { phone.client.stateV2() }.source)
             assertEquals("first time: no question", null, TvPlayerState.resumeOffer)
             phone.key("home")
             SendHelpers.waitUntil("home", 10_000) { t.screen() is Screen.TvHome }
