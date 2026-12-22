@@ -75,6 +75,15 @@ object TvOpen {
     /** A TV before 2.2 has no book reader: it would show an EPUB as text. */
     fun tvTooOld(p: Plan, st: TvStateV2?): Boolean = p.needsV3 && st != null && st.api < ControlV3.API
 
+    /** B7 (CO201): an `open` built elsewhere (Browse › From PC), cut to what the TV takes in one go. */
+    fun fit(r: ControlRequest): Plan {
+        val list = r.items.orEmpty()
+        val at = (r.start ?: 0).coerceIn(0, (list.size - 1).coerceAtLeast(0))
+        val name = list.getOrNull(at)?.name ?: ""
+        val (items, start) = if (list.isEmpty()) list to 0 else window(list, at)
+        return Plan(r.copy(items = items, start = start), name, cut = items.size < list.size, needsV3 = name.endsWith(".epub", ignoreCase = true))
+    }
+
     private fun plan(kind: String, list: List<FsEntry>, start: Int, name: String, more: Boolean, intervalMs: Long, url: (FsEntry) -> String): Plan {
         val (items, at) = window(list.map { item(it, url(it)) }, start)
         val req = ControlRequest(
@@ -91,7 +100,7 @@ object TvOpen {
     )
 
     /** As many [items] as fit in [max] bytes of JSON: from [start] on, then before it; and [start]'s new index. */
-    internal fun window(items: List<CastItem>, start: Int, max: Int = MAX_BODY): Pair<List<CastItem>, Int> {
+    fun window(items: List<CastItem>, start: Int, max: Int = MAX_BODY): Pair<List<CastItem>, Int> {
         var left = max - 512 // the request around the list
         fun fits(i: Int): Boolean {
             left -= FerryJson.encodeToString(CastItem.serializer(), items[i]).toByteArray(Charsets.UTF_8).size + 1

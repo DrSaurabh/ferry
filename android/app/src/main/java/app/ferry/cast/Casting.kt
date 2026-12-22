@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicInteger
 enum class CastPhase { Starting, Playing, Ended }
 
 /** Why a cast ended other than by the phone's Stop (shown on the Remote). */
-enum class CastProblem { CantServe, CantReachTv, TvRefused, StoppedOnTv, LostTv, OldTv, CopyFailed }
+enum class CastProblem { CantServe, CantReachTv, TvRefused, StoppedOnTv, LostTv, OldTv, CopyFailed, NotInFront, Replaced }
 
 /** One Play on TV session (design §6), as the Remote and the notification show it. */
 data class CastSession(
@@ -37,6 +37,8 @@ data class CastSession(
     val problem: CastProblem? = null,
     /** Ph32 (M2): a copy / Ferry update ([kind] `copy` | `install`): the TV's report of it (state `copy`). */
     val copy: app.ferry.core.model.CopyInfo? = null,
+    /** B7 (CO201): more was picked than the TV takes in one go; it has the first part ([count] = what it has). */
+    val cut: Boolean = false,
 )
 
 /** What the picker hands to CastService (in-process, like the send hand-over [CP8]). */

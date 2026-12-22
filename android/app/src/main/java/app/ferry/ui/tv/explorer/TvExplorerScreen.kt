@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -29,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +68,7 @@ import app.ferry.ui.tv.TvMenuKind
 import app.ferry.ui.tv.TvPhoto
 import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /**
  * Where the TV explorer is (Ph28a, X4): kept outside the screen so a video / photo / document opened from a folder
@@ -129,6 +132,32 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
         }
         TvExplorerProbe.roots = roots
     }
+    val scope = rememberCoroutineScope()
+    val grid = rememberLazyGridState()
+    var loads by remember { mutableStateOf(0) } // a folder was read (not: one more page of it): place the focus
+    var paging by remember { mutableStateOf(false) }
+
+    /** B7 (CO202): the next 500 entries of the folder on show (the PC lists that many at a time); false = no more. */
+    suspend fun nextPage(): Boolean {
+        val l = listing ?: return false
+        val at = loc ?: return false
+        if (paging || l.entries.size >= l.total) return false
+        paging = true
+        try {
+            val p = PcExplorer.list(api, at, sort, l.entries.size)
+            if (listing !== l) return false // another folder or order meanwhile
+            val all = (l.entries + p.entries).distinctBy { it.name }
+            listing = l.copy(entries = all, total = if (all.size == l.entries.size) all.size else p.total)
+            TvExplorerProbe.listing = listing
+            return true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return false // logged by `list`; asked again with the next move of the focus
+        } finally {
+            paging = false
+        }
+    }
     LaunchedEffect(loc, sort) {
         listing = null
         listFailed = false
@@ -136,7 +165,16 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
         TvExplorerProbe.listing = null
         val l = loc ?: return@LaunchedEffect
         listing = try {
-            PcExplorer.list(api, l, sort, 0)
+            // The tile to come back to may be on a later page.
+            var got = PcExplorer.list(api, l, sort, 0)
+            val want = TvExplorer.focusKey?.takeIf { it.startsWith("item:") }?.removePrefix("item:")
+            while (want != null && got.entries.size < got.total && got.entries.none { it.name == want }) {
+                val p = PcExplorer.list(api, l, sort, got.entries.size)
+                val all = (got.entries + p.entries).distinctBy { it.name }
+                if (all.size == got.entries.size) break
+                got = got.copy(entries = all, total = p.total)
+            }
+            got
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -144,11 +182,17 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
             null
         }
         TvExplorerProbe.listing = listing
+        loads++
     }
     val entries = listing?.entries.orEmpty()
+    // The focus comes near the end of what is loaded → the next page.
+    LaunchedEffect(focused, entries.size) {
+        val i = if (focused?.startsWith("item:") == true) entries.indexOfFirst { "item:" + it.name == focused } else -1
+        if (i >= entries.size - PAGE_AHEAD && i >= 0) scope.launch { nextPage() }
+    }
 
     // Focus: the remembered tile / place, else the folder's first tile, else the place in the left list.
-    LaunchedEffect(roots, listing) {
+    LaunchedEffect(roots, loads) {
         val r = roots ?: return@LaunchedEffect
         val want = TvExplorer.focusKey
         val key = when {
@@ -159,6 +203,8 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
             r.isNotEmpty() -> "root:" + r.first().id
             else -> return@LaunchedEffect
         }
+        val i = entries.indexOfFirst { "item:" + it.name == key }
+        if (i >= 0 && grid.layoutInfo.visibleItemsInfo.none { it.index == i }) grid.scrollToItem(i)
         requestFocusSoon(req(key)) { focused == key }
     }
 
@@ -235,9 +281,13 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
                 PcExplorer.sort = sort
                 AppGraph.log("tv", "explorer sort ${sort.query}")
             }
-            TvMenuItem.SLIDESHOW -> {
+            TvMenuItem.SLIDESHOW -> scope.launch {
                 val here = loc
-                val photos = entries.filter { it.kind == FsKind.PHOTO }
+                while (true) { // the whole folder, not only the pages seen so far
+                    if (paging) kotlinx.coroutines.delay(50) else if (!nextPage()) break
+                }
+                if (loc != here) return@launch
+                val photos = listing?.entries.orEmpty().filter { it.kind == FsKind.PHOTO }
                 if (here == null || photos.isEmpty()) {
                     message = res.getString(R.string.tv_explorer_no_photos)
                     TvExplorerProbe.message = message
@@ -314,6 +364,7 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
                         val here = loc!!
                         LazyVerticalGrid(
                             columns = GridCells.Fixed(COLUMNS),
+                            state = grid,
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                             contentPadding = PaddingValues(8.dp),
@@ -354,6 +405,9 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
 
 /** B343: 4 tiles a row as the mockup (design §4.4 said 5: names were cut to 3 letters on a 1080p TV). */
 private const val COLUMNS = 4
+
+/** B7 (CO202): the next page is asked when the focus is this close to the last loaded tile (6 rows). */
+private const val PAGE_AHEAD = 24
 
 private val EXPLORER_STATE = app.ferry.core.model.TvStateV2(screen = app.ferry.core.model.TvStateV2.SCREEN_EXPLORER)
 

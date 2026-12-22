@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -92,6 +93,29 @@ import java.util.Locale
  * phone" (M238: no zip). Ph35 (X2): "Play on TV" / "Show on TV" in the sheet, the preview and the selection bar;
  * long-press on a folder → its sheet with the slideshow of its photos ([TvOpen]). Back: search → selection → up one folder (the tab's stack is the folder path). Read-only (S3).
  */
+/**
+ * B7 (CO211, V6): what the person did in one PC folder: picks, the pages loaded with "Show more", the search. Kept while
+ * the folder is on the PC tab's stack, so another tab, the lock screen or a new connection to the PC loses nothing.
+ */
+class PcFolderState {
+    var listing by mutableStateOf<FsListing?>(null)
+    var entries by mutableStateOf<List<FsEntry>>(emptyList())
+    var selected by mutableStateOf<Set<String>>(emptySet())
+    var searching by mutableStateOf(false)
+    var query by mutableStateOf("")
+    var hits by mutableStateOf<List<FsHit>?>(null)
+    var truncated by mutableStateOf(false)
+}
+
+class PcFolderStates : androidx.lifecycle.ViewModel() {
+    private val open = HashMap<FsLoc, PcFolderState>()
+    fun of(loc: FsLoc, stack: List<Screen>): PcFolderState {
+        open.keys.retainAll { Screen.PcFolder(it) in stack } // folders left while another tab was shown
+        return open.getOrPut(loc) { PcFolderState() }
+    }
+    fun forget(loc: FsLoc) { open.remove(loc) }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv: (TvOpen.Plan) -> Unit) {
@@ -102,28 +126,35 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
     val api = PcExplorer.api(conn)
     val scope = rememberCoroutineScope()
     var sort by remember { mutableStateOf(PcExplorer.sort) }
-    var listing by remember { mutableStateOf<FsListing?>(null) }
-    var entries by remember { mutableStateOf<List<FsEntry>>(emptyList()) }
+    val states: PcFolderStates = androidx.lifecycle.viewmodel.compose.viewModel()
+    val st = remember(loc) { states.of(loc, nav.stack) }
+    DisposableEffect(loc) { onDispose { if (Screen.PcFolder(loc) !in nav.stack) states.forget(loc) } } // left with Back
     var failed by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
-    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
     var sheet by remember { mutableStateOf<FsEntry?>(null) }
     var preview by remember { mutableIntStateOf(-1) }
-    var searching by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
-    var hits by remember { mutableStateOf<List<FsHit>?>(null) }
-    var truncated by remember { mutableStateOf(false) }
     var sheetLoc by remember { mutableStateOf<FsLoc?>(null) }
     var sheetNote by remember { mutableStateOf<String?>(null) }
     var tvBusy by remember { mutableStateOf(false) }
     val canSave = app.ferry.media.DownloadSinks.supported
 
-    suspend fun load(a: FerryApi, offset: Int) {
+    /** The next page ([more]), or the folder again: as many pages as were shown, and on until every pick is in them. */
+    suspend fun load(a: FerryApi, more: Boolean) {
         loading = true
         try {
-            val l = PcExplorer.list(a, loc, sort, offset)
-            entries = if (offset == 0) l.entries else entries + l.entries
-            listing = l
+            val shown = st.entries.size
+            var all = if (more) st.entries else emptyList()
+            var l: FsListing
+            do {
+                l = PcExplorer.list(a, loc, sort, all.size)
+                val before = all.size
+                all = (all + l.entries).distinctBy { it.name } // the folder may change between two pages
+                if (all.size == before) break
+            } while (!more && all.size < l.total && (all.size < shown || !all.mapTo(HashSet()) { it.name }.containsAll(st.selected)))
+            val entries = all
+            st.entries = all
+            st.listing = l
+            st.selected = st.selected.intersect(all.mapTo(HashSet()) { it.name }) // only files gone from the PC drop out
             failed = false
             PcExplorer.lastFolder = loc
             PcProbe.grid = FsRules.gridView(entries) // before `loc`: tests wait for `loc`, then read `grid`
@@ -139,18 +170,17 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
     }
     LaunchedEffect(api, sort) {
         if (api == null) return@LaunchedEffect
-        selected = emptySet()
-        load(api, 0)
+        load(api, more = false)
     }
-    val grid = FsRules.gridView(entries)
+    val grid = FsRules.gridView(st.entries)
     PcProbe.grid = grid
-    PcProbe.selected = selected
-    val media = entries.filter { it.isMedia }
+    PcProbe.selected = st.selected
+    val media = st.entries.filter { it.isMedia }
     LaunchedEffect(preview >= 0) { onLayer(preview >= 0) }
 
     // Back order: the preview and the sheet handle their own; then search, then selection, then up (registered last wins).
-    BackHandler(enabled = selected.isNotEmpty()) { selected = emptySet() }
-    BackHandler(enabled = searching) { searching = false; hits = null; query = "" }
+    BackHandler(enabled = st.selected.isNotEmpty()) { st.selected = emptySet() }
+    BackHandler(enabled = st.searching) { st.searching = false; st.hits = null; st.query = "" }
 
     fun open(e: FsEntry, at: FsLoc = loc.child(e.name)) {
         when {
@@ -169,7 +199,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
     }
 
     val interval = AppGraph.prefs.slideshowSeconds.coerceIn(1, 60) * 1000L
-    val more = (listing?.total ?: 0) > entries.size
+    val more = (st.listing?.total ?: 0) > st.entries.size
 
     /** The file or folder [e] at [at] on the TV; the list comes from its own folder (a search hit's, a folder's: asked now). */
     fun showOnTv(a: FerryApi, e: FsEntry, at: FsLoc) {
@@ -184,7 +214,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
                 onTv(p)
             }
         }
-        if (!e.isFolder && (dir == loc || !e.isMedia)) return go(entries, more)
+        if (!e.isFolder && (dir == loc || !e.isMedia)) return go(st.entries, more)
         if (tvBusy) return
         tvBusy = true
         scope.launch {
@@ -202,14 +232,14 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
     }
 
     fun search(a: FerryApi) {
-        val q = query.trim()
+        val q = st.query.trim()
         if (q.isEmpty()) return
         scope.launch {
             val t0 = System.currentTimeMillis()
             try {
                 val r = a.fsSearch(loc, q)
-                hits = r.results
-                truncated = r.truncated
+                st.hits = r.results
+                st.truncated = r.truncated
                 PcProbe.searchHits = r.results.map { it.parts }
                 AppGraph.event("fs.search", "root" to loc.root, "depth" to loc.parts.size, "results" to r.results.size,
                     "ms" to System.currentTimeMillis() - t0, "result" to if (r.truncated) "truncated" else "ok")
@@ -219,25 +249,25 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
                 AppGraph.log("pc", "search failed: $e")
                 AppGraph.event("fs.search", "root" to loc.root, "depth" to loc.parts.size, "ms" to System.currentTimeMillis() - t0,
                     "result" to "failed")
-                hits = emptyList()
+                st.hits = emptyList()
             }
         }
     }
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).testTag("pc-folder")) {
-        val title = listing?.path?.lastOrNull() ?: loc.name ?: loc.root
-        if (selected.isNotEmpty()) {
+        val title = st.listing?.path?.lastOrNull() ?: loc.name ?: loc.root
+        if (st.selected.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                FerryIconButton(onClickLogged("pc.clear") { selected = emptySet() }, R.drawable.ic_close, stringResource(R.string.pc_clear))
-                Text(stringResource(R.string.pc_selected_n, selected.size), Modifier.padding(start = 8.dp).weight(1f),
+                FerryIconButton(onClickLogged("pc.clear") { st.selected = emptySet() }, R.drawable.ic_close, stringResource(R.string.pc_clear))
+                Text(stringResource(R.string.pc_selected_n, st.selected.size), Modifier.padding(start = 8.dp).weight(1f),
                     style = MaterialTheme.typography.titleLarge)
             }
-        } else if (searching) {
+        } else if (st.searching) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                FerryIconButton(onClickLogged("pc.search_close") { searching = false; hits = null; query = "" }, R.drawable.ic_arrow_back,
+                FerryIconButton(onClickLogged("pc.search_close") { st.searching = false; st.hits = null; st.query = "" }, R.drawable.ic_arrow_back,
                     stringResource(R.string.back))
                 OutlinedTextField(
-                    value = query, onValueChange = { query = it.take(100) }, singleLine = true,
+                    value = st.query, onValueChange = { st.query = it.take(100) }, singleLine = true,
                     placeholder = { Text(stringResource(R.string.pc_search_hint, title)) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { app.ferry.ui.common.TapLog.tap("fs_search"); api?.let { search(it) } }),
@@ -250,13 +280,13 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
             }
         } else {
             PhoneTopBar(title, showBack = nav.stack.size > 1, modifier = Modifier.padding(start = 8.dp, end = 4.dp, top = 4.dp), actions = {
-                FerryIconButton(onClickLogged("pc.search") { searching = true }, R.drawable.ic_search, stringResource(R.string.pc_search),
+                FerryIconButton(onClickLogged("pc.search") { st.searching = true }, R.drawable.ic_search, stringResource(R.string.pc_search),
                     modifier = Modifier.testTag("pc-search"))
             })
         }
         // Breadcrumb (tap = jump) and the two sort chips (M236(g)).
-        val path = listing?.path.orEmpty()
-        if (path.isNotEmpty() && !searching) {
+        val path = st.listing?.path.orEmpty()
+        if (path.isNotEmpty() && !st.searching) {
             LazyRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 itemsIndexed(path) { i, name ->
                     val target = FsLoc(loc.root, loc.parts.take(i))
@@ -267,7 +297,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
                 }
             }
         }
-        if (!searching) {
+        if (!st.searching) {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FerryChip(sort == FsSort.Name, onClickLogged("pc.sort_name") { sort = FsSort.Name; PcExplorer.sort = FsSort.Name },
                     stringResource(R.string.pc_sort_name), Modifier.testTag("pc-sort-name"))
@@ -280,29 +310,29 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
         Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
-            val h = hits
+            val h = st.hits
             when {
-                searching && h != null -> SearchResults(h, truncated, loc) { hit ->
+                st.searching && h != null -> SearchResults(h, st.truncated, loc) { hit ->
                     val at = hit.loc(loc.root)
                     if (hit.kind == "folder") PcExplorer.openDeep(nav, at) else open(hit.entry(), at)
                 }
-                searching -> Unit
+                st.searching -> Unit
                 failed -> Text(stringResource(R.string.pc_cant_open), Modifier.padding(16.dp).testTag("pc-cant-open"),
                     style = MaterialTheme.typography.bodyLarge)
-                listing != null && entries.isEmpty() -> Text(stringResource(R.string.pc_empty_folder), Modifier.padding(16.dp),
+                st.listing != null && st.entries.isEmpty() -> Text(stringResource(R.string.pc_empty_folder), Modifier.padding(16.dp),
                     style = MaterialTheme.typography.bodyLarge)
                 else -> {
                     val tap = { e: FsEntry ->
-                        if (selected.isNotEmpty()) {
-                            if (!e.isFolder) selected = if (e.name in selected) selected - e.name else selected + e.name
+                        if (st.selected.isNotEmpty()) {
+                            if (!e.isFolder) st.selected = if (e.name in st.selected) st.selected - e.name else st.selected + e.name
                         } else {
                             open(e)
                         }
                     }
                     val long = { e: FsEntry ->
                         when {
-                            !e.isFolder -> if (canSave || TvOpen.castKind(e.kind) != null) selected = selected + e.name
-                            selected.isEmpty() -> { // M236(b): the action sheet is for documents and folders
+                            !e.isFolder -> if (canSave || TvOpen.castKind(e.kind) != null) st.selected = st.selected + e.name
+                            st.selected.isEmpty() -> { // M236(b): the action sheet is for documents and folders
                                 sheetNote = null
                                 sheetLoc = loc.child(e.name)
                                 sheet = e
@@ -312,52 +342,51 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
                     if (grid) {
                         LazyVerticalGrid(GridCells.Adaptive(104.dp), Modifier.fillMaxSize().padding(horizontal = 8.dp).testTag("pc-grid"),
                             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            items(entries, key = { it.name }) { e ->
+                            items(st.entries, key = { it.name }) { e ->
                                 val gid = app.ferry.service.Downloads.fsId(loc.child(e.name))
                                 val gst = downloads[gid] // read always: it is what recomposes the cell when a save starts
                                 val gf = AppGraph.downloads.file(gid)
                                 val status = if (gf != null) PcExplorer.statusText(ctx.resources, gst, gf) else null
-                                GridCell(api, loc, e, if (selected.isEmpty() || e.isFolder) null else e.name in selected, status,
-                                    Modifier.combinedClickable(onClick = onClickLogged(if (e.isFolder && selected.isEmpty()) "fs_folder" else "pc.file") { tap(e) }, // tap-id: fs_folder|pc.file
+                                GridCell(api, loc, e, if (st.selected.isEmpty() || e.isFolder) null else e.name in st.selected, status,
+                                    Modifier.combinedClickable(onClick = onClickLogged(if (e.isFolder && st.selected.isEmpty()) "fs_folder" else "pc.file") { tap(e) }, // tap-id: fs_folder|pc.file
                                         onLongClick = onClickLogged("pc.select") { long(e) }))
                             }
-                            if (more) item(span = { GridItemSpan(maxLineSpan) }) { ShowMore { api?.let { scope.launch { load(it, entries.size) } } } }
+                            if (more) item(span = { GridItemSpan(maxLineSpan) }) { ShowMore { api?.let { scope.launch { load(it, more = true) } } } }
                         }
                     } else {
                         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("pc-list"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(entries, key = { it.name }) { e ->
+                            items(st.entries, key = { it.name }) { e ->
                                 val id = app.ferry.service.Downloads.fsId(loc.child(e.name))
                                 val f = AppGraph.downloads.file(id)
-                                val st = downloads[id]
-                                val sub = (if (f != null) PcExplorer.statusText(ctx.resources, st, f) else null) ?: subtitle(e)
-                                val mark = if (selected.isEmpty() || e.isFolder) "" else if (e.name in selected) "✓ " else "○ "
+                                val dl = downloads[id]
+                                val sub = (if (f != null) PcExplorer.statusText(ctx.resources, dl, f) else null) ?: subtitle(e)
+                                val mark = if (st.selected.isEmpty() || e.isFolder) "" else if (e.name in st.selected) "✓ " else "○ "
                                 FerryListRow(mark + e.name,
-                                    Modifier.testTag("pc-entry-" + e.name).combinedClickable(onClick = onClickLogged(if (e.isFolder && selected.isEmpty()) "fs_folder" else "pc.file") { tap(e) }, // tap-id: fs_folder|pc.file
+                                    Modifier.testTag("pc-entry-" + e.name).combinedClickable(onClick = onClickLogged(if (e.isFolder && st.selected.isEmpty()) "fs_folder" else "pc.file") { tap(e) }, // tap-id: fs_folder|pc.file
                                         onLongClick = onClickLogged("pc.select") { long(e) }),
                                     subtitle = sub, icon = PcExplorer.icon(e.kind))
                             }
-                            if (more) item("more") { ShowMore { api?.let { scope.launch { load(it, entries.size) } } } }
+                            if (more) item("more") { ShowMore { api?.let { scope.launch { load(it, more = true) } } } }
                         }
                     }
                 }
             }
         }
-        if (selected.isNotEmpty() && api != null) {
-            val chosen = entries.filter { it.name in selected }
+        if (st.selected.isNotEmpty() && api != null) {
+            val chosen = st.entries.filter { it.name in st.selected }
             val picks = TvOpen.picks(chosen.map { it.kind })
             if (picks == TvOpen.Picks.Mixed) Text(stringResource(R.string.tv_pick_one_kind), Modifier.padding(horizontal = 16.dp).testTag("pc-tv-mixed"),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("pc-bar"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (canSave) FerryButton(onClick = onClickLogged("pc.save") {
-                    PcExplorer.save(ctx, api, entries.filter { it.name in selected }.map { loc.child(it.name) to it })
-                    selected = emptySet()
+                    PcExplorer.save(ctx, api, st.entries.filter { it.name in st.selected }.map { loc.child(it.name) to it })
+                    st.selected = emptySet()
                 }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
-                    Text(stringResource(R.string.pc_save_n, selected.size), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.pc_save_n, st.selected.size), style = MaterialTheme.typography.titleMedium)
                 }
                 if (picks == TvOpen.Picks.Video || picks == TvOpen.Picks.Show) FerryTonalButton(onClick = onClickLogged("pc.tv") {
-                    TvOpen.picked(chosen, entries, interval, more) { a -> api.absoluteUrl(api.fsFileUrl(loc.child(a.name))) }?.let {
-                        selected = emptySet()
-                        onTv(it)
+                    TvOpen.picked(chosen, st.entries, interval, more) { a -> api.absoluteUrl(api.fsFileUrl(loc.child(a.name))) }?.let {
+                        onTv(it) // the picks stay, as in the Send tab (B402, B7)
                     }
                 }, modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("pc-bar-tv")) {
                     Text(stringResource(if (picks == TvOpen.Picks.Video) R.string.picker_play else R.string.show_on_tv), style = MaterialTheme.typography.titleMedium)

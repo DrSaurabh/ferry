@@ -95,4 +95,45 @@ class TvExplorerTest {
             assertTrue(SendHelpers.logged("card.ok kind=video opened=tv_player"))
         }
     }
+
+    /** B7 (CO202): a folder with more entries than one page (600 photos): all of it is reachable, in place and as a slideshow. */
+    @Test
+    fun aBigFolderIsNotCut() {
+        LaunchHelpers.cleanPrefs(welcomeDone = false)
+        TvHelpers.leaveTouchMode()
+        AppGraph.prefs.manual = HostPort.parse(pcF)
+        LaunchHelpers.launch().use { sc ->
+            SendHelpers.waitConnected()
+            val t = TvHelpers(sc)
+            val phone = PhoneRemote(t)
+            SendHelpers.waitUntil("home shown", 20_000) { t.screen() is Screen.TvHome }
+            val big = FsLoc("T", listOf("Photos", "Holiday 600"))
+            fun size() = TvExplorerProbe.listing?.entries?.size
+
+            // The first page only; back on a tile near its end (as after a photo): the next page comes by itself.
+            sc.onActivity { a ->
+                TvExplorer.reset()
+                a.nav!!.push(Screen.TvExplorer)
+                TvExplorer.loc.value = big
+            }
+            SendHelpers.waitUntil("first page", 20_000) { TvExplorerProbe.loc == big && size() == 500 }
+            focus("first tile", "item:IMG_0001.jpg", 15_000)
+            assertEquals("not loaded before it is needed", 500, size())
+            phone.key("back")
+            SendHelpers.waitUntil("up to Photos", 10_000) { TvExplorerProbe.loc == big.parent() && TvExplorerProbe.listing != null }
+            sc.onActivity { TvExplorer.focusKey = "item:IMG_0490.jpg"; TvExplorer.loc.value = big }
+            SendHelpers.waitUntil("second page (${size()})", 20_000) { TvExplorerProbe.loc == big && size() == 600 }
+            focus("the tile near the end", "item:IMG_0490.jpg", 15_000)
+            phone.key("down")
+            focus("one row on", "item:IMG_0494.jpg")
+
+            // Back to a tile of the second page.
+            phone.key("back")
+            SendHelpers.waitUntil("up again", 10_000) { TvExplorerProbe.loc == big.parent() && TvExplorerProbe.listing != null }
+            sc.onActivity { TvExplorer.focusKey = "item:IMG_0600.jpg"; TvExplorer.loc.value = big }
+            focus("the last photo of the folder", "item:IMG_0600.jpg", 20_000)
+            SendHelpers.settle()
+            Shots.take("tv-explorer-600")
+        }
+    }
 }

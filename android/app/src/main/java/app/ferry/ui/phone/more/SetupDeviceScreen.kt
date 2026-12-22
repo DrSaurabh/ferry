@@ -66,7 +66,7 @@ fun SetupDeviceScreen(nav: Navigator) {
     suspend fun restart() {
         val (p, zip, apk, addr) = withContext(Dispatchers.IO) {
             val p = SetupHost.start(ctx.applicationContext)
-            Quad(p, SetupHost.store(ctx).servable() != null, SetupHost.ownApk(ctx) != null, SetupHost.ownAddress(ctx))
+            Quad(p, SetupHost.store(ctx).servable() != null, SetupHost.ownApk(ctx) != null, AppGraph.homeNetworks.homeAddress())
         }
         port = p ?: 0
         failed = p == null

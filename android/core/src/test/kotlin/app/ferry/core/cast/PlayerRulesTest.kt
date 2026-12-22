@@ -56,6 +56,33 @@ class FrameStepTest {
         walk(vfr, null, 100, -1, 30)
     }
 
+    /** B7 (CO209): jumps while paused (±10 s, the seek bar) between steps: every step still moves exactly one frame. */
+    @Test
+    fun jumpsWhilePausedAreNotFrameGaps() {
+        val frames = cfr(29.97, 3_000)
+        for (fps in listOf(29.97f, null)) for (dir in listOf(1, -1)) for (first in listOf(1, -1, 0)) {
+            val fs = FrameStep { fps }
+            for (i in 0..600) fs.onFrame(frames[i])
+            var at = 600
+            fun step(d: Int) {
+                val landed = shown(frames, fs.targetUs(d, frames[at]), true)
+                assertEquals("fps $fps first $first dir $d from $at", at + d, landed)
+                at = landed
+                fs.onFrame(frames[at])
+            }
+            fun jump(n: Int) { at += n; fs.onFrame(frames[at]) }
+            if (first != 0) step(first)
+            for (n in listOf(300, 300, -300, 900, 40)) {
+                jump(n)
+                step(dir)
+                step(dir)
+            }
+        }
+        val slow = FrameStep { 2f } // a 2 fps recording: its frames are 500 ms apart
+        for (i in 0..5) slow.onFrame(i * 500_000L)
+        assertEquals(500_000L, slow.intervalUs())
+    }
+
     @Test
     fun intervalFallbacks() {
         assertEquals(FrameStep.FALLBACK_US, FrameStep().intervalUs())

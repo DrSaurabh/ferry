@@ -127,6 +127,15 @@ class PlayOnTvTest {
             Shots.take("pc-select-tv")
             o = toTv(sc, str(R.string.show_on_tv))
             assertEquals(listOf("Beach 1.jpg", "Beach 4.jpg"), o.items!!.map { it.name })
+            // B7 (CO211): back on the PC tab the picks are still there; a new look at the PC (as after the lock screen) keeps them.
+            PcProbe.selected = emptySet()
+            PhoneNav.select(sc, Tab.Pc)
+            SendHelpers.waitUntil("picks kept over the tab switch", 10_000) { PcProbe.selected == setOf("Beach 1.jpg", "Beach 4.jpg") }
+            sc.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+            sc.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+            SendHelpers.waitConnected()
+            SendHelpers.settle()
+            assertEquals("picks kept over leaving Ferry", setOf("Beach 1.jpg", "Beach 4.jpg"), PcProbe.selected)
 
             // ---- A folder (long-press): no photos → says so; 600 photos → what fits, and the phone says there is more.
             folder(sc, t)

@@ -74,8 +74,12 @@ class CastViewModel : ViewModel() {
     /** Ph35: waiting for the TV ([TvPending]); null = nothing. */
     val pending = MutableStateFlow<TvPending?>(null)
 
+    /** B7 (CO213): what waited for the TV in vain for 2 min (its name); shown until something else is chosen. */
+    val waitedOut = MutableStateFlow<String?>(null)
+
     fun dropPending(why: String) {
         val p = pending.value ?: return
+        if (why == "timeout") waitedOut.value = p.name
         pending.value = null
         AppGraph.event("tv.open", "from" to if (p is TvPending.Open) "pc" else "send", "result" to why)
     }
@@ -384,7 +388,28 @@ class CastViewModel : ViewModel() {
         return app.ferry.core.util.Hex.encode(md.digest())
     }
 
+    /** B7 (CS209, CO204): something running on the TV that [go] would end; `ReplaceDialog` asks first. */
+    class Replace(val copyRuns: Boolean, val go: () -> Unit)
+
+    val replace = MutableStateFlow<Replace?>(null)
+
+    fun answerReplace(yes: Boolean) {
+        val r = replace.value ?: return
+        replace.value = null
+        if (yes) r.go()
+    }
+
     private fun begin(ctx: Context, plan: CastPlan, onStarted: () -> Unit) {
+        val running = session.value?.takeIf { AppGraph.casting.active }?.kind
+        if (app.ferry.cast.ReplaceRule.ask(running, plan.kind)) {
+            val copyRuns = running == CastRequest.COPY || running == app.ferry.core.model.CopyInfo.INSTALL
+            replace.value = Replace(copyRuns) { launchCast(ctx, plan, onStarted) }
+        } else {
+            launchCast(ctx, plan, onStarted)
+        }
+    }
+
+    private fun launchCast(ctx: Context, plan: CastPlan, onStarted: () -> Unit) {
         val id = AppGraph.casting.handOver(plan)
         AppGraph.log("cast", "play ${plan.files.size} item(s) on ${plan.tvName} (${plan.kind})")
         try {

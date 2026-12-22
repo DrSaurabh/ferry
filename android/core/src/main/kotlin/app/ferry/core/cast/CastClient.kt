@@ -154,12 +154,12 @@ class CastClient(private val http: OkHttpClient, private val tv: HostPort) {
         } catch (e: Exception) {
             null
         }
-        return FerryException.Http(r.code, reply?.message).also { it.why = reply?.why }
+        return FerryException.Http(r.code, reply?.message).also { it.why = reply?.why ?: reply?.reason }
     }
 
     /** A TV's error / ignored body: 2.0 `{"result":"error","message":…}`, 2.1 `{"result":"ignored","why":…}`. */
     @kotlinx.serialization.Serializable
-    private data class IgnoredReply(val result: String? = null, val message: String? = null, val why: String? = null)
+    private data class IgnoredReply(val result: String? = null, val message: String? = null, val why: String? = null, val reason: String? = null)
 
     private fun map(e: IOException): FerryException = when {
         e is FerryException -> e

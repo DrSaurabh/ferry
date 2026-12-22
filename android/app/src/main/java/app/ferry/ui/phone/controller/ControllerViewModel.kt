@@ -185,7 +185,15 @@ class ControllerViewModel : ViewModel() {
             val a = ControlSender.send(cl, c)
             openPlan?.takeIf { it.request === c }?.let { openPlan = null; opened(it, ControlSender.resultText(a)) }
             if (c.action == ControlV3.FRONT) {
-                frontDone(if (a == CastClient.Answer.Applied) FrontRules.OK else if (a == CastClient.Answer.Ignored(FrontRules.BLOCKED)) FrontRules.BLOCKED else FrontRules.NO_ANSWER, t0)
+                frontDone(
+                    when (a) {
+                        CastClient.Answer.Applied -> FrontRules.OK
+                        CastClient.Answer.Ignored(FrontRules.BLOCKED) -> FrontRules.BLOCKED
+                        CastClient.Answer.Ignored(FrontRules.SLOW) -> FrontRules.SLOW
+                        else -> FrontRules.NO_ANSWER
+                    },
+                    t0,
+                )
                 reconnect()
                 return
             }

@@ -121,7 +121,10 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
             // Browse opens by itself once per visit: the picker opened from Browse comes back to the same visit.
             if (nav.current !is app.ferry.ui.nav.Screen.Picker) vm.browseAutoShown = false
             // Ph35: left before the TV answered → it must not start by itself later (a rotation keeps it).
-            if ((ctx as? android.app.Activity)?.isChangingConfigurations != true) castVm.dropPending("cancelled")
+            if ((ctx as? android.app.Activity)?.isChangingConfigurations != true) {
+                castVm.dropPending("cancelled")
+                castVm.waitedOut.value = null
+            }
         }
     }
     LaunchedEffect(Unit) { if (castVm.chosen.value == null && !casting) castVm.find() }
@@ -155,6 +158,7 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
     val pending by castVm.pending.collectAsState()
     LaunchedEffect(pending, tv?.hp, casting) {
         val p = pending ?: return@LaunchedEffect
+        castVm.waitedOut.value = null
         vm.browseAutoShown = true // Browse must not cover it
         while (true) {
             if (SystemClock.elapsedRealtime() - p.at > PENDING_MS) return@LaunchedEffect castVm.dropPending("timeout")
@@ -222,12 +226,20 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
             Text(openText, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("ctl-open-note"),
                 color = if (openNote == ControllerViewModel.OpenNote.Cut) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
         }
+        if (casting && session?.cut == true) Text(stringResource(R.string.tv_open_cut), style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("ctl-cast-cut")) // B7 (CO201)
+        val waitedOut by castVm.waitedOut.collectAsState()
+        waitedOut?.let {
+            val text = stringResource(R.string.tv_open_waited_out, it) // B7 (CO213)
+            LogError(text)
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("ctl-waited-out"))
+        }
         // How the phone's cast seen on this screen ended (2.0 Remote's line): "Stopped on the TV.", "Lost connection…".
         var seenCast by remember { mutableStateOf<Int?>(null) }
         if (casting) seenCast = session?.id
         val copyKinds = setOf(app.ferry.core.model.CastRequest.COPY, app.ferry.core.model.CopyInfo.INSTALL)
         session?.takeIf { it.id == seenCast && it.kind in copyKinds }?.let { CopyLine(it) } // Ph32 (M2)
-        session?.takeIf { it.id == seenCast && it.phase == CastPhase.Ended && it.kind !in copyKinds }?.let { ended ->
+        session?.takeIf { it.id == seenCast && it.phase == CastPhase.Ended && it.kind !in copyKinds && it.problem != app.ferry.cast.CastProblem.Replaced }?.let { ended ->
             val why = when (ended.problem) {
                 null -> R.string.cast_ended
                 app.ferry.cast.CastProblem.CantServe -> R.string.cast_cant_serve
@@ -236,6 +248,8 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
                 app.ferry.cast.CastProblem.StoppedOnTv -> R.string.cast_stopped_on_tv
                 app.ferry.cast.CastProblem.LostTv -> R.string.cast_lost_tv
                 app.ferry.cast.CastProblem.OldTv -> R.string.ctl_old_tv // A7 (CS8)
+                app.ferry.cast.CastProblem.NotInFront -> R.string.ctl_not_foreground
+                app.ferry.cast.CastProblem.Replaced -> R.string.cast_ended // not shown: the TV plays a PC file, its card says so
                 app.ferry.cast.CastProblem.CopyFailed -> R.string.cast_ended // copies have their own line (CopyLine)
             }
             Text(stringResource(why), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("remote-ended"))
@@ -256,7 +270,7 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
             Card(Modifier.fillMaxWidth().testTag("ctl-not-found")) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(msg, style = MaterialTheme.typography.bodyLarge)
-                    FerryTonalButton(onClick = onClickLogged("controller.try_again") { vm.reconnect() }) { Text(stringResource(R.string.try_again)) }
+                    FerryTonalButton(onClick = onClickLogged("controller.try_again") { castVm.find(); vm.reconnect() }) { Text(stringResource(R.string.try_again)) }
                 }
             }
         } else if (view.status == StatusKind.OldTv) {
@@ -320,7 +334,7 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
         ) { Text(stringResource(R.string.ctl_browse), style = MaterialTheme.typography.titleMedium) }
     }
     if (browse && tv != null) {
-        BrowseSheet(nav, castVm, tv, onOpen = { send(it) }, onDismiss = { browse = false }, st = st)
+        BrowseSheet(nav, castVm, tv, onOpen = { vm.open(it, st) }, onDismiss = { browse = false }, st = st)
     }
 }
 
@@ -634,6 +648,22 @@ fun TooLargeDialog(castVm: CastViewModel) {
     )
 }
 
+/** B7 (CS209, CO204, V6): the next cast or copy would end the one that runs: asked first, over every phone screen. */
+@Composable
+fun ReplaceDialog(castVm: CastViewModel) {
+    val r = castVm.replace.collectAsState().value ?: return
+    app.ferry.ui.overlay.FerryOverlay(
+        name = "cast_replace",
+        title = stringResource(if (r.copyRuns) R.string.replace_copy_title else R.string.replace_cast_title),
+        body = stringResource(if (r.copyRuns) R.string.replace_copy_text else R.string.replace_cast_text),
+        buttons = listOf(
+            app.ferry.ui.overlay.OverlayButton("cast_replace.keep", stringResource(if (r.copyRuns) R.string.replace_copy_keep else R.string.replace_cast_keep), choice = "keep", tag = "replace-keep") { castVm.answerReplace(false) },
+            app.ferry.ui.overlay.OverlayButton("cast_replace.go", stringResource(if (r.copyRuns) R.string.replace_copy_go else R.string.replace_cast_go), choice = "go", tag = "replace-go") { castVm.answerReplace(true) },
+        ),
+        dismiss = { castVm.answerReplace(false) },
+    )
+}
+
 /**
  * Ph29c (R25; design §5.2.1, §5.4, M242): while the TV reports `foreground:false` the banner replaces the card, the
  * Zoom | Volume control and the pad: "Open Ferry on the TV" sends `front`. A TV that answered `blocked` once gets the
@@ -723,6 +753,7 @@ private fun CopyLine(s: app.ferry.cast.CastSession) {
         cp?.why == "too_big" -> stringResource(R.string.copy_too_big)
         cp?.why == "disk" -> stringResource(R.string.copy_no_room, name)
         s.problem == app.ferry.cast.CastProblem.LostTv -> stringResource(R.string.cast_lost_tv)
+        s.problem == app.ferry.cast.CastProblem.NotInFront -> stringResource(R.string.ctl_not_foreground)
         else -> stringResource(R.string.copy_failed, name.ifEmpty { "it" })
     }
     if (s.phase == CastPhase.Ended && s.problem != null) LogError(text)

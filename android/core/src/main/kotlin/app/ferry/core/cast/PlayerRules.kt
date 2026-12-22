@@ -36,6 +36,8 @@ class FrameStep(
         if (count < KEEP) count++
     }
 
+    private fun formatUs(): Long? = formatFps()?.takeIf { it > 0f && it.isFinite() }?.let { (1_000_000.0 / it).toLong() }
+
     private fun restart() {
         count = 0
         next = 0
@@ -58,18 +60,21 @@ class FrameStep(
         if (count >= 2) {
             val start = (next + KEEP - count) % KEEP
             val n = count - 1
-            for (i in 0 until n) deltas[i] = ptsUs[(start + i + 1) % KEEP] - ptsUs[(start + i) % KEEP]
-            java.util.Arrays.sort(deltas, 0, n)
-            val median = if (n % 2 == 1) deltas[n / 2] else (deltas[n / 2 - 1] + deltas[n / 2]) / 2
+            val most = maxOf(MAX_GAP_US, formatUs()?.let { it * 5 / 2 } ?: 0L)
+            var m = 0
+            for (i in 0 until n) {
+                val d = ptsUs[(start + i + 1) % KEEP] - ptsUs[(start + i) % KEEP]
+                if (d <= most) deltas[m++] = d // B7 (CO209): a longer gap is a jump (a seek while paused), not a frame
+            }
+            java.util.Arrays.sort(deltas, 0, m)
+            val median = if (m == 0) 0L else if (m % 2 == 1) deltas[m / 2] else (deltas[m / 2 - 1] + deltas[m / 2]) / 2
             if (median > 0) {
                 knownUs = median
                 return median
             }
         }
         if (knownUs > 0) return knownUs
-        val fps = formatFps()
-        if (fps != null && fps > 0f && fps.isFinite()) return (1_000_000.0 / fps).toLong()
-        return FALLBACK_US
+        return formatUs() ?: FALLBACK_US
     }
 
     /** `frame_ms` for the state (R22). */
@@ -88,6 +93,8 @@ class FrameStep(
 
     companion object {
         const val KEEP = 12
+        /** B7 (CO209): the longest gap that can be one frame (4 fps), unless the format says it is slower. */
+        const val MAX_GAP_US = 250_000L
         const val FALLBACK_US = 33_000L
     }
 }

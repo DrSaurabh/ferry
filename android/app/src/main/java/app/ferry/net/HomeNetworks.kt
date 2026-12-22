@@ -143,6 +143,26 @@ class HomeNetworks(
         }
     }
 
+    /**
+     * B7 (CO208): this phone's address on the home network (for "type 192.168.1.23:8767" on another device): the same
+     * networks as [refresh] uses, so an address that Ferry's own servers would refuse (VPN, mobile data) is never shown.
+     */
+    fun homeAddress(): String? {
+        @Suppress("DEPRECATION")
+        val all = try { listOfNotNull(cm.activeNetwork) + cm.allNetworks } catch (e: RuntimeException) { emptyList() }
+        for (n in all) {
+            val caps = try { cm.getNetworkCapabilities(n) } catch (e: RuntimeException) { null } ?: continue
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue
+            if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) continue
+            val lp = try { cm.getLinkProperties(n) } catch (e: RuntimeException) { null } ?: continue
+            for (la in lp.linkAddresses) {
+                val a = la.address as? Inet4Address ?: continue
+                if (HomePeerRule.homeNet(a, la.prefixLength) != null) return a.hostAddress
+            }
+        }
+        return null
+    }
+
     private fun ownAddresses(): Set<Int> = try {
         NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
             .flatMap { i -> i.inetAddresses.toList() }

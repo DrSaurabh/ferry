@@ -77,14 +77,35 @@ class Reachability(startMs: Long, private val limitMs: Long) {
  * Phone: has the cast ended on the TV (Back on the remote, or Ferry left the TV's screen)? The TV then answers
  * `kind = idle`; [idleLimit] such answers in a row end the session (one could be a moment between two casts).
  */
-class CastWatch(private val idleLimit: Int = 2) {
+class CastWatch(private val idleLimit: Int = 2, private val pcLimit: Int = 3) {
     private var idles = 0
+    private var pcs = 0
+
+    /**
+     * B7 (CO203): true = the TV now shows a file from the PC (`source=pc`, [pcLimit] answers in a row): this phone serves
+     * nothing any more, so its session (service, file server, wake and Wi-Fi locks) ends; the TV plays on.
+     */
+    fun replacedByPc(source: String?): Boolean {
+        if (source == app.ferry.core.model.TvStateV2.SOURCE_PC) pcs++ else pcs = 0
+        return pcs >= pcLimit
+    }
 
     /** true = the TV shows nothing any more. */
     fun onState(s: CastState): Boolean {
         if (s.kind == CastState.IDLE) idles++ else idles = 0
         return idles >= idleLimit
     }
+}
+
+/**
+ * B7 (CS209, CO204): one session has one file server, so a new cast or copy ends the one that runs. A copy (or Ferry's
+ * own update) is never ended, and never ends a cast, without asking first; cast after cast replaces it as before.
+ */
+object ReplaceRule {
+    private fun copies(kind: String) = kind == CastRequest.COPY || kind == app.ferry.core.model.CopyInfo.INSTALL
+
+    /** [running] = the kind of the session that runs now (null = none). */
+    fun ask(running: String?, next: String): Boolean = running != null && (copies(running) || copies(next))
 }
 
 /**

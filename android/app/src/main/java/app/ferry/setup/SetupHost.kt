@@ -1,7 +1,6 @@
 package app.ferry.setup
 
 import android.content.Context
-import android.net.ConnectivityManager
 import app.ferry.AppGraph
 import app.ferry.core.setup.OkHttpGetter
 import app.ferry.core.setup.PcZipFetch
@@ -10,7 +9,6 @@ import app.ferry.core.setup.SetupServer
 import okhttp3.OkHttpClient
 import java.io.File
 import java.io.IOException
-import java.net.Inet4Address
 import java.util.concurrent.TimeUnit
 
 /**
@@ -70,20 +68,6 @@ object SetupHost {
         s.close()
         AppGraph.homeNetworks.release()
         AppGraph.event("setup.server", "event" to "stop")
-    }
-
-    /** The phone's own home-network IPv4 address (for "type 192.168.1.23:8767"), or null. */
-    fun ownAddress(ctx: Context): String? {
-        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val nets = listOfNotNull(cm.activeNetwork) + cm.allNetworks.toList()
-        for (n in nets) {
-            val lp = try { cm.getLinkProperties(n) } catch (e: RuntimeException) { null } ?: continue
-            for (la in lp.linkAddresses) {
-                val a = la.address as? Inet4Address ?: continue
-                if (a.isSiteLocalAddress) return a.hostAddress
-            }
-        }
-        return null
     }
 
     /**

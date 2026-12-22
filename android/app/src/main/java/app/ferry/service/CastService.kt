@@ -56,7 +56,7 @@ class CastService : Service() {
     @Volatile private var sessionId = 0
     private var stopping = false
     private var lastStartId = 0
-    /** `svc.stop reason=`: stopped (Stop), idle (M25-C4), tv_stopped, lost_tv, error. */
+    /** `svc.stop reason=`: stopped (Stop), idle (M25-C4), tv_stopped, pc_on_tv, lost_tv, error. */
     @Volatile private var stopReason = "stopped"
     private val c get() = AppGraph.casting
 
@@ -133,8 +133,11 @@ class CastService : Service() {
             val client = CastClient(AppGraph.httpClient(), plan.tv)
             try {
                 val ip = client.localAddressTowardsTv()
-                val items = plan.files.mapIndexed { i, f -> CastItem(srv.urlFor(i, ip), f.name, f.mime, f.source.length, f.takenMs) }
-                AppGraph.log("cast", "casting ${plan.kind} ×${items.size} to ${plan.tvName} at ${plan.tv}, served from $ip:$port")
+                val all = plan.files.mapIndexed { i, f -> CastItem(srv.urlFor(i, ip), f.name, f.mime, f.source.length, f.takenMs) }
+                // B7 (CO201): a TV takes 64 KB of JSON (about 340 photos): the first part goes, and the phone says so.
+                val (items, _) = app.ferry.core.cast.TvOpen.window(all, 0)
+                if (items.size < all.size) c.update(id) { it.copy(count = items.size, cut = true) }
+                AppGraph.log("cast", "casting ${plan.kind} ×${items.size} of ${all.size} to ${plan.tvName} at ${plan.tv}, served from $ip:$port")
                 app.ferry.cast.FrontFirst.ensure(client)?.let { AppGraph.log("cast", "Ferry was not in front on the TV: front=$it") } // M201
                 if (plan.kind == CopyInfo.INSTALL) {
                     // Ph32 (M2): Ferry's own APK; the TV's last copy id first, so its report of this one is recognised.
@@ -158,7 +161,8 @@ class CastService : Service() {
                 // A7 (CS8): a 2.0 TV answers 400 to a document cast (2.1 only): say the TV needs updating. Ph32: the
                 // same for a copy on a TV before Ph32 (the phone checks `accepts` first; this is the fallback).
                 val old = e.code == 400 && (plan.kind == CastRequest.DOCUMENT || plan.kind == CastRequest.COPY)
-                end(id, if (old) CastProblem.OldTv else CastProblem.TvRefused)
+                val hidden = e.code == 409 && e.why == app.ferry.core.cast.ControlV3.NOT_IN_FRONT // B7 (CO213)
+                end(id, if (old) CastProblem.OldTv else if (hidden) CastProblem.NotInFront else CastProblem.TvRefused)
                 return@launch
             } catch (e: IOException) {
                 AppGraph.log("cast", "can't reach the TV: $e")
@@ -248,6 +252,11 @@ class CastService : Service() {
             AppGraph.lastTvCaps = v2.caps // U7 on the phone (preview warning, Play anyway)
             val st = v2.toCast()
             if (st.kind != CastState.IDLE) c.update(id) { it.copy(tvState = st, tvV2 = v2) } // the controller keeps the last item shown
+            if (watch.replacedByPc(v2.source)) {
+                AppGraph.log("cast", "the TV shows a file from the PC now: session over")
+                end(id, CastProblem.Replaced, "pc_on_tv")
+                return@run false
+            }
             if (watch.onState(st)) {
                 AppGraph.log("cast", "the TV shows nothing any more: session over")
                 end(id, CastProblem.StoppedOnTv, "tv_stopped")

@@ -16,7 +16,7 @@ import java.io.IOException
  * driven without an activity: if Ferry stays in the background the TV answers the cast with `409 not_in_front`.
  */
 object FrontFirst {
-    /** null = nothing to do (in front, an older TV, or no state); else the `front` result (ok/blocked/no_answer). */
+    /** null = nothing to do (in front, an older TV, or no state); else the `front` result (ok/blocked/slow/no_answer). */
     suspend fun ensure(client: CastClient): String? {
         val st = try {
             client.stateV2()
@@ -31,6 +31,7 @@ object FrontFirst {
             when (ControlSender.send(client, ControlRequest(ControlV3.FRONT))) {
                 CastClient.Answer.Applied -> FrontRules.OK
                 CastClient.Answer.Ignored(FrontRules.BLOCKED) -> FrontRules.BLOCKED
+                CastClient.Answer.Ignored(FrontRules.SLOW) -> FrontRules.SLOW
                 else -> FrontRules.NO_ANSWER
             }
         } catch (e: CancellationException) {
@@ -38,8 +39,9 @@ object FrontFirst {
         } catch (e: IOException) {
             FrontRules.NO_ANSWER
         }
-        if (result == FrontRules.OK) {
-            while (SystemClock.elapsedRealtime() - t0 < FrontRules.FOREGROUND_WAIT_MS) {
+        if (result == FrontRules.OK || result == FrontRules.SLOW) { // B7 (CO210): slow = it is on its way
+            val t1 = SystemClock.elapsedRealtime()
+            while (SystemClock.elapsedRealtime() - t1 < FrontRules.FOREGROUND_WAIT_MS) {
                 val fg = try { client.stateV2().foreground } catch (e: IOException) { null }
                 if (fg != false) break
                 delay(250)

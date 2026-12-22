@@ -22,6 +22,17 @@ class FrontMessagesTest {
         assertEquals(FrontNote.NoAnswer, FrontMessages.after("no_answer", blockedBefore = false))
     }
 
+    /** B7 (CO210): a slow start is not a TV that blocks: longer wait, own answer, the button stays. */
+    @Test fun slowIsNotBlocked() {
+        assertEquals("ok", FrontRules.result(resumed = true, api = 28))
+        assertEquals("slow", FrontRules.result(resumed = false, api = 28))
+        assertEquals("blocked", FrontRules.result(resumed = false, api = 30))
+        assertEquals(FrontRules.ALLOWED_CHECK_MS, FrontRules.checkMs(api = 25, overlay = false))
+        assertEquals(FrontRules.ALLOWED_CHECK_MS, FrontRules.checkMs(api = 30, overlay = true))
+        assertEquals(FrontRules.CHECK_MS, FrontRules.checkMs(api = 30, overlay = false))
+        assertEquals(FrontNote.None, FrontMessages.after("slow", blockedBefore = false))
+    }
+
     @Test fun autoTryOncePerAppStartOnlyForABlockingTv() {
         assertTrue(FrontMessages.autoTry(blockedBefore = true, triedThisStart = false))
         assertFalse(FrontMessages.autoTry(blockedBefore = true, triedThisStart = true))

@@ -160,6 +160,39 @@ class CopyToTvTest {
         }
     }
 
+    /** B7 (CS209, CO204): while a copy runs, a cast asks first; "Keep copying" keeps it, "Stop the copy" starts the cast. */
+    @Test
+    fun aRunningCopyIsNotEndedWithoutAsking() {
+        if (AppGraph.isTv) return
+        launch().use { sc ->
+            dir.deleteRecursively()
+            TvCopy.resetForTest()
+            PhoneNav.waitSend(sc)
+            lateinit var vm: app.ferry.ui.phone.CastViewModel
+            sc.onActivity { vm = androidx.lifecycle.ViewModelProvider(it)[app.ferry.ui.phone.CastViewModel::class.java] }
+            val tv = app.ferry.ui.phone.TvChoice(CastHelpers.loopback, "Loopback TV")
+            vm.chosen.value = tv
+            // A copy that runs as long as the session says so (no bytes needed: only the question is tested).
+            val copying = app.ferry.cast.CastSession(990, tv.hp, tv.name, CastRequest.COPY, 1, CastPhase.Playing)
+            AppGraph.casting.showForTest(copying)
+            val photo = CastHelpers.pick("CAST_1.jpg", false)
+            fun play() = sc.onActivity { vm.start(it, app.ferry.media.PickerMode.CastPhotos, listOf(photo)) {} }
+            play()
+            SendHelpers.waitText(ctx.getString(app.ferry.R.string.replace_copy_title), 10_000)
+            SendHelpers.settle()
+            app.ferry.probe.Shots.take("cast-replace-copy")
+            SendHelpers.tap(ctx.getString(app.ferry.R.string.replace_copy_keep))
+            SendHelpers.waitUntil("question answered", 5_000) { vm.replace.value == null }
+            assertEquals("the copy goes on", copying, AppGraph.casting.session.value)
+            play()
+            SendHelpers.waitUntil("asked again", 10_000) { vm.replace.value != null }
+            SendHelpers.tap(ctx.getString(app.ferry.R.string.replace_copy_go))
+            SendHelpers.waitUntil("the photo is on the TV", 20_000) { CastHelpers.tv.kind == CastRequest.PHOTOS }
+            sc.onActivity { CastService.stop(it) }
+            SendHelpers.waitUntil("cast over", 15_000) { AppGraph.casting.session.value?.phase == CastPhase.Ended }
+        }
+    }
+
     /** A system APK the app can read (another signer), as `ApkSignatureTest`. */
     private fun systemApk(): File? {
         val candidates = sequenceOf(File("/system/framework/framework-res.apk")) +

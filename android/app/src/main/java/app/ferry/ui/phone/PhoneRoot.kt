@@ -78,6 +78,7 @@ fun PhoneRoot(tabs: TabNavigator, onLeave: () -> Unit) {
                     }
                 }
                 app.ferry.ui.phone.controller.TooLargeDialog(castVm) // U7, over the picker
+                app.ferry.ui.phone.controller.ReplaceDialog(castVm) // B7 (CO204)
                 if (AppGraph.castReceiverOn) LoopbackTv()
             }
             if (tabs.barVisible) BottomBar(tabs)

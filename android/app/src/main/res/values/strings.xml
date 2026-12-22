@@ -492,6 +492,15 @@
     <string name="tv_pick_one_media">For the TV, pick only photos or only videos.</string>
     <string name="tv_open_waiting">Waiting for the TV to show %1$s</string>
     <string name="tv_open_cut">That is too much for the TV in one go. It has the first part, starting with what you chose.</string>
+    <string name="tv_open_waited_out">The TV didn\'t answer in time. Choose %1$s again when the TV is on.</string>
+    <string name="replace_copy_title">A copy to the TV is still running</string>
+    <string name="replace_copy_text">If you go on, the copy stops and has to start again from the beginning.</string>
+    <string name="replace_copy_keep">Keep copying</string>
+    <string name="replace_copy_go">Stop the copy</string>
+    <string name="replace_cast_title">The TV is showing something from this phone</string>
+    <string name="replace_cast_text">If you copy a file now, that ends.</string>
+    <string name="replace_cast_keep">Keep showing it</string>
+    <string name="replace_cast_go">Copy the file</string>
     <string name="tv_open_old_tv">Ferry on the TV is too old to show books. Update Ferry on the TV first.</string>
     <string name="tv_open_failed">The TV didn\'t show it. Open Ferry on the TV and try again.</string>
     <string name="pc_clear">Clear the selection</string>

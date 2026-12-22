@@ -66,7 +66,7 @@ import app.ferry.ui.common.FerryButton
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BrowseSheet(
-    nav: Navigator, castVm: CastViewModel, tv: TvChoice, onOpen: (ControlRequest) -> Unit, onDismiss: () -> Unit,
+    nav: Navigator, castVm: CastViewModel, tv: TvChoice, onOpen: (app.ferry.core.cast.TvOpen.Plan) -> Unit, onDismiss: () -> Unit,
     st: app.ferry.core.model.TvStateV2? = null,
 ) {
     val ctx = LocalContext.current
@@ -139,7 +139,7 @@ fun BrowseSheet(
 
 /** The PC's outbox grouped Videos / Photos / Documents (other kinds can't be shown on the TV). */
 @Composable
-private fun FromPcList(onOpen: (ControlRequest) -> Unit) {
+private fun FromPcList(onOpen: (app.ferry.core.cast.TvOpen.Plan) -> Unit) {
     val ctx = LocalContext.current
     val conn by AppGraph.connection.state.collectAsState()
     val outbox by AppGraph.outbox.collectAsState()
@@ -170,7 +170,7 @@ private fun FromPcList(onOpen: (ControlRequest) -> Unit) {
                             "video_playable" -> ControlRequest(ControlRequest.OPEN, kind = CastRequest.VIDEO, items = listOf(item(f)), start = 0, source = "pc")
                             else -> ControlRequest(ControlRequest.OPEN, kind = CastRequest.DOCUMENT, items = listOf(item(f)), start = 0, source = "pc")
                         }
-                        onOpen(req)
+                        onOpen(app.ferry.core.cast.TvOpen.fit(req)) // B7 (CO201): cut to what the TV takes
                     }).padding(horizontal = 16.dp, vertical = 8.dp).semantics { contentDescription = f.name },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),

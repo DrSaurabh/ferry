@@ -98,4 +98,27 @@ class CastStateMapperTest {
         assertFalse(w.onState(CastState()))
         assertTrue(w.onState(CastState()))
     }
+
+    /** B7 (CO203): a film from the PC on the TV ends the phone's session; one late answer does not. */
+    @Test
+    fun aFileFromThePcEndsThePhonesSession() {
+        val w = CastWatch()
+        assertFalse(w.replacedByPc("pc") || w.replacedByPc("pc") || w.replacedByPc("phone"))
+        assertFalse(w.replacedByPc("pc") || w.replacedByPc("pc"))
+        assertTrue(w.replacedByPc("pc"))
+        val phone = CastWatch()
+        repeat(20) { assertFalse(phone.replacedByPc(listOf("phone", "none", null)[it % 3])) }
+    }
+
+    /** B7 (CS209, CO204). */
+    @Test
+    fun aRunningCopyIsNotEndedWithoutAsking() {
+        fun ask(running: String?, next: String) = app.ferry.cast.ReplaceRule.ask(running, next)
+        for (next in listOf("video", "photos", "document", "copy", "install")) {
+            assertFalse(ask(null, next))
+            assertTrue(next, ask("copy", next) && ask("install", next))
+        }
+        assertTrue(ask("video", "copy") && ask("photos", "install"))
+        assertFalse("cast after cast: as before", ask("video", "photos") || ask("photos", "photos") || ask("document", "video"))
+    }
 }
