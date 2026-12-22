@@ -31,7 +31,8 @@ Used Ferry 2.1 before? The welcome page offers to copy its settings and logs (it
 copies, it never moves or deletes). The old folder and its Ferry.bat can be deleted.
 
 Where files go on the PC:
-  From the phone:     Downloads\Phone
+  From the phone:     Downloads\Phone  (the "Ferry inbox"; the phone can also choose
+                      another folder on the PC)
   To phone and TV:    put files in the "Ferry outbox" folder on your Desktop
   (Ferry window > Folders shows them and can change them.)
 
@@ -64,30 +65,38 @@ WAY B: FROM THE PC WITH ADB (only if way A doesn't work)
      adb install "<unzipped folder>\app-2.2.x\app\Ferry.apk"
 
 ====================================================================================
-4. VIVO BATTERY SETTINGS (once, important)
+4. PHONE BATTERY SETTINGS (once, important)
 ====================================================================================
-vivo phones stop apps in the background to save battery. If that stops a send, Ferry
-shows the steps on the phone (also under Ferry > Settings > "Still stopping?"), among
-them: Settings > Battery > Background power consumption > Ferry > Allow.
+Some phones (vivo for example) stop apps in the background to save battery. If that
+stops a send, Ferry shows the steps for your phone (also under Ferry > More >
+Settings > "Still stopping?"). On vivo that includes, in the phone's own Settings:
+Battery > Background power consumption > Ferry > Allow.
 
 ====================================================================================
 5. EVERYDAY USE
 ====================================================================================
-  Send photos & videos   Pick, then tap Send. Originals keep their date and place.
-  Share > Ferry          From Gallery or any app.
-  From PC                Files from the "Ferry outbox"; saved in Download/Ferry.
-  TV                     The phone becomes the TV's remote: Browse what to play
-                         (from the phone or the PC), arrows, OK, zoom, volume.
+The phone app has four tabs:
+  Send    Press and hold to pick photos and videos, then tap Send. Originals keep
+          their date and place. "To:" chooses the folder on the PC. (Or from the
+          Gallery or any app: Share > Ferry.)
+  PC      Look through the PC's folders and save files to the phone (Gallery
+          or Download/Ferry). Read only:
+          nothing on the PC can be deleted, moved or renamed.
+  TV      The phone becomes the TV's remote: Browse what to play (from the phone or
+          the PC), arrows, OK, zoom, volume, speed, loop, frame by frame.
+  More    Something's wrong, Set up another device, Settings, Guide, About.
+Every copied file is checked: it arrived complete and unchanged, or it isn't kept.
 If the PC is off, sends wait; Ferry checks about every 15 minutes and sends them once
 the PC is back (opening Ferry sends them at once).
-On the TV: videos, photos (slideshow), PDF and text files from the outbox. The Menu
-key shows Zoom, Something's wrong and About.
+On the TV: Browse PC shows the PC's folders; videos, photos, PDF, text files and EPUB
+books open there. The Menu key shows Zoom, Something's wrong and About.
 
 ====================================================================================
 6. UPDATING FERRY
 ====================================================================================
-1. PC: unzip the new Ferry zip and double-click its Ferry.bat. Ferry closes itself,
-   adds the new version next to the old one and starts again; your folders,
+1. PC: Ferry looks once a day for a new version on Ferry's GitHub page. When its
+   window shows "Ferry 2.2.x is ready", click Install (Settings > Check now looks
+   at once). Or unzip a new Ferry zip and double-click its Ferry.bat. Your folders,
    settings and logs stay. (An older or the same zip changes nothing.)
 2. Phone and TV then say "New Ferry 2.2.x is ready -> Update". Tap it (on the TV
    press Up to the bar, then OK), then Install. On some Fire TVs (Fire OS 8) Ferry
@@ -99,13 +108,13 @@ key shows Zoom, Something's wrong and About.
 "PC not found": is Ferry running (tray icon)? Same Wi-Fi (not a guest network)?
   Windows network profile Private? Firewall allows "Python" for Private networks
   (Ferry uses TCP and UDP 8765). The window's Status page says when Windows may be
-  blocking Ferry. Still not found: type the PC's address once in Ferry > Settings
-  (phone) or "Enter address" (TV), e.g. 192.168.1.5.
-Something's wrong: tap it (phone: the top-right menu; TV: Menu key). Ferry notes the
-  moment in its log. Then in the Ferry window > Logs click "Zip logs for Claude": it
-  makes ferry-logs-<date>.zip in the logs folder; send that zip to Claude.
+  blocking Ferry. Still not found: tap "Enter address" (phone: PC tab; TV: home) and
+  type the PC's address once, e.g. 192.168.1.5.
+Something's wrong: tap it (phone: More; TV: Menu key). Ferry notes the moment in its
+  log. Then in the Ferry window > Logs click "Zip logs to send for help": it makes
+  ferry-logs-<date>.zip in the logs folder; send it to the person who helps you.
 Logs: ferry-log.txt (Ferry window > Logs > Open logs folder) lists every transfer;
-  phones and TVs send their logs there by themselves. On the phone: Ferry >
+  phones and TVs send their logs there by themselves. On the phone: More >
   Settings > Share diagnostics log.
 
 ====================================================================================
@@ -117,9 +126,11 @@ If you ever type the PC's address by hand, reserve it in your router once
 ====================================================================================
 9. SECURITY NOTE
 ====================================================================================
-While Ferry runs on the PC, anyone on your Wi-Fi can send files to your PC and
-download what is in the Ferry outbox; while Ferry is open on the TV, anyone on your
-Wi-Fi can play things on it. Nothing else is reachable. Use Ferry at home only.
+While Ferry runs on the PC, anyone on your Wi-Fi with Ferry can look at and copy the
+files on your PC (not Windows' own or hidden folders) and send new files to it. Nobody
+can delete, move, rename or overwrite anything, and Ferry never opens a file by
+itself. While Ferry is on the TV, anyone on your Wi-Fi can play things on it. Devices
+outside your home network are refused. Use Ferry at home only.
 
 ====================================================================================
 10. ADVANCED OPTIONS

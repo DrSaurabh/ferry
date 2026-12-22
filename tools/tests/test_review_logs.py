@@ -1,5 +1,5 @@
 """tools/review_logs.py (L6, design §7.4 + M18, plan Ph19): one synthetic case per G-rule that fires and one that
-must not; clock shift; catalogue read from docs/v2.1-log-events.md; PC readable/batch lines; facts list; G6 on a kill
+must not; clock shift; catalogue read from docs/v2.2-log-events.md; PC readable/batch lines; facts list; G6 on a kill
 mid-send but not on app.bg during a send [PO18]; the real CI phone/TV logs (run 166) run without error [PO4]."""
 import os
 import subprocess
@@ -343,7 +343,7 @@ def test_facts_to_check_section_from_fixture():
 def test_real_ci_logs_run_without_error():
     for name in ("ci-phone-run166", "ci-tv-run166"):
         report, sigs = rl.review([os.path.join(FIX, name)])
-        assert "DAILY SUMMARY" in report and "SIGNALS (G1–G12)" in report and "FACTS TO CHECK" in report
+        assert "DAILY SUMMARY" in report and "SIGNALS (G1–G17)" in report and "FACTS TO CHECK" in report
         assert "events not in the catalogue" not in report
         assert not [s for s in sigs if s.rule in ("G6", "G8", "G9")], [s.what for s in sigs if s.rule in ("G6", "G8", "G9")]
 
@@ -915,3 +915,74 @@ def test_copy_to_tv_rows(tmp_path):
     facts = report.split("FACTS TO CHECK")[1]
     assert "Fire-TV (77aa) copy → ok ×1" in facts
     assert "Fire-TV (77aa) copy → failed ×1" in facts
+
+
+# ------------------------------------------------------------------ Ph34: completeness (Req §7, CP235)
+
+def _home():
+    return Dev().at(1, "screen name=home")
+
+
+# One smallest case per Part 3 signal: ({device folder: log}, PC rows). A signal added to the catalogue without a rule
+# and a case here fails test_every_signal_of_part_3_fires.
+SIGNAL_CASES = {
+    "G1": lambda: ({"vivo (a3f9)": Dev().at(1, "tap id=send screen=picker_send").at(30, "app.bg")}, []),
+    "G2": lambda: ({"vivo (a3f9)": Dev().at(1, "tap id=x screen=s").at(2, "tap id=x screen=s").at(3, "tap id=x screen=s")}, []),
+    "G3": lambda: ({"vivo (a3f9)": Dev().at(1, "screen name=a").at(3, "screen name=b").at(5, "screen name=a")}, []),
+    "G4": lambda: ({"vivo (a3f9)": Dev().at(1, 'err.shown text="PC not found" screen=pc')
+                    .at(5, 'err.shown text="PC not found" screen=pc')}, []),
+    "G5": lambda: ({"vivo (a3f9)": Dev().at(1, "back screen=picker result=discarded_picks")}, []),
+    "G6": lambda: ({"vivo (a3f9)": Dev().at(1, "send.start batch=aa files=2 bytes=9 pc=PC").restart(20, "9f9f", "crash")}, []),
+    "G7": lambda: ({"tv (b1c2)": Dev(layout="tv").at(1, "play event=start name=a.mp4").at(2, "play event=first_frame")
+                    .at(4, "play event=stop")}, []),
+    "G8": lambda: ({"vivo (a3f9)": Dev().at(1, "send.start batch=aa files=1 bytes=9 pc=PC").at(2, "send.wait batch=aa")
+                    .at(60, "send.done batch=aa sent=1 skipped=0 failed=0 ms=5")}, []),
+    "G9": lambda: ({"vivo (a3f9)": Dev().at(1, "ctl.tx id=1 action=pause").at(30, "app.bg")}, []),
+    "G10": lambda: ({"vivo (a3f9)": Dev().at(1, "perm name=media ask=1").at(2, "perm name=media result=denied")}, []),
+    "G11": lambda: ({"vivo (a3f9)": Dev().at(1, "wrong screen=pc")}, []),
+    "G12": lambda: ({"vivo (a3f9)": Dev().at(1, "send.item batch=aa i=1 name=a.jpg size=1 result=failed")}, []),
+    "G13": lambda: ({"vivo (a3f9)": Dev().at(1, "verify dir=down result=mismatch name=a.jpg")
+                     .at(2, "verify dir=down result=mismatch name=a.jpg")}, []),
+    "G14": lambda: ({"vivo (a3f9)": _home()}, [pc_row(i, "refused peer=192.168.1.30 server=pc reason=origin") for i in range(21)]),
+    "G15": lambda: ({"tv (b1c2)": Dev(layout="tv").at(1, "book event=open result=broken size=9")}, []),
+    "G16": lambda: ({"vivo (a3f9)": _home()}, [pc_row(1, "update step=verify result=failed reason=sums version=2.2.9")]),
+    "G17": lambda: ({"vivo (a3f9)": Dev().at(1, "update.apk signature=mismatch version=2.2.9")}, []),
+}
+
+
+def test_every_signal_of_part_3_fires(tmp_path):
+    cat = rl.Catalogue(rl.DEFAULT_CATALOGUE)
+    assert set(SIGNAL_CASES) == set(cat.signals)
+    for g, case in SIGNAL_CASES.items():
+        devices, rows = case()
+        report, sigs = run(tmp_path / g, devices, rows)
+        assert g in rules(sigs), "%s did not fire: %s" % (g, [(s.rule, s.what) for s in sigs])
+        assert "SIGNALS (G1–G17)" in report
+
+
+def test_every_intent_of_part_2_without_an_outcome_is_reported(tmp_path):
+    """Every outcome row is judged: its intent alone, then silence, gives a G1 / G9 / G15 that names the row."""
+    cat = rl.Catalogue(rl.DEFAULT_CATALOGUE)
+    for o in cat.outcomes:
+        fields = " ".join("%s=%s" % (k, (v or "1").replace("*", "x")) for k, v in o.intent.fields)
+        if o.key and (o.key + "=") not in fields:
+            fields += " %s=k1" % o.key
+        text = ("%s %s" % (o.intent.event, fields)).strip()
+        dev = Dev().at(1, text).restart(2 + (o.within or 10) * 2, "9f9f", "user")
+        _, sigs = run(tmp_path / o.id, {"vivo (a3f9)": dev, "tv (b1c2)": Dev(layout="tv").at(1, "screen name=tv_home")}, [])
+        want = "G9" if o.id in cat.g9_ids else "G15" if o.id in cat.g15_ids else "G1"
+        assert any(s.rule == want and s.what.startswith(o.id + ":") for s in sigs), (o.id, text, [(s.rule, s.what) for s in sigs])
+
+
+def test_copy_checks_and_pc_program_in_facts(tmp_path):
+    """Ph34: the handoff's "what CI does not prove" lines a person reads: copy checks (S2) and the PC program's steps."""
+    dev = Dev().at(1, "verify dir=up result=ok name=a.jpg").at(2, "verify dir=up result=ok name=b.jpg")
+    rows = [pc_row(1, "verify dir=up result=mismatch name=c.jpg size=4"), pc_row(2, "update step=swap result=ok from=2.2.1 to=2.2.2"),
+            pc_row(3, "update step=check result=no_release why=start"), pc_row(4, "net.hint shown=public_network"),
+            pc_row(5, "thumb ms=5000 result=timeout"), pc_row(6, "runkey result=set")]
+    report, _ = run(tmp_path, {"vivo (a3f9)": dev}, rows)
+    facts = report.split("FACTS TO CHECK")[1]
+    assert "vivo (a3f9) up → ok ×2" in facts and "up → mismatch ×1" in facts
+    for line in ("update swap → ok ×1", "update check → no_release ×1", "network hint shown: public_network ×1",
+                 "thumb → timeout ×1", "runkey → set ×1"):
+        assert line in facts, line

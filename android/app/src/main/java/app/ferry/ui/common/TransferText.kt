@@ -96,15 +96,15 @@ class TransferWords(private val r: Resources) {
     }
 
     /**
-     * U3: "Done — 4 sent to Saurabhs-PC · 3 already on the PC" (screen title and notification); A7 (CO8): "Not all
-     * sent — 4 sent to Saurabhs-PC, 2 not sent" when files are left over.
+     * U3: "Done — 4 sent to Home-PC · 3 already on the PC" (screen title and notification); A7 (CO8): "Not all
+     * sent — 4 sent to Home-PC, 2 not sent" when files are left over.
      */
     fun summary(s: Summary, pcName: String): String {
         val (n, already) = TransferText.doneCounts(s)
         val title = if (TransferText.allDone(s)) r.getQuantityString(R.plurals.done_title, n, n, pcName)
         else r.getString(R.string.not_all_title, n, pcName, s.failed + s.notSent)
         val withAlready = if (already > 0) title + " " + r.getString(R.string.done_already, already) else title
-        // 2.2 (B12, design §6.2): "Done — 12 sent to Saurabhs-PC · 2 without location".
+        // 2.2 (B12, design §6.2): "Done — 12 sent to Home-PC · 2 without location".
         return if (s.savedWithoutLocation > 0) withAlready + " " + r.getString(R.string.done_without_location, s.savedWithoutLocation)
         else withAlready
     }

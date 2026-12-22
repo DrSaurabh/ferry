@@ -25,7 +25,7 @@ import app.ferry.ui.theme.FerryTheme
  *    items are handed over in-process **and** the URIs ride in the service's start intent `ClipData` with
  *    `FLAG_GRANT_READ_URI_PERMISSION` (B45), so the service holds its own grant after this activity is gone
  *    (proven by `ShareToFerryTest`).
- * 4. Toast "Sending 3 files to Saurabhs-PC", finish: the user is back in the Gallery; progress is in the
+ * 4. Toast "Sending 3 files to Home-PC", finish: the user is back in the Gallery; progress is in the
  *    notification. A PC that is not found yet is waited for by the engine.
  * 5. Audit O10: someone who only ever shares never opens the Transfer screen, so the one-time question "Allow
  *    notifications" (Android 13+) [H23] is asked here too, after the send has started; the activity finishes when

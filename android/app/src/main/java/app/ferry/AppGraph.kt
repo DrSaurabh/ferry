@@ -148,7 +148,7 @@ object AppGraph {
 
     val logFile: File get() = events.file
 
-    /** "Saurabh's vivo X200 Pro": the user's name for it, the system's, else maker + model [B10, H76, M25-C15]. */
+    /** "Anna's phone": the user's name for it, the system's, else maker + model [B10, H76, M25-C15]. */
     val deviceName: String get() = names.name
 
     /** `clock peer=pc offset_ms=` (M18), written when the offset moved by more than a second. */

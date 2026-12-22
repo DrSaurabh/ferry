@@ -170,7 +170,7 @@ fun PreparingCard() {
     }
 }
 
-/** "Sending 12 files to Saurabhs-PC" (design §4.1.7); the PC's name when known, else "your PC". */
+/** "Sending 12 files to Home-PC" (design §4.1.7); the PC's name when known, else "your PC". */
 fun sendingToast(ctx: Context, count: Int) {
     val pc = (AppGraph.connection.state.value as? app.ferry.net.ConnectionState.Connected)?.name
         ?: AppGraph.prefs.chosenName ?: ctx.getString(R.string.your_pc)

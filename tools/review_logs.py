@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Ferry 2.1 log review (requirement L6, design §7.4 + M18, plan CP124). Python stdlib only.
+"""Ferry log review (2.1 and 2.2 logs; requirement L6, design §7.4 + M18, plan CP124). Python stdlib only.
 
     python tools/review_logs.py LOGS [LOGS ...] [--catalogue docs/v2.2-log-events.md] [--context 30] [--out FILE]
 
-LOGS = the zip made by the PC's Z key (``ferry-logs-*.zip``), a PC ``logs`` folder, any folder above them (CI keeps
+LOGS = the zip made in the Ferry window (Logs > Zip logs to send for help; 2.1: the Z key; ``ferry-logs-*.zip``), a PC ``logs`` folder, any folder above them (CI keeps
 one per PC), or single files. Read:
 
 - ``app-log*.txt`` inside a ``<device name> (<id>)`` folder: a phone's / TV's shipped event log (plan §2.2). The same
@@ -14,7 +14,7 @@ one per PC), or single files. Read:
 
 Each device's lines are moved onto the PC's clock with its ``clock peer=pc offset_ms=`` lines (M18), all lines are
 merged by time and the report lists: a per-day summary (sends, files, GB, speed, casts, controller use, backgrounding
-during a send/cast — H98), the distress signals **G1–G12** with ±30 s of context (rules and the intent → outcome
+during a send/cast — H98), the distress signals **G1–G17** with ±30 s of context (rules and the intent → outcome
 table are read from ``docs/v2.2-log-events.md`` (2.2, CP213), never copied here), and "Facts to check" (PO8).
 """
 import argparse
@@ -920,7 +920,7 @@ def summary(devices, pc_lines):
     return days
 
 
-def facts(devices):
+def facts(devices, pc_lines=()):
     """PO8: one fixed list of what a person checks by eye after the first real use."""
     out = []
     lines = [ln for d in devices for ln in d.lines]
@@ -1038,6 +1038,31 @@ def facts(devices):
     # Ph32 (CP235, M2): files and Ferry updates copied from phones to the TV, by result.
     cp = Counter("%s %s → %s" % (ln.device, ln.f.get("kind"), ln.f.get("result")) for ln in lines if ln.event == "copy")
     section("copies to the TV (M2):", ["%s ×%d" % (k, v) for k, v in sorted(cp.items())])
+    # Ph34 (S2, rule 0): every copy check that was logged, per device or PC, direction and result (one mismatch that
+    # was sent again is normal; two for one file are G13).
+    vf = Counter()
+    for ln in lines:
+        if ln.event == "verify":
+            vf["%s %s → %s" % (ln.device, ln.f.get("dir"), ln.f.get("result"))] += 1
+    pp = Counter()
+    for ln in pc_lines:
+        if ln.event != "pc.event":
+            continue
+        word, _, rest = ln.raw.partition(" ")
+        f = parse_fields(rest)
+        if word == "verify":
+            vf["%s %s → %s" % (ln.device, f.get("dir"), f.get("result"))] += 1
+        # Ph34: the PC program's own steps nothing on CI proves (a real self-update, first start on a home PC, the
+        # network the PC chose, the thumbnail helper on real files).
+        elif word in ("update", "pc.setup"):
+            pp["%s %s %s → %s%s" % (ln.device, word, f.get("step"), f.get("result"),
+                                    " (%s)" % f.get("reason") if f.get("reason") else "")] += 1
+        elif word == "net.hint":
+            pp["%s network hint shown: %s" % (ln.device, f.get("shown"))] += 1
+        elif word in ("migrate", "runkey", "launcher", "thumb"):
+            pp["%s %s → %s" % (ln.device, word, f.get("result"))] += 1
+    section("copies checked (S2):", ["%s ×%d" % (k, v) for k, v in sorted(vf.items())])
+    section("PC program (setup, updates, network, thumbnails):", ["%s ×%d" % (k, v) for k, v in sorted(pp.items())])
     return out
 
 
@@ -1115,7 +1140,7 @@ def review(paths, catalogue=DEFAULT_CATALOGUE, context_s=30):
     sigs.extend(rule_pc(pc_lines))
     sigs.sort(key=lambda s: (int(s.rule[1:]), s.line.t))
     w("")
-    w("SIGNALS (G1–G12)")
+    w("SIGNALS (G1–G%d)" % len(cat.signals))
     w("-" * 78)
     counts = Counter(s.rule for s in sigs)
     for g, text in cat.signals.items():
@@ -1131,7 +1156,7 @@ def review(paths, catalogue=DEFAULT_CATALOGUE, context_s=30):
     w("")
     w("FACTS TO CHECK")
     w("-" * 78)
-    out.extend(facts(devices))
+    out.extend(facts(devices, pc_lines))
     still = []
     for d in devices:
         if not d.lines:
@@ -1146,7 +1171,7 @@ def review(paths, catalogue=DEFAULT_CATALOGUE, context_s=30):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(description="Review Ferry logs (L6): summary, signals G1–G12, facts to check")
+    p = argparse.ArgumentParser(description="Review Ferry logs (L6): summary, signals G1–G17, facts to check")
     p.add_argument("paths", nargs="+", help="logs zip(s), logs folder(s) or log files")
     p.add_argument("--catalogue", default=DEFAULT_CATALOGUE, help="docs/v2.2-log-events.md")
     p.add_argument("--context", type=int, default=30, help="seconds of context around each signal (default 30)")
