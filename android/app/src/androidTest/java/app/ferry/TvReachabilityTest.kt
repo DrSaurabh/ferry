@@ -210,6 +210,14 @@ class TvReachabilityTest {
                 java.io.File(dir, "From phone.pdf").writeBytes("%PDF-1.4 not a real document".toByteArray())
                 c.t.main { app.ferry.ui.tv.TvCopy.kept.value = app.ferry.ui.tv.TvCopy.kept.value + 1 }
                 SendHelpers.settle() // the row is read again at once (TvCopy.kept)
+                // The focus memory may sit below From phones (Apps, after install_allow): go up first; toRow goes down.
+                c.t.waitFocus("a card focused", 20_000) { c.t.current != null }
+                var n = 0
+                while (c.t.current?.row in setOf("apps", "documents", "other") && n++ < 6) {
+                    val r = c.t.current?.row
+                    c.phone.key("up")
+                    c.t.waitFocus("above $r") { c.t.current?.row != r }
+                }
                 toRow(c, "phones", "From phone.pdf")
                 SendHelpers.settle()
                 app.ferry.probe.Shots.take("tv-home-from-phones") // Ph32: vs mockup tv-home (From phones row)
