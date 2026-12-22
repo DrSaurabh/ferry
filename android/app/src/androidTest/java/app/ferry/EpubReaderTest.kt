@@ -156,7 +156,8 @@ class EpubReaderTest {
             SendHelpers.waitUntil("paged (fraction ${TvBookState.fraction})", 5_000) { TvBookState.fraction > 0f }
             var n = 0
             while (TvBookState.spine == 0) {
-                check(n++ < 25) { "still in chapter 1 after $n pages (fraction ${TvBookState.fraction})" }
+                // A phone-sized screen in TV mode (API 25 job) has ~35 pages per chapter, a 1080p TV ~12.
+                check(n++ < 80) { "still in chapter 1 after $n pages (fraction ${TvBookState.fraction})" }
                 phone.key("right")
             }
             waitReady("chapter 2")
