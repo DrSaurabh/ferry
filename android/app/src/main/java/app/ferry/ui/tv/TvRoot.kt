@@ -52,6 +52,7 @@ fun TvRoot(nav: Navigator, vm: TvViewModel = viewModel()) {
             is Screen.TvPlayer -> TvPlaylistPlayer(s) { nav.pop() }
             is Screen.TvViewer -> TvViewerScreen(s, onBack = { nav.pop() })
             is Screen.TvDoc -> app.ferry.ui.tv.doc.TvDocScreen(s) { nav.pop() }
+            is Screen.TvBook -> app.ferry.ui.tv.book.TvBookScreen(s) { nav.pop() }
             Screen.TvExplorer -> {
                 val c = conn
                 if (c is ConnectionState.Connected) {

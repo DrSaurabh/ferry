@@ -101,7 +101,7 @@ object CastSinkImpl : CastSink {
                     ControlResult.APPLIED
                 }
                 // an outbox player / viewer, or (A7, CS5) an outbox document
-                ControlBus.accepts(ControlRequest.TOGGLE) || app.ferry.ui.tv.doc.TvDocState.isOpen -> TvRemoteBridge.stopScreen()
+                ControlBus.accepts(ControlRequest.TOGGLE) || app.ferry.ui.tv.doc.TvDocState.isOpen || app.ferry.ui.tv.book.TvBookState.isOpen -> TvRemoteBridge.stopScreen()
                 else -> ControlResult.APPLIED // nothing showing: as 2.0 (200)
             }
             ControlRequest.KEY -> TvRemoteBridge.key(c.key!!)

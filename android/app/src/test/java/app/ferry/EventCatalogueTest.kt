@@ -70,9 +70,9 @@ class EventCatalogueTest {
          * Ph21c emits `verify` (UploadEngine, DownloadQueue) and `update.apk` (ApkCheck). Ph23 emits `tab`, `not_found`.
          * Ph24a emits `select.mode`, `preview`. Ph28a emits `card.ok` (TV explorer tiles).
          * Ph29b emits `slider` (phone Zoom | Volume control). Ph29c emits `front`, `standby`, `remote_needed`.
+         * Ph30 emits `book` (TV book reader).
          */
         val PENDING = setOf(
-            "book", // Ph30
             "setup.server", // Ph32
         )
 

@@ -86,7 +86,7 @@ object TvRemoteBridge {
         val screen = when (c.kind) {
             CastRequest.VIDEO -> Screen.TvPlayer(items[start].name, items[start].url, resumeKey = null, list = items.map { PlayItem(it.name, it.url) }, index = start) // B17
             CastRequest.PHOTOS -> Screen.TvViewer(items.map { DateLine.photoOf(it) }, start, slideshow = c.intervalMs != null)
-            CastRequest.DOCUMENT -> Screen.TvDoc(items[start].name, items[start].url, Screen.TvDoc.kindOf(items[start].name))
+            CastRequest.DOCUMENT -> Screen.TvDoc.of(items[start].name, items[start].url) // Ph30: .epub → the book reader
             else -> return ControlResult.ignored(ControlResult.NO_PLAYER)
         }
         if (!AppGraph.isTv) return ControlResult.APPLIED // debug loopback on a phone (B184)

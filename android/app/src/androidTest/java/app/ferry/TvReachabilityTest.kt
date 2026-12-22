@@ -180,6 +180,18 @@ class TvReachabilityTest {
             backDone = { c -> onHome(c) },
         ),
         Row(
+            // Ph30 (T21): the book reader (a generated book in the TV's cache); → pages, ← back; Back → home.
+            "tv_book", "tv_book", listOf("right", "right", "left"), setOf("paged"),
+            reached = { if (app.ferry.ui.tv.book.TvBookState.fraction > 0f || app.ferry.ui.tv.book.TvBookState.spine > 0) "paged" else null },
+            backResult = "reader closed, home",
+            open = { c ->
+                val key = EpubFixtures.install(EpubFixtures.readingBook())
+                c.t.push(Screen.TvBook("Reading book.epub", "http://10.0.2.2:9/never-fetched.epub", key = key))
+                SendHelpers.waitUntil("book page shown", 20_000) { app.ferry.ui.tv.book.TvBookState.ready }
+            },
+            backDone = { c -> onHome(c) },
+        ),
+        Row(
             "install_allow", "install_allow", listOf("down", "up"), setOf("install_allow.open_settings", "install_allow.cancel"),
             reached = { OverlayHost.focusedButton }, backResult = "overlay closed (nothing installed), home",
             open = { c ->

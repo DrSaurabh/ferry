@@ -34,6 +34,9 @@ app.ferry.ZoomVolumeV3Test | |
 app.ferry.FrameStepTest | |
 app.ferry.SpeedTest | |
 app.ferry.LoopTest | |
+# Ph30 (T21, M218): EPUB parser fixtures on this Android, the reader (settings, 404 outside, paging, text size,
+# reopen), a PC-F book checked against fs/hash.
+app.ferry.EpubReaderTest | |
 # Ph19 (A2, CP145): Menu › About on the TV home.
 app.ferry.TvAboutTest | |
 app.ferry.TvBackLevelsTest | |

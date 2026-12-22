@@ -344,6 +344,8 @@ class Catalogue(object):
             raise ValueError("catalogue: signals table lacks %s" % missing)
         # G9 = the outcome rows whose intent is a controller command (O3, O4); the rest are G1.
         self.g9_ids = {o.id for o in self.outcomes if o.intent.event == "ctl.tx"}
+        # Ph30 (CP235, M241): a book open without its `book event=open result=` answer is G15 (O14).
+        self.g15_ids = {o.id for o in self.outcomes if "book_open" in o.text}
 
 
 # ---------------------------------------------------------------- the model
@@ -487,7 +489,7 @@ def rule_outcomes(cat, devices, last_t):
                     if found:
                         break
                 if not found:
-                    rule = "G9" if o.id in cat.g9_ids else "G1"
+                    rule = "G9" if o.id in cat.g9_ids else "G15" if o.id in cat.g15_ids else "G1"
                     lim = ("within %g s" % o.within) if o.within is not None else "before the next app start"
                     sigs.append(Signal(rule, ln, "%s: %s — no %s %s" % (o.id, ln.text(), " | ".join(
                         s.text + (" (TV)" if s.kind == "tv" else "") for s in o.outcomes), lim)))
@@ -702,6 +704,16 @@ def rule_device_22(devices):
                 continue
             if ln.event == "card.ok" and not ln.f.get("opened") and not ln.f.get("shown"):
                 sigs.append(Signal("G12", ln, "OK on a %s tile showed nothing on %s" % (ln.f.get("kind") or "?", dev.name)))
+                continue
+            # Ph30 (CP235, M218(5), M241): a book that opened with another result than ok is G15 (the TV said why on
+            # screen); a page that couldn't be shown (renderer gone, too big for an API 25 stick, lying zip size) is G12.
+            if ln.event == "book" and ln.f.get("event") == "open" and ln.f.get("result") not in (None, "ok"):
+                sigs.append(Signal("G15", ln, "a book did not open on %s (%s%s)" % (
+                    dev.name, ln.f.get("result"), ", %s" % ln.f["why"] if ln.f.get("why") else "")))
+                continue
+            if ln.event == "book" and ln.f.get("event") == "page" and ln.f.get("result"):
+                sigs.append(Signal("G12", ln, "a book page couldn't be shown on %s (%s, chapter %s)" % (
+                    dev.name, ln.f.get("result"), ln.f.get("spine") or "?")))
                 continue
             if ln.event == "update.apk" and ln.f.get("signature") == "mismatch":
                 sigs.append(Signal("G17", ln, "an app file that isn't Ferry was offered as an update on %s%s"
@@ -977,6 +989,23 @@ def facts(devices):
             fr["%s standby %s (%s)" % (ln.device, ln.f.get("state"), ln.f.get("reason") or "?")] += 1
     section("bring Ferry to the front (R25, Fire OS 8 [uncertain]; M242, M243):",
             ["%s ×%d" % (k, v) for k, v in sorted(fr.items())])
+    # Ph30 (CP235, M218): books on the TV — open results (Amazon WebView on Fire OS 7 [uncertain] is judged from
+    # these and the page lines), page failures, and how far people read (pages turned, text size changes).
+    bk = Counter()
+    for ln in lines:
+        if ln.event != "book":
+            continue
+        ev = ln.f.get("event")
+        if ev == "open":
+            bk["%s book open → %s" % (ln.device, ln.f.get("result"))] += 1
+        elif ev == "page" and ln.f.get("result"):
+            bk["%s book page failed: %s" % (ln.device, ln.f.get("result"))] += 1
+        elif ev == "page":
+            bk["%s book pages turned" % ln.device] += 1
+        elif ev == "zoom":
+            bk["%s book text size changed" % ln.device] += 1
+    section("EPUB books on the TV (T21; Amazon WebView on Fire OS 7 [uncertain]):",
+            ["%s ×%d" % (k, v) for k, v in sorted(bk.items())])
     return out
 
 

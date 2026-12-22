@@ -94,7 +94,7 @@ fun BrowseSheet(nav: Navigator, castVm: CastViewModel, tv: TvChoice, onOpen: (Co
                         ) { Text(stringResource(label), style = MaterialTheme.typography.titleMedium) }
                     }
                     FerryButton(
-                        onClick = onClickLogged("browse.document") { doc.launch(arrayOf("application/pdf", "text/plain")) },
+                        onClick = onClickLogged("browse.document") { doc.launch(arrayOf("application/pdf", "text/plain", "application/epub+zip")) },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                     ) { Text(stringResource(R.string.browse_document), style = MaterialTheme.typography.titleMedium) }
                 }
@@ -123,7 +123,7 @@ private fun FromPcList(onOpen: (ControlRequest) -> Unit) {
     val files = outbox?.files.orEmpty()
     val videos = files.filter { it.kind == "video_playable" }
     val photos = files.filter { it.kind == "image" }
-    val docs = files.filter { it.kind == "pdf" || it.kind == "text" }
+    val docs = files.filter { it.kind == "pdf" || it.kind == "text" || it.name.endsWith(".epub", ignoreCase = true) } // Ph30: books
     if (videos.isEmpty() && photos.isEmpty() && docs.isEmpty()) {
         Text(stringResource(R.string.browse_pc_empty), Modifier.padding(16.dp).testTag("browse-pc-empty"))
         return

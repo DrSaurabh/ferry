@@ -219,11 +219,24 @@
     <string name="tv_row_apps">Apps</string>
     <string name="tv_row_other">Other files</string>
     <string name="tv_row_documents">Documents</string>
-    <string name="tv_doc_kinds">The TV can show photos, videos, PDF and text files</string>
+    <string name="tv_doc_kinds">The TV can show photos, videos, PDF, text files and EPUB books</string>
     <string name="tv_doc_opening">Opening…</string>
     <string name="tv_doc_too_large">Too large to show on the TV</string>
     <string name="tv_doc_pdf_broken">This PDF can\'t be shown on the TV</string>
     <string name="tv_doc_failed">Can\'t open this file</string>
+    <!-- Ph30 (T21, design §5.5, M218): EPUB books on the TV -->
+    <string name="tv_book_failed">Can\'t open this book</string>
+    <string name="tv_book_locked">This book is locked and can\'t be shown.</string>
+    <string name="tv_book_too_big">This book is too big to show on the TV</string>
+    <string name="tv_book_broken">This book can\'t be shown on the TV</string>
+    <string name="tv_book_page_too_big">This book page is too big for this TV</string>
+    <string name="tv_book_not_intact">This book didn\'t arrive intact. Try again.</string>
+    <string name="tv_book_changed">This book changed on the PC. Open it again.</string>
+    <string name="tv_book_not_checked">Couldn\'t check this book with the PC. Try again.</string>
+    <string name="tv_book_footer">Chapter %1$d of %2$d · %3$d %%</string>
+    <string name="tv_menu_text_size">Text size %1$d %%</string>
+    <string name="tv_menu_text_size_plain">Text size</string>
+    <string name="tv_continue_book">%1$d %% read</string>
     <string name="tv_ready_title">Ready for your phone</string>
     <string name="tv_pc_card_hint">PC not found · Try again · Enter address</string>
     <string name="tv_slideshow_every">%1$d s per photo (Up / Down to change)</string>
@@ -293,7 +306,7 @@
     <string name="ctl_seek">Position</string>
     <string name="browse_from_phone">From this phone</string>
     <string name="browse_from_pc">From PC</string>
-    <string name="browse_document">A document (PDF or text)</string>
+    <string name="browse_document">A document (PDF, text or book)</string>
     <string name="browse_pc_empty">Nothing in the PC\'s outbox.</string>
     <string name="browse_no_pc">No PC found. Ferry on the PC lists what it can show here.</string>
     <string name="browse_videos">Videos</string>

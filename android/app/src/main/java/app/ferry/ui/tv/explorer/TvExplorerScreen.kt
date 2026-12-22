@@ -199,7 +199,11 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
                 nav.push(Screen.TvDoc(e.name, absolute(target), if (e.kind == FsKind.PDF) Screen.TvDoc.PDF else Screen.TvDoc.TEXT))
                 cardOk(e.kind, opened = "tv_doc")
             }
-            else -> { // EPUB books come with Ph30; programs and other files are never opened on the TV
+            FsKind.BOOK -> { // Ph30 (T21): the reader; the download is checked with the PC's fs/hash (S2)
+                nav.push(Screen.TvBook(e.name, absolute(target), fsLoc = target, size = e.size, mtimeMs = e.mtimeMs))
+                cardOk(e.kind, opened = "tv_book")
+            }
+            else -> { // programs and other files are never opened on the TV
                 val m = ctx.getString(R.string.tv_doc_kinds)
                 message = m
                 TvExplorerProbe.message = m

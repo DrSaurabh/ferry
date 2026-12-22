@@ -850,3 +850,30 @@ def test_front_rows_in_facts(tmp_path):
     assert "Fire-TV (77aa) standby start (activity) ×1" in facts
     assert "Fire-TV (77aa) standby stop (switch) ×1" in facts
     assert "Pixel (12ab) front → ok (api ?, overlay ?) ×1" in facts
+
+
+# ------------------------------------------------------------------ 2.2 books on the TV (Ph30, CP235)
+
+def test_book_rows_and_g15(tmp_path):
+    """Ph30 (M218(5), M241): `tap id=book_open` needs `book event=open result=` within 10 s (O14 → G15); an open
+    with another result than ok is G15; a page that couldn't be shown is G12; the facts count opens and pages."""
+    ok = (Dev(layout="tv").at(1, "tap id=book_open screen=tv_book").at(3, "book event=open result=ok size=9000 chapters=3")
+          .at(5, "book event=page spine=0 pct=10").at(6, "book event=zoom zoom=120 src=remote")
+          .at(9, "book event=close spine=0 pct=10").at(40, "app.bg"))
+    report, sigs = run(tmp_path / "a", {"Fire-TV (77aa)": ok}, [])
+    assert not [s for s in sigs if s.rule in ("G1", "G12", "G15")], sigs
+    facts = report.split("FACTS TO CHECK")[1]
+    assert "Fire-TV (77aa) book open → ok ×1" in facts
+    assert "Fire-TV (77aa) book pages turned ×1" in facts
+    assert "Fire-TV (77aa) book text size changed ×1" in facts
+
+    bad = (Dev(layout="tv").at(1, "tap id=book_open screen=tv_book").at(2, "book event=open result=drm size=10 chapters=")
+           .at(20, "tap id=book_open screen=tv_book")
+           .at(40, "tap id=book_open screen=tv_book").at(41, "book event=open result=ok size=9 chapters=1")
+           .at(42, "book event=page result=renderer_gone spine=0").at(70, "app.bg"))
+    report, sigs = run(tmp_path / "b", {"Fire-TV (77aa)": bad}, [])
+    g15 = [s for s in sigs if s.rule == "G15"]
+    assert any("did not open" in s.what and "drm" in s.what for s in g15), sigs
+    assert any("O14" in s.what for s in g15), sigs
+    assert not [s for s in sigs if s.rule == "G1" and "O14" in s.what], sigs
+    assert any("book page couldn't be shown" in s.what and "renderer_gone" in s.what for s in sigs if s.rule == "G12"), sigs

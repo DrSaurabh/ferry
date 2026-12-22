@@ -41,7 +41,24 @@ sealed interface Screen {
 
             /** `.pdf` → pdf, everything else (`.txt`) → text (the PC's `file_kind`, design §4). */
             fun kindOf(name: String) = if (name.substringAfterLast('.', "").equals("pdf", ignoreCase = true)) PDF else TEXT
+
+            /** Ph30: `.epub` → the book reader, everything else → the document screen. */
+            fun isBook(name: String) = name.substringAfterLast('.', "").equals("epub", ignoreCase = true)
+
+            /** The screen that shows the document [name] at [url] (outbox `open`, phone `open`). */
+            fun of(name: String, url: String): Screen = if (isBook(name)) TvBook(name, url) else TvDoc(name, url, kindOf(name))
         }
+    }
+    /**
+     * Ph30 (T21, design §5.5): an EPUB book on the TV. [url] absolute; the download is checked against the PC's hash
+     * ([fsLoc] → `fs/hash`, [outboxId] → `outbox/<id>/hash`; [key] = the SHA-256 it must have, from the Continue row)
+     * and kept as `cacheDir/books/<sha256>.epub`. [path] = the URL path on the PC for the Continue row (null: a cast).
+     */
+    data class TvBook(
+        val name: String, val url: String, val key: String? = null, val fsLoc: app.ferry.core.fs.FsLoc? = null,
+        val outboxId: Int? = null, val size: Long = -1, val mtimeMs: Long? = null, val cast: Boolean = false,
+    ) : Screen {
+        val path: String? get() = if (cast) null else app.ferry.player.ResumeRule.pathOf(url)
     }
 }
 
@@ -63,6 +80,7 @@ val Screen.logName: String
         Screen.TvExplorer -> "tv_explorer"
         is Screen.TvViewer -> if (slideshow) "tv_slideshow" else "tv_viewer"
         is Screen.TvDoc -> "tv_doc"
+        is Screen.TvBook -> "tv_book"
     }
 
 /**

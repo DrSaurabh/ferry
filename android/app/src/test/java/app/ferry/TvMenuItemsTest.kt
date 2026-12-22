@@ -20,6 +20,7 @@ class TvMenuItemsTest {
         assertEquals(listOf("wrong", "about"), ids(TvMenuKind.CAST))
         assertEquals(listOf("wrong", "about"), ids(TvMenuKind.PC_NOT_FOUND))
         assertEquals(listOf("sort", "slideshow", "wrong", "about"), ids(TvMenuKind.EXPLORER)) // Ph28a
+        assertEquals(listOf("text_size", "wrong", "about"), ids(TvMenuKind.BOOK)) // Ph30 (Chapters slipped, B382)
     }
 
     @Test fun zoomIsFirstWhereverItIs() {

@@ -274,6 +274,8 @@ object AppGraph {
 
     /** TV video positions (Ph8b, design §5.2). */
     val resume: ResumeStore by lazy { ResumeStore(app) }
+    /** Ph30: EPUB reading positions (TV). */
+    val books: app.ferry.data.BookStore by lazy { app.ferry.data.BookStore(app) }
 
     /** Picker thumbnails (Coil + MediaStore thumbnails, plan §4.7); created on first use. */
     val thumbnails: ImageLoader by lazy { MediaRepo.thumbnailLoader(app) }

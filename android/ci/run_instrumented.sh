@@ -492,7 +492,7 @@ case $suite in
            start_pc B 18766 "$CI/fixtures/report.pdf" "$CI/fixtures/small.mp4" "$CI/fixtures/photo1.jpg" &&
            start_pc_update && start_pc_fs &&
            FLIP=1 start_pc I1 18772 && FLIP=2 start_pc I2 18773; } || exit 1 ;;   # Ph21c: PC-I1/PC-I2 flip 1/2 trailers
-  *)  { start_pc A 18765 "$CI/fixtures/report.pdf" && start_pc_tv 18769; } || exit 1 ;;   # PC-T: TV layout on API 25 (O6); tv28 the same PCs
+  *)  { start_pc A 18765 "$CI/fixtures/report.pdf" && start_pc_tv 18769 && start_pc_fs; } || exit 1 ;;   # PC-T: TV layout on API 25 (O6); tv28 the same PCs; Ph30: PC-F (EpubReaderTest)
 esac
 
 GPS_NAME=IMG_20250101_120000.jpg

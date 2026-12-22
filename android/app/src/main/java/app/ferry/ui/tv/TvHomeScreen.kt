@@ -98,12 +98,18 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
     // Ph28b (B319, design §5.1): the Continue row first — videos with a saved position, newest first; hidden when
     // empty. Read each time Home is shown (back from the player); the PC row stays as in Ph28a.
     val resumes = remember { AppGraph.resume.continueList() }
-    val continueRow = remember(resumes) {
-        if (resumes.isEmpty()) emptyList()
-        else listOf(TvRowData("continue", ctx.getString(R.string.tv_row_continue), null, resumes.map { (key, item, e) ->
+    // Ph30 (design §5.5): books with a reading position join the row (keys "book:<sha256>"), merged by save time.
+    val books = remember { AppGraph.books.continueList() }
+    val continueRow = remember(resumes, books) {
+        val cards = resumes.map { (key, item, e) ->
             val at = if (e.durMs > 0) ctx.getString(R.string.tv_continue_at, ResumeRule.clock(e.posMs), ResumeRule.clock(e.durMs)) else ResumeRule.clock(e.posMs)
-            TvCardData(key, CardKind.Continue, item.name, at, null)
-        }))
+            e.savedAtMs to TvCardData(key, CardKind.Continue, item.name, at, null)
+        } + books.map { (key, item, p) ->
+            p.savedAtMs to TvCardData(BOOK_KEY + key, CardKind.Continue, item.name, ctx.getString(R.string.tv_continue_book, p.percent), null)
+        }
+        if (cards.isEmpty()) emptyList()
+        else listOf(TvRowData("continue", ctx.getString(R.string.tv_row_continue), null,
+            cards.sortedByDescending { it.first }.take(ResumeRule.CONTINUE_MAX).map { it.second }))
     }
     val rows = remember(outboxRows, browse, continueRow) {
         continueRow + if (browse == null) outboxRows
@@ -206,9 +212,13 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
         vm.clicks.incrementAndGet()
         AppGraph.log("tv", "OK on $row/$i ${c.title}")
         val f = c.file
-        AppGraph.event("card.ok", *cardOk(c.kind, f)) // B20 (Ph28a): what this OK shows
+        AppGraph.event("card.ok", *cardOk(c.kind, f, (c.key as? String)?.startsWith(BOOK_KEY) == true)) // B20 (Ph28a): what this OK shows
         when (c.kind) {
-            CardKind.Continue -> resumes.firstOrNull { it.first == c.key }?.let { (key, item, _) ->
+            CardKind.Continue -> if ((c.key as? String)?.startsWith(BOOK_KEY) == true) {
+                books.firstOrNull { BOOK_KEY + it.first == c.key }?.let { (key, item, _) -> // the cached copy, else the PC's file (same hash)
+                    nav.push(Screen.TvBook(item.name, conn.api.absoluteUrl(item.path), key = key))
+                }
+            } else resumes.firstOrNull { it.first == c.key }?.let { (key, item, _) ->
                 // The address of today's PC + the video's path on it; the player asks "Resume from …" (B14).
                 nav.push(Screen.TvPlayer(item.name, conn.api.absoluteUrl(item.path), key))
             }
@@ -227,7 +237,13 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
                 val start = photos.indexOfFirst { it.key == f?.let { x -> ResumeRule.key(x.name, x.size, x.mtime) } }
                 if (start >= 0) nav.push(Screen.TvViewer(photos, start, slideshow = false))
             }
-            CardKind.Doc -> if (f != null) nav.push(Screen.TvDoc(f.name, conn.api.absoluteUrl(f.url), Screen.TvDoc.kindOf(f.name)))
+            CardKind.Doc -> if (f != null) {
+                if (Screen.TvDoc.isBook(f.name)) { // Ph30: checked with the outbox hash (S2)
+                    nav.push(Screen.TvBook(f.name, conn.api.absoluteUrl(f.url), outboxId = f.id, size = f.size, mtimeMs = f.mtime))
+                } else {
+                    nav.push(Screen.TvDoc(f.name, conn.api.absoluteUrl(f.url), Screen.TvDoc.kindOf(f.name)))
+                }
+            }
             CardKind.Other -> { // H96 [PO16c]: a line, not a dialog (one OK = one click)
                 val msg = ctx.getString(R.string.tv_doc_kinds)
                 vm.otherMessage = msg
@@ -260,15 +276,15 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
 }
 
 /** `card.ok` fields of a TV home card (B20): the screen it opens, or `shown=message` (Other files, H96). */
-private fun cardOk(kind: CardKind, f: OutFile?): Array<Pair<String, Any?>> {
-    val k = "kind" to (f?.kind ?: kind.name.lowercase())
+private fun cardOk(kind: CardKind, f: OutFile?, book: Boolean = false): Array<Pair<String, Any?>> {
+    val k = "kind" to (if (book) "book" else f?.kind ?: kind.name.lowercase())
     return when (kind) {
-        CardKind.Continue -> arrayOf(k, "opened" to "tv_player")
+        CardKind.Continue -> arrayOf(k, "opened" to if (book) "tv_book" else "tv_player")
         CardKind.Browse -> arrayOf(k, "opened" to "tv_explorer")
         CardKind.Video -> arrayOf(k, "opened" to "tv_player")
         CardKind.Slideshow -> arrayOf(k, "opened" to "tv_slideshow")
         CardKind.Photo -> arrayOf(k, "opened" to "tv_viewer")
-        CardKind.Doc -> arrayOf(k, "opened" to "tv_doc")
+        CardKind.Doc -> arrayOf(k, "opened" to if (f != null && Screen.TvDoc.isBook(f.name)) "tv_book" else "tv_doc")
         CardKind.Apk -> arrayOf(k, "opened" to "tv_install")
         CardKind.Other -> arrayOf(k, "shown" to "message")
     }
@@ -279,15 +295,21 @@ private val HOME_STATE = app.ferry.core.model.TvStateV2(screen = app.ferry.core.
 /** The PC's `file_kind`s the Documents row shows (Ph17b, design §4): PDF and text only [H96]. */
 private val DOC_KINDS = setOf("pdf", "text")
 
+/** Ph30: an outbox `.epub` (the PC's `file_kind` says "other") is shown in Documents and opens in the book reader. */
+private fun isDoc(f: OutFile) = f.kind in DOC_KINDS || Screen.TvDoc.isBook(f.name)
+
+/** Continue-row keys of books (the rest are video resume keys). */
+private const val BOOK_KEY = "book:"
+
 /** Splits the outbox into the TV rows [A12] (Documents from Ph17b, between Apps and Other, B176); Photos starts with the Slideshow card. */
 private fun buildRows(files: List<OutFile>, ctx: android.content.Context): List<TvRowData> {
     val res = ctx.resources
     fun card(kind: CardKind, f: OutFile) = TvCardData(f.id, kind, f.name, Format.size(f.size), f)
     val videos = files.filter { it.kind == "video_playable" }.map { card(CardKind.Video, it) }
     val photos = files.filter { it.kind == "image" }
-    val docs = files.filter { it.kind in DOC_KINDS }.map { card(CardKind.Doc, it) }
+    val docs = files.filter { isDoc(it) }.map { card(CardKind.Doc, it) }
     val apps = files.filter { it.kind == "apk" }.map { card(CardKind.Apk, it) }
-    val other = files.filter { it.kind != "video_playable" && it.kind != "image" && it.kind != "apk" && it.kind !in DOC_KINDS }
+    val other = files.filter { it.kind != "video_playable" && it.kind != "image" && it.kind != "apk" && !isDoc(it) }
         .map { card(CardKind.Other, it) }
     val rows = mutableListOf<TvRowData>()
     if (videos.isNotEmpty()) rows += TvRowData("videos", res.getString(R.string.tv_row_videos), null, videos)

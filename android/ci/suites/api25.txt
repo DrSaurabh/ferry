@@ -9,5 +9,7 @@ app.ferry.TvCastReceiveTest | tv_mode |
 app.ferry.KeyInjectionTest | tv_mode |
 # Ph21c (S4, M214): the APK signature check on API 25 archives (TV mode, as a Fire OS 6 stick).
 app.ferry.ApkSignatureTest | tv_mode |
+# Ph30 (T21, M218 [uncertain] old WebView): the EPUB parser + reader in the TV layout, a PC-F book (S2).
+app.ferry.EpubReaderTest | tv_mode |
 # Network diagnostic kept from Ph0b (audit O17): can the emulator reach the host PCs? Its results explain red runs.
 app.ferry.probe.HostReachProbe | |

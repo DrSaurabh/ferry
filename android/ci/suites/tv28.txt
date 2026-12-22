@@ -2,6 +2,8 @@
 # A real TV image (leanback), so no tv_mode override. Ph29c adds FrontFromBackgroundTest, Ph30 EpubReaderTest.
 # Ph21c (S4, M214): the APK signature check on API 28 archives.
 app.ferry.ApkSignatureTest | |
+# Ph30 (T21, M211, M218 [uncertain] Fire OS 7 WebView level): the EPUB parser + reader, a PC-F book (S2).
+app.ferry.EpubReaderTest | |
 # Network diagnostic kept from Ph0b (audit O17): can the emulator reach the host PCs? Its results explain red runs.
 app.ferry.probe.HostReachProbe | |
 # Ph29c (R25, M201; plan R25 [PS207]): bring-to-front from the background, host-driven (API 28: no background-start limit).
