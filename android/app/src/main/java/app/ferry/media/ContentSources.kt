@@ -140,6 +140,33 @@ object CastFiles {
         return app.ferry.core.util.Hex.encode(md.digest())
     }
 
+    /**
+     * Ph32 (M2, not wired yet): one file the TV keeps (`kind:"copy"`, APK/PDF/EPUB from the system file chooser). Always
+     * hashed (≤ 2 GB, [app.ferry.core.cast.ReceivedFiles.MAX_BYTES]): the TV keeps a copy only with the phone's hash
+     * (B386). null if unreadable or too big. Call on an IO thread.
+     */
+    fun copy(cr: ContentResolver, uri: android.net.Uri): CastFile? = try {
+        var name = "file"
+        var size = -1L
+        cr.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE), null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+                c.getString(0)?.let { name = it }
+                if (!c.isNull(1)) size = c.getLong(1)
+            }
+        }
+        cr.openFileDescriptor(uri, "r")?.use { if (it.statSize >= 0) size = it.statSize }
+        val mime = cr.getType(uri)?.takeIf { it.contains('/') } ?: "application/octet-stream"
+        if (size < 0 || size > app.ferry.core.cast.ReceivedFiles.MAX_BYTES) {
+            null
+        } else {
+            val src = ContentRangeSource(cr, uri, size, "$size-copy")
+            CastFile(name, mime, src, sha256 = sha256(src))
+        }
+    } catch (e: Exception) {
+        AppGraph.log("cast", "can't offer the copy $uri: $e")
+        null
+    }
+
     fun document(cr: ContentResolver, uri: android.net.Uri): CastFile? = try {
         var name = "document"
         var size = -1L

@@ -57,6 +57,23 @@ object ReceivedFiles {
         }
     }
 
+    /** A file in `files/received/` for the TV home's **From phones** row (design §6.6). */
+    data class Entry(val file: File, val kind: String, val size: Long, val mtimeMs: Long)
+
+    /** `apk` → the install flow (§7.4), `pdf` / `book` → open, `other` → shown, not opened. */
+    fun kindOf(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
+        "apk" -> "apk"
+        "pdf" -> "pdf"
+        "epub" -> "book"
+        else -> "other"
+    }
+
+    /** Received files, newest first; part files and hidden names are left out. */
+    fun list(dir: File): List<Entry> =
+        (dir.listFiles() ?: emptyArray()).filter { it.isFile && !it.name.startsWith(".") && !it.name.endsWith(".part") }
+            .map { Entry(it, kindOf(it.name), it.length(), it.lastModified()) }
+            .sortedWith(compareByDescending<Entry> { it.mtimeMs }.thenBy { it.file.name })
+
     fun receive(get: HttpGetter, url: String, name: String, dir: File, onVerify: (String) -> Unit = {}): Result {
         val clean = cleanName(name)
         dir.mkdirs()

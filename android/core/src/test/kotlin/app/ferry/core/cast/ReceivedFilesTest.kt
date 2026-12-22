@@ -96,4 +96,20 @@ class ReceivedFilesTest {
             s.close()
         }
     }
+
+    @Test
+    fun fromPhonesListIsNewestFirstWithKinds() {
+        val dir = tmp.newFolder("received")
+        fun put(n: String, t: Long) = java.io.File(dir, n).apply { writeText(n); setLastModified(t) }
+        put("old.pdf", 1_000_000_000_000)
+        put("Ferry.apk", 1_000_000_100_000)
+        put("Sample book.EPUB", 1_000_000_200_000)
+        put("notes.txt", 1_000_000_050_000)
+        put(".copy-1.part", 1_000_000_300_000)
+        java.io.File(dir, "sub").mkdir()
+        val l = ReceivedFiles.list(dir)
+        assertEquals(listOf("Sample book.EPUB", "Ferry.apk", "notes.txt", "old.pdf"), l.map { it.file.name })
+        assertEquals(listOf("book", "apk", "other", "pdf"), l.map { it.kind })
+        assertEquals(emptyList<ReceivedFiles.Entry>(), ReceivedFiles.list(java.io.File(dir, "missing")))
+    }
 }

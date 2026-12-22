@@ -35,6 +35,10 @@ data class CastRequest(
         const val VIDEO = "video"
         const val PHOTOS = "photos"
         const val DOCUMENT = "document"
+
+        /** Ph32 (M2): one file the TV keeps in `files/received/` ([app.ferry.core.cast.ReceivedFiles]). The TV
+         *  does not accept it yet (Ph32 partial): a phone must only send it to a TV whose caps say so. */
+        const val COPY = "copy"
     }
 }
 
