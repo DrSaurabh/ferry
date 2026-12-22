@@ -21,8 +21,8 @@ class BootRuleTest {
     }
 
     @Test fun frontAnswer() {
-        assertEquals("ok", FrontRules.result(resumed = true))
-        assertEquals("blocked", FrontRules.result(resumed = false))
+        assertEquals("ok", FrontRules.result(resumed = true, api = 30))
+        assertEquals("blocked", FrontRules.result(resumed = false, api = 30))
         assertEquals(1_500L, FrontRules.CHECK_MS)
     }
 }

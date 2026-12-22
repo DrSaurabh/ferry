@@ -1,5 +1,6 @@
 package app.ferry
 
+import app.ferry.core.cast.ReceivedFiles
 import app.ferry.core.net.UnreachableTimer
 import android.app.Application
 import android.os.Build
@@ -270,7 +271,7 @@ object AppGraph {
             StaleFiles.deleteOld(File(app.filesDir, "apk"), now) // TV APK downloads [PB18]
             StaleFiles.deleteOld(File(app.filesDir, "update"), now) // an older update APK
             // B7 (CO206, CS210): copies and books that a killed Ferry or a power cut left half done.
-            val parts = StaleFiles.deleteParts(app.ferry.core.cast.ReceivedFiles.dir(app.filesDir), now) +
+            val parts = StaleFiles.deleteParts(ReceivedFiles.dir(app.filesDir), now) +
                 StaleFiles.deleteParts(File(app.cacheDir, "books"), now)
             if (parts > 0) log("cleanup", "deleted $parts unfinished download(s)")
             Unit
