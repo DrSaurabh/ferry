@@ -11,8 +11,22 @@ import app.ferry.core.util.PercentEncode
 import app.ferry.core.util.Tokens
 
 /** One file offered to the TV; `:app` backs [source] with `ContentRangeSource` (MediaStore). */
-/** [takenMs] (2.2, CO10): the photo's / video's `DATE_TAKEN`, sent with the cast item. */
-data class CastFile(val name: String, val mime: String, val source: RangeSource, val takenMs: Long? = null)
+/**
+ * [takenMs] (2.2, CO10): the photo's / video's `DATE_TAKEN`, sent with the cast item.
+ * [sha256] (Ph32, S2, B381/B386): lower-case hex of the whole file when the phone hashed it (documents, books,
+ * copies); served as `X-Ferry-Sha256: <hex>` so the TV can check what it downloaded. null = no header (2.1 answer).
+ */
+data class CastFile(
+    val name: String,
+    val mime: String,
+    val source: RangeSource,
+    val takenMs: Long? = null,
+    val sha256: String? = null,
+) {
+    companion object {
+        const val HASH_HEADER = "X-Ferry-Sha256"
+    }
+}
 
 /**
  * Phone side of casting (design §6): serves only [items] at `/c/<token>/<index>/<percent-encoded name>`,
@@ -42,7 +56,8 @@ class CastFileServer(
             if (item == null) {
                 res.json(404, """{"result":"error","message":"Not Found"}""")
             } else {
-                res.file(req, item.source, item.name, item.mime)
+                val extra = item.sha256?.let { listOf(CastFile.HASH_HEADER to it) } ?: emptyList()
+                res.file(req, item.source, item.name, item.mime, extra)
             }
         }
         server.route("GET", "/c/", h) // HEAD matches GET routes

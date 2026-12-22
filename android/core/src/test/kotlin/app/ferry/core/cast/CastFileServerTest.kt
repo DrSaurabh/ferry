@@ -123,4 +123,22 @@ class CastFileServerTest {
             assertTrue("bound $bound, busy $p", bound in (p + 1)..(p + 9))
         }
     }
+
+    /** Ph32 (S2, B386): a hashed item carries `X-Ferry-Sha256` (whole file, also on ranges); others carry none. */
+    @Test
+    fun hashedItemCarriesItsHashHeader() {
+        val hex = "ab".repeat(32)
+        val s = CastFileServer(
+            listOf(items[0], CastFile("book.epub", "application/epub+zip", BytesRangeSource(photo, "b1"), sha256 = hex)),
+            0, token,
+        )
+        servers += s
+        s.start()
+        get(s.urlFor(1, "127.0.0.1")) { r -> assertEquals(hex, r.header(CastFile.HASH_HEADER)) }
+        get(s.urlFor(1, "127.0.0.1"), "Range" to "bytes=0-9") { r ->
+            assertEquals(206, r.code)
+            assertEquals(hex, r.header("X-Ferry-Sha256"))
+        }
+        get(s.urlFor(0, "127.0.0.1")) { r -> assertEquals(null, r.header(CastFile.HASH_HEADER)) }
+    }
 }

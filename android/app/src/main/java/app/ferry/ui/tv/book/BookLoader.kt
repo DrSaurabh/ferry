@@ -2,6 +2,7 @@ package app.ferry.ui.tv.book
 
 import app.ferry.AppGraph
 import app.ferry.R
+import app.ferry.core.cast.CastFile
 import app.ferry.core.download.HashingStream
 import app.ferry.core.download.VerifiedDownload
 import app.ferry.core.download.Verdict
@@ -29,10 +30,12 @@ sealed interface BookUi {
  * Ph30 (design §5.5, §7.2 S2): downloads a book into `cacheDir/books/` (≤ 300 MB), hashing while writing, checks it
  * against the PC (`fs/hash` or `outbox/<id>/hash`; a mismatch is downloaded once more, then refused; "couldn't check" =
  * not kept), keeps it as `<sha256>.epub` (the newest [KEEP] books stay) and opens it ([EpubBook], [OpfParser]).
- * A phone cast has no hash to compare with yet (Ph32 adds the header): kept unverified, logged `verify why=phone`.
+ * A phone cast is checked against the phone's `X-Ferry-Sha256` header (Ph32, B386); a 2.1 phone sends none: kept
+ * unverified, logged `verify why=phone`.
  */
 object BookLoader {
     const val MAX_BYTES = 300L * 1024 * 1024
+    private val HEX64 = Regex("^[0-9a-f]{64}$")
     const val KEEP = 5
 
     fun dir(cacheDir: File) = File(cacheDir, "books").apply { mkdirs() }
@@ -85,8 +88,9 @@ object BookLoader {
         val part = File(d, "download.part")
         var mismatches = 0
         while (true) {
+            var phoneHash: String? = null
             val hex = try {
-                download(s.url, part) ?: return Got.Fail(R.string.tv_book_too_big)
+                download(s.url, part) { phoneHash = it } ?: return Got.Fail(R.string.tv_book_too_big)
             } catch (e: CancellationException) {
                 part.delete()
                 throw e
@@ -105,6 +109,8 @@ object BookLoader {
                 s.key != null -> if (hex.equals(s.key, ignoreCase = true)) Verdict.Ok else Verdict.Changed
                 loc != null && api != null -> VerifiedDownload.verify(hex, file, { api.fsHash(loc, 30_000) }, log = { AppGraph.log("tv", it) })
                 oid != null && api != null -> VerifiedDownload.verify(hex, file, { api.outboxHash(oid, 30_000) }, log = { AppGraph.log("tv", it) })
+                // Ph32 (B386, closes B381): a 2.2 phone sends the book's hash; a 2.1 phone sends none.
+                s.cast && phoneHash != null -> if (hex.equals(phoneHash, ignoreCase = true)) Verdict.Ok else Verdict.Mismatch
                 s.cast -> Verdict.Unverified
                 else -> Verdict.Timeout // a PC book but the PC went away: not checked = not kept (S2)
             }
@@ -142,10 +148,14 @@ object BookLoader {
         }
     }
 
-    /** Downloads [url] to [part]; the SHA-256 (hex) of what was written, or null when it is over [MAX_BYTES]. */
-    private fun download(url: String, part: File): String? {
+    /**
+     * Downloads [url] to [part]; the SHA-256 (hex) of what was written, or null when it is over [MAX_BYTES].
+     * [onHash] gets a valid `X-Ferry-Sha256` answer header (a 2.2 phone's cast, Ph32).
+     */
+    private fun download(url: String, part: File, onHash: (String) -> Unit = {}): String? {
         AppGraph.httpClient().newCall(Request.Builder().url(url).build()).execute().use { resp ->
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+            resp.header(CastFile.HASH_HEADER)?.trim()?.lowercase()?.takeIf { HEX64.matches(it) }?.let(onHash)
             val body = resp.body ?: throw IOException("no body")
             if (body.contentLength() > MAX_BYTES) return null
             var total = 0L

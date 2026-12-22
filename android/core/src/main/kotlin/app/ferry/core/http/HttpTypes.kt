@@ -28,8 +28,17 @@ interface HttpResponder {
     fun json(code: Int, body: String)
     fun empty(code: Int)
 
-    /** GET/HEAD, 200/206/416, Accept-Ranges, ETag, If-Range. */
-    fun file(req: HttpRequest, src: RangeSource, name: String, mime: String)
+    /**
+     * GET/HEAD, 200/206/416, Accept-Ranges, ETag, If-Range. [extra] headers go on the 200/206 answer
+     * (Ph32: copy responses carry `X-Ferry-Sha256`).
+     */
+    fun file(req: HttpRequest, src: RangeSource, name: String, mime: String, extra: List<Pair<String, String>> = emptyList())
+
+    /** Ph32 (setup server, design §6.5): a small UTF-8 HTML page. */
+    fun html(code: Int, body: String)
+
+    /** Ph32 (setup server `/tv`): 302 to [location] (a path on the same server). */
+    fun redirect(location: String)
 }
 
 fun interface Handler {

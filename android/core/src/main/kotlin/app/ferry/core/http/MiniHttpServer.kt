@@ -378,7 +378,21 @@ class MiniHttpServer(
             out.flush()
         }
 
-        override fun file(req: HttpRequest, src: RangeSource, name: String, mime: String) {
+        override fun html(code: Int, body: String) {
+            begin()
+            val b = body.toByteArray(Charsets.UTF_8)
+            out.write(head(code, "text/html; charset=utf-8", b.size.toLong(), emptyList()))
+            out.write(b)
+            out.flush()
+        }
+
+        override fun redirect(location: String) {
+            begin()
+            out.write(head(302, null, 0, listOf("Location" to location)))
+            out.flush()
+        }
+
+        override fun file(req: HttpRequest, src: RangeSource, name: String, mime: String, extra: List<Pair<String, String>>) {
             begin()
             val size = src.length
             val etag = "\"${src.etag}\""
@@ -396,19 +410,20 @@ class MiniHttpServer(
             }
             val start: Long
             val length: Long
-            val extra = ArrayList(common)
-            extra += "Content-Disposition" to "inline; filename*=UTF-8''" + PercentEncode.utf8(name)
+            val hdrs = ArrayList(common)
+            hdrs += extra
+            hdrs += "Content-Disposition" to "inline; filename*=UTF-8''" + PercentEncode.utf8(name)
             val code = if (r is RangeParser.R.Span) {
                 start = r.start
                 length = r.end - r.start + 1
-                extra += "Content-Range" to "bytes ${r.start}-${r.end}/$size"
+                hdrs += "Content-Range" to "bytes ${r.start}-${r.end}/$size"
                 206
             } else {
                 start = 0
                 length = size
                 200
             }
-            out.write(head(code, mime, length, extra))
+            out.write(head(code, mime, length, hdrs))
             if (req.method == "HEAD") {
                 out.flush()
                 return
@@ -466,7 +481,7 @@ class MiniHttpServer(
         const val MAX_REFUSING = 16
 
         private val REASONS = mapOf(
-            200 to "OK", 204 to "No Content", 206 to "Partial Content", 400 to "Bad Request", 403 to "Forbidden",
+            200 to "OK", 302 to "Found", 204 to "No Content", 206 to "Partial Content", 400 to "Bad Request", 403 to "Forbidden",
             404 to "Not Found", 405 to "Method Not Allowed", 409 to "Conflict", 411 to "Length Required",
             413 to "Payload Too Large", 414 to "URI Too Long", 416 to "Range Not Satisfiable",
             431 to "Request Header Fields Too Large", 500 to "Internal Server Error", 503 to "Service Unavailable",

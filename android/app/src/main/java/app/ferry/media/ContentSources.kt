@@ -124,6 +124,22 @@ object CastFiles {
      * Ph18 (CP140, E7, PO7): one document from `ACTION_OPEN_DOCUMENT` (PDF or text) for a cast `kind:document`: name and
      * size from `OpenableColumns` (not MediaStore), bytes through the same content range source. null if unreadable.
      */
+    /** Documents up to this size are hashed before the cast (on the caller's IO thread). */
+    private const val HASH_MAX = 200L * 1024 * 1024
+
+    private fun sha256(src: ContentRangeSource): String {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        src.openAt(0).use { i ->
+            val b = ByteArray(64 * 1024)
+            while (true) {
+                val n = i.read(b)
+                if (n < 0) break
+                md.update(b, 0, n)
+            }
+        }
+        return app.ferry.core.util.Hex.encode(md.digest())
+    }
+
     fun document(cr: ContentResolver, uri: android.net.Uri): CastFile? = try {
         var name = "document"
         var size = -1L
@@ -136,7 +152,14 @@ object CastFiles {
         cr.openFileDescriptor(uri, "r")?.use { if (it.statSize >= 0) size = it.statSize }
         val mime = cr.getType(uri)?.takeIf { it.contains('/') }
             ?: if (name.endsWith(".pdf", ignoreCase = true)) "application/pdf" else "text/plain"
-        if (size < 0) null else CastFile(name, mime, ContentRangeSource(cr, uri, size, "$size-doc"))
+        if (size < 0) {
+            null
+        } else {
+            val src = ContentRangeSource(cr, uri, size, "$size-doc")
+            // Ph32 (S2, B386): the TV checks a document/book against this hash (`X-Ferry-Sha256`).
+            val hex = if (size <= HASH_MAX) sha256(src) else null
+            CastFile(name, mime, src, sha256 = hex)
+        }
     } catch (e: Exception) {
         AppGraph.log("cast", "can't offer the document $uri: $e")
         null
