@@ -280,7 +280,6 @@ class DownloadQueue(
             while (true) {
                 delay(probeEveryMs)
                 val now = clock.nowMs()
-                if (now - start >= waitLimitMs) return false
                 if (now - lastRediscover >= rediscoverEveryMs) {
                     lastRediscover = now
                     val f = try {
@@ -292,8 +291,10 @@ class DownloadQueue(
                     }
                     if (f != null) synchronized(lock) { found = f }
                 }
-                val a = pick() ?: continue
-                if (answers(a)) return true
+                val a = pick()
+                if (a != null && answers(a)) return true
+                // R201: only after asking once more: a phone that slept through the wait may wake with the PC there.
+                if (now - start >= waitLimitMs) return false
             }
         } finally {
             _waiting.value = false

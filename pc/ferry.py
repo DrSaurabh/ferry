@@ -158,6 +158,9 @@ APK_MIME = "application/vnd.android.package-archive"
 APK_JSON_MAX = 64 << 10
 DEVICE_HEADER = "X-Ferry-Device"
 DEVICE_NAME_MAX = 60
+# H203: with "Log detail" = Normal, these reading requests are not logged when they succeed (failures always are).
+ROUTINE_PATHS = {"/api/v1/info", "/api/v1/fs/roots", "/api/v1/fs/list", "/api/v1/fs/thumb", "/local/", "/local/status",
+                 "/local/folders", "/local/app.js", "/local/style.css", "/favicon.svg"}
 POLL_PATHS = {"/api/v1/outbox", "/api/v1/info"}
 # 2.1 (Ph12)
 ABOUT_LINE = "Ferry %s \u00b7 \u00a9 2026 Saurabh Sawhney \u00b7 MIT Licence \u00b7 Built with Claude (Anthropic)" % VERSION
@@ -2959,6 +2962,9 @@ class FerryHandler(BaseHTTPRequestHandler):
         ip = self.client_address[0]
         if method == "GET" and path in POLL_PATHS and self._status == 200:
             reqlog.poll(ip, self.device)
+            return
+        if (method in ("GET", "HEAD") and path in ROUTINE_PATHS and self._status in (200, 304) and not self._error
+                and (getattr(self.app, "config", None) or {}).get("log_detail") == "normal"):
             return
         reqlog.request(ip, self.device, method, self.path, self._range, self._status, self._nbytes,
                        int((time.monotonic() - self._t0) * 1000), self._outcome, self._error)

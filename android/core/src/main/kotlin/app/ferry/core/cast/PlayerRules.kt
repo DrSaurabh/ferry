@@ -43,6 +43,12 @@ class FrameStep(
         next = 0
     }
 
+    /** R206: a seek that is not a frame step: the next frame starts a new list; the interval measured so far is kept. */
+    fun jumped() {
+        intervalUs()
+        restart()
+    }
+
     /** New media: forget the PTS list and the measured interval. */
     fun reset() {
         restart()

@@ -184,6 +184,12 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
         TvExplorerProbe.listing = listing
         loads++
     }
+    /** Every further page of the folder on show; false = another folder was opened meanwhile. */
+    suspend fun loadAll(): Boolean {
+        val here = loc
+        while (true) if (paging) kotlinx.coroutines.delay(50) else if (!nextPage()) break
+        return loc == here
+    }
     val entries = listing?.entries.orEmpty()
     // The focus comes near the end of what is loaded → the next page.
     LaunchedEffect(focused, entries.size) {
@@ -215,7 +221,8 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
         AppGraph.event("card.ok", *kv.toTypedArray()) // B20: what one OK on a tile did
     }
 
-    fun open(e: FsEntry) {
+    fun openNow(e: FsEntry) {
+        val entries = listing?.entries.orEmpty()
         val here = loc ?: return
         val target = here.child(e.name)
         TvExplorer.focusKey = "item:" + e.name
@@ -260,6 +267,23 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
         PcExplorer.opened(target, e.kind)
     }
 
+    var opening by remember { mutableStateOf(false) }
+
+    /** R202: a photo or video opens with the whole folder as its list, so the rest of a big folder is read first. */
+    fun open(e: FsEntry) {
+        val l = listing
+        if ((e.kind != FsKind.PHOTO && e.kind != FsKind.VIDEO) || l == null || l.entries.size >= l.total) return openNow(e)
+        if (opening) return // a second OK while the first one still reads
+        opening = true
+        scope.launch {
+            try {
+                if (loadAll()) openNow(e)
+            } finally {
+                opening = false
+            }
+        }
+    }
+
     // state v2: screen "explorer" (design §4.4); state v3 (Ph29a): `path` "C: › Videos" for the phone's status line
     val statePath = listing?.path?.takeIf { it.isNotEmpty() }?.joinToString(" › ")
     app.ferry.ui.tv.TvStates.Publish("explorer", EXPLORER_STATE.copy(path = statePath))
@@ -283,10 +307,7 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
             }
             TvMenuItem.SLIDESHOW -> scope.launch {
                 val here = loc
-                while (true) { // the whole folder, not only the pages seen so far
-                    if (paging) kotlinx.coroutines.delay(50) else if (!nextPage()) break
-                }
-                if (loc != here) return@launch
+                if (!loadAll()) return@launch // the whole folder, not only the pages seen so far
                 val photos = listing?.entries.orEmpty().filter { it.kind == FsKind.PHOTO }
                 if (here == null || photos.isEmpty()) {
                     message = res.getString(R.string.tv_explorer_no_photos)

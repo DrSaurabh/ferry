@@ -208,6 +208,14 @@ def conf_port(data: str) -> int:
     return p if isinstance(p, int) and not isinstance(p, bool) and 1 <= p <= 65535 else PORT
 
 
+def quit_by_ports(port: int, post: Callable[[int], Optional[int]] = None) -> Optional[int]:
+    """/local/quit on the port in the settings, then on 8765: a port changed in the window counts only after a restart,
+    so the running Ferry may still be on the old one (R204)."""
+    post = post or post_quit
+    answer = post(port)
+    return post(PORT) if answer is None and port != PORT else answer
+
+
 def same_program(a: str, b: str) -> bool:
     try:
         return os.path.samefile(a, b)        # also a short (8.3) and a long spelling of one path
@@ -228,7 +236,7 @@ def stop_running(dest: str, alive: Callable[[int], bool], image: Callable[[int],
     if not pid or not alive(pid):
         return "not_running"
     want = os.path.join(dest, "runtime", "pythonw.exe")
-    answer = (quit_ or (lambda: post_quit(conf_port(os.path.join(dest, "data")))))()
+    answer = quit_() if quit_ else quit_by_ports(conf_port(os.path.join(dest, "data")))
     img = image(pid) if answer is None else None
     if img and not same_program(img, want) and alive(pid):
         return "not_running"                 # CS203: a stale ferry.pid; another program got the number since

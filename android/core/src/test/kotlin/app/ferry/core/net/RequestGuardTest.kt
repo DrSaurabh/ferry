@@ -37,4 +37,15 @@ class RequestGuardTest {
         assertEquals(Refusal.Origin, check("host" to "192.168.1.23:8766", "sec-fetch-site" to "cross-site"))
         assertEquals(Refusal.Origin, check("host" to "192.168.1.23:8766", "sec-fetch-site" to "same-site"))
     }
+
+    /** H202. */
+    @Test fun aPictureInAForeignPageIsRefused() {
+        val h = "host" to "192.168.1.23:8767"
+        for (r in listOf("http://evil.example/", "https://evil.example/a?b=http://192.168.1.23/", "http://192.168.1.23@evil.example/", "http://192.168.1.99:8767/")) {
+            assertEquals(r, Refusal.Origin, check(h, "referer" to r))
+        }
+        for (r in listOf("http://192.168.1.23:8767/", "HTTP://192.168.1.23:8767/tv", "android-app://com.example/", "about:blank", "")) {
+            assertNull(r, check(h, "referer" to r))
+        }
+    }
 }

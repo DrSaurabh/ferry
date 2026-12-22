@@ -252,6 +252,14 @@ def test_quit_goes_to_the_port_in_the_settings(tmp_path):
         assert S.conf_port(str(data)) == port
 
 
+def test_quit_also_tries_the_old_port():
+    """R204: the port was changed in the window, but Ferry was not restarted yet."""
+    for answers, port, asked, want in (({8765: 200}, 9100, [9100, 8765], 200), ({9100: 200}, 9100, [9100], 200),
+                                       ({}, 8765, [8765], None), ({}, 9100, [9100, 8765], None)):
+        seen = []
+        assert S.quit_by_ports(port, lambda p: (seen.append(p), answers.get(p))[1]) == want and seen == asked
+
+
 def test_stop_without_pid_file_or_dead_pid(tmp_path):
     assert stop_with(tmp_path, Procs(None), pid=None)[0] == "not_running"
     p = Procs(None)

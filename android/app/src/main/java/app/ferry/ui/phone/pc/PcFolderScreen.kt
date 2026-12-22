@@ -109,6 +109,16 @@ class PcFolderState {
 
 class PcFolderStates : androidx.lifecycle.ViewModel() {
     private val open = HashMap<FsLoc, PcFolderState>()
+    private var pc: String? = null
+
+    /** R207: another PC than before → nothing is kept (its folders only have the same names). null = not connected now. */
+    fun pc(name: String?): String? {
+        if (name != null && name != pc) {
+            if (pc != null) open.clear()
+            pc = name
+        }
+        return pc
+    }
     fun of(loc: FsLoc, stack: List<Screen>): PcFolderState {
         open.keys.retainAll { Screen.PcFolder(it) in stack } // folders left while another tab was shown
         return open.getOrPut(loc) { PcFolderState() }
@@ -127,7 +137,8 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
     val scope = rememberCoroutineScope()
     var sort by remember { mutableStateOf(PcExplorer.sort) }
     val states: PcFolderStates = androidx.lifecycle.viewmodel.compose.viewModel()
-    val st = remember(loc) { states.of(loc, nav.stack) }
+    val pc = states.pc((conn as? app.ferry.net.ConnectionState.Connected)?.name)
+    val st = remember(loc, pc) { states.of(loc, nav.stack) }
     DisposableEffect(loc) { onDispose { if (Screen.PcFolder(loc) !in nav.stack) states.forget(loc) } } // left with Back
     var failed by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
@@ -168,7 +179,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
             loading = false
         }
     }
-    LaunchedEffect(api, sort) {
+    LaunchedEffect(api, sort, st) {
         if (api == null) return@LaunchedEffect
         load(api, more = false)
     }

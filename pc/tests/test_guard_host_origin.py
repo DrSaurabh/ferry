@@ -41,6 +41,24 @@ def test_origin_and_fetch_site():
     assert guard.host_origin_refusal(H(base, Origin="http://evil"), "/local/settings", own) == "origin"
 
 
+def test_foreign_referer_refused_own_pages_pass(srv):
+    """H202: a picture in a web page sends no Origin, but its page's address."""
+    base = {"Host": "192.168.1.23:8765"}
+    for ref in ("http://evil.example/", "https://evil.example/x?u=http://192.168.1.23/", "http://192.168.1.23@evil.example/",
+                "http://192.168.1.99:8765/"):
+        assert guard.host_origin_refusal(H(base, Referer=ref), "/api/v1/fs/thumb") == "origin", ref
+    for ref in ("http://192.168.1.23:8765/", "HTTP://192.168.1.23:8765/guide", "android-app://com.example/", "about:blank", ""):
+        assert guard.host_origin_refusal(H(base, Referer=ref), "/app") is None, ref
+    here = "127.0.0.1:%d" % srv.port
+    r, _ = srv.req("GET", "/api/v1/info", headers={"Host": here, "Referer": "http://evil.example/"})
+    assert r.status == 403
+    # first install (link on Ferry's page), its window, and Downloader / a typed address / a QR code (no Referer)
+    for path, ref in (("/", None), ("/tv", None), ("/guide", "http://%s/" % here), ("/favicon.svg", "http://%s/" % here),
+                      ("/local/app.js", "http://%s/local/" % here), ("/local/status", "http://%s/local/" % here)):
+        r, _ = srv.req("GET", path, headers=dict({"Host": here}, **({"Referer": ref} if ref else {})))
+        assert r.status != 403, path
+
+
 def test_evil_host_refused_with_page_and_logged(srv):
     r, d = srv.req("GET", "/api/v1/info", headers={"Host": "evil.example"})
     assert r.status == 403 and b"by its number address" in d and r.getheader("Access-Control-Allow-Origin") is None

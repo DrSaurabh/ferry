@@ -2,6 +2,12 @@ package app.ferry.core
 
 /** A PC (or TV) address: IPv4 host + TCP port [B16]. */
 data class HostPort(val host: String, val port: Int = DEFAULT_PORT) {
+    /** True when [url] ("http://192.168.1.20:8765/…") is served by this address. */
+    fun isHostOf(url: String): Boolean {
+        val rest = url.substringAfter("://", "").substringBefore('/')
+        return rest == "$host:$port" || (port == 80 && rest == host)
+    }
+
     override fun toString(): String = if (port == DEFAULT_PORT) host else "$host:$port"
 
     companion object {

@@ -76,6 +76,12 @@ class TransferLocks(ctx: Context, private val tag: String) {
  * wall clock, and the background check takes over after it).
  */
 object TransferLockRule {
+    /** R201: a download keeps the locks this long into a wait (nothing else wakes it up again; a send has its hand-over). */
+    const val DOWNLOAD_WAIT_MS = 10 * 60_000L
+
+    /** The wait that began at [sinceMs] (0 = none) has lasted long enough to let the phone sleep. */
+    fun longWait(sinceMs: Long, nowMs: Long): Boolean = sinceMs > 0 && nowMs - sinceMs >= DOWNLOAD_WAIT_MS
+
     fun wantLocks(uploading: Boolean, phase: app.ferry.core.upload.Phase?, downloading: Boolean, downloadWaits: Boolean = false): Boolean =
         (downloading && !downloadWaits) || (uploading && phase != app.ferry.core.upload.Phase.WaitingForPc)
 }

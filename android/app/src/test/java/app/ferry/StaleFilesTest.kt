@@ -41,13 +41,14 @@ class StaleFilesTest {
         val dir = tmp.newFolder("received")
         val now = 1_800_000_000_000L
         val left = file(dir, ".copy-123.part", now - 60_000)
-        val clock = file(dir, "download-9.part", now + 86_400_000) // written before the TV's clock was set back
+        val clock = file(dir, ".copy-9.part", now + 86_400_000) // written before the TV's clock was set back
         val running = file(dir, ".copy-456.part", now - 1_000)
         val kept = file(dir, "film.mp4", now - 60_000)
-        assertEquals(2, StaleFiles.deleteParts(dir, now))
+        val own = file(dir, "video.mp4.part", now - 60_000) // R203: a file the person copied that is called so
+        assertEquals(2, StaleFiles.deleteParts(dir, ".copy-", now))
         assertFalse(left.exists() || clock.exists())
-        assertTrue(running.exists() && kept.exists())
-        assertEquals(0, StaleFiles.deleteParts(File(tmp.root, "nope"), now))
+        assertTrue(running.exists() && kept.exists() && own.exists())
+        assertEquals(0, StaleFiles.deleteParts(File(tmp.root, "nope"), ".copy-", now))
     }
 
     @Test

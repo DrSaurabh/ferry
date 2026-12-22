@@ -67,7 +67,7 @@ class TransferService : Service() {
             return START_NOT_STICKY
         }
         decision.started(startId) { handle(intent) }
-        if (TransferLockRule.wantLocks(t.busy, t.state.value?.phase, d.busy, d.waitingForPc.value)) locks.acquire(t.scope)
+        if (TransferLockRule.wantLocks(t.busy, t.state.value?.phase, d.busy)) locks.acquire(t.scope)
         main.post { maybeStop() }
         return START_NOT_STICKY
     }
@@ -141,6 +141,7 @@ class TransferService : Service() {
     private suspend fun tick() {
         var n = 0
         var shown: Any? = null
+        var downloadWait = 0L // since when the download waits for the PC (0 = it does not)
         while (true) {
             delay(1_000)
             n++
@@ -158,7 +159,8 @@ class TransferService : Service() {
             }
             if (busy) {
                 // A7 (CO7): no wake/Wi-Fi lock while the send only waits for the PC.
-                if (TransferLockRule.wantLocks(uploading, s?.phase, d.busy, d.waitingForPc.value)) locks.acquire(t.scope) else locks.release()
+                if (!d.waitingForPc.value) downloadWait = 0L else if (downloadWait == 0L) downloadWait = System.currentTimeMillis()
+                if (TransferLockRule.wantLocks(uploading, s?.phase, d.busy, TransferLockRule.longWait(downloadWait, System.currentTimeMillis()))) locks.acquire(t.scope) else locks.release()
                 // Uploads first; while only downloads run, the notification shows them (Ph7).
                 val shownNow: Any? = if (uploading) s else d.state.value
                 if (shownNow !== shown && !stopping) {

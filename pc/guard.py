@@ -17,6 +17,7 @@ DRAIN_SECONDS = 0.2           # ... for at most this long, then close
 REFUSED_LOG_EVERY_S = 3600.0  # design §7.1: first refusal per peer per hour is logged, then a count
 
 RX_HOST_IPV4 = re.compile(r"^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?::\d{1,5})?$")
+RX_REFERER_HOST = re.compile(r"^https?://(?:[^/?#]*@)?([^/?#:]*)")
 RX_HOST_LOCAL = re.compile(r"^localhost(?::\d{1,5})?$")
 HOME_ONLY_TEXT = ("Ferry answers only on the home Wi-Fi, by its number address. "
                   "Open it like 192.168.1.23:8765.")
@@ -51,7 +52,16 @@ def host_origin_refusal(headers, path: str, local_origin: Optional[str] = None) 
         return "origin"
     if fetch_site in ("cross-site", "same-site") and not local_ok:
         return "origin"
+    if foreign_referer(headers.get("Referer"), headers.get("Host")):
+        return "origin"
     return None
+
+
+def foreign_referer(referer: Optional[str], host: Optional[str]) -> bool:
+    """H202: a web page of another host asked (a picture request carries no Origin). Only http(s) addresses are judged:
+    no Referer (typed address, Downloader, QR code), an app's (android-app:) or Ferry's own page pass."""
+    m = RX_REFERER_HOST.match((referer or "").strip().lower())
+    return bool(m) and m.group(1) != (host or "").strip().lower().split(":")[0]
 
 
 def wants_html(head: bytes) -> bool:

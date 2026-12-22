@@ -169,7 +169,8 @@ class ControllerViewModel : ViewModel() {
         val before = blockedBefore()
         if (!logged) AppGraph.event("front", "result" to result, "ms" to SystemClock.elapsedRealtime() - t0)
         if (result == FrontRules.BLOCKED) tv?.host?.let { AppGraph.prefs.frontBlockedTvs = AppGraph.prefs.frontBlockedTvs + it }
-        if (result == FrontRules.OK && before) tv?.host?.let { AppGraph.prefs.frontBlockedTvs = AppGraph.prefs.frontBlockedTvs - it }
+        if ((result == FrontRules.OK || result == FrontRules.SLOW) && before) // R208: slow = it does not block
+             tv?.host?.let { AppGraph.prefs.frontBlockedTvs = AppGraph.prefs.frontBlockedTvs - it }
         frontNote.value = FrontMessages.after(result, before)
         frontBusy.value = false
     }

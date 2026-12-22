@@ -131,6 +131,7 @@
     text("update_state", up.state === "checking" ? "Checking\u2026" : (up.message || ""));
     var us = st.settings.updates || {};
     $("set_updates_check").checked = us.check !== false;
+    $("set_log_detail").checked = st.settings.log_detail !== "normal";
     $("set_updates_auto").checked = !!us.auto_install;
     text("about_line", st.about);
     text("notices_line", st.notices);
@@ -247,6 +248,11 @@
   });
   $("btn_save_port").addEventListener("click", function () {
     post("/local/settings", { port: $("set_port").value }).then(function (j) {
+      if (j.result === "ok") { msg("settings_msg", "Saved."); render(j.status); } else msg("settings_msg", j.message, true);
+    });
+  });
+  $("set_log_detail").addEventListener("change", function (e) {
+    post("/local/settings", { log_detail: e.target.checked ? "detailed" : "normal" }).then(function (j) {
       if (j.result === "ok") { msg("settings_msg", "Saved."); render(j.status); } else msg("settings_msg", j.message, true);
     });
   });

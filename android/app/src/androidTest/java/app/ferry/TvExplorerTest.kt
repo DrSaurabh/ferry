@@ -119,6 +119,12 @@ class TvExplorerTest {
             SendHelpers.waitUntil("first page", 20_000) { TvExplorerProbe.loc == big && size() == 500 }
             focus("first tile", "item:IMG_0001.jpg", 15_000)
             assertEquals("not loaded before it is needed", 500, size())
+            phone.key("ok") // R202: the viewer gets the whole folder
+            SendHelpers.waitUntil("viewer", 20_000) { t.screen() is Screen.TvViewer }
+            assertEquals(600, (t.screen() as Screen.TvViewer).photos.size)
+            phone.key("back")
+            SendHelpers.waitUntil("folder again", 15_000) { t.screen() == Screen.TvExplorer && TvExplorerProbe.listing != null }
+            focus("first tile again", "item:IMG_0001.jpg", 15_000)
             phone.key("back")
             SendHelpers.waitUntil("up to Photos", 10_000) { TvExplorerProbe.loc == big.parent() && TvExplorerProbe.listing != null }
             sc.onActivity { TvExplorer.focusKey = "item:IMG_0490.jpg"; TvExplorer.loc.value = big }

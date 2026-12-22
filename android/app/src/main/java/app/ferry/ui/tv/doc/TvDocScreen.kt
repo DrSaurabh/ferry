@@ -345,6 +345,8 @@ private fun fetch(s: Screen.TvDoc, f: File): Pair<String, String?>? {
     }
 }
 
+private fun fromConnectedPc(url: String): Boolean = AppGraph.connection.api()?.base?.isHostOf(url) == true
+
 /**
  * true = show it. Unlike a book (kept in the cache) a document is only looked at, so "couldn't check" (a 2.1 phone or
  * PC, the PC busy) still shows it, logged `unverified`; only other bytes than the original are refused.
@@ -352,6 +354,8 @@ private fun fetch(s: Screen.TvDoc, f: File): Pair<String, String?>? {
 private suspend fun verdict(s: Screen.TvDoc, cast: Boolean, size: Long, hex: String, phoneHash: String?, attempt: Int): Boolean {
     val v = when {
         cast -> if (phoneHash == null) Verdict.Unverified else if (phoneHash == hex) Verdict.Ok else Verdict.Mismatch
+        // R205: only the PC that sent it can say (a phone may show a file of another PC than this TV is connected to).
+        !fromConnectedPc(s.url) -> Verdict.Unverified
         else -> BookLoader.askPc(hex, s.name, size, null, s.kind, s.url, BookLoader.fsLocOf(s.url), BookLoader.outboxIdOf(s.url), limitMs = 10_000)
     }
     val result = when (v) {

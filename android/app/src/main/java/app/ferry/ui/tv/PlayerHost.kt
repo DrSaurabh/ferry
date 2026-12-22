@@ -139,6 +139,11 @@ class PlayerHost(ctx: Context, val url: String, val title: String) {
             synchronized(frames) { frames.onFrame(presentationTimeUs) } // playback thread; nothing allocated
         }
         player.addListener(object : Player.Listener {
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                // R206: ±10 s, the seek bar, scrubbing (not a frame step's own seek): no gap between frames to learn from.
+                if (reason == Player.DISCONTINUITY_REASON_SEEK && stepStartedAt == 0L) synchronized(frames) { frames.jumped() }
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 playbackError = error
                 message.value = errorLine(error)

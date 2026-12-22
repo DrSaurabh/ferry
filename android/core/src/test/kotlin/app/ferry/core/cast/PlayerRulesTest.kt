@@ -78,6 +78,12 @@ class FrameStepTest {
                 step(dir)
             }
         }
+        // R206: a slow drag of the seek bar draws frames 50–250 ms apart; the measured interval stays.
+        val drag = FrameStep()
+        for (i in 0..30) drag.onFrame(frames[i])
+        val one = drag.intervalUs()
+        for (i in 32..60 step 3) { drag.jumped(); drag.onFrame(frames[i]) }
+        assertEquals(one, drag.intervalUs())
         val slow = FrameStep { 2f } // a 2 fps recording: its frames are 500 ms apart
         for (i in 0..5) slow.onFrame(i * 500_000L)
         assertEquals(500_000L, slow.intervalUs())

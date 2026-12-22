@@ -17,4 +17,13 @@ class TransferLockRuleTest {
         assertTrue("a send runs", TransferLockRule.wantLocks(uploading = true, phase = Phase.Sending, downloading = true, downloadWaits = true))
         assertFalse(TransferLockRule.wantLocks(uploading = false, phase = Phase.Finished, downloading = false))
     }
+
+    /** R201: a short PC nap is waited out awake; only a long wait lets the phone sleep. */
+    @Test
+    fun aDownloadKeepsTheLocksForTheFirstTenMinutesOfAWait() {
+        val t = 1_800_000_000_000L
+        assertFalse("not waiting", TransferLockRule.longWait(0, t))
+        assertFalse(TransferLockRule.longWait(t, t + 9 * 60_000L))
+        assertTrue(TransferLockRule.longWait(t, t + 10 * 60_000L))
+    }
 }

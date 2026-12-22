@@ -5,6 +5,7 @@ import app.ferry.core.model.OutFile
 import app.ferry.core.net.FerryApi
 import app.ferry.core.net.FerryException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -204,6 +205,20 @@ class DownloadQueueTest {
         assertTrue("waited $waited ms", waited in 30 * 60_000L..30 * 60_000L + 10_000)
         assertTrue("rediscovered ${env.rediscoverTimes.size}×", env.rediscoverTimes.size in 55..61)
         assertEquals(1, env.sinksOf("a.mp4").size)
+    }
+
+    /** R201: at the end of the wait the PC is asked once more (the phone may have slept through it). */
+    @Test
+    fun pcBackAtTheEndOfTheWaitIsStillUsed() = runTest {
+        val env = Env(this)
+        val f = env.file(1, "a.mp4")
+        env.fake.plans += FakeDownloadApi.Plan(dropAt = 64 * 1024, reachableAfterDrop = false)
+        env.queue.enqueue(f, env.factory)
+        launch {
+            delay(30 * 60_000L - 1_000)
+            env.fake.reachable = true
+        }
+        assertTrue(env.awaitEnd(1) is DownloadStatus.Done)
     }
 
     @Test

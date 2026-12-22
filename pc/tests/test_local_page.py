@@ -136,7 +136,7 @@ def test_settings_round_trip(srv):
     assert saved["start_with_windows"] is False and saved["port"] == 9000 and saved["schema"] == 1
     assert "_file" not in saved
     st, j = srv.json("GET", "/local/status")
-    assert j["settings"] == {"start_with_windows": False, "port": 9000,      # Ph31: + updates (design §9.2)
+    assert j["settings"] == {"start_with_windows": False, "port": 9000, "log_detail": "detailed",      # + H203
                              "updates": {"check": True, "auto_install": False}} and j["port"] == srv.port
     st, j = post(srv, "/local/settings", {"port": 80})
     assert st == 400 and "1024" in j["message"]
@@ -418,3 +418,35 @@ def test_old_ferry_question_for_none_and_several():
     for t in ('"/local/old-ferry"', 'openChooser("old")', "Found more than one old Ferry",
               "Did you use Ferry before?", 'show("setup_old_list", old.length > 1)'):
         assert t in js, t
+
+
+def test_log_detail_setting_works(srv):
+    """H203 (G2): Normal leaves out successful routine reading; events, changes and everything that failed stay."""
+    def look(tag):
+        srv.req("GET", "/local/status")
+        srv.req("GET", "/favicon.svg?t=" + tag)
+        srv.req("GET", "/api/v1/fs/list?root=nowhere&t=" + tag)
+        srv.req("GET", "/nothing-" + tag)
+        post(srv, "/local/settings", {"start_with_windows": tag != "b"}, tok(srv))
+
+    def rows(marker):
+        import time
+        for _ in range(100):
+            ls = await_log(srv)
+            if any(marker in ln for ln in ls):
+                return ls
+            time.sleep(0.05)
+        raise AssertionError(marker)
+    assert srv.app.local.status()["settings"]["log_detail"] == "detailed"          # the default
+    look("a")
+    before = rows("/nothing-a")
+    assert any("/favicon.svg" in ln for ln in before)
+    st, j = post(srv, "/local/settings", {"log_detail": "normal"}, tok(srv))
+    assert st == 200 and j["changed"] == ["log_detail"] and j["status"]["settings"]["log_detail"] == "normal"
+    assert json.load(open(srv.app.config_path, encoding="utf-8"))["log_detail"] == "normal"
+    n = len(await_log(srv))
+    look("b")
+    new = [ln for ln in rows("/nothing-b")][n:]
+    text = "\n".join(new)
+    assert "/favicon.svg" not in text and "/local/status" not in text
+    assert "/nothing-b" in text and "/api/v1/fs/list" in text and "/local/settings" in text

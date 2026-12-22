@@ -137,7 +137,7 @@ class LocalWindow:
             "net": net, "devices": devices[:20], "recent": app.recent.list(), "active": app.tracker.active,
             "folders": {"inbox": cfg.inbox, "outbox": cfg.outbox},
             "settings": {"start_with_windows": bool(conf.get("start_with_windows", True)),
-                         "port": conf.get("port", cfg.port),
+                         "port": conf.get("port", cfg.port), "log_detail": conf.get("log_detail", "detailed"),
                          "updates": dict({"check": True, "auto_install": False}, **(conf.get("updates") or {}))},
             "problems": list(getattr(app, "config_problems", [])),
         }
