@@ -12,8 +12,18 @@ import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
 
-/** One GET answer for [PcZipFetch]; the app backs [HttpGetter] with OkHttp (redirects followed), tests with a fake. */
-class Got(val code: Int, val finalUrl: String, val body: InputStream) : Closeable {
+/**
+ * One GET answer for [PcZipFetch]; the app backs [HttpGetter] with [OkHttpGetter] (redirects followed), tests with a
+ * fake. [length] = Content-Length, -1 when unknown. Also used by the TV's copy download ([app.ferry.core.cast.ReceivedFiles]).
+ */
+class Got(
+    val code: Int,
+    val finalUrl: String,
+    val body: InputStream,
+    val length: Long = -1,
+    /** Answer header by name (case-insensitive); null when absent. */
+    val header: (String) -> String? = { null },
+) : Closeable {
     override fun close() = body.close()
 }
 
@@ -41,6 +51,7 @@ object PcZipFetch {
 
     /** [why] goes to the log line `setup pc_zip result=<why>`. */
     sealed class Result {
+        /** [version] = the release version, or "pc" for a zip from the PC. */
         data class Ok(val file: File, val sha256: String, val version: String) : Result()
         data class Failed(val why: String) : Result()
     }
@@ -83,6 +94,53 @@ object PcZipFetch {
             target.delete()
             if (!part.renameTo(target)) throw Fail("disk")
             Result.Ok(target, hex, rel.version)
+        } catch (e: Fail) {
+            part.delete()
+            Result.Failed(e.why)
+        } catch (e: IOException) {
+            part.delete()
+            Result.Failed("offline")
+        }
+    }
+
+    /** [fetch] into [store] and record the hash (M225). */
+    fun fromGitHub(get: HttpGetter, store: PcZipStore): Result =
+        fetch(get, store.zip).also { if (it is Result.Ok) store.remember(it.sha256) }
+
+    /**
+     * The connected PC's own zip (`GET /api/v1/pc-bundle`, B270/B338): home network, so plain http; 404 → "no_bundle".
+     * The answer must say its length and deliver exactly that many bytes (≤ [ZIP_MAX]); the zip is kept with the
+     * SHA-256 of what arrived (M225: served only while it still hashes to that).
+     */
+    fun fromPc(get: HttpGetter, bundleUrl: String, store: PcZipStore): Result {
+        val part = File(store.zip.path + ".part")
+        return try {
+            var total = 0L
+            val md = MessageDigest.getInstance("SHA-256")
+            get.get(bundleUrl, "application/zip").use { g ->
+                if (g.code == 404) throw Fail("no_bundle")
+                if (g.code != 200) throw Fail("bad_answer")
+                if (g.length <= 0) throw Fail("bad_answer")
+                if (g.length > ZIP_MAX) throw Fail("too_big")
+                part.parentFile?.mkdirs()
+                part.outputStream().use { out ->
+                    val b = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = g.body.read(b)
+                        if (n < 0) break
+                        total += n
+                        if (total > g.length) throw Fail("bad_answer")
+                        md.update(b, 0, n)
+                        out.write(b, 0, n)
+                    }
+                }
+                if (total != g.length) throw Fail("offline") // cut short
+            }
+            val hex = Hex.encode(md.digest())
+            store.zip.delete()
+            if (!part.renameTo(store.zip)) throw Fail("disk")
+            store.remember(hex)
+            Result.Ok(store.zip, hex, "pc")
         } catch (e: Fail) {
             part.delete()
             Result.Failed(e.why)

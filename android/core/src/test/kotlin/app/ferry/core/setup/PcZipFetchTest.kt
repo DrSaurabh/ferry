@@ -120,4 +120,34 @@ class PcZipFetchTest {
         assertEquals(store.zip, store.servable())
         assertTrue(store.zip.length() == zip.size.toLong())
     }
+
+    private class PcFake(val code: Int, val body: ByteArray, val length: Long) : HttpGetter {
+        override fun get(url: String, accept: String) = Got(code, url, ByteArrayInputStream(body), length)
+    }
+
+    @Test
+    fun zipFromThePcIsKeptWithItsHash() {
+        val store = PcZipStore(tmp.newFolder("pc"))
+        val url = "http://192.168.1.10:8765/api/v1/pc-bundle"
+        val r = PcZipFetch.fromPc(PcFake(200, zip, zip.size.toLong()), url, store)
+        assertEquals(PcZipFetch.Result.Ok(store.zip, sha(zip), "pc"), r)
+        assertEquals(store.zip, store.servable())
+        // a PC without a zip, a cut-short answer, no length, too big: nothing new kept, the old zip stays servable
+        assertEquals(PcZipFetch.Result.Failed("no_bundle"), PcZipFetch.fromPc(PcFake(404, ByteArray(0), 0), url, store))
+        assertEquals(PcZipFetch.Result.Failed("offline"), PcZipFetch.fromPc(PcFake(200, zip.copyOf(1000), zip.size.toLong()), url, store))
+        assertEquals(PcZipFetch.Result.Failed("bad_answer"), PcZipFetch.fromPc(PcFake(200, zip, -1), url, store))
+        assertEquals(PcZipFetch.Result.Failed("bad_answer"), PcZipFetch.fromPc(PcFake(200, zip, 10), url, store))
+        assertEquals(PcZipFetch.Result.Failed("too_big"), PcZipFetch.fromPc(PcFake(200, zip, PcZipFetch.ZIP_MAX + 1), url, store))
+        assertEquals(store.zip, store.servable())
+        assertFalse(java.io.File(store.zip.path + ".part").exists())
+    }
+
+    @Test
+    fun fromGitHubRemembersTheDigest() {
+        val store = PcZipStore(tmp.newFolder("gh"))
+        assertTrue(PcZipFetch.fromGitHub(fake(releaseJson()), store) is PcZipFetch.Result.Ok)
+        assertEquals(store.zip, store.servable())
+        assertTrue(PcZipFetch.fromGitHub(fake(releaseJson(digest = null)), store) is PcZipFetch.Result.Failed)
+        assertEquals(store.zip, store.servable()) // a failed check never touches the kept zip
+    }
 }
