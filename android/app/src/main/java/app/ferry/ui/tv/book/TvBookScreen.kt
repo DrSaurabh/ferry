@@ -11,6 +11,10 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -178,15 +182,29 @@ fun TvBookScreen(s: Screen.TvBook, onBack: () -> Unit) {
                 } else {
                     AndroidView(
                         factory = { c -> WebView(c).also { r.attach(it) } },
-                        modifier = Modifier.fillMaxSize().padding(bottom = 64.dp).testTag("tv-book-web"),
+                        modifier = Modifier.fillMaxSize().padding(top = 64.dp, bottom = 72.dp).testTag("tv-book-web"),
                     )
+                }
+                // Mockup `tv-epub`: title top left, text size top right, footer "Chapter 3 of 21", bar, "34 %".
+                Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = 48.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(r.session.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                        modifier = Modifier.weight(1f).testTag("tv-book-title"))
+                    Text(stringResource(R.string.tv_menu_text_size, r.textZoom), style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.background(MaterialTheme.colorScheme.surfaceVariant, FerryTokens.shapeXl).padding(horizontal = 18.dp, vertical = 6.dp))
                 }
                 val footer = stringResource(R.string.tv_book_footer, r.spine + 1, r.session.chapters, r.percent)
                 LaunchedEffect(footer) { TvBookState.footer = footer }
-                Text(
-                    footer, fontSize = 26.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 48.dp, vertical = 16.dp).testTag("tv-book-footer"),
-                )
+                Row(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 48.dp, vertical = 18.dp).testTag("tv-book-footer"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.tv_book_chapter, r.spine + 1, r.session.chapters), fontSize = 26.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Box(Modifier.weight(1f).padding(horizontal = 24.dp).height(8.dp).background(MaterialTheme.colorScheme.surfaceVariant, FerryTokens.shapeXl)) {
+                        Box(Modifier.fillMaxWidth(r.percent / 100f).fillMaxHeight().background(MaterialTheme.colorScheme.primary, FerryTokens.shapeXl))
+                    }
+                    Text("${r.percent} %", fontSize = 26.sp, color = MaterialTheme.colorScheme.onSurface)
+                }
             }
         }
     }

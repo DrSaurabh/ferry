@@ -14,6 +14,7 @@ import app.ferry.log.DeviceNames
 import app.ferry.log.LogShipper
 import app.ferry.log.SendEvents
 import app.ferry.data.Prefs
+import app.ferry.data.BookStore
 import app.ferry.data.ResumeStore
 import app.ferry.data.StaleFiles
 import app.ferry.media.MediaRepo
@@ -275,7 +276,7 @@ object AppGraph {
     /** TV video positions (Ph8b, design §5.2). */
     val resume: ResumeStore by lazy { ResumeStore(app) }
     /** Ph30: EPUB reading positions (TV). */
-    val books: app.ferry.data.BookStore by lazy { app.ferry.data.BookStore(app) }
+    val books: BookStore by lazy { BookStore(app) }
 
     /** Picker thumbnails (Coil + MediaStore thumbnails, plan §4.7); created on first use. */
     val thumbnails: ImageLoader by lazy { MediaRepo.thumbnailLoader(app) }

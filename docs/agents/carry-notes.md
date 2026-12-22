@@ -655,3 +655,19 @@
 - TV Home menu = wrong, about, **standby** (B366) — tests that list the Home menu must expect three rows.
 - Host step `front_check ok|any` and `appops_overlay allow|deny` in `run_instrumented.sh` (B369); Ph34 guide: the
   phone can open Ferry on the TV; on Fire OS 8 sticks that block it the phone shows the remote steps once (M242).
+
+## From Ph30 (for Ph32, Ph34 and 2.2.x)
+- Books: `Screen.TvBook(name, url, key?, fsLoc?, outboxId?, size, mtimeMs, cast)`; `Screen.TvDoc.of(name, url)` picks
+  the reader for `.epub`. `BookLoader` keeps verified books as `cacheDir/books/<sha256>.epub` (newest 5); a known
+  `key` opens the cached copy, else re-downloads and must hash to it. Phone casts are unverified (B381): **Ph32**
+  should hand the phone's `X-Ferry-Sha256` into `TvBook.key` (or verify in `BookLoader` like `fsHash`) and open
+  "From phones" PDFs/EPUBs with `Screen.TvDoc.of`.
+- Positions: `AppGraph.books` (`BookStore`, prefs `books` / `book_items`); Continue row cards with keys
+  `book:<sha256>` (CardKind.Continue, `card.ok kind=book opened=tv_book`). Tests clear it in `cleanPrefs`.
+- TV state for a book: `screen` doc|cast_doc (B384), `book {title, percent}`, `zoom {kind:"text", 0.8–2.0}`,
+  `page {chapter, chapters}`. Menu kind `BOOK` = Text size, Something's wrong, About (Chapters slipped, B382).
+- Test evidence: `TvBookState` (ready, spine, fraction, textZoom, footer, message, settings, requests), `BookProbe`.
+  `EpubFixtures` (androidTest; a copy of core's test builder) + `install(bytes)` puts a book straight into the cache.
+- Ph34 guide: EPUB books open on the TV from Browse PC / the outbox / the phone; ←/→ turn pages, Menu › Text size;
+  the place is remembered (Continue row). Locked (DRM) books say so. Handoff: Amazon WebView on Fire OS 6/7 is judged
+  from `book event=open|page` lines (review facts "EPUB books on the TV").

@@ -233,6 +233,7 @@
     <string name="tv_book_not_intact">This book didn\'t arrive intact. Try again.</string>
     <string name="tv_book_changed">This book changed on the PC. Open it again.</string>
     <string name="tv_book_not_checked">Couldn\'t check this book with the PC. Try again.</string>
+    <string name="tv_book_chapter">Chapter %1$d of %2$d</string>
     <string name="tv_book_footer">Chapter %1$d of %2$d · %3$d %%</string>
     <string name="tv_menu_text_size">Text size %1$d %%</string>
     <string name="tv_menu_text_size_plain">Text size</string>
