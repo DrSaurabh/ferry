@@ -61,7 +61,9 @@ class SetupServerTest {
             // "A Fire TV" → the address big, with /tv
             val tvRow = ctx.getString(R.string.setup_tv)
             SendHelpers.tap(tvRow)
-            SendHelpers.waitUntil("TV address shown", 10_000) { d.hasObject(By.textEndsWith(":$port/tv")) }
+            // B399: the address appears in place; UiAutomation's node cache missed it twice (run 51122892764, B289 family)
+            // while the screenshot showed it, so it is read afresh.
+            SendHelpers.waitUntil("TV address shown", 10_000) { SendHelpers.hasFresh(By.textEndsWith(":$port/tv")) }
             SendHelpers.settle()
             Shots.take("setup-device")
             assertTrue(SendHelpers.logged("screen name=setup_device"))

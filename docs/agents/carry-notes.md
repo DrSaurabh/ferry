@@ -715,4 +715,6 @@
   goes into `EXAMPLE_ADDRESSES`; a new guide picture must be taken by an androidTest `Shots.take`.
 - A new signal or outcome row in `docs/v2.2-log-events.md` needs a rule and, for a signal, a case in `SIGNAL_CASES`
   (`test_review_logs.py`); outcome rows are tested from the table itself.
-- Next free B-id **B399**.
+- `hasObject` waits for text that appears in place are the B289 flake (now also `SetupServerTest`, B399): use
+  `SendHelpers.hasFresh`.
+- Next free B-id **B400**.

@@ -67,7 +67,7 @@ class ControllerNoScrollTest {
             SendHelpers.settle()
             Shots.take("small-send")
             PhoneNav.select(sc, app.ferry.ui.nav.Tab.Pc)
-            SendHelpers.waitUntil("PC places", 15_000) { d.hasObject(By.text(str(R.string.pc_quick_links))) }
+            SendHelpers.waitUntil("PC places", 15_000) { SendHelpers.hasFresh(By.text(str(R.string.pc_quick_links))) }
             SendHelpers.settle()
             Shots.take("small-pc")
             PhoneNav.select(sc, app.ferry.ui.nav.Tab.Tv)
