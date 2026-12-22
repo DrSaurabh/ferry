@@ -35,6 +35,8 @@ object Notifications {
     /** Ph15: the waiting send (queued / checks stopped) and "<PC> is back — tap to send". */
     const val ID_QUEUED = 104
     const val ID_TAP_TO_SEND = 105
+    /** 2.2 Ph29c (M201): the TV standby listener's foreground notification (minimum importance). */
+    const val ID_STANDBY = 106
 
     fun progress(ctx: Context, s: EngineState?): Notification {
         val w = TransferWords(ctx.resources)

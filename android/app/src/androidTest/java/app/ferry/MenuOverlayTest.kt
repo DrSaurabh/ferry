@@ -39,7 +39,7 @@ class MenuOverlayTest {
             // ---- Home: Something's wrong only; Down does not move the cards underneath.
             val focus = t.current
             openMenu(t)
-            assertEquals(listOf("wrong", "about"), TvMenu.openItems)
+            assertEquals(listOf("wrong", "about", "standby"), TvMenu.openItems) // Ph29c (M243, B366)
             t.key(KeyEvent.KEYCODE_DPAD_DOWN)
             SendHelpers.waitUntil("About selected", 3_000) { TvMenu.selected.value == 1 }
             Thread.sleep(500)

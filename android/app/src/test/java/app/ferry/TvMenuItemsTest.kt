@@ -16,7 +16,7 @@ class TvMenuItemsTest {
         assertEquals(listOf("zoom", "speed", "shuffle", "date", "wrong", "about"), ids(TvMenuKind.PHOTOS))
         assertEquals(listOf("zoom", "wrong", "about"), ids(TvMenuKind.PDF))
         assertEquals(listOf("wrong", "about"), ids(TvMenuKind.TEXT))
-        assertEquals(listOf("wrong", "about"), ids(TvMenuKind.HOME))
+        assertEquals(listOf("wrong", "about", "standby"), ids(TvMenuKind.HOME)) // Ph29c (M243, B366)
         assertEquals(listOf("wrong", "about"), ids(TvMenuKind.CAST))
         assertEquals(listOf("wrong", "about"), ids(TvMenuKind.PC_NOT_FOUND))
         assertEquals(listOf("sort", "slideshow", "wrong", "about"), ids(TvMenuKind.EXPLORER)) // Ph28a
@@ -26,8 +26,11 @@ class TvMenuItemsTest {
         for (k in TvMenuKind.values()) {
             val items = TvMenuItems.forScreen(k)
             if (TvMenuItem.ZOOM in items) assertEquals(TvMenuItem.ZOOM, items.first())
-            assertEquals(TvMenuItem.ABOUT, items.last()) // M22: … Something's wrong, About
-            assertEquals(TvMenuItem.WRONG, items[items.size - 2])
+            // M22: … Something's wrong, About; Ph29c (B366): the Home menu's TV setting comes after About.
+            val core = items - TvMenuItem.STANDBY
+            assertEquals(TvMenuItem.ABOUT, core.last())
+            assertEquals(TvMenuItem.WRONG, core[core.size - 2])
+            if (TvMenuItem.STANDBY in items) assertEquals(TvMenuItem.STANDBY, items.last())
         }
     }
 

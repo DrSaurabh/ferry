@@ -53,6 +53,21 @@ class Prefs(ctx: Context) : PcStore {
         get() = sp.getBoolean(K_CTL_MORE, false)
         set(v) = sp.edit().putBoolean(K_CTL_MORE, v).apply()
 
+    /** 2.2 TV Settings (M243): "Let my phone open Ferry on this TV"; default on (off = no standby listener). */
+    var tvStandby: Boolean
+        get() = sp.getBoolean(K_TV_STANDBY, true)
+        set(v) = sp.edit().putBoolean(K_TV_STANDBY, v).apply()
+
+    /** 2.2 (M243): Ferry has been opened on this TV at least once (the boot receiver starts the listener only then). */
+    var tvOpenedOnce: Boolean
+        get() = sp.getBoolean(K_TV_OPENED, false)
+        set(v) = sp.edit().putBoolean(K_TV_OPENED, v).apply()
+
+    /** 2.2 phone (design §5.4): TVs (install id or address) that answered `front` = blocked; the long message is shown once each. */
+    var frontBlockedTvs: Set<String>
+        get() = sp.getStringSet(K_FRONT_BLOCKED, emptySet())?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet(K_FRONT_BLOCKED, v).apply()
+
     /** The TV used last for Play on TV [A24] (Ph9). */
     var lastTv: HostPort?
         get() = host(K_LAST_TV)
@@ -155,6 +170,9 @@ class Prefs(ctx: Context) : PcStore {
         const val K_SEND_DEST = "send_dest" // 2.2 (Ph27b), default null = inbox
         const val K_PER_PHONE = "per_phone_folder" // 2.2 (Ph27b, M3), default false
         const val K_CTL_MORE = "ctl_more_open" // 2.2 (Ph29b, M230), default false
+        const val K_TV_STANDBY = "tv_standby" // 2.2 (Ph29c, M243), default true
+        const val K_TV_OPENED = "tv_opened_once" // 2.2 (Ph29c, M243)
+        const val K_FRONT_BLOCKED = "front_blocked_tvs" // 2.2 (Ph29c, design §5.4)
 
         fun newInstallId(): String = String.format(java.util.Locale.US, "%04x", java.security.SecureRandom().nextInt(0x10000))
     }

@@ -215,6 +215,7 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
             LogError(msg)
             Text(msg, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("ctl-old-tv"))
         }
+        FrontBanner(vm, view.notInFront)
         if (view.cardOnTop && st != null) ContextCard(view, st, casting, send, more) { castVm.stop(ctx) }
         if (v3 && st != null && sliderMode != null && view.pad) {
             ZoomVolumeControl(
@@ -576,4 +577,48 @@ fun TooLargeDialog(castVm: CastViewModel) {
         ),
         dismiss = { castVm.cancelTooLarge() },
     )
+}
+
+/**
+ * Ph29c (R25; design §5.2.1, §5.4, M242): while the TV reports `foreground:false` the banner replaces the card, the
+ * Zoom | Volume control and the pad: "Open Ferry on the TV" sends `front`. A TV that answered `blocked` once gets the
+ * remote steps once (remembered per TV), later the banner without a button; no answer → "Open Ferry on the TV once".
+ */
+@Composable
+private fun FrontBanner(vm: ControllerViewModel, notInFront: Boolean) {
+    val fn by vm.frontNote.collectAsState()
+    val busy by vm.frontBusy.collectAsState()
+    when (fn) {
+        app.ferry.core.cast.FrontNote.BlockedOnce -> {
+            Card(Modifier.fillMaxWidth().testTag("ctl-front-blocked")) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.front_blocked_once), style = MaterialTheme.typography.bodyLarge)
+                    FerryTonalButton(onClick = onClickLogged("controller.front_blocked_ok") {
+                        vm.frontNote.value = app.ferry.core.cast.FrontNote.BlockedBanner
+                    }) { Text(stringResource(R.string.front_ok_button)) }
+                }
+            }
+            return
+        }
+        app.ferry.core.cast.FrontNote.NoAnswer -> if (notInFront || vm.state.value == null) {
+            Text(stringResource(R.string.front_no_answer), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("ctl-front-no-answer"))
+        }
+        else -> {}
+    }
+    if (!notInFront) return
+    val shown = app.ferry.core.cast.FrontMessages.banner(false, vm.blockedBefore())
+    Card(Modifier.fillMaxWidth().testTag("ctl-front-banner")) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (shown == app.ferry.core.cast.FrontNote.BlockedBanner) {
+                Text(stringResource(R.string.front_blocked_banner), style = MaterialTheme.typography.bodyLarge)
+            } else {
+                Text(stringResource(R.string.front_banner), style = MaterialTheme.typography.bodyLarge)
+                FerryTonalButton(
+                    onClick = onClickLogged("controller.front") { vm.openOnTv() },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().testTag("ctl-front"),
+                ) { Text(stringResource(if (busy) R.string.front_opening else R.string.front_button)) }
+            }
+        }
+    }
 }

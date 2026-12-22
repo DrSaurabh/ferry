@@ -20,14 +20,17 @@ REQUIRED_PERMISSIONS = [P + n for n in (
     "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "FOREGROUND_SERVICE_MEDIA_PLAYBACK",
     "POST_NOTIFICATIONS", "READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_MEDIA_VISUAL_USER_SELECTED",
     "READ_EXTERNAL_STORAGE", "ACCESS_MEDIA_LOCATION", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
-    "REQUEST_INSTALL_PACKAGES")]
+    "REQUEST_INSTALL_PACKAGES",
+    # Ph29c (M201, M243, design §5.4): the TV standby listener (specialUse), its boot start, and the overlay
+    # permission used only for the background-start exception (never to draw over other apps) [PS211].
+    "FOREGROUND_SERVICE_SPECIAL_USE", "RECEIVE_BOOT_COMPLETED", "SYSTEM_ALERT_WINDOW")]
 # No download path below API 29 [CP17]: WRITE_EXTERNAL_STORAGE must not be declared.
 FORBIDDEN_PERMISSIONS = [P + "WRITE_EXTERNAL_STORAGE"]
 # android:configChanges flag bits (android.content.pm.ActivityInfo / attrs.xml).
 CONFIG_BITS = {"keyboardHidden": 0x20, "orientation": 0x80, "screenLayout": 0x100, "uiMode": 0x200,
                "screenSize": 0x400}
 LAUNCH_MODES = {"standard": 0, "singleTop": 1, "singleTask": 2, "singleInstance": 3}
-FGS_TYPES = {"dataSync": 0x1, "mediaPlayback": 0x2}
+FGS_TYPES = {"dataSync": 0x1, "mediaPlayback": 0x2, "specialUse": 0x40000000}
 
 
 class Node:
@@ -224,13 +227,21 @@ def check(manifest):
             need(filter_has(s, [action], mime="*/*"), "ShareReceiverActivity needs %s with */* [A5]" % action)
 
     svcs = app.kids("service")
-    for name, fgs in (("TransferService", "dataSync"), ("CastService", "mediaPlayback")):
+    for name, fgs in (("TransferService", "dataSync"), ("CastService", "mediaPlayback"),
+                      ("TvStandbyService", "specialUse")):
         found = named(svcs, name)
         need(len(found) == 1, "%s missing" % name)
         if found:
             need(as_int(found[0].get("foregroundServiceType"), FGS_TYPES) == FGS_TYPES[fgs],
                  "%s foregroundServiceType must be %s" % (name, fgs))
             need(as_bool(found[0].get("exported")) is False, "%s must not be exported" % name)
+
+    # M243: the boot receiver (not exported to other apps' broadcasts except the system's BOOT_COMPLETED).
+    boot = named(app.kids("receiver"), "BootReceiver")
+    need(len(boot) == 1, "BootReceiver missing (M243)")
+    if boot:
+        need(filter_has(boot[0], ["android.intent.action.BOOT_COMPLETED"], []),
+             "BootReceiver needs BOOT_COMPLETED (M243)")
 
     provs = [p for p in app.kids("provider") if p.get("name") == "androidx.core.content.FileProvider"]
     need(len(provs) == 1, "androidx.core.content.FileProvider missing")

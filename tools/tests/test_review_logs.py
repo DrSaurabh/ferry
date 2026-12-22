@@ -828,3 +828,25 @@ def test_slider_in_facts(tmp_path):
     assert "Pixel (12ab) volume gestures ×2" in facts
     assert "Pixel (12ab) volume unchanged ×1" in facts
     assert "Pixel (12ab) zoom gestures ×1" in facts
+
+
+def test_front_rows_in_facts(tmp_path):
+    """Ph29c (CP235): `front` results per device with api / overlay (Fire OS 8 [uncertain] is judged from them),
+    `remote_needed` reasons and `standby` start/stop in the facts; `blocked` is the designed fallback, no signal."""
+    tv = Dev(layout="tv")
+    tv.at(5, "standby state=start reason=activity")
+    tv.at(10, "front result=ok api=28 overlay=false ms=420")
+    tv.at(20, "front result=blocked api=30 overlay=false ms=1500")
+    tv.at(20, "remote_needed reason=overlay_perm")
+    tv.at(60, "standby state=stop reason=switch")
+    ph = Dev()
+    ph.at(9, "front result=ok ms=600")
+    report, sigs = run(tmp_path, {"Fire-TV (77aa)": tv, "Pixel (12ab)": ph}, [])
+    assert sigs == []
+    facts = report.split("FACTS TO CHECK")[1]
+    assert "Fire-TV (77aa) front → blocked (api 30, overlay false) ×1" in facts
+    assert "Fire-TV (77aa) front → ok (api 28, overlay false) ×1" in facts
+    assert "Fire-TV (77aa) remote needed: overlay_perm ×1" in facts
+    assert "Fire-TV (77aa) standby start (activity) ×1" in facts
+    assert "Fire-TV (77aa) standby stop (switch) ×1" in facts
+    assert "Pixel (12ab) front → ok (api ?, overlay ?) ×1" in facts

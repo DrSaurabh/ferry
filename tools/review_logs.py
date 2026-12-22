@@ -963,6 +963,20 @@ def facts(devices):
             if ln.f.get("start") == ln.f.get("end"):
                 sg["%s %s unchanged" % (ln.device, mode)] += 1
     section("Zoom | Volume slider (R21):", ["%s ×%d" % (k, v) for k, v in sorted(sg.items())])
+    # Ph29c (CP235): bring-to-front (R25; Fire OS 8 overlay exception [uncertain], judged from these lines), the
+    # one-time remote steps (M242 `remote_needed`) and the TV standby listener (M201/M243 `standby`). No signal:
+    # `blocked` is the designed fallback (the phone shows the remote steps), O15 covers a `front` without answer.
+    fr = Counter()
+    for ln in lines:
+        if ln.event == "front":
+            fr["%s front → %s (api %s, overlay %s)" % (ln.device, ln.f.get("result"), ln.f.get("api") or "?",
+                                                      ln.f.get("overlay") or "?")] += 1
+        elif ln.event == "remote_needed":
+            fr["%s remote needed: %s" % (ln.device, ln.f.get("reason"))] += 1
+        elif ln.event == "standby":
+            fr["%s standby %s (%s)" % (ln.device, ln.f.get("state"), ln.f.get("reason") or "?")] += 1
+    section("bring Ferry to the front (R25, Fire OS 8 [uncertain]; M242, M243):",
+            ["%s ×%d" % (k, v) for k, v in sorted(fr.items())])
     return out
 
 

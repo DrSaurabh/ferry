@@ -436,6 +436,17 @@
     <string name="tv_menu_loop_start">Loop: set start</string>
     <string name="tv_menu_loop_end">Loop: set end</string>
     <string name="tv_menu_loop_clear">Loop: clear</string>
+    <!-- 2.2 Ph29c (R25, M201, M242, M243, design §5.4) -->
+    <string name="tv_menu_standby">Let my phone open Ferry on this TV: %1$s</string>
+    <string name="channel_standby">Ready for the phone</string>
+    <string name="standby_notification">Ferry is ready for your phone</string>
+    <string name="front_banner">Ferry isn\'t open on the TV</string>
+    <string name="front_button">Open Ferry on the TV</string>
+    <string name="front_opening">Opening Ferry on the TV…</string>
+    <string name="front_blocked_banner">Ferry isn\'t open on the TV — open it with the remote</string>
+    <string name="front_blocked_once">This TV doesn\'t let Ferry open itself. On the TV remote press Home, then choose Ferry in Your Apps. Ferry stays open after that.</string>
+    <string name="front_no_answer">Open Ferry on the TV once — then the phone can control it</string>
+    <string name="front_ok_button">OK</string>
     <string name="tv_frame_badge">Frame by frame · ← → = 1 frame · Back to leave</string>
     <string name="tv_loop_chip">Loop %1$s – %2$s</string>
     <string name="tv_loop_too_short">The loop must be at least 1 second</string>

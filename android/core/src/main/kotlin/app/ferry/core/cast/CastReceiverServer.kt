@@ -39,6 +39,12 @@ class CastReceiverServer(
     /** S1 (design §7.1): the home-network rule (`HomeNetworks` in the app); loopback only by default. */
     peerFilter: (InetAddress) -> Refusal? = HomePeerRule.loopbackOnly,
     onRefused: (peer: String, reason: Refusal) -> Unit = { _, _ -> },
+    /**
+     * M201 (Ph29c): false while Ferry is not in front on the TV (the standby service keeps this server). Then only
+     * `GET state` and `POST control {action:"front"}` reach the sink; casts and every other control → 409
+     * `not_in_front`, so the cast sink is never driven without an activity. Default: always in front (2.1).
+     */
+    private val inFront: () -> Boolean = { true },
 ) : java.io.Closeable {
     private val server = MiniHttpServer(port, config, 0, peerFilter, onRefused = onRefused, log = log)
 
@@ -59,6 +65,10 @@ class CastReceiverServer(
 
     private fun cast(req: HttpRequest, res: HttpResponder) {
         val c = parse(req, res, CastRequest.serializer()) ?: return
+        if (!inFront()) {
+            log("cast ${c.kind} from ${c.from} refused: ${ControlV3.NOT_IN_FRONT}")
+            return res.json(409, NOT_IN_FRONT_CAST)
+        }
         val kindOk = c.kind == CastRequest.VIDEO || c.kind == CastRequest.PHOTOS ||
             (c.kind == CastRequest.DOCUMENT && c.items.size == 1)
         val valid = kindOk && c.items.isNotEmpty() &&
@@ -76,6 +86,10 @@ class CastReceiverServer(
         if (problem != null) {
             log("control ${c.action} id=${c.id} refused: $problem")
             return bad(res, "invalid control request: $problem")
+        }
+        if (c.action != ControlV3.FRONT && !inFront()) {
+            log("control ${c.action} id=${c.id} refused: ${ControlV3.NOT_IN_FRONT}")
+            return res.json(409, NOT_IN_FRONT_CONTROL)
         }
         val r = sink.onControl(c)
         if (r.applied) res.json(200, APPLIED) else res.json(409, """{"result":"ignored","why":"${r.why}"}""")
@@ -112,5 +126,8 @@ class CastReceiverServer(
         const val STATE = "/api/v1/state"
         private const val OK = """{"ok":true}"""
         private const val APPLIED = """{"ok":true,"result":"applied"}"""
+        /** M201: `reason` for 2.2 readers; `why` / `message` keep the 2.1 phone's "ignored" / "refused" readings. */
+        private const val NOT_IN_FRONT_CONTROL = """{"result":"ignored","why":"not_in_front","reason":"not_in_front"}"""
+        private const val NOT_IN_FRONT_CAST = """{"result":"error","message":"refused","reason":"not_in_front"}"""
     }
 }

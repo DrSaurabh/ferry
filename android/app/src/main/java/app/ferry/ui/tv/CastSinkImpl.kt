@@ -90,9 +90,9 @@ object CastSinkImpl : CastSink {
 
     private fun route(c: ControlRequest): ControlResult {
         // Ph29a (design §5.3): scrub / frame / speed / loop go to the video player on show (main thread, answered
-        // with its reason, B355); `front` is Ph29c's (until then: no_player, the phone sends it only from Ph29c).
+        // with its reason, B355). Ph29c (§5.4, M201): `front` brings Ferry to the front (also while not on screen).
         if (c.action in PLAYER_V3) return playerV3(c)
-        if (c.action == ControlV3.FRONT) return ControlResult.ignored(ControlResult.NO_PLAYER)
+        if (c.action == ControlV3.FRONT) return TvFront.front()
         val casting = snapshot.kind != CastState.IDLE
         return when (c.action) {
             ControlRequest.STOP -> when {
@@ -142,6 +142,11 @@ object CastSinkImpl : CastSink {
     }
 
     override fun state(): TvStateV2 {
+        // M201: Ferry is not in front (the standby listener answers): `foreground:false` and nothing else.
+        if (!CastReceiverHost.inFront) return TvStateV2(
+            api = ControlV3.API, app = app.ferry.BuildConfig.VERSION_NAME, device = AppGraph.deviceName,
+            foreground = false, timeMs = System.currentTimeMillis(),
+        )
         val s = snapshot
         if (s.kind == CastState.IDLE) return TvStates.hub.snapshot()
         if (s.kind == CastRequest.DOCUMENT) return TvStates.hub.snapshot() // the document screen publishes `cast_doc` (Ph17b)

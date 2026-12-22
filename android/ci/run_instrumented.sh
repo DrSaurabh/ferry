@@ -224,7 +224,45 @@ push_cast_media() {
   log "push_cast_media: video row: $(adbs "content query --uri content://media/external/video/media --projection _display_name:owner_package_name:is_pending --where \"_display_name='CAST_60s.mp4'\"" 2>&1 | grep -m1 'Row:')"
 }
 
+# Ph29c (design §5.4, plan R25 [PS207]): the overlay permission ("Display over other apps") as the user would set it
+# on Fire OS 8; deny = the default for an app without it.
+appops_overlay() { adbs appops set "$PKG" SYSTEM_ALERT_WINDOW "$1" > /dev/null 2>&1; log "appops_overlay: $(adbs appops get "$PKG" SYSTEM_ALERT_WINDOW)"; }
+
 # ---------- host checks after classes (Ph5a, verify_inbox.py) ----------
+# Ph29c (R25, M201, design §5.4; plan R25 [PS207]): bring Ferry to the front, driven from the host (instrumentation
+# may hold background-start privileges). Ferry is started with `am start`, sent to the background with HOME, and
+# after the 10 s background-start grace a `front` is POSTed through `adb forward`; the answer must match the resumed
+# activity in `dumpsys activity activities`. $1 = ok (must come to the front) or any (ok + in front, or blocked + not
+# in front: the honest fallback is the phone's remote message).
+front_check() {
+  local want=${1:-ok} url=http://127.0.0.1:18866/api/v1 st="" res act front=no got=none
+  adb forward tcp:18866 tcp:8766 > /dev/null 2>&1
+  adbs am start -W -n "$PKG/.MainActivity" > /dev/null 2>&1
+  for _ in $(seq 1 30); do
+    st=$(curl -s -m 3 "$url/state" 2>/dev/null)
+    echo "$st" | grep -q '"foreground":true' && break
+    sleep 1
+  done
+  log "front_check: in front: $(echo "$st" | grep -o '"foreground":[a-z]*')"
+  adbs input keyevent KEYCODE_HOME
+  sleep 12
+  st=$(curl -s -m 3 "$url/state" 2>/dev/null)
+  log "front_check: after HOME: $(echo "$st" | grep -o '"foreground":[a-z]*' || echo "no answer")"
+  res=$(curl -s -m 10 -H 'Content-Type: application/json' -d '{"action":"front","id":1}' "$url/control" 2>/dev/null)
+  sleep 1
+  act=$(adbs dumpsys activity activities | grep -E 'mResumedActivity|ResumedActivity:' | sort -u)
+  echo "$act" | grep -q "$PKG/" && front=yes
+  case $res in *'"applied"'*) got=ok ;; *blocked*) got=blocked ;; esac
+  log "front_check: answer=$got ($res) ferry_in_front=$front api=$SDK want=$want resumed: $(echo "$act" | tr -s ' ' | tr '\n' ';')"
+  if { [ "$got" = ok ] && [ "$front" = yes ]; } || { [ "$want" = any ] && [ "$got" = blocked ] && [ "$front" = no ]; }; then
+    log "front_check: PASS (front=$got)"
+  else
+    log "front_check: FAIL"; FAILED=1
+  fi
+  adb forward --remove tcp:18866 > /dev/null 2>&1
+  adb shell am force-stop "$PKG"
+}
+
 verify() {
   local out
   if out=$(PYTHONPATH="$ROOT/pc" "$PY" "$CI/verify_inbox.py" "$@" 2>&1); then log "verify_inbox: $out"

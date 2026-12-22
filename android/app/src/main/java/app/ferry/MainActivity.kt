@@ -51,6 +51,8 @@ class MainActivity : ComponentActivity() {
         }
         if (BuildConfig.DEBUG) intent?.getLongExtra(EXTRA_WAIT_LIMIT_MS, 0L)?.takeIf { it > 0 }?.let { AppGraph.debugWaitLimitMs = it }
         if (BuildConfig.DEBUG) intent?.getLongExtra(EXTRA_CAST_IDLE_MS, 0L)?.takeIf { it > 0 }?.let { AppGraph.debugCastIdleMs = it }
+        // CP223 (Ph29c): the TV's `front` check time (design §5.4: 1.5 s).
+        if (BuildConfig.DEBUG) intent?.getLongExtra(EXTRA_FRONT_CHECK_MS, 0L)?.takeIf { it > 0 }?.let { app.ferry.ui.tv.TvFront.debugCheckMs = it }
         if (BuildConfig.DEBUG) intent?.getIntExtra(EXTRA_UNREACHABLE_S, 0)?.takeIf { it > 0 }?.let {
             AppGraph.debugUnreachableMs = it * 1000L // CP223: the B19 window (PC and TV)
             AppGraph.connection.unreachable.limitMs = it * 1000L
@@ -280,6 +282,8 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_WAIT_LIMIT_MS = "app.ferry.debug.WAIT_LIMIT_MS"
         /** Debug only (plan §4.10, Ph18): the cast idle limit in ms (`CastIdleTest`: 5000). */
         const val EXTRA_CAST_IDLE_MS = "app.ferry.debug.CAST_IDLE_MS"
+        /** CP223 (Ph29c): the TV's `front` check time in ms (debug builds only). */
+        const val EXTRA_FRONT_CHECK_MS = "app.ferry.debug.FRONT_CHECK_MS"
         /** Debug only (CP207, CP223, Ph21b): the phone/TV servers refuse 127.0.0.1 like a foreign peer. */
         const val EXTRA_TREAT_LOOPBACK_AS_FOREIGN = "app.ferry.debug.TREAT_LOOPBACK_AS_FOREIGN"
         /** Debug only (CP223, Ph23): the B19 "not found" window in seconds (default 10). */

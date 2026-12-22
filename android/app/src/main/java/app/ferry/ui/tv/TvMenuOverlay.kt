@@ -41,6 +41,8 @@ enum class TvMenuItem(val id: String) {
     ZOOM("zoom"), SPEED("speed"),
     // Ph29a (M228, R23, R24): the video player's frame mode, playback speed and A–B loop.
     FRAME("frame"), PLAY_SPEED("play_speed"), LOOP_START("loop_start"), LOOP_END("loop_end"), LOOP_CLEAR("loop_clear"), SHUFFLE("shuffle"), DATE("date"), SORT("sort"), SLIDESHOW("slideshow"), WRONG("wrong"), ABOUT("about"),
+    // Ph29c (M243): TV Settings row "Let my phone open Ferry on this TV: On|Off" (Home menu, after About; B366).
+    STANDBY("standby"),
 }
 
 /** Which screen the Menu is opened on (M22's groups). */
@@ -55,7 +57,9 @@ object TvMenuItems {
         )
         TvMenuKind.PHOTOS -> listOf(TvMenuItem.ZOOM, TvMenuItem.SPEED, TvMenuItem.SHUFFLE, TvMenuItem.DATE, TvMenuItem.WRONG, TvMenuItem.ABOUT)
         TvMenuKind.PDF -> listOf(TvMenuItem.ZOOM, TvMenuItem.WRONG, TvMenuItem.ABOUT)
-        TvMenuKind.TEXT, TvMenuKind.HOME, TvMenuKind.CAST, TvMenuKind.PC_NOT_FOUND -> listOf(TvMenuItem.WRONG, TvMenuItem.ABOUT)
+        TvMenuKind.TEXT, TvMenuKind.CAST, TvMenuKind.PC_NOT_FOUND -> listOf(TvMenuItem.WRONG, TvMenuItem.ABOUT)
+        // Ph29c (M243, B366): the TV's one setting sits after About on the Home menu (OK switches it on/off).
+        TvMenuKind.HOME -> listOf(TvMenuItem.WRONG, TvMenuItem.ABOUT, TvMenuItem.STANDBY)
         // Ph28a (design §4.4): Sort (Name/Date), Slideshow this folder, Something's wrong (+ About, M22).
         TvMenuKind.EXPLORER -> listOf(TvMenuItem.SORT, TvMenuItem.SLIDESHOW, TvMenuItem.WRONG, TvMenuItem.ABOUT)
     }
@@ -93,6 +97,9 @@ object TvMenu {
     val selected = MutableStateFlow(0)
     /** "Noted" after Something's wrong (shown 2 s). */
     val noted = MutableStateFlow(0)
+    /** M243: the switch "Let my phone open Ferry on this TV" as shown in the menu (refreshed when the menu opens). */
+    val standbyOn = MutableStateFlow(true)
+
     /** Menu › About (Ph19, A2): the About panel is on show; Back (or Menu) closes it, other keys do nothing. */
     val about = MutableStateFlow(false)
 
@@ -133,6 +140,7 @@ object TvMenu {
 
     private fun show(r: Reg) {
         selected.value = 0 // Zoom (or the only item) first and focused (M22)
+        standbyOn.value = AppGraph.prefs.tvStandby
         open.value = r
         AppGraph.event("dialog", "name" to "tv_menu", "shown" to 1) // a dialog, not a screen (G3 would see A → B → A)
         AppGraph.log("tv", "menu on ${r.screen}: ${r.items.joinToString { it.id }}")
@@ -189,6 +197,12 @@ object TvMenu {
                 about.value = true
                 AppGraph.event("dialog", "name" to "tv_about", "shown" to 1)
             }
+            TvMenuItem.STANDBY -> { // M243: the menu stays open showing the new value
+                val on = !AppGraph.prefs.tvStandby
+                app.ferry.service.TvStandbyServiceStarter.setSwitch(AppGraph.app, on)
+                standbyOn.value = on
+                app.ferry.ui.common.logDialog("tv_menu", if (on) "standby_on" else "standby_off")
+            }
             else -> {
                 app.ferry.ui.common.logDialog("tv_menu", item.id)
                 r.onPick(item) // speed / shuffle / date: the menu stays open showing the new value
@@ -209,6 +223,7 @@ object TvMenu {
         val sel by selected.collectAsState()
         val n by noted.collectAsState()
         val aboutOn by about.collectAsState()
+        val standby by standbyOn.collectAsState()
         if (aboutOn) {
             BackHandler { closeAbout("back") }
             AboutPanel()
@@ -224,7 +239,9 @@ object TvMenu {
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     r.items.forEachIndexed { i, item ->
-                        val text = r.label(item) ?: stringResource(defaultLabel(item))
+                        val text = r.label(item) ?: if (item == TvMenuItem.STANDBY) {
+                            stringResource(R.string.tv_menu_standby, stringResource(if (standby) R.string.tv_on else R.string.tv_off))
+                        } else stringResource(defaultLabel(item))
                         val on = i == sel
                         Text(
                             text,
@@ -308,5 +325,6 @@ object TvMenu {
         TvMenuItem.LOOP_START -> R.string.tv_menu_loop_start
         TvMenuItem.LOOP_END -> R.string.tv_menu_loop_end
         TvMenuItem.LOOP_CLEAR -> R.string.tv_menu_loop_clear
+        TvMenuItem.STANDBY -> R.string.tv_menu_standby
     }
 }

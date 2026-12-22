@@ -4,3 +4,5 @@
 app.ferry.ApkSignatureTest | |
 # Network diagnostic kept from Ph0b (audit O17): can the emulator reach the host PCs? Its results explain red runs.
 app.ferry.probe.HostReachProbe | |
+# Ph29c (R25, M201; plan R25 [PS207]): bring-to-front from the background, host-driven (API 28: no background-start limit).
+app.ferry.FrontFromBackgroundTest | | front_check ok

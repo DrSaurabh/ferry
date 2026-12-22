@@ -38,6 +38,19 @@ class ControllerApi2Test {
         assertTrue(view.volume) // the 2.1 volume row
         assertNull(st.speed)
         assertNull(st.loop)
+        // Ph29c (R25): a 2.1 TV has no `foreground` field: never the "Open Ferry on the TV" banner.
+        assertNull(st.foreground)
+        assertFalse(view.notInFront)
+    }
+
+    @Test fun a22TvNotInFrontShowsTheBannerInsteadOfCardAndPad() { // Ph29c, design §5.2.1
+        val st = TvStateV2(api = 3, foreground = false)
+        val view = ControllerStateMap.map(st)
+        assertTrue(view.notInFront)
+        assertFalse(view.pad)
+        assertEquals(CardKind.None, view.card)
+        assertFalse(view.idle) // Browse does not open by itself
+        assertFalse(ControllerStateMap.map(st.copy(foreground = true)).notInFront)
     }
 
     @Test fun a22TvGetsTheV3Controls() {

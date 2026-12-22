@@ -26,6 +26,8 @@ data class ControllerView(
     val cardOnTop: Boolean,
     /** The TV is idle on its home screen: Browse opens at once on entry (M21). */
     val idle: Boolean,
+    /** Ph29c (R25, design §5.2.1): the TV reports `foreground:false` — the "Open Ferry on the TV" banner replaces 2–4. */
+    val notInFront: Boolean = false,
 )
 
 /** A note under the status line after a command, from the TV's answer (plan §2.4 [PO14, H95]). */
@@ -36,6 +38,9 @@ object ControllerStateMap {
         if (lost) return ControllerView(StatusKind.NotFound, CardKind.None, false, null, false, false, false, false)
         if (st == null) return ControllerView(StatusKind.Connecting, CardKind.None, false, null, false, false, false, false)
         if (st.api < 2) return ControllerView(StatusKind.OldTv, CardKind.None, false, null, false, pad = false, cardOnTop = false, idle = false)
+        if (st.foreground == false) {
+            return ControllerView(StatusKind.Other, CardKind.None, false, null, false, pad = false, cardOnTop = false, idle = false, notInFront = true)
+        }
         val (status, card) = when (st.screen) {
             TvStateV2.SCREEN_PLAYER, TvStateV2.SCREEN_CAST_VIDEO -> StatusKind.Video to CardKind.Video
             TvStateV2.SCREEN_VIEWER, TvStateV2.SCREEN_CAST_PHOTOS -> StatusKind.Photos to CardKind.Photos

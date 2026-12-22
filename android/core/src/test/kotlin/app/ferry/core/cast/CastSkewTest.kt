@@ -120,4 +120,46 @@ class CastSkewTest {
             tv.close()
         }
     }
+    /**
+     * Ph29c (M201, plan §1 "§0.3 mixed versions" [PS225]): a 2.1 phone against a 2.2 TV whose Ferry is not in front
+     * (the standby listener answers): a cast and a 2.1 control → 409 `not_in_front` (the 2.1 phone reads "refused" /
+     * "ignored"), the sink is never driven; `GET state` answers `foreground:false`; `front` still reaches the sink.
+     */
+    @Test
+    fun v2PhoneBackgroundedV3Tv(): Unit = runBlocking {
+        val controls = Collections.synchronizedList(mutableListOf<String>())
+        val casts = Collections.synchronizedList(mutableListOf<String>())
+        val tv = CastReceiverServer(object : CastSink {
+            override fun onCast(req: CastRequest, fromIp: String) = true.also { casts += req.kind }
+            override fun onControl(c: ControlRequest): ControlResult = ControlResult.APPLIED.also { controls += c.action }
+            override fun state() = TvStateV2(api = ControlV3.API, foreground = false)
+        }, 0, inFront = { false })
+        val port = tv.start()
+        try {
+            fun post(path: String, body: String): Pair<Int, String> = http.newCall(
+                Request.Builder().url("http://127.0.0.1:$port$path").post(body.toRequestBody("application/json; charset=utf-8".toMediaType())).build(),
+            ).execute().use { it.code to it.body!!.string() }
+            val cast = post("/api/v1/cast", """{"kind":"video","from":"vivo","interval_ms":5000,"start":0,
+                "items":[{"url":"http://192.168.1.8:8767/c/abc/0/VID_1.mp4","name":"VID_1.mp4","mime":"video/mp4","size":123}]}""")
+            assertEquals(409, cast.first)
+            assertEquals(true, cast.second.contains("\"reason\":\"not_in_front\""))
+            val ctl = post("/api/v1/control", """{"action":"toggle","id":1}""")
+            assertEquals(409, ctl.first)
+            assertEquals(true, ctl.second.contains("\"why\":\"not_in_front\""))
+            // the 2.1 client reads it as an ignored command with that reason
+            assertEquals(CastClient.Answer.Ignored("not_in_front"), CastClient(http, HostPort("127.0.0.1", port)).controlV2(ControlRequest(ControlRequest.PAUSE, id = 2)))
+            assertEquals(emptyList<String>(), casts)
+            assertEquals(emptyList<String>(), controls)
+            // a malformed body is still a 400 (validation first)
+            assertEquals(400, post("/api/v1/control", """{"action":"nope","id":3}""").first)
+            // `front` reaches the sink
+            assertEquals(200, post("/api/v1/control", """{"action":"front","id":4}""").first)
+            assertEquals(listOf("front"), controls)
+            val text = http.newCall(Request.Builder().url("http://127.0.0.1:$port/api/v1/state").build()).execute().use { it.body!!.string() }
+            assertEquals(false, FerryJson.decodeFromString(TvStateV2.serializer(), text).foreground)
+            assertEquals(3, FerryJson.decodeFromString(LegacyTvStateV2.serializer(), text).api)
+        } finally {
+            tv.close()
+        }
+    }
 }

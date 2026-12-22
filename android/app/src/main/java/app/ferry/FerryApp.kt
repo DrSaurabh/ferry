@@ -26,6 +26,8 @@ class FerryApp : Application() {
             nm.createNotificationChannel(NotificationChannel(CH_TRANSFERS, getString(R.string.channel_transfers), NotificationManager.IMPORTANCE_LOW))
             nm.createNotificationChannel(NotificationChannel(CH_RESULTS, getString(R.string.channel_results), NotificationManager.IMPORTANCE_DEFAULT))
             nm.createNotificationChannel(NotificationChannel(CH_CASTING, getString(R.string.channel_casting), NotificationManager.IMPORTANCE_LOW))
+            // 2.2 Ph29c (M201): the TV standby listener; Fire OS does not show it on the home screen.
+            nm.createNotificationChannel(NotificationChannel(CH_STANDBY, getString(R.string.channel_standby), NotificationManager.IMPORTANCE_MIN))
         }
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(a: Activity) {
@@ -75,5 +77,6 @@ class FerryApp : Application() {
         const val CH_TRANSFERS = "transfers"
         const val CH_RESULTS = "results"
         const val CH_CASTING = "casting"
+        const val CH_STANDBY = "standby"
     }
 }

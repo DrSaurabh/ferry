@@ -10,6 +10,10 @@ import app.ferry.cast.TvPollRule
 import app.ferry.cast.TvPoller
 import app.ferry.core.HostPort
 import app.ferry.core.cast.CastClient
+import app.ferry.core.cast.ControlV3
+import app.ferry.core.cast.FrontMessages
+import app.ferry.core.cast.FrontNote
+import app.ferry.core.cast.FrontRules
 import app.ferry.core.model.ControlRequest
 import app.ferry.core.model.TvStateV2
 import kotlinx.coroutines.CancellationException
@@ -84,6 +88,8 @@ class ControllerViewModel : ViewModel() {
                 }
                 lost.value = false
                 state.value = st
+                if (st.foreground != false && frontNote.value == FrontNote.BlockedBanner) frontNote.value = FrontNote.None
+                maybeAutoFront(st)
                 AppGraph.lastTvCaps = st.caps
                 true
             }, onFailure = { e ->
@@ -112,10 +118,47 @@ class ControllerViewModel : ViewModel() {
     /** A continuous value (slider drag, pinch, scrub move): only the newest is sent, ≤ 10/s (scrub ≤ 5/s). */
     fun sendLatest(c: ControlRequest) = channel.sendLatest(c)
 
+    /**
+     * Ph29c (R25, design §5.4): what the phone shows about bringing Ferry to the front; [frontBusy] while a `front` is
+     * on its way. `blocked` is remembered per TV ([blockedBefore]); its long message is shown once ([FrontNote.BlockedOnce]).
+     */
+    val frontNote = MutableStateFlow(FrontNote.None)
+    val frontBusy = MutableStateFlow(false)
+
+    fun blockedBefore(): Boolean = tv?.host?.let { it in AppGraph.prefs.frontBlockedTvs } == true
+
+    /** The banner's button (and the once-per-app-start try for a TV that blocked before): `front` in order. */
+    fun openOnTv() {
+        frontBusy.value = true
+        send(ControlRequest(ControlV3.FRONT))
+    }
+
+    /** Design §5.4: a TV that blocked before gets one automatic `front` per app start, in case a TV update changed things. */
+    private fun maybeAutoFront(st: TvStateV2) {
+        if (st.foreground != false || !FrontMessages.autoTry(blockedBefore(), frontTriedThisStart)) return
+        frontTriedThisStart = true
+        openOnTv()
+    }
+
+    private fun frontDone(result: String, t0: Long) {
+        val before = blockedBefore()
+        AppGraph.event("front", "result" to result, "ms" to SystemClock.elapsedRealtime() - t0)
+        if (result == FrontRules.BLOCKED) tv?.host?.let { AppGraph.prefs.frontBlockedTvs = AppGraph.prefs.frontBlockedTvs + it }
+        if (result == FrontRules.OK && before) tv?.host?.let { AppGraph.prefs.frontBlockedTvs = AppGraph.prefs.frontBlockedTvs - it }
+        frontNote.value = FrontMessages.after(result, before)
+        frontBusy.value = false
+    }
+
     private suspend fun deliver(c: ControlRequest) {
         val cl = client ?: return
+        val t0 = SystemClock.elapsedRealtime()
         try {
             val a = ControlSender.send(cl, c)
+            if (c.action == ControlV3.FRONT) {
+                frontDone(if (a == CastClient.Answer.Applied) FrontRules.OK else if (a == CastClient.Answer.Ignored(FrontRules.BLOCKED)) FrontRules.BLOCKED else FrontRules.NO_ANSWER, t0)
+                reconnect()
+                return
+            }
             note.value = ControllerStateMap.note(a)
             // The screen follows at once after a discrete command (not after every slider value: no poll storm).
             if (a == CastClient.Answer.Applied && !AppGraph.casting.active && !ControllerStateMap.continuous(c)) reconnect()
@@ -123,6 +166,7 @@ class ControllerViewModel : ViewModel() {
             throw e
         } catch (e: IOException) {
             AppGraph.log("cast", "controller: ${c.action} not sent: $e")
+            if (c.action == ControlV3.FRONT) frontDone(FrontRules.NO_ANSWER, t0)
         }
     }
 
@@ -150,4 +194,9 @@ class ControllerViewModel : ViewModel() {
         poll?.cancel()
     }
 
+
+    companion object {
+        /** Design §5.4: the automatic `front` to a TV that blocked before is tried once per app start (process). */
+        @Volatile private var frontTriedThisStart = false
+    }
 }

@@ -11,6 +11,11 @@ app.ferry.TvSlideshowTest | |
 # Ph22b (B13, CP236): in-window overlays and the phone's keys; before TvInstallTest (installs not allowed yet).
 app.ferry.OverlayKeysTest | |
 app.ferry.TvReachabilityTest | |
+# Ph29c (M201, M243): the standby listener and the TV Settings switch; bring-to-front on API 30 (Fire OS 8), host-driven
+# [PS207]: without the overlay permission ok or blocked (must match the screen), with it ok.
+app.ferry.StandbySwitchTest | |
+app.ferry.FrontOverlayPermTest | appops_overlay deny | front_check any
+app.ferry.FrontOverlayPermTest | appops_overlay allow | front_check ok
 app.ferry.TvInstallTest | |
 app.ferry.TvInstallAllowedTest | allow_installs |
 app.ferry.TvPcNotFoundTest | |

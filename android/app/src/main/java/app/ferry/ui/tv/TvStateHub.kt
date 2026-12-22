@@ -48,6 +48,7 @@ object TvStates {
                 TvMenu.open.value != null -> "menu"
                 else -> null
             },
+            foreground = true, // M201 (Ph29c): this snapshot is only answered while Ferry is in front (CastSinkImpl.state)
             app = BuildConfig.VERSION_NAME, // M25-C8
             device = AppGraph.deviceName, // M25-C15
             volume = TvVolume.state(),

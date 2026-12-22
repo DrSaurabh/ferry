@@ -221,6 +221,12 @@ def test_manifest_each_rule_can_fail():
         ('android:name="android.software.leanback" android:required="false"',
          'android:name="android.software.leanback" android:required="true"', "leanback"),
         ("</application>", '<uses-library android:name="org.apache.http.legacy" /></application>', "uses-library"),
+        # Ph29c (M201, M243, design §5.4)
+        ('android:foregroundServiceType="specialUse"', 'android:foregroundServiceType="dataSync"', "TvStandbyService"),
+        ('<action android:name="android.intent.action.BOOT_COMPLETED" />', "", "BOOT_COMPLETED"),
+        ('<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />', "", "SYSTEM_ALERT_WINDOW"),
+        ('<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />', "",
+         "FOREGROUND_SERVICE_SPECIAL_USE"),
     ]
     for old, new, word in cases:
         problems = _mutated(old, new)
