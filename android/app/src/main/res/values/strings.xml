@@ -483,6 +483,15 @@
     <string name="pc_saved_to_phone">Saved to phone</string>
     <string name="pc_saved_as">Saved on the phone as %1$s</string>
     <string name="pc_selected_n">%1$d selected</string>
+    <!-- Ph35 (X2): from the PC tab (and the Send tab) to the TV. -->
+    <string name="show_on_tv">Show on TV</string>
+    <string name="slideshow_on_tv">Slideshow on TV</string>
+    <string name="pc_no_photos">There are no photos in this folder.</string>
+    <string name="tv_pick_one_kind">For the TV, pick only photos, only videos, or one document.</string>
+    <string name="tv_open_waiting">Waiting for the TV to show %1$s</string>
+    <string name="tv_open_cut">That is too much for the TV in one go. It has the first part, starting with what you chose.</string>
+    <string name="tv_open_old_tv">Ferry on the TV is too old to show books. Update Ferry on the TV first.</string>
+    <string name="tv_open_failed">The TV didn\'t show it. Open Ferry on the TV and try again.</string>
     <string name="pc_clear">Clear the selection</string>
     <!-- Ph29b (design §5.2.2–§5.2.4, M219, M229, M230) -->
     <string name="ctl_passthrough">This video\'s sound can\'t change speed on this TV</string>

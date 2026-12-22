@@ -74,6 +74,13 @@ object TvRemoteBridge {
         if (nav.stack.size > 1 || nav.current != Screen.TvHome) nav.replaceAll(Screen.TvHome)
     }
 
+    /** Tests: the last `open` taken (the loopback phone has no TV screens to look at). */
+    @Volatile var lastOpen: ControlRequest? = null
+
+    /** B14 (Ph35): the same key as the TV's own Browse PC and home rows; null = the phone sent no date (a 2.1 phone). */
+    private fun resumeKeyOf(i: app.ferry.core.model.CastItem): String? =
+        i.mtimeMs?.let { app.ferry.player.ResumeRule.key(i.name, i.size, it) }
+
     /**
      * `open` [H63]: PC outbox items on the TV, not a cast (the phone leaving does not stop it): video → the player,
      * photos → the viewer at [ControlRequest.start] (a slideshow when `interval_ms` is given), document → the
@@ -84,11 +91,12 @@ object TvRemoteBridge {
         val items = c.items.orEmpty()
         val start = (c.start ?: 0).coerceIn(0, (items.size - 1).coerceAtLeast(0))
         val screen = when (c.kind) {
-            CastRequest.VIDEO -> Screen.TvPlayer(items[start].name, items[start].url, resumeKey = null, list = items.map { PlayItem(it.name, it.url) }, index = start) // B17
+            CastRequest.VIDEO -> Screen.TvPlayer(items[start].name, items[start].url, resumeKeyOf(items[start]), list = items.map { PlayItem(it.name, it.url, resumeKeyOf(it)) }, index = start) // B17
             CastRequest.PHOTOS -> Screen.TvViewer(items.map { DateLine.photoOf(it) }, start, slideshow = c.intervalMs != null)
             CastRequest.DOCUMENT -> Screen.TvDoc.of(items[start].name, items[start].url) // Ph30: .epub → the book reader
             else -> return ControlResult.ignored(ControlResult.NO_PLAYER)
         }
+        lastOpen = c
         if (!AppGraph.isTv) return ControlResult.APPLIED // debug loopback on a phone (B184)
         main.post {
             app.ferry.ui.overlay.OverlayHost.closeAll("open") // B13: the opened item replaces what was on show

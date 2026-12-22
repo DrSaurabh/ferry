@@ -62,7 +62,7 @@ object PhoneNav {
     fun tapPickerSend() {
         val d = SendHelpers.device
         val label = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(ctx.getString(R.string.picker_send_n, 0)).replace("0", "\\E\\d+\\Q"))
-        SendHelpers.waitUntil("picker Send N button", 10_000) { d.hasObject(By.text(label)) }
+        SendHelpers.waitUntil("picker Send N button", 10_000) { SendHelpers.hasFresh(By.text(label)) } // B400: stale node cache (B289)
         val r = d.findObjects(By.text(label)).mapNotNull { runCatching { it.visibleBounds }.getOrNull() }.maxBy { it.centerY() }
         d.click(r.centerX(), r.centerY())
     }

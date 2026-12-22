@@ -7,7 +7,8 @@ import kotlinx.serialization.Serializable
 
 /**
  * One file the TV fetches from the phone's `CastFileServer`. [takenMs] (2.2, CO10): the phone's `DATE_TAKEN` for the
- * TV's date line (left out when unknown; older TVs ignore it).
+ * TV's date line (left out when unknown; older TVs ignore it). [mtimeMs] (2.2, Ph35): a PC file's date, sent with
+ * `open` so the TV builds the same resume key as for its own Browse PC (B14); older TVs ignore it.
  */
 @Serializable
 data class CastItem(
@@ -16,6 +17,7 @@ data class CastItem(
     val mime: String,
     val size: Long = -1,
     @SerialName("taken_ms") val takenMs: Long? = null,
+    @SerialName("mtime_ms") val mtimeMs: Long? = null,
 )
 
 /**

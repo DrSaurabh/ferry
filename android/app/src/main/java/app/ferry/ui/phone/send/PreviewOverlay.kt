@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -58,6 +58,7 @@ import app.ferry.media.MediaItem
 import app.ferry.media.MediaRepo
 import app.ferry.media.MediaThumb
 import app.ferry.ui.common.FerryButton
+import app.ferry.ui.common.FerryTonalButton
 import app.ferry.ui.common.FerryIconButton
 import app.ferry.ui.common.Format
 import app.ferry.ui.common.ZoomState
@@ -103,6 +104,12 @@ fun PreviewOverlay(
      * and video load from the PC; no MediaStore size query, no select tick). null = MediaStore items (Send tab).
      */
     remote: ((MediaItem) -> String)? = null,
+    /** Ph35 (X2, design §3.3, M236b): the second button "Play on TV" / "Show on TV" ([tvTap] = its tap id); null = none. */
+    onTv: ((MediaItem) -> Unit)? = null,
+    tvLabel: (MediaItem) -> String = { "" },
+    tvTap: String = "",
+    /** A line above the buttons (Ph35: why the picks can't be played together). */
+    note: String? = null,
 ) {
     val ctx = LocalContext.current
     val pager = rememberPagerState(initialPage = startIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))) { items.size }
@@ -251,10 +258,15 @@ fun PreviewOverlay(
             }
         }
         // Bottom: the action (Send N / Play on TV).
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
-            if (item != null) {
-                FerryButton(onClickLogged(actionTap) { onAction(item) }, Modifier.fillMaxWidth().height(56.dp).testTag("preview-action")) {
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
+            if (note != null) Text(note, Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.6f)).padding(bottom = 8.dp).testTag("preview-note"),
+                style = MaterialTheme.typography.bodyMedium, color = Color.White)
+            if (item != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FerryButton(onClickLogged(actionTap) { onAction(item) }, Modifier.weight(1f).heightIn(min = 56.dp).testTag("preview-action")) {
                     Text(actionLabel(sel.size), style = MaterialTheme.typography.titleMedium)
+                }
+                if (onTv != null) FerryTonalButton(onClickLogged(tvTap) { onTv(item) }, Modifier.weight(1f).heightIn(min = 56.dp).testTag("preview-tv")) {
+                    Text(tvLabel(item), style = MaterialTheme.typography.titleMedium)
                 }
             }
         }

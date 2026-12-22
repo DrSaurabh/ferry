@@ -66,6 +66,7 @@ class ControllerViewModel : ViewModel() {
 
     fun setVisible(v: Boolean) {
         visible = v
+        if (!v) openNote.value = OpenNote.None
         if (v) reconnect() else poll?.cancel()
     }
 
@@ -115,6 +116,30 @@ class ControllerViewModel : ViewModel() {
     /** One command to the TV (the screen's buttons and pad), in order after the ones before it. */
     fun send(c: ControlRequest) = channel.send(c)
 
+    /** Ph35 (X2): what came of an `open` from the PC tab, when it needs words. */
+    enum class OpenNote { None, Cut, OldTv, Failed }
+
+    val openNote = MutableStateFlow(OpenNote.None)
+    @Volatile private var openPlan: app.ferry.core.cast.TvOpen.Plan? = null
+
+    /** Ph35: the PC tab's `open`; [st] = the TV's state now (a TV without the book reader is not asked). */
+    fun open(p: app.ferry.core.cast.TvOpen.Plan, st: TvStateV2?) {
+        openNote.value = OpenNote.None
+        if (app.ferry.core.cast.TvOpen.tvTooOld(p, st)) return opened(p, "old_tv")
+        openPlan = p
+        send(p.request)
+    }
+
+    private fun opened(p: app.ferry.core.cast.TvOpen.Plan, result: String) {
+        AppGraph.event("tv.open", "from" to "pc", "kind" to p.request.kind, "items" to p.request.items?.size, "cut" to if (p.cut) "yes" else "no",
+            "result" to result)
+        openNote.value = when {
+            result == "applied" -> if (p.cut) OpenNote.Cut else OpenNote.None
+            result == "old_tv" -> OpenNote.OldTv
+            else -> OpenNote.Failed
+        }
+    }
+
     /** A continuous value (slider drag, pinch, scrub move): only the newest is sent, ≤ 10/s (scrub ≤ 5/s). */
     fun sendLatest(c: ControlRequest) = channel.sendLatest(c)
 
@@ -158,6 +183,7 @@ class ControllerViewModel : ViewModel() {
                 app.ferry.cast.FrontFirst.ensure(cl)?.let { frontDone(it, t0, logged = true) }
             }
             val a = ControlSender.send(cl, c)
+            openPlan?.takeIf { it.request === c }?.let { openPlan = null; opened(it, ControlSender.resultText(a)) }
             if (c.action == ControlV3.FRONT) {
                 frontDone(if (a == CastClient.Answer.Applied) FrontRules.OK else if (a == CastClient.Answer.Ignored(FrontRules.BLOCKED)) FrontRules.BLOCKED else FrontRules.NO_ANSWER, t0)
                 reconnect()
@@ -170,6 +196,7 @@ class ControllerViewModel : ViewModel() {
             throw e
         } catch (e: IOException) {
             AppGraph.log("cast", "controller: ${c.action} not sent: $e")
+            openPlan?.takeIf { it.request === c }?.let { openPlan = null; opened(it, "failed") }
             if (c.action == ControlV3.FRONT) frontDone(FrontRules.NO_ANSWER, t0)
         }
     }

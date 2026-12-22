@@ -157,7 +157,7 @@ private fun FromPcList(onOpen: (ControlRequest) -> Unit) {
         Text(stringResource(R.string.browse_pc_empty), Modifier.padding(16.dp).testTag("browse-pc-empty"))
         return
     }
-    fun item(f: OutFile) = CastItem(c.api.absoluteUrl(f.url), f.name, "", f.size)
+    fun item(f: OutFile) = CastItem(c.api.absoluteUrl(f.url), f.name, "", f.size, mtimeMs = f.mtime) // Ph35: the TV remembers the place (B14)
     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp).testTag("browse-pc")) {
         for ((title, list) in listOf(R.string.browse_videos to videos, R.string.browse_photos to photos, R.string.browse_documents to docs)) {
             if (list.isEmpty()) continue

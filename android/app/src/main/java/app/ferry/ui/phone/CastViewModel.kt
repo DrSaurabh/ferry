@@ -37,6 +37,23 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 
+/**
+ * Ph35 (X2, B262): something chosen in the PC or Send tab for the TV. The TV tab takes it as soon as its TV answers
+ * (its finding, chooser, typed address and `front` are the TV tab's own); leaving that tab or Cancel drops it.
+ */
+sealed class TvPending {
+    abstract val name: String
+    val at: Long = android.os.SystemClock.elapsedRealtime()
+
+    /** Files on the PC: the TV opens them itself (`open`). */
+    class Open(val plan: app.ferry.core.cast.TvOpen.Plan) : TvPending() {
+        override val name get() = plan.name
+    }
+
+    /** Photos / videos of this phone: a cast, as from the TV tab's pickers. */
+    class Cast(override val name: String, val mode: PickerMode, val picks: List<MediaPick>) : TvPending()
+}
+
 /** A TV to cast to: its receiver's address and name. */
 data class TvChoice(val hp: HostPort, val name: String)
 
@@ -53,6 +70,15 @@ class CastViewModel : ViewModel() {
     val preparing = MutableStateFlow(false)
     val session = AppGraph.casting.session
     private var findJob: Job? = null
+
+    /** Ph35: waiting for the TV ([TvPending]); null = nothing. */
+    val pending = MutableStateFlow<TvPending?>(null)
+
+    fun dropPending(why: String) {
+        val p = pending.value ?: return
+        pending.value = null
+        AppGraph.event("tv.open", "from" to if (p is TvPending.Open) "pc" else "send", "result" to why)
+    }
 
     /** Finds completed so far (tests wait for the one their screen started). */
     @Volatile var findsDone = 0

@@ -730,6 +730,12 @@ def rule_device_22(devices):
                 sigs.append(Signal("G12", ln, "a %s to the TV failed on %s (%s)" % (
                     "Ferry update" if ln.f.get("kind") == "install" else "copy", dev.name, ln.f.get("why") or "?")))
                 continue
+            # Ph35 (CP235, X2): "Play on TV" from the PC tab that the TV did not take (shown on the phone) is G12.
+            r = ln.f.get("result") or ""
+            if ln.event == "tv.open" and (r in ("failed", "old_tv", "timeout") or r.startswith("ignored")):
+                sigs.append(Signal("G12", ln, "Play on TV from the %s tab didn't work on %s (%s)" % (
+                    "PC" if ln.f.get("from") == "pc" else "Send", dev.name, r)))
+                continue
             if ln.event == "update.apk" and ln.f.get("signature") == "mismatch":
                 sigs.append(Signal("G17", ln, "an app file that isn't Ferry was offered as an update on %s%s"
                                    % (dev.name, " (version %s)" % ln.f["version"] if ln.f.get("version") else "")))
@@ -1038,6 +1044,11 @@ def facts(devices, pc_lines=()):
     # Ph32 (CP235, M2): files and Ferry updates copied from phones to the TV, by result.
     cp = Counter("%s %s → %s" % (ln.device, ln.f.get("kind"), ln.f.get("result")) for ln in lines if ln.event == "copy")
     section("copies to the TV (M2):", ["%s ×%d" % (k, v) for k, v in sorted(cp.items())])
+    # Ph35 (CP235, X2): "Play on TV" / "Show on TV" from the PC and Send tabs, by kind and result.
+    to = Counter("%s %s tab %s → %s%s" % (ln.device, ln.f.get("from"), ln.f.get("kind") or "-", ln.f.get("result"),
+                                          " (list cut)" if ln.f.get("cut") == "yes" else "")
+                 for ln in lines if ln.event == "tv.open")
+    section("Play on TV from the phone's tabs (X2):", ["%s ×%d" % (k, v) for k, v in sorted(to.items())])
     # Ph34 (S2, rule 0): every copy check that was logged, per device or PC, direction and result (one mismatch that
     # was sent again is normal; two for one file are G13).
     vf = Counter()

@@ -85,6 +85,14 @@ fun PhoneRoot(tabs: TabNavigator, onLeave: () -> Unit) {
     }
 }
 
+/** Ph35: [p] goes to the TV tab's controller, which hands it to the TV and stays as its remote. */
+private fun toTv(tabs: TabNavigator, castVm: CastViewModel, p: TvPending) {
+    castVm.pending.value = p
+    tabs.setLayer(tabs.current, false)
+    tabs.select(Tab.Tv)
+    tabs.nav.popTo(Screen.Controller)
+}
+
 @Composable
 private fun TabScreen(tabs: TabNavigator, nav: Navigator, s: Screen, castVm: CastViewModel, ctx: android.content.Context) {
     when (s) {
@@ -95,7 +103,8 @@ private fun TabScreen(tabs: TabNavigator, nav: Navigator, s: Screen, castVm: Cas
         Screen.Transfer -> TransferScreen(nav)
         Screen.FromPc -> FromPcScreen(nav)
         Screen.PcRoot -> app.ferry.ui.phone.pc.PcRootScreen(nav)
-        is Screen.PcFolder -> app.ferry.ui.phone.pc.PcFolderScreen(nav, s.loc, onLayer = { open -> tabs.setLayer(tabs.tabOfNav(nav), open) })
+        is Screen.PcFolder -> app.ferry.ui.phone.pc.PcFolderScreen(nav, s.loc, onLayer = { open -> tabs.setLayer(tabs.tabOfNav(nav), open) },
+            onTv = { p -> toTv(tabs, castVm, TvPending.Open(p)) })
         Screen.More -> MoreScreen(nav)
         Screen.Controller -> app.ferry.ui.phone.controller.ControllerScreen(nav, castVm)
         is Screen.Picker -> app.ferry.ui.phone.send.SendScreen(

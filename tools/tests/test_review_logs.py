@@ -852,6 +852,21 @@ def test_front_rows_in_facts(tmp_path):
     assert "Pixel (12ab) front → ok (api ?, overlay ?) ×1" in facts
 
 
+def test_tv_open_rows_and_failures(tmp_path):
+    """Ph35 (CP235, X2): `tv.open` in the facts; one the TV did not take is G12, a cancelled one is not."""
+    ph = Dev()
+    ph.at(10, "tap id=pc.tv screen=pc_folder")
+    ph.at(11, "tv.open from=pc kind=photos items=210 cut=yes result=applied")
+    ph.at(20, "tv.open from=pc kind=video items=3 cut=no result=ignored:not_in_front")
+    ph.at(30, "tv.open from=send result=cancelled")
+    report, sigs = run(tmp_path, {"Pixel (12ab)": ph}, [])
+    assert [s.rule for s in sigs] == ["G12"]
+    facts = report.split("FACTS TO CHECK")[1]
+    assert "Pixel (12ab) pc tab photos → applied (list cut) ×1" in facts
+    assert "Pixel (12ab) pc tab video → ignored:not_in_front ×1" in facts
+    assert "Pixel (12ab) send tab - → cancelled ×1" in facts
+
+
 # ------------------------------------------------------------------ 2.2 books on the TV (Ph30, CP235)
 
 def test_book_rows_and_g15(tmp_path):

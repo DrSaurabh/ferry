@@ -72,6 +72,7 @@ import app.ferry.ui.nav.Navigator
 import app.ferry.ui.phone.CastViewModel
 import app.ferry.ui.phone.TvAddressEntry
 import app.ferry.ui.phone.TvChoice
+import app.ferry.ui.phone.TvPending
 import kotlinx.coroutines.delay
 import app.ferry.ui.common.FerryButton
 import app.ferry.ui.common.FerryTonalButton
@@ -119,6 +120,8 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
             show(false)
             // Browse opens by itself once per visit: the picker opened from Browse comes back to the same visit.
             if (nav.current !is app.ferry.ui.nav.Screen.Picker) vm.browseAutoShown = false
+            // Ph35: left before the TV answered → it must not start by itself later (a rotation keeps it).
+            if ((ctx as? android.app.Activity)?.isChangingConfigurations != true) castVm.dropPending("cancelled")
         }
     }
     LaunchedEffect(Unit) { if (castVm.chosen.value == null && !casting) castVm.find() }
@@ -148,6 +151,31 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
     // while a phone cast starts or runs (back from the picker).
     val enteredAt = remember { SystemClock.elapsedRealtime() }
     val fresh = own != null && vm.lastOkAt >= enteredAt
+    // Ph35 (X2, B262): what the PC or Send tab chose for the TV, as soon as this TV answers (at most 2 min later).
+    val pending by castVm.pending.collectAsState()
+    LaunchedEffect(pending, tv?.hp, casting) {
+        val p = pending ?: return@LaunchedEffect
+        vm.browseAutoShown = true // Browse must not cover it
+        while (true) {
+            if (SystemClock.elapsedRealtime() - p.at > PENDING_MS) return@LaunchedEffect castVm.dropPending("timeout")
+            if (tv != null) {
+                if (p is TvPending.Cast) break
+                val answered = if (casting) castVm.session.value?.phase == CastPhase.Playing
+                    else vm.state.value != null && vm.lastOkAt >= enteredAt && !vm.lost.value
+                if (vm.tv == tv.hp && answered) break
+            }
+            delay(100)
+        }
+        castVm.pending.value = null
+        when (p) {
+            is TvPending.Open -> vm.open(p.plan, if (casting) castVm.session.value?.tvV2 else vm.state.value)
+            is TvPending.Cast -> {
+                castVm.choose(tv!!)
+                castVm.start(ctx, p.mode, p.picks) { }
+            }
+        }
+    }
+    val openNote by vm.openNote.collectAsState()
     LaunchedEffect(view.idle, fresh, casting) {
         if (view.idle && fresh && !casting && !vm.browseAutoShown) {
             vm.browseAutoShown = true
@@ -177,6 +205,23 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
         if (!compactTop || nav.stack.size > 1) PhoneTopBar(stringResource(R.string.controller_title), showBack = nav.stack.size > 1)
         StatusLine(tv?.name, view, st, finding && tv == null, nameOnly = compactTop)
         if (!casting) TvChooserChip(castVm, tv) // M3 (Ph32): more than one TV → "TV: <name> ▾"
+        pending?.let { p ->
+            Row(Modifier.fillMaxWidth().testTag("ctl-pending"), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.tv_open_waiting, p.name), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                FerryTonalButton(onClick = onClickLogged("controller.pending_cancel") { castVm.dropPending("cancelled") }) { Text(stringResource(R.string.cancel)) }
+            }
+        }
+        val openText = when (openNote) {
+            ControllerViewModel.OpenNote.None -> null
+            ControllerViewModel.OpenNote.Cut -> R.string.tv_open_cut
+            ControllerViewModel.OpenNote.OldTv -> R.string.tv_open_old_tv
+            ControllerViewModel.OpenNote.Failed -> R.string.tv_open_failed
+        }?.let { stringResource(it) }
+        if (openText != null) {
+            if (openNote != ControllerViewModel.OpenNote.Cut) LogError(openText)
+            Text(openText, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("ctl-open-note"),
+                color = if (openNote == ControllerViewModel.OpenNote.Cut) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+        }
         // How the phone's cast seen on this screen ended (2.0 Remote's line): "Stopped on the TV.", "Lost connection…".
         var seenCast by remember { mutableStateOf<Int?>(null) }
         if (casting) seenCast = session?.id
@@ -278,6 +323,9 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
         BrowseSheet(nav, castVm, tv, onOpen = { send(it) }, onDismiss = { browse = false }, st = st)
     }
 }
+
+/** Ph35: how long something chosen in another tab waits for the TV (later it would start as a surprise). */
+private const val PENDING_MS = 120_000L
 
 /** "Living room TV · Playing video.mp4", "Slideshow 3/41", "Ferry home". */
 @Composable

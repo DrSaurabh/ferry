@@ -76,6 +76,8 @@ app.ferry.PreviewOverlayTest | push_cast_media |
 # 2.2 Ph27a (X1, X2, X5, M236b/g, M238): the PC tab's explorer and Save to phone against PC-F (test drive "T").
 app.ferry.PcExplorerTest | |
 app.ferry.SaveToPhoneTest | |
+# 2.2 Ph35 (X2, M236b): "Play on TV" / "Show on TV" from the PC tab (PC-F) to the loopback TV; no TV yet = it waits.
+app.ferry.PlayOnTvTest | |
 # 2.2 Ph27b (X3, M233, M234, M244(3)): destination chip, folder chooser, New folder, send into T: › Send here, refused
 # .bat → Send to Ferry inbox instead (PC-F; PICK_ photos from above).
 app.ferry.SendToFolderTest | |

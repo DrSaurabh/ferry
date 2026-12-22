@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -53,8 +53,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.ferry.AppGraph
 import app.ferry.R
+import app.ferry.core.cast.TvOpen
 import app.ferry.core.fs.FsEntry
 import app.ferry.core.fs.FsHit
+import app.ferry.core.fs.FsKind
 import app.ferry.core.fs.FsListing
 import app.ferry.core.fs.FsLoc
 import app.ferry.core.fs.FsRules
@@ -65,6 +67,7 @@ import app.ferry.ui.common.FerryButton
 import app.ferry.ui.common.FerryChip
 import app.ferry.ui.common.FerryIconButton
 import app.ferry.ui.common.FerryListRow
+import app.ferry.ui.common.FerryTonalButton
 import app.ferry.ui.common.Format
 import app.ferry.ui.common.PhoneTopBar
 import app.ferry.ui.common.Thumb
@@ -86,11 +89,12 @@ import java.util.Locale
  * (Name ↑ / Date ↓, remembered), search below this folder (X5), folders first; the grid when at least half are
  * photos/videos, else the list. Tap: folder → open; photo/video → the preview overlay from the PC URL (pager across
  * the folder's media, "Save to phone"); other files → the action sheet. Long-press → selection (files) → "Save N to
- * phone" (M238: no zip). Back: search → selection → up one folder (the tab's stack is the folder path). Read-only (S3).
+ * phone" (M238: no zip). Ph35 (X2): "Play on TV" / "Show on TV" in the sheet, the preview and the selection bar;
+ * long-press on a folder → its sheet with the slideshow of its photos ([TvOpen]). Back: search → selection → up one folder (the tab's stack is the folder path). Read-only (S3).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit) {
+fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv: (TvOpen.Plan) -> Unit) {
     BackHandler(enabled = nav.stack.size > 1) { nav.pop() }
     val ctx = LocalContext.current
     val conn by AppGraph.connection.state.collectAsState()
@@ -110,6 +114,8 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit) {
     var hits by remember { mutableStateOf<List<FsHit>?>(null) }
     var truncated by remember { mutableStateOf(false) }
     var sheetLoc by remember { mutableStateOf<FsLoc?>(null) }
+    var sheetNote by remember { mutableStateOf<String?>(null) }
+    var tvBusy by remember { mutableStateOf(false) }
     val canSave = app.ferry.media.DownloadSinks.supported
 
     suspend fun load(a: FerryApi, offset: Int) {
@@ -155,8 +161,42 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit) {
             }
             else -> {
                 PcExplorer.opened(at, e.kind)
+                sheetNote = null
                 sheetLoc = at
                 sheet = e
+            }
+        }
+    }
+
+    val interval = AppGraph.prefs.slideshowSeconds.coerceIn(1, 60) * 1000L
+    val more = (listing?.total ?: 0) > entries.size
+
+    /** The file or folder [e] at [at] on the TV; the list comes from its own folder (a search hit's, a folder's: asked now). */
+    fun showOnTv(a: FerryApi, e: FsEntry, at: FsLoc) {
+        val dir = if (e.isFolder) at else at.parent() ?: at
+        fun go(list: List<FsEntry>, rest: Boolean) {
+            val url = { x: FsEntry -> a.absoluteUrl(a.fsFileUrl(dir.child(x.name))) }
+            val p = if (e.isFolder) TvOpen.folder(e.name, list, interval, rest, url) else TvOpen.one(e, list, interval, rest, url)
+            if (p == null) {
+                sheetNote = ctx.getString(R.string.pc_no_photos)
+            } else {
+                sheet = null
+                onTv(p)
+            }
+        }
+        if (!e.isFolder && (dir == loc || !e.isMedia)) return go(entries, more)
+        if (tvBusy) return
+        tvBusy = true
+        scope.launch {
+            try {
+                val l = PcExplorer.list(a, dir, sort, 0)
+                go(l.entries, l.total > l.entries.size)
+            } catch (x: CancellationException) {
+                throw x
+            } catch (x: Exception) {
+                sheetNote = ctx.getString(R.string.pc_cant_open)
+            } finally {
+                tvBusy = false
             }
         }
     }
@@ -252,7 +292,6 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit) {
                 listing != null && entries.isEmpty() -> Text(stringResource(R.string.pc_empty_folder), Modifier.padding(16.dp),
                     style = MaterialTheme.typography.bodyLarge)
                 else -> {
-                    val more = (listing?.total ?: 0) > entries.size
                     val tap = { e: FsEntry ->
                         if (selected.isNotEmpty()) {
                             if (!e.isFolder) selected = if (e.name in selected) selected - e.name else selected + e.name
@@ -260,7 +299,16 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit) {
                             open(e)
                         }
                     }
-                    val long = { e: FsEntry -> if (!e.isFolder && canSave) selected = selected + e.name }
+                    val long = { e: FsEntry ->
+                        when {
+                            !e.isFolder -> if (canSave || TvOpen.castKind(e.kind) != null) selected = selected + e.name
+                            selected.isEmpty() -> { // M236(b): the action sheet is for documents and folders
+                                sheetNote = null
+                                sheetLoc = loc.child(e.name)
+                                sheet = e
+                            }
+                        }
+                    }
                     if (grid) {
                         LazyVerticalGrid(GridCells.Adaptive(104.dp), Modifier.fillMaxSize().padding(horizontal = 8.dp).testTag("pc-grid"),
                             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -295,29 +343,43 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit) {
             }
         }
         if (selected.isNotEmpty() && api != null) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("pc-bar")) {
-                FerryButton(onClick = onClickLogged("pc.save") {
+            val chosen = entries.filter { it.name in selected }
+            val picks = TvOpen.picks(chosen.map { it.kind })
+            if (picks == TvOpen.Picks.Mixed) Text(stringResource(R.string.tv_pick_one_kind), Modifier.padding(horizontal = 16.dp).testTag("pc-tv-mixed"),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("pc-bar"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (canSave) FerryButton(onClick = onClickLogged("pc.save") {
                     PcExplorer.save(ctx, api, entries.filter { it.name in selected }.map { loc.child(it.name) to it })
                     selected = emptySet()
-                }, modifier = Modifier.weight(1f).height(56.dp)) {
+                }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
                     Text(stringResource(R.string.pc_save_n, selected.size), style = MaterialTheme.typography.titleMedium)
+                }
+                if (picks == TvOpen.Picks.Video || picks == TvOpen.Picks.Show) FerryTonalButton(onClick = onClickLogged("pc.tv") {
+                    TvOpen.picked(chosen, entries, interval, more) { a -> api.absoluteUrl(api.fsFileUrl(loc.child(a.name))) }?.let {
+                        selected = emptySet()
+                        onTv(it)
+                    }
+                }, modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("pc-bar-tv")) {
+                    Text(stringResource(if (picks == TvOpen.Picks.Video) R.string.picker_play else R.string.show_on_tv), style = MaterialTheme.typography.titleMedium)
                 }
             }
         }
     }
 
-    // The action sheet for documents (M236(b)): Save to phone (the TV actions come with the TV explorer, Ph28a).
+    // The action sheet for documents and folders (M236(b)): Show on TV (Ph35, X2) and Save to phone (files).
     val s = sheet
     if (s != null && api != null) {
         PcProbe.sheetFor = s.name
         val at = sheetLoc ?: loc.child(s.name)
         FerryOverlay(
-            name = "pc_file", title = s.name, body = subtitle(s),
+            name = "pc_file", title = s.name, body = listOf(subtitle(s), sheetNote.orEmpty()).filter { it.isNotEmpty() }.joinToString("\n"),
             buttons = listOfNotNull(
+                OverlayButton("pc.tv", stringResource(when { s.isFolder -> R.string.slideshow_on_tv; s.kind == FsKind.VIDEO -> R.string.picker_play; else -> R.string.show_on_tv }),
+                    choice = "tv", tag = "pc-sheet-tv") { showOnTv(api, s, at) }.takeIf { s.isFolder || TvOpen.castKind(s.kind) != null },
                 OverlayButton("pc.save", stringResource(R.string.pc_save), choice = "save", tag = "pc-sheet-save") {
                     PcExplorer.save(ctx, api, listOf(at to s))
                     sheet = null
-                }.takeIf { canSave },
+                }.takeIf { canSave && !s.isFolder },
                 OverlayButton("pc.sheet_cancel", stringResource(R.string.cancel), choice = "cancel") { sheet = null },
             ),
             dismiss = { sheet = null },
@@ -343,6 +405,9 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit) {
             onAction = { m -> media.getOrNull(m.id.toInt())?.let { e -> PcExplorer.save(ctx, api, listOf(loc.child(e.name) to e)) } },
             onClose = { preview = -1 },
             remote = { m -> api.absoluteUrl(api.fsFileUrl(loc.child(m.name))) },
+            onTv = { m -> media.getOrNull(m.id.toInt())?.let { e -> showOnTv(api, e, loc.child(e.name)) } },
+            tvLabel = { m -> ctx.getString(if (m.isVideo) R.string.picker_play else R.string.show_on_tv) },
+            tvTap = "pc.tv",
         )
     }
 }

@@ -234,6 +234,8 @@ def fs_tree(dest, photos=600):
         write("Photos/Holiday 600/IMG_%04d.jpg" % n, fs_photo(n))
     for n in range(1, 6):
         write("Photos/2024/Beach %d.jpg" % n, fs_photo(1000 + n))
+    for n in range(1, 4):                                    # Ph35: a non-ASCII folder and names with URL characters
+        write("Photos/Été 海 & 50%%/plage #%d é.jpg" % n, fs_photo(2000 + n))
     os.makedirs(j(dest, "Videos"), exist_ok=True)
     shutil.copyfile(j(OUT, "small.mp4"), j(dest, "Videos", "clip.mp4"))
     os.makedirs(j(dest, "Documents"), exist_ok=True)

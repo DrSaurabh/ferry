@@ -81,6 +81,9 @@ class TabsBackTest {
             PhoneNav.waitSelection(sc, "PICK_A1.jpg")
             sc.onActivity { it.nav!!.push(Screen.Transfer) }
             PhoneNav.waitScreen(sc, Screen.Transfer)
+            // B400: the navigator says Transfer one frame before it is drawn; a Back in that frame still reached the
+            // grid's own handler and cleared the pick (main #359: push 36.033, `pick op=clear src=back` 36.048).
+            SendHelpers.waitText(ctx.getString(R.string.transfer_title), 10_000)
             var bar = true
             sc.onActivity { bar = it.tabs!!.barVisible }
             assertFalse("no bottom bar on Transfer", bar)

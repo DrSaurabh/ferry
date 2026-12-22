@@ -7,6 +7,8 @@ app.ferry.TvResumeTest | |
 app.ferry.TvPlaylistTest | |
 # Ph28a (X4): the TV explorer on PC-F (keys from the phone).
 app.ferry.TvExplorerTest | |
+# Ph35 (X2, B14): the phone's `open` with PC file addresses (PC-F): video with resume, photo, PDF, book.
+app.ferry.TvOpenFromPhoneTest | |
 app.ferry.TvSlideshowTest | |
 # Ph22b (B13, CP236): in-window overlays and the phone's keys; before TvInstallTest (installs not allowed yet).
 app.ferry.OverlayKeysTest | |
