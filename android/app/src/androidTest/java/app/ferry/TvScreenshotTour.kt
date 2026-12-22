@@ -58,20 +58,6 @@ class TvScreenshotTour {
             SendHelpers.waitUntil("menu closed", 5_000) { TvMenu.open.value == null }
             TvHelpers.pressRemote("back")
             SendHelpers.waitUntil("home", 10_000) { t.screen() is Screen.TvHome }
-            // Ph30 (T21, CP236, mockup tv-epub): a book in the reader (generated, from the TV's cache) and its Menu.
-            val bookKey = EpubFixtures.install(EpubFixtures.readingBook())
-            t.push(Screen.TvBook("Reading book.epub", "http://10.0.2.2:9/never-fetched.epub", key = bookKey))
-            SendHelpers.waitUntil("book shown", 20_000) { app.ferry.ui.tv.book.TvBookState.ready }
-            SendHelpers.settle()
-            Shots.take("tour-book")
-            t.key(KeyEvent.KEYCODE_MENU)
-            SendHelpers.waitUntil("book menu", 5_000) { TvMenu.open.value != null }
-            SendHelpers.settle()
-            Shots.take("tour-book-menu")
-            t.main { TvMenu.close("tour") } // no emulator keys needed to leave (known D-pad key loss)
-            t.pop()
-            SendHelpers.waitUntil("home again", 10_000) { t.screen() is Screen.TvHome }
-
             // Player: playing with the controller, then paused mid-video (Ph10: big.mp4, 5 min, not the 6 s small.mp4).
             t.focusCard("videos", "big.mp4")
             t.ok("player") { it is Screen.TvPlayer }
@@ -138,6 +124,21 @@ class TvScreenshotTour {
             SendHelpers.waitUntil("empty outbox", 30_000) { t.vm.outbox.value?.files?.isEmpty() == true }
             SendHelpers.settle()
             Shots.take("tour-home-empty")
+
+            // Ph30 (T21, CP236, mockup tv-epub): a book in the reader (generated, from the TV's cache) and its Menu — last, so
+            // no later step depends on the home's focus after it.
+            val bookKey = EpubFixtures.install(EpubFixtures.readingBook())
+            t.push(Screen.TvBook("Reading book.epub", "http://10.0.2.2:9/never-fetched.epub", key = bookKey))
+            SendHelpers.waitUntil("book shown", 20_000) { app.ferry.ui.tv.book.TvBookState.ready }
+            SendHelpers.settle()
+            Shots.take("tour-book")
+            t.main { TvMenu.dispatch(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MENU)) } // as the Menu key, no key loss
+            SendHelpers.waitUntil("book menu", 5_000) { TvMenu.open.value != null }
+            SendHelpers.settle()
+            Shots.take("tour-book-menu")
+            t.main { TvMenu.close("tour") } // no emulator keys needed to leave (known D-pad key loss)
+            t.pop()
+            SendHelpers.waitUntil("home again", 10_000) { t.screen() is Screen.TvHome }
         }
     }
 }
