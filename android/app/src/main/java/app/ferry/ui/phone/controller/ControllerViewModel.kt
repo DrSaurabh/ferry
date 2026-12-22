@@ -140,9 +140,9 @@ class ControllerViewModel : ViewModel() {
         openOnTv()
     }
 
-    private fun frontDone(result: String, t0: Long) {
+    private fun frontDone(result: String, t0: Long, logged: Boolean = false) {
         val before = blockedBefore()
-        AppGraph.event("front", "result" to result, "ms" to SystemClock.elapsedRealtime() - t0)
+        if (!logged) AppGraph.event("front", "result" to result, "ms" to SystemClock.elapsedRealtime() - t0)
         if (result == FrontRules.BLOCKED) tv?.host?.let { AppGraph.prefs.frontBlockedTvs = AppGraph.prefs.frontBlockedTvs + it }
         if (result == FrontRules.OK && before) tv?.host?.let { AppGraph.prefs.frontBlockedTvs = AppGraph.prefs.frontBlockedTvs - it }
         frontNote.value = FrontMessages.after(result, before)
@@ -153,6 +153,10 @@ class ControllerViewModel : ViewModel() {
         val cl = client ?: return
         val t0 = SystemClock.elapsedRealtime()
         try {
+            // M201: an `open` (Browse) to a TV whose Ferry is not in front: `front` first, the open after it came up.
+            if (c.action == ControlRequest.OPEN && state.value?.foreground == false) {
+                app.ferry.cast.FrontFirst.ensure(cl)?.let { frontDone(it, t0, logged = true) }
+            }
             val a = ControlSender.send(cl, c)
             if (c.action == ControlV3.FRONT) {
                 frontDone(if (a == CastClient.Answer.Applied) FrontRules.OK else if (a == CastClient.Answer.Ignored(FrontRules.BLOCKED)) FrontRules.BLOCKED else FrontRules.NO_ANSWER, t0)

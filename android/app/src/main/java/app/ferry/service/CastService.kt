@@ -134,6 +134,7 @@ class CastService : Service() {
                 val ip = client.localAddressTowardsTv()
                 val items = plan.files.mapIndexed { i, f -> CastItem(srv.urlFor(i, ip), f.name, f.mime, f.source.length, f.takenMs) }
                 AppGraph.log("cast", "casting ${plan.kind} ×${items.size} to ${plan.tvName} at ${plan.tv}, served from $ip:$port")
+                app.ferry.cast.FrontFirst.ensure(client)?.let { AppGraph.log("cast", "Ferry was not in front on the TV: front=$it") } // M201
                 client.cast(CastRequest(plan.kind, AppGraph.deviceName, plan.intervalMs, 0, items))
             } catch (e: CancellationException) {
                 throw e
