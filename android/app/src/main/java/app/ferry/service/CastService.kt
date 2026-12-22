@@ -17,6 +17,7 @@ import app.ferry.cast.CastPlan
 import app.ferry.cast.CastProblem
 import app.ferry.cast.CastWatch
 import app.ferry.cast.IdleRule
+import app.ferry.core.model.CopyInfo
 import app.ferry.cast.PollOwner
 import app.ferry.cast.TvPollRule
 import app.ferry.cast.TvPoller
@@ -135,13 +136,29 @@ class CastService : Service() {
                 val items = plan.files.mapIndexed { i, f -> CastItem(srv.urlFor(i, ip), f.name, f.mime, f.source.length, f.takenMs) }
                 AppGraph.log("cast", "casting ${plan.kind} ×${items.size} to ${plan.tvName} at ${plan.tv}, served from $ip:$port")
                 app.ferry.cast.FrontFirst.ensure(client)?.let { AppGraph.log("cast", "Ferry was not in front on the TV: front=$it") } // M201
-                client.cast(CastRequest(plan.kind, AppGraph.deviceName, plan.intervalMs, 0, items))
+                if (plan.kind == CopyInfo.INSTALL) {
+                    // Ph32 (M2): Ferry's own APK; the TV's last copy id first, so its report of this one is recognised.
+                    copyAfter = (try { client.stateV2().copy?.id } catch (e: IOException) { null }) ?: 0
+                    val a = app.ferry.cast.ControlSender.send(
+                        client, ControlRequest(app.ferry.core.cast.ControlV3.INSTALL, items = items, text = AppGraph.deviceName),
+                    )
+                    if (a != app.ferry.core.cast.CastClient.Answer.Applied) {
+                        AppGraph.log("cast", "the TV did not take the Ferry update: $a")
+                        end(id, if (a == app.ferry.core.cast.CastClient.Answer.OldTv) CastProblem.OldTv else CastProblem.TvRefused)
+                        return@launch
+                    }
+                } else {
+                    if (plan.kind == CastRequest.COPY) copyAfter = (try { client.stateV2().copy?.id } catch (e: IOException) { null }) ?: 0
+                    client.cast(CastRequest(plan.kind, AppGraph.deviceName, plan.intervalMs, 0, items))
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: FerryException.Http) {
                 AppGraph.log("cast", "the TV refused the cast: $e")
-                // A7 (CS8): a 2.0 TV answers 400 to a document cast (2.1 only): say the TV needs updating.
-                end(id, if (e.code == 400 && plan.kind == app.ferry.core.model.CastRequest.DOCUMENT) CastProblem.OldTv else CastProblem.TvRefused)
+                // A7 (CS8): a 2.0 TV answers 400 to a document cast (2.1 only): say the TV needs updating. Ph32: the
+                // same for a copy on a TV before Ph32 (the phone checks `accepts` first; this is the fallback).
+                val old = e.code == 400 && (plan.kind == CastRequest.DOCUMENT || plan.kind == CastRequest.COPY)
+                end(id, if (old) CastProblem.OldTv else CastProblem.TvRefused)
                 return@launch
             } catch (e: IOException) {
                 AppGraph.log("cast", "can't reach the TV: $e")
@@ -153,7 +170,60 @@ class CastService : Service() {
             AppGraph.prefs.lastTvName = plan.tvName
             c.update(id) { it.copy(phase = CastPhase.Playing) }
             refreshNotification()
-            follow(id, client)
+            if (plan.kind == CastRequest.COPY || plan.kind == CopyInfo.INSTALL) followCopy(id, client, copyAfter) else follow(id, client)
+        }
+    }
+
+    /** Ph32 (M2): the TV's copy id before this session's copy / update was sent (its report has a higher id). */
+    @Volatile private var copyAfter = 0
+
+    /**
+     * Ph32 (M2): a copy / Ferry update runs until the TV reports it done (state `copy`, every second); the file server
+     * and the Wi-Fi lock stay meanwhile. A TV silent for 30 s → lost; no report of it within 20 s → refused.
+     */
+    private suspend fun followCopy(id: Int, client: CastClient, after: Int) {
+        val t0 = SystemClock.elapsedRealtime()
+        val reach = Reachability(t0, LOST_TV_MS)
+        locks.acquire(c.scope)
+        var shown: String? = null
+        while (true) {
+            delay(1_000)
+            val now = SystemClock.elapsedRealtime()
+            val v2 = try {
+                client.stateV2()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                if (reach.failed(now)) {
+                    AppGraph.log("cast", "the TV has not answered for ${LOST_TV_MS / 1000} s during a copy: $e")
+                    end(id, CastProblem.LostTv, "lost_tv")
+                    return
+                }
+                continue
+            }
+            reach.ok(now)
+            val cp = v2.copy?.takeIf { it.id > after }
+            if (cp == null) {
+                if (now - t0 > COPY_REPORT_MS) {
+                    AppGraph.log("cast", "the TV never reported the copy")
+                    end(id, CastProblem.TvRefused, "copy_lost")
+                    return
+                }
+                continue
+            }
+            c.update(id) { it.copy(copy = cp, tvV2 = v2) }
+            if (cp.state != shown) {
+                shown = cp.state
+                refreshNotification()
+            }
+            if (cp.done) {
+                AppGraph.event("copy", "kind" to cp.kind, "result" to cp.state, "size" to cp.size, "to" to "tv")
+                // M242: the TV's installer waits for the remote's OK (the phone says so).
+                if (cp.state == CopyInfo.INSTALLER) AppGraph.event("remote_needed", "reason" to "installer")
+                val ok = cp.state == CopyInfo.OK || cp.state == CopyInfo.INSTALLER
+                end(id, if (ok) null else CastProblem.CopyFailed, if (ok) "copied" else "copy_failed")
+                return
+            }
         }
     }
 
@@ -276,6 +346,7 @@ class CastService : Service() {
         const val EXTRA_ACTION = "app.ferry.extra.CAST_ACTION"
         const val EXTRA_DELTA_MS = "app.ferry.extra.CAST_DELTA_MS"
         private const val LOST_TV_MS = 30_000L
+        private const val COPY_REPORT_MS = 20_000L
 
         /** From a visible screen (Remote's Stop) [A6]. */
         fun stop(ctx: Context) {

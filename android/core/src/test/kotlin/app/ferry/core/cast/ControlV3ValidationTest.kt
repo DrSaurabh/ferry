@@ -101,6 +101,17 @@ class ControlV3ValidationTest {
         bad(ControlRequest("rotate", id = 1))
     }
 
+    /** Ph32 (M2, B388): `install` carries exactly one http `.apk` item. */
+    @Test
+    fun installNeedsOneHttpApk() {
+        val apk = app.ferry.core.model.CastItem("http://10.0.0.2:8767/c/t/0/Ferry.apk", "Ferry.apk", "application/vnd.android.package-archive", 9)
+        ok(ControlRequest(ControlV3.INSTALL, id = 1, items = listOf(apk)))
+        bad(ControlRequest(ControlV3.INSTALL, id = 1))
+        bad(ControlRequest(ControlV3.INSTALL, id = 1, items = listOf(apk, apk)))
+        bad(ControlRequest(ControlV3.INSTALL, id = 1, items = listOf(apk.copy(url = "https://x/Ferry.apk"))))
+        bad(ControlRequest(ControlV3.INSTALL, id = 1, items = listOf(apk.copy(name = "Ferry.pdf"))))
+    }
+
     @Test
     fun v3FormIsRecognised() {
         assertTrue(ControlV3.isV3(ControlRequest(ControlRequest.ZOOM, level = 2.0)))

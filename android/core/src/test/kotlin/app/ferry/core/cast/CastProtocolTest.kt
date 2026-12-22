@@ -185,6 +185,17 @@ class CastProtocolTest {
         expectHttp(400) { client.cast(CastRequest(CastRequest.DOCUMENT, "vivo", 5_000, 0, listOf(doc, doc))) }
     }
 
+    /** Ph32 (M2): `kind:"copy"` is one item, as a document; more items → 400 and the sink is not called. */
+    @Test
+    fun copyCastIsOneItem(): Unit = runBlocking {
+        val f = CastItem("http://h:1/c/t/0/b.apk", "b.apk", "application/vnd.android.package-archive", 9)
+        client.cast(CastRequest(CastRequest.COPY, "vivo", 5_000, 0, listOf(f)))
+        assertEquals(CastRequest.COPY, sink.casts.last().first.kind)
+        val n = sink.casts.size
+        expectHttp(400) { client.cast(CastRequest(CastRequest.COPY, "vivo", 5_000, 0, listOf(f, f))) }
+        assertEquals(n, sink.casts.size)
+    }
+
     @Test
     fun bodiesOver64KbAreRefused(): Unit = runBlocking {
         val many = (0 until 1_000).map { item(it, "A_rather_long_video_file_name_number_$it.mp4") }

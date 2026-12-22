@@ -25,6 +25,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -63,7 +65,10 @@ import app.ferry.ui.common.FerryButton
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BrowseSheet(nav: Navigator, castVm: CastViewModel, tv: TvChoice, onOpen: (ControlRequest) -> Unit, onDismiss: () -> Unit) {
+fun BrowseSheet(
+    nav: Navigator, castVm: CastViewModel, tv: TvChoice, onOpen: (ControlRequest) -> Unit, onDismiss: () -> Unit,
+    st: app.ferry.core.model.TvStateV2? = null,
+) {
     val ctx = LocalContext.current
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -73,6 +78,16 @@ fun BrowseSheet(nav: Navigator, castVm: CastViewModel, tv: TvChoice, onOpen: (Co
             onDismiss()
             castVm.choose(tv)
             castVm.startDocument(ctx, uri) { }
+        }
+    }
+    // Ph32 (M2): "A file for the TV" — any file from the system chooser, copied into the TV's From phones row.
+    var copyOldTv by remember { mutableStateOf(false) }
+    val copy = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        AppGraph.log("cast", "file for the TV chosen: ${uri != null}")
+        if (uri != null) {
+            onDismiss()
+            castVm.choose(tv)
+            castVm.startCopy(ctx, uri)
         }
     }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, modifier = Modifier.testTag("browse")) {
@@ -97,6 +112,20 @@ fun BrowseSheet(nav: Navigator, castVm: CastViewModel, tv: TvChoice, onOpen: (Co
                         onClick = onClickLogged("browse.document") { doc.launch(arrayOf("application/pdf", "text/plain", "application/epub+zip")) },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                     ) { Text(stringResource(R.string.browse_document), style = MaterialTheme.typography.titleMedium) }
+                    FerryButton(
+                        onClick = onClickLogged("browse.copy") {
+                            // An older TV (2.1, or 2.2 before Ph32) can't take it: say so instead of a refusal (PO209).
+                            if (app.ferry.core.cast.TvFeatures.copyAnswer(st) == app.ferry.core.cast.TvFeatures.Answer.OldTv) {
+                                copyOldTv = true
+                            } else {
+                                copyOldTv = false
+                                copy.launch(arrayOf("*/*"))
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("browse-copy"),
+                    ) { Text(stringResource(R.string.browse_copy), style = MaterialTheme.typography.titleMedium) }
+                    if (copyOldTv) app.ferry.ui.common.LogError(stringResource(R.string.copy_old_tv))
+                    if (copyOldTv) Text(stringResource(R.string.copy_old_tv), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("browse-copy-old-tv"))
                 }
             } else {
                 FromPcList(onOpen = {

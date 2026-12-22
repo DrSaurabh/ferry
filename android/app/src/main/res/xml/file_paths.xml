@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- FileProvider app.ferry.files (plan §4.8) [A14]: app update, TV/phone APK downloads, diagnostics log. -->
+<!-- FileProvider app.ferry.files (plan §4.8) [A14]: app update, TV/phone APK downloads, diagnostics log; Ph32: TV files/received/ (Ferry APKs from a phone). -->
 <paths>
     <files-path name="update" path="update/" />
     <files-path name="apk" path="apk/" />
+    <files-path name="received" path="received/" />
     <files-path name="logs" path="logs/" />
 </paths>

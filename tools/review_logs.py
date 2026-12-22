@@ -672,7 +672,8 @@ def rule_device_22(devices):
     (the design's honest fallback to the inbox, its note is on screen).
     Ph28a: ``card.ok`` with neither ``opened=`` nor ``shown=`` (OK on a TV tile did nothing visible) is G12; O16
     (tap id=tv_explorer.item → card.ok) is the outcome rule.
-    Ph32: ``setup.server event=pc_zip`` with a result other than ok/offline/no_bundle is G12."""
+    Ph32: ``setup.server event=pc_zip`` with a result other than ok/offline/no_bundle is G12; ``copy result=failed``
+    (phone → TV copy or Ferry update) is G12."""
     sigs = []
     for dev in devices:
         refused, fired, mism = defaultdict(list), set(), Counter()
@@ -722,6 +723,12 @@ def rule_device_22(devices):
                     and ln.f.get("result") not in (None, "ok", "offline", "no_bundle")):
                 sigs.append(Signal("G12", ln, "getting the PC program for another device failed on %s (%s, from %s)"
                                    % (dev.name, ln.f.get("result"), ln.f.get("from") or "?")))
+                continue
+            # Ph32 (CP235, M2): a copy / Ferry update to the TV that did not arrive intact or stopped is G12 (an APK
+            # that isn't Ferry is G17 through its `update.apk` line; the TV keeps nothing in either case).
+            if ln.event == "copy" and ln.f.get("result") == "failed":
+                sigs.append(Signal("G12", ln, "a %s to the TV failed on %s (%s)" % (
+                    "Ferry update" if ln.f.get("kind") == "install" else "copy", dev.name, ln.f.get("why") or "?")))
                 continue
             if ln.event == "update.apk" and ln.f.get("signature") == "mismatch":
                 sigs.append(Signal("G17", ln, "an app file that isn't Ferry was offered as an update on %s%s"
@@ -1028,6 +1035,9 @@ def facts(devices):
         elif ev == "start":
             st["%s setup screen shared" % ln.device] += 1
     section("set up another device (M1):", ["%s ×%d" % (k, v) for k, v in sorted(st.items())])
+    # Ph32 (CP235, M2): files and Ferry updates copied from phones to the TV, by result.
+    cp = Counter("%s %s → %s" % (ln.device, ln.f.get("kind"), ln.f.get("result")) for ln in lines if ln.event == "copy")
+    section("copies to the TV (M2):", ["%s ×%d" % (k, v) for k, v in sorted(cp.items())])
     return out
 
 

@@ -11,7 +11,7 @@ import java.security.MessageDigest
  * `files/received/`. Never overwrites (a free name "a (2).pdf" is chosen), ≤ [MAX_BYTES], and kept only when the
  * bytes hash to the phone's `X-Ferry-Sha256` header (B386): a mismatch is downloaded once more, then refused; no
  * header = not checked = not kept (S2). [onVerify] gets the `verify dir=copy result=` value
- * (ok | mismatch | retry_ok | failed). Blocking: call on an IO thread. Not wired into the TV yet (Ph32 partial).
+ * (ok | mismatch | retry_ok | failed). Blocking: call on an IO thread (the TV's `TvCopy`).
  */
 object ReceivedFiles {
     const val MAX_BYTES = 2L * 1024 * 1024 * 1024
@@ -74,12 +74,16 @@ object ReceivedFiles {
             .map { Entry(it, kindOf(it.name), it.length(), it.lastModified()) }
             .sortedWith(compareByDescending<Entry> { it.mtimeMs }.thenBy { it.file.name })
 
-    fun receive(get: HttpGetter, url: String, name: String, dir: File, onVerify: (String) -> Unit = {}): Result {
+    /** [onProgress] (bytes written, the answer's length or −1) is called while the bytes arrive. */
+    fun receive(
+        get: HttpGetter, url: String, name: String, dir: File, onVerify: (String) -> Unit = {},
+        onProgress: (Long, Long) -> Unit = { _, _ -> },
+    ): Result {
         val clean = cleanName(name)
         dir.mkdirs()
         val part = File(dir, ".copy-${System.nanoTime()}.part")
         return try {
-            attempts(get, url, clean, dir, part, onVerify)
+            attempts(get, url, clean, dir, part, onVerify, onProgress)
         } catch (e: Fail) {
             Result.Failed(e.why)
         } catch (e: IOException) {
@@ -89,10 +93,13 @@ object ReceivedFiles {
         }
     }
 
-    private fun attempts(get: HttpGetter, url: String, clean: String, dir: File, part: File, onVerify: (String) -> Unit): Result {
+    private fun attempts(
+        get: HttpGetter, url: String, clean: String, dir: File, part: File, onVerify: (String) -> Unit,
+        onProgress: (Long, Long) -> Unit,
+    ): Result {
         var mismatches = 0
         while (true) {
-            val (got, want) = download(get, url, part)
+            val (got, want) = download(get, url, part, onProgress)
             if (got == want) {
                 onVerify(if (mismatches > 0) "retry_ok" else "ok")
                 synchronized(this) {
@@ -111,7 +118,7 @@ object ReceivedFiles {
     }
 
     /** (hash of the bytes written, the phone's hash). */
-    private fun download(get: HttpGetter, url: String, part: File): Pair<String, String> {
+    private fun download(get: HttpGetter, url: String, part: File, onProgress: (Long, Long) -> Unit): Pair<String, String> {
         get.get(url, "*/*").use { g ->
             if (g.code != 200) throw Fail("bad_answer")
             val want = g.header(CastFile.HASH_HEADER)?.trim()?.lowercase()?.takeIf { HEX64.matches(it) }
@@ -128,6 +135,7 @@ object ReceivedFiles {
                     if (total > MAX_BYTES) throw Fail("too_big")
                     md.update(b, 0, n)
                     out.write(b, 0, n)
+                    onProgress(total, g.length)
                 }
             }
             if (g.length >= 0 && total != g.length) throw IOException("cut short")

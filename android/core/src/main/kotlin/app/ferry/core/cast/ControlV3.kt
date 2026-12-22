@@ -26,7 +26,9 @@ object ControlV3 {
     const val LOOP = "loop"
     /** Bring Ferry to the front (R25, M201; handled from Ph29c). */
     const val FRONT = "front"
-    val NEW_ACTIONS = setOf(SCRUB, FRAME, SPEED, LOOP, FRONT)
+    /** Ph32 (M2, B388): Ferry's own update from the phone: `items` = one `.apk` the TV downloads, checks, installs. */
+    const val INSTALL = "install"
+    val NEW_ACTIONS = setOf(SCRUB, FRAME, SPEED, LOOP, FRONT, INSTALL)
 
     const val PHASE_START = "start"
     const val PHASE_MOVE = "move"
@@ -78,6 +80,15 @@ object ControlV3 {
         SPEED -> if (c.value != null && SPEEDS.any { it == c.value }) null else "speed needs value 0.5|0.75|1|1.25|1.5|2"
         LOOP -> loopProblem(c)
         FRONT -> null
+        INSTALL -> {
+            val it = c.items
+            when {
+                it == null || it.size != 1 -> "install needs one item"
+                !it[0].url.startsWith("http://") -> "install needs an http url"
+                !it[0].name.endsWith(".apk", ignoreCase = true) -> "install needs an .apk"
+                else -> null
+            }
+        }
         else -> "unknown action"
     }
 

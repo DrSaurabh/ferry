@@ -179,7 +179,9 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
         // How the phone's cast seen on this screen ended (2.0 Remote's line): "Stopped on the TV.", "Lost connection…".
         var seenCast by remember { mutableStateOf<Int?>(null) }
         if (casting) seenCast = session?.id
-        session?.takeIf { it.id == seenCast && it.phase == CastPhase.Ended }?.let { ended ->
+        val copyKinds = setOf(app.ferry.core.model.CastRequest.COPY, app.ferry.core.model.CopyInfo.INSTALL)
+        session?.takeIf { it.id == seenCast && it.kind in copyKinds }?.let { CopyLine(it) } // Ph32 (M2)
+        session?.takeIf { it.id == seenCast && it.phase == CastPhase.Ended && it.kind !in copyKinds }?.let { ended ->
             val why = when (ended.problem) {
                 null -> R.string.cast_ended
                 app.ferry.cast.CastProblem.CantServe -> R.string.cast_cant_serve
@@ -188,6 +190,7 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
                 app.ferry.cast.CastProblem.StoppedOnTv -> R.string.cast_stopped_on_tv
                 app.ferry.cast.CastProblem.LostTv -> R.string.cast_lost_tv
                 app.ferry.cast.CastProblem.OldTv -> R.string.ctl_old_tv // A7 (CS8)
+                app.ferry.cast.CastProblem.CopyFailed -> R.string.cast_ended // copies have their own line (CopyLine)
             }
             Text(stringResource(why), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("remote-ended"))
         }
@@ -216,6 +219,8 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
             Text(msg, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("ctl-old-tv"))
         }
         FrontBanner(vm, view.notInFront)
+        // Ph32 (M2, design §6.6): the TV's Ferry is older than the phone's → "Update Ferry on the TV".
+        if (!casting && app.ferry.core.cast.TvFeatures.offerUpdate(st, app.ferry.BuildConfig.VERSION_NAME)) UpdateTvRow(castVm, tv, st!!)
         if (view.cardOnTop && st != null) ContextCard(view, st, casting, send, more) { castVm.stop(ctx) }
         if (v3 && st != null && sliderMode != null && view.pad) {
             ZoomVolumeControl(
@@ -269,7 +274,7 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
         ) { Text(stringResource(R.string.ctl_browse), style = MaterialTheme.typography.titleMedium) }
     }
     if (browse && tv != null) {
-        BrowseSheet(nav, castVm, tv, onOpen = { send(it) }, onDismiss = { browse = false })
+        BrowseSheet(nav, castVm, tv, onOpen = { send(it) }, onDismiss = { browse = false }, st = st)
     }
 }
 
@@ -621,4 +626,54 @@ private fun FrontBanner(vm: ControllerViewModel, notInFront: Boolean) {
             }
         }
     }
+}
+
+/**
+ * Ph32 (M2, design §6.6, M242, [PO209]): "Update Ferry on the TV" when the TV's Ferry is older than this phone's. A TV
+ * that takes `install` gets this phone's own APK (checked on the TV, then its installer: the remote confirms); an
+ * older TV (2.1, or 2.2 before Ph32) gets the honest text how to update it from the PC instead.
+ */
+@Composable
+private fun UpdateTvRow(castVm: CastViewModel, tv: TvChoice?, st: TvStateV2) {
+    val ctx = LocalContext.current
+    var msg by remember { mutableStateOf<Int?>(null) }
+    FerryTonalButton(
+        onClick = onClickLogged("controller.update_tv") {
+            msg = when {
+                tv == null -> null
+                app.ferry.core.cast.TvFeatures.installAnswer(st) != app.ferry.core.cast.TvFeatures.Answer.Go -> R.string.tv_update_old_tv
+                else -> {
+                    castVm.choose(tv)
+                    if (castVm.startInstall(ctx)) null else R.string.tv_update_split
+                }
+            }
+        },
+        modifier = Modifier.fillMaxWidth().testTag("ctl-update-tv"),
+    ) { Text(stringResource(R.string.tv_update_button)) }
+    msg?.let {
+        val text = stringResource(it)
+        LogError(text)
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("ctl-update-tv-note"))
+    }
+}
+
+/** Ph32 (M2): how a copy / Ferry update to the TV goes ("Copying a.pdf to the TV… 40 %", done, or why not). */
+@Composable
+private fun CopyLine(s: app.ferry.cast.CastSession) {
+    val install = s.kind == app.ferry.core.model.CopyInfo.INSTALL
+    val cp = s.copy
+    val name = cp?.name ?: ""
+    val pct = if (cp != null && cp.size > 0) "${(cp.got * 100 / cp.size).coerceIn(0, 100)} %" else ""
+    val text = when {
+        s.phase != CastPhase.Ended -> if (install) stringResource(R.string.tv_update_sending, pct) else stringResource(R.string.copy_running, name, pct)
+        s.problem == app.ferry.cast.CastProblem.OldTv -> stringResource(if (install) R.string.tv_update_old_tv else R.string.copy_old_tv)
+        cp?.state == app.ferry.core.model.CopyInfo.OK -> stringResource(R.string.copy_done, name)
+        cp?.state == app.ferry.core.model.CopyInfo.INSTALLER -> stringResource(R.string.tv_update_press_ok)
+        cp?.state == app.ferry.core.model.CopyInfo.NOT_FERRY -> stringResource(R.string.tv_update_not_ferry)
+        cp?.why == "too_big" -> stringResource(R.string.copy_too_big)
+        s.problem == app.ferry.cast.CastProblem.LostTv -> stringResource(R.string.cast_lost_tv)
+        else -> stringResource(R.string.copy_failed, name.ifEmpty { "it" })
+    }
+    if (s.phase == CastPhase.Ended && s.problem != null) LogError(text)
+    Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("ctl-copy"))
 }

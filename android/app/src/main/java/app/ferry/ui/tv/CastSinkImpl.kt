@@ -56,6 +56,10 @@ object CastSinkImpl : CastSink {
     }
 
     override fun onCast(req: CastRequest, fromIp: String): Boolean {
+        if (req.kind == CastRequest.COPY) { // Ph32 (M2): kept in files/received/, nothing is shown over the screen
+            note("copy ${req.items.firstOrNull()?.name}")
+            return TvCopy.copy(req, fromIp)
+        }
         val s = Show(ids.incrementAndGet(), req, fromIp)
         snapshot = CastStateMapper.starting(req)
         note("cast ${req.kind} ×${req.items.size}")
@@ -93,6 +97,7 @@ object CastSinkImpl : CastSink {
         // with its reason, B355). Ph29c (§5.4, M201): `front` brings Ferry to the front (also while not on screen).
         if (c.action in PLAYER_V3) return playerV3(c)
         if (c.action == ControlV3.FRONT) return TvFront.front()
+        if (c.action == ControlV3.INSTALL) return TvCopy.install(c) // Ph32 (M2): Ferry's own update from the phone
         val casting = snapshot.kind != CastState.IDLE
         return when (c.action) {
             ControlRequest.STOP -> when {
@@ -141,7 +146,10 @@ object CastSinkImpl : CastSink {
         return answer.get()?.let { ControlResult.ignored(it) } ?: ControlResult.APPLIED
     }
 
-    override fun state(): TvStateV2 {
+    /** Ph32 (B388): every answer says what else this TV takes and how the last copy from a phone went. */
+    override fun state(): TvStateV2 = baseState().copy(accepts = TvCopy.accepts, copy = TvCopy.info.value)
+
+    private fun baseState(): TvStateV2 {
         // M201: Ferry is not in front (the standby listener answers): `foreground:false` and nothing else.
         if (!CastReceiverHost.inFront) return TvStateV2(
             api = ControlV3.API, app = app.ferry.BuildConfig.VERSION_NAME, device = AppGraph.deviceName,

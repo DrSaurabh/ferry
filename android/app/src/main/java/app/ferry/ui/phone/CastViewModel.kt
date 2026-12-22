@@ -259,6 +259,70 @@ class CastViewModel : ViewModel() {
         }
     }
 
+    /**
+     * Ph32 (M2): Browse › "A file for the TV" — one file from the system chooser (any type ≤ 2 GB), always hashed
+     * (`X-Ferry-Sha256`, B386), sent as `kind:"copy"`; the TV keeps it in From phones. The controller stays.
+     */
+    fun startCopy(ctx: Context, uri: android.net.Uri) {
+        val tv = chosen.value ?: return
+        if (preparing.value) return
+        val app = ctx.applicationContext
+        viewModelScope.launch {
+            preparing.value = true
+            val f = try {
+                withContext(Dispatchers.IO) { CastFiles.copy(app.contentResolver, uri) }
+            } finally {
+                preparing.value = false
+            }
+            if (f == null) {
+                Toast.makeText(app, R.string.copy_too_big, Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            begin(ctx, CastPlan(tv.hp, tv.name, CastRequest.COPY, listOf(f), 5_000)) { }
+        }
+    }
+
+    /**
+     * Ph32 (M2, design §6.6): "Update Ferry on the TV" — this phone's own APK (hashed), sent with `{"action":"install"}`;
+     * the TV checks it is Ferry's and opens its installer (the remote confirms, M242). false = this phone's Ferry is a
+     * split install and can't be shared (M225).
+     */
+    fun startInstall(ctx: Context): Boolean {
+        val tv = chosen.value ?: return true
+        if (preparing.value) return true
+        val appCtx = ctx.applicationContext
+        val apk = app.ferry.setup.SetupHost.ownApk(appCtx) ?: return false
+        viewModelScope.launch {
+            preparing.value = true
+            val f = try {
+                withContext(Dispatchers.IO) {
+                    val src = app.ferry.core.setup.FileRangeSource(apk)
+                    app.ferry.core.cast.CastFile("Ferry.apk", "application/vnd.android.package-archive", src, sha256 = sha256(apk))
+                }
+            } catch (e: java.io.IOException) {
+                AppGraph.log("cast", "own APK not readable: $e")
+                null
+            } finally {
+                preparing.value = false
+            }
+            if (f != null) begin(ctx, CastPlan(tv.hp, tv.name, app.ferry.core.model.CopyInfo.INSTALL, listOf(f), 5_000)) { }
+        }
+        return true
+    }
+
+    private fun sha256(f: java.io.File): String {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        f.inputStream().use { i ->
+            val b = ByteArray(64 * 1024)
+            while (true) {
+                val n = i.read(b)
+                if (n < 0) break
+                md.update(b, 0, n)
+            }
+        }
+        return app.ferry.core.util.Hex.encode(md.digest())
+    }
+
     private fun begin(ctx: Context, plan: CastPlan, onStarted: () -> Unit) {
         val id = AppGraph.casting.handOver(plan)
         AppGraph.log("cast", "play ${plan.files.size} item(s) on ${plan.tvName} (${plan.kind})")

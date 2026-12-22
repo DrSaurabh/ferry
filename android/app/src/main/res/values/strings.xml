@@ -551,4 +551,31 @@
     <string name="setup_split_apk">This phone\'s copy of Ferry can\'t be shared — get Ferry from the guide.</string>
     <string name="setup_no_wifi">Connect this phone to your home Wi-Fi first.</string>
     <string name="setup_cant_start">Ferry couldn\'t start sharing. Close this screen and open it again.</string>
+    <!-- Ph32 (M2): copy to the TV, Ferry update from the phone, From phones row -->
+    <string name="tv_row_from_phones">From phones</string>
+    <string name="tv_copy_a_phone">a phone</string>
+    <string name="tv_copy_title">Receiving %1$s from %2$s</string>
+    <string name="tv_update_title">Updating Ferry from %1$s</string>
+    <string name="tv_copy_progress">%1$s of %2$s</string>
+    <string name="tv_copy_ok">Saved on this TV — it\'s in From phones on Ferry\'s home.</string>
+    <string name="tv_update_installer">Press OK on the remote to install the update.</string>
+    <string name="tv_copy_not_intact">The file arrived damaged twice — it was not kept. Try again from the phone.</string>
+    <string name="tv_copy_too_big">This file is too big for the TV (2 GB at most).</string>
+    <string name="tv_copy_disk">The TV has no room for this file. Delete something on the TV and try again.</string>
+    <string name="tv_copy_failed">The copy stopped — the phone went away. Try again from the phone.</string>
+    <string name="tv_copy_hide">Hide</string>
+    <string name="tv_received_other">The TV can open PDF files and EPUB books from here; Ferry updates can be installed.</string>
+    <string name="browse_copy">A file for the TV (APK, PDF, book)</string>
+    <string name="copy_old_tv">Ferry on the TV is too old to take files from the phone. Update Ferry on the TV first.</string>
+    <string name="copy_running">Copying %1$s to the TV… %2$s</string>
+    <string name="copy_done">%1$s is on the TV — in From phones on Ferry\'s home.</string>
+    <string name="copy_failed">The TV couldn\'t keep %1$s. Try again.</string>
+    <string name="copy_too_big">This file is too big for the TV (2 GB at most).</string>
+    <string name="tv_update_button">Update Ferry on the TV</string>
+    <string name="tv_update_sub">The TV has Ferry %1$s, this phone %2$s</string>
+    <string name="tv_update_old_tv">Ferry on this TV is too old to be updated from the phone. On the TV, open Ferry: the update from your PC is at the top of its home screen.</string>
+    <string name="tv_update_sending">Sending Ferry to the TV… %1$s</string>
+    <string name="tv_update_press_ok">On the TV remote press ▶ OK to confirm the update.</string>
+    <string name="tv_update_not_ferry">The TV didn\'t accept this copy of Ferry.</string>
+    <string name="tv_update_split">This phone\'s copy of Ferry can\'t be shared — get Ferry from the guide.</string>
 </resources>

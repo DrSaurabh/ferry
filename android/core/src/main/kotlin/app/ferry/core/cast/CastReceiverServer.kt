@@ -70,7 +70,7 @@ class CastReceiverServer(
             return res.json(409, NOT_IN_FRONT_CAST)
         }
         val kindOk = c.kind == CastRequest.VIDEO || c.kind == CastRequest.PHOTOS ||
-            (c.kind == CastRequest.DOCUMENT && c.items.size == 1)
+            ((c.kind == CastRequest.DOCUMENT || c.kind == CastRequest.COPY) && c.items.size == 1) // COPY: Ph32 (M2)
         val valid = kindOk && c.items.isNotEmpty() &&
             c.start in c.items.indices && c.intervalMs > 0 &&
             c.items.all { it.url.startsWith("http://") && it.name.isNotEmpty() }

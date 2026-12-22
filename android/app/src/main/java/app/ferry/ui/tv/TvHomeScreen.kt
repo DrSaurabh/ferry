@@ -62,7 +62,7 @@ import kotlinx.coroutines.withContext
 import app.ferry.ui.theme.FerryTokens
 
 /** What OK on a card does. */
-enum class CardKind { Continue, Browse, Video, Slideshow, Photo, Doc, Apk, Other }
+enum class CardKind { Continue, Browse, Video, Slideshow, Photo, Doc, Apk, Other, Received }
 
 /** One card of a TV home row; [key] keeps the list diff stable across the 5 s refresh (outbox id). */
 class TvCardData(val key: Any, val kind: CardKind, val title: String, val sub: String, val file: OutFile?)
@@ -111,9 +111,20 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
         else listOf(TvRowData("continue", ctx.getString(R.string.tv_row_continue), null,
             cards.sortedByDescending { it.first }.take(ResumeRule.CONTINUE_MAX).map { it.second }))
     }
-    val rows = remember(outboxRows, browse, continueRow) {
-        continueRow + if (browse == null) outboxRows
+    // Ph32 (M2, design §5.1): From phones — files phones copied to this TV, newest first; read again after each copy.
+    val kept by TvCopy.kept.collectAsState()
+    val received = remember(kept) { TvReceived.entries(ctx) }
+    val phonesRow = remember(received) {
+        if (received.isEmpty()) emptyList()
+        else listOf(TvRowData("phones", ctx.getString(R.string.tv_row_from_phones), null,
+            received.map { TvCardData("r:" + it.file.name, CardKind.Received, it.file.name, Format.size(it.size), null) }))
+    }
+    val rows = remember(outboxRows, browse, continueRow, phonesRow) {
+        // Continue · PC · From phones · Apps … (design §5.1): From phones goes before the outbox's Apps row.
+        val pcRows = if (browse == null) outboxRows
         else listOf(TvRowData("pc", browse, null, listOf(TvCardData("browse", CardKind.Browse, ctx.getString(R.string.tv_browse_pc), "", null)))) + outboxRows
+        val at = pcRows.indexOfFirst { it.key == "apps" }.let { if (it < 0) pcRows.size else it }
+        continueRow + pcRows.take(at) + phonesRow + pcRows.drop(at)
     }
     // The Photos row's files in row order, for the viewer and the slideshow (T3).
     val photos = remember(outbox, conn) {
@@ -121,7 +132,7 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
             .map { TvPhoto(it.name, conn.api.absoluteUrl(it.url), ResumeRule.key(it.name, it.size, it.mtime), dateMs = it.mtime) }
     }
     val counts = rows.map { it.key to it.cards.size }
-    val empty = outbox != null && outboxRows.isEmpty()
+    val empty = outbox != null && outboxRows.isEmpty() && phonesRow.isEmpty()
 
     // LazyColumn items: [empty state], then one item per row.
     val firstRowItem = if (empty) 1 else 0
@@ -208,9 +219,14 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
         }
     }
 
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     fun onCard(row: String, i: Int, c: TvCardData) {
         vm.clicks.incrementAndGet()
         AppGraph.log("tv", "OK on $row/$i ${c.title}")
+        if (c.kind == CardKind.Received) { // Ph32 (M2): logs its own card.ok (what it opened)
+            received.firstOrNull { "r:" + it.file.name == c.key }?.let { TvReceived.open(ctx, scope, it, nav, installer) }
+            return
+        }
         val f = c.file
         AppGraph.event("card.ok", *cardOk(c.kind, f, (c.key as? String)?.startsWith(BOOK_KEY) == true)) // B20 (Ph28a): what this OK shows
         when (c.kind) {
@@ -244,6 +260,7 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
                     nav.push(Screen.TvDoc(f.name, conn.api.absoluteUrl(f.url), Screen.TvDoc.kindOf(f.name)))
                 }
             }
+            CardKind.Received -> Unit // handled above
             CardKind.Other -> { // H96 [PO16c]: a line, not a dialog (one OK = one click)
                 val msg = ctx.getString(R.string.tv_doc_kinds)
                 vm.otherMessage = msg
@@ -287,6 +304,7 @@ private fun cardOk(kind: CardKind, f: OutFile?, book: Boolean = false): Array<Pa
         CardKind.Doc -> arrayOf(k, "opened" to if (f != null && Screen.TvDoc.isBook(f.name)) "tv_book" else "tv_doc")
         CardKind.Apk -> arrayOf(k, "opened" to "tv_install")
         CardKind.Other -> arrayOf(k, "shown" to "message")
+        CardKind.Received -> arrayOf(k, "shown" to "message") // not reached: TvReceived.open logs it
     }
 }
 

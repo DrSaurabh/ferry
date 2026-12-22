@@ -901,3 +901,17 @@ def test_setup_server_rows(tmp_path):
     report, sigs = run(tmp_path / "b", {"Pixel (12ab)": bad}, [])
     assert any("PC program" in s.what and "mismatch" in s.what for s in sigs if s.rule == "G12"), sigs
     assert any("O17" in s.what for s in sigs if s.rule == "G1"), sigs
+
+
+def test_copy_to_tv_rows(tmp_path):
+    """Ph32 (M2): `copy result=failed` on the TV (or the phone's report of it) is G12; ok copies only in the facts;
+    `verify dir=copy result=mismatch` twice for one file is G13 as for every direction."""
+    tv = (Dev(layout="tv").at(1, "copy kind=copy result=ok size=1200").at(5, "verify dir=copy result=mismatch size=9 name=a.pdf")
+          .at(6, "verify dir=copy result=mismatch size=9 name=a.pdf").at(6.5, "verify dir=copy result=failed size=9 name=a.pdf")
+          .at(7, "copy kind=copy result=failed size=9 why=failed").at(30, "app.bg"))
+    report, sigs = run(tmp_path / "a", {"Fire-TV (77aa)": tv}, [])
+    assert any("copy to the TV failed" in s.what for s in sigs if s.rule == "G12"), sigs
+    assert any(s.rule == "G13" for s in sigs), sigs
+    facts = report.split("FACTS TO CHECK")[1]
+    assert "Fire-TV (77aa) copy → ok ×1" in facts
+    assert "Fire-TV (77aa) copy → failed ×1" in facts

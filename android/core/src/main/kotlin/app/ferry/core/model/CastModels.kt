@@ -36,8 +36,8 @@ data class CastRequest(
         const val PHOTOS = "photos"
         const val DOCUMENT = "document"
 
-        /** Ph32 (M2): one file the TV keeps in `files/received/` ([app.ferry.core.cast.ReceivedFiles]). The TV
-         *  does not accept it yet (Ph32 partial): a phone must only send it to a TV whose caps say so. */
+        /** Ph32 (M2): one file the TV keeps in `files/received/` ([app.ferry.core.cast.ReceivedFiles]). Sent only
+         *  to a TV whose state `accepts` "copy" ([app.ferry.core.cast.TvFeatures]); older TVs answer 400. */
         const val COPY = "copy"
     }
 }
@@ -238,6 +238,13 @@ data class TvStateV2(
     val book: BookInfo? = null,
     /** Playlist position (B17). */
     val playlist: PlaylistInfo? = null,
+    /**
+     * Ph32 (M2, B388): what else this TV takes from a phone — [TvFeatures.COPY] (`kind:"copy"`) and
+     * [TvFeatures.INSTALL] (`{"action":"install"}`). null = an older TV (2.1, or a 2.2 build before Ph32).
+     */
+    val accepts: List<String>? = null,
+    /** Ph32 (M2, B388): the copy / Ferry update the TV is receiving from a phone (or the last one), null = none. */
+    val copy: CopyInfo? = null,
 ) {
     /** The 2.0 view of this state (what a 2.0 phone reads). */
     fun toCastState() = CastState(kind, index, count, title, playing, positionMs, durationMs, intervalMs)
@@ -306,3 +313,33 @@ data class CapsInfo(
 
 @Serializable
 data class PageInfo(val n: Int, val of: Int)
+
+/**
+ * Ph32 (M2, B388): a file the TV gets from a phone. [kind] = `copy` (kept in `files/received/`) | `install` (Ferry's
+ * own update); [state] = running | ok (kept) | failed ([why]) | not_ferry (an APK that isn't a Ferry update, deleted)
+ * | installer (handed to the system installer: the TV remote must confirm, M242). [got]/[size] in bytes ([size] −1 =
+ * unknown). [id] counts the TV's copies, so the phone knows the answer belongs to its own request.
+ */
+@Serializable
+data class CopyInfo(
+    val id: Int,
+    val kind: String,
+    val name: String,
+    val state: String,
+    val got: Long = 0,
+    val size: Long = -1,
+    val why: String? = null,
+    val from: String? = null,
+) {
+    val done: Boolean get() = state != RUNNING
+
+    companion object {
+        const val COPY = "copy"
+        const val INSTALL = "install"
+        const val RUNNING = "running"
+        const val OK = "ok"
+        const val FAILED = "failed"
+        const val NOT_FERRY = "not_ferry"
+        const val INSTALLER = "installer"
+    }
+}

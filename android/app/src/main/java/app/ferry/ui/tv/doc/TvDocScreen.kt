@@ -257,7 +257,23 @@ private fun load(cacheDir: File, s: Screen.TvDoc, gone: java.util.concurrent.ato
     val dir = File(cacheDir, "docs").apply { mkdirs() }
     dir.listFiles()?.forEach { it.delete() }
     val f = File(dir, if (s.kind == Screen.TvDoc.PDF) "doc.pdf" else "doc.txt")
-    try {
+    // Ph32 (M2): a PDF a phone copied to this TV (From phones row) — the TV's own checked copy, opened from
+    // `files/received/` only (no other file: URL is taken).
+    if (s.url.startsWith("file:")) {
+        val src = try { File(java.net.URI(s.url)) } catch (e: Exception) { null }
+        val received = app.ferry.core.cast.ReceivedFiles.dir(AppGraph.app.filesDir).canonicalFile
+        if (src == null || src.canonicalFile.parentFile != received || !src.isFile) {
+            AppGraph.log("tv", "document refused: ${s.name} is not a received file")
+            return DocUi.Message(R.string.tv_doc_failed)
+        }
+        if (src.length() > MAX_BYTES) return DocUi.Message(R.string.tv_doc_too_large)
+        try {
+            src.copyTo(f, overwrite = true)
+        } catch (e: IOException) {
+            AppGraph.log("tv", "document copy failed: ${s.name}: $e")
+            return DocUi.Message(R.string.tv_doc_failed)
+        }
+    } else try {
         AppGraph.httpClient().newCall(Request.Builder().url(s.url).build()).execute().use { resp ->
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
             val body = resp.body ?: throw IOException("no body")

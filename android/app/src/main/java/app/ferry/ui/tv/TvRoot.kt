@@ -70,10 +70,14 @@ fun TvRoot(nav: Navigator, vm: TvViewModel = viewModel()) {
                 when (val c = conn) {
                     is ConnectionState.Connected -> TvHomeScreen(vm, c, nav)
                     ConnectionState.Looking -> Text(statusText(c), style = MaterialTheme.typography.titleLarge)
-                    else -> TvPcNotFound(vm, c)
+                    else -> {
+                        TvPcNotFound(vm, c)
+                        TvFromPhonesRow(nav) // Ph32 (M2): copies from phones need no PC
+                    }
                 }
             }
         }
+        TvCopyOverlay() // Ph32 (M2): a copy / Ferry update from a phone, over whatever is showing
         TvMenu.Overlay() // Ph17a (M22): the Menu over whatever is showing; composed last, so its Back comes first
     }
 }

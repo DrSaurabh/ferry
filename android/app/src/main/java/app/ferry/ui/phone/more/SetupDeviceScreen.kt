@@ -95,10 +95,10 @@ fun SetupDeviceScreen(nav: Navigator) {
         FerryListRow(stringResource(R.string.setup_phone), Modifier.testTag("setup-phone"), onClick = onClickLogged("setup.phone") { choice = "phone" })
         val addr = ip?.let { if (port > 0) "$it:$port" else null }
         when {
-            failed -> LogError(stringResource(R.string.setup_cant_start))
+            failed -> Err(stringResource(R.string.setup_cant_start))
             choice == null -> Unit
-            addr == null -> LogError(stringResource(R.string.setup_no_wifi))
-            choice != "pc" && !hasApk -> LogError(stringResource(R.string.setup_split_apk))
+            addr == null -> Err(stringResource(R.string.setup_no_wifi))
+            choice != "pc" && !hasApk -> Err(stringResource(R.string.setup_split_apk))
             choice == "tv" -> Big(stringResource(R.string.setup_tv_hint), "$addr/tv", "setup-address")
             choice == "phone" -> Big(stringResource(R.string.setup_phone_hint), addr, "setup-address")
             hasZip -> Big(stringResource(R.string.setup_pc_hint), addr, "setup-address")
@@ -125,10 +125,17 @@ fun SetupDeviceScreen(nav: Navigator) {
                     Modifier.testTag("setup-get-pc-zip"),
                     enabled = !fetching,
                 ) { Text(stringResource(if (fetching) R.string.setup_getting_pc_zip else R.string.setup_get_pc_zip)) }
-                if (fetchFailed) LogError(stringResource(R.string.setup_pc_zip_offline))
+                if (fetchFailed) Err(stringResource(R.string.setup_pc_zip_offline))
             }
         }
     }
+}
+
+/** A message on screen that is also logged (`err.shown`). */
+@Composable
+private fun Err(text: String) {
+    LogError(text)
+    Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("setup-message"))
 }
 
 private data class Quad(val port: Int?, val zip: Boolean, val apk: Boolean, val ip: String?)
