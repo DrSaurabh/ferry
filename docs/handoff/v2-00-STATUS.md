@@ -1,8 +1,14 @@
 # Ferry v2: live status
 
-_Updated: 2026-12-22 ~17:00 IST (second hand-started day run 22 Dec, H198). **Stage B (Ferry 2.2), B6 code**: 24 of 26 phases done — **Ph30** EPUB books on the TV (main 51fd3ce, android #339 51031972725 green incl. package/package-win/dist, pc #122 green, **Ferry-2.2.339** on dist a552deb; B381–B385; slip B382 = EPUB chapter menu, name it in the delivery note). **Ph32 partial** on branch `ph32` (head cea33a0; android 51043509178 fast jobs green; B386 phone→TV hash header closes B381 on the branch, B387 GitHub zip needs API digest); main 30af237 not touched by Ph32. **Next: resume Ph32** (build log Ph32 "What is left") → Ph34 → B7 code audit → delivery. Free B-ids: **B388+**. Read `00-HANDOFF.md` first in a new session._
+_Updated: 2026-12-22 ~21:10 IST (third hand-started day run 22 Dec, H199). **Stage B (Ferry 2.2), B6 code**: 25 of 26 phases done — **Ph32** Devices done (main af84428 + records 51c52d0, android #353 51089259196 green incl. package/package-win/dist, pc #127 51089259144 green, **Ferry-2.2.353** on dist 5bdf0ca; B386–B394, no slips; side branch `ph32-build` left on remote). **Next: Ph34** (logging/guide/finish) → B7 code audit → delivery. Free B-ids: **B395+**. Read `00-HANDOFF.md` first in a new session._
 
 ## Morning summary (for the user)
+**22 Dec (third day run, started by hand):** one more build step finished and in the main version (test build **Ferry-2.2.353** passed all automatic tests on phone, Fire TV and PC):
+- **Set up another device** (in More): the phone itself hands out Ferry to a new phone or Fire TV, and the PC program (fetched from GitHub and checked by its fingerprint).
+- **Copy a file to the TV** (APK, PDF, book) from the phone, checked to arrive intact; the TV shows a **From phones** row, and the phone can **update Ferry on the TV**.
+- When there is more than one PC or TV, a small chip lets you choose; the choice is remembered.
+Nothing for you to do. 25 of 26 build steps done; left: the final logging/guide step, then the code audit and delivery.
+
 **22 Dec (second day run, started by hand):** one more build step finished and in the main version (test build **Ferry-2.2.339** passed all automatic tests on phone, Fire TV and PC), and the next one is started:
 - **Books (EPUB) on the TV**: books open on the TV from Browse PC, the outbox, and from the phone, remember where you stopped, and show in the Continue row. Books are shown safely: they cannot fetch anything from the internet. The chapter menu inside a book is left for a later version (allowed by the plan).
 - Started: the **Devices** step (setting up a new phone from your phone, copying files to the TV). The groundwork is built and passed its quick tests; nothing visible yet. Files sent from the phone to the TV are now checked to be intact.
@@ -105,7 +111,7 @@ Nothing for you to do. One phone test was wobbly tonight (passed on re-run); it 
   - ✅ Checkpoint CP234 after Ph29c (22 Dec, H197): no slips; Ph30 → Ph32 → Ph34 ≈ 2–3 runs, then B7 ≈ 1–2 runs
   - ✅ android #333 (51001575435, main 9fe5f80) confirmed green (22 Dec second day run, H198)
   - ✅ Ph30 EPUB books on the TV (`:core` EPUB checks, ZipLimits, TV book reader via WebView with network blocked; open from Browse PC, outbox, phone open/cast; Continue row; G15 review rule): [emu] 51026605459 green attempt 1; main 51fd3ce run 339 (android 51031972725 incl. package-win + pc 51031972717) green, **Ferry-2.2.339** on dist a552deb; B381–B385. Slipped: EPUB chapter menu (B382). Uncertain: Amazon WebView on Fire OS 6/7
-  - ◐ Ph32 Devices (partial, branch `ph32` head cea33a0, code 1a1703f; android 51043509178 fast jobs green): SetupServer, PC zip from GitHub (digest-checked, B387), PcZipStore, TV ReceivedFiles, ChooserDefault, CastRequest.COPY, SetupHost/SetupDeviceScreen (not reachable yet); phone→TV `X-Ferry-Sha256` (B386, closes B381 on the branch). Left: setup screen wiring + `[emu:phone]`, M2 TV copy UI (+ `FrontFirst.ensure`), M3 chips, guide, `[emu]`, ff (build log Ph32 "What is left")
-  - ☐ Next: resume Ph32 → Ph34 → B7 code audit → delivery. Watch: `SendToFolderTest.chooseNewFolderSendAndRefusedScript:113` failed on main 307 attempt 1 (stale-view flake family, passed on re-run)
+  - ✅ Ph32 Devices (More › Set up another device = phone setup server with APK/PC zip (GitHub digest-checked B387); copy a file to the TV with hash check + From phones row + Update Ferry on the TV (FrontFirst); M3 PC/TV chooser chips; api-2 TV honest text): [emu] 51082568811 green on af84428; main af84428 run 353 (android 51089259196 incl. package-win + pc 51089259144) green, **Ferry-2.2.353** on dist 5bdf0ca; B386–B394 (B394 test-only EpubReaderTest wait). No slips
+  - ☐ Next: Ph34 → B7 code audit → delivery. Watch: `SendToFolderTest.chooseNewFolderSendAndRefusedScript:113` (stale-view flake family)
 
 Repo: https://github.com/DrSaurabh/ferry (public; signing passphrase backup in `v2-signing-key-BACKUP.md`).
