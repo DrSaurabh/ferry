@@ -3,6 +3,7 @@ package app.ferry.ui.phone.controller
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,7 +48,8 @@ fun MoreControls(st: TvStateV2, open: Boolean, onOpen: (Boolean) -> Unit, send: 
     val speed = st.speed ?: 1.0
     val loop = st.loop
     var loopRow by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().testTag("ctl-more"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    // B365: no extra gap between the rows (the buttons' 48 dp touch height already spaces their 40 dp outlines).
+    Column(Modifier.fillMaxWidth().testTag("ctl-more")) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             TextButton(onClick = onClickLogged(if (open) "controller.more_close" else "controller.more_open") { onOpen(!open) }, modifier = Modifier.testTag("ctl-more-toggle")) {
                 Text(stringResource(R.string.ctl_more) + if (open) " ▴" else " ▾")
@@ -61,7 +63,7 @@ fun MoreControls(st: TvStateV2, open: Boolean, onOpen: (Boolean) -> Unit, send: 
         }
         if (!open) return@Column
         // B363: frame buttons, Speed and Loop in one row (no scrolling at 360×800; the mockup has two rows).
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             FrameButton("controller.frame_back", R.string.ctl_frame_back_short, R.string.ctl_frame_back, Modifier.weight(1f)) {
                 if (st.playing) send(ControlRequest(ControlRequest.PAUSE))
                 send(ControlRequest(ControlV3.FRAME, dir = -1))
@@ -121,8 +123,9 @@ private fun LoopChip(aMs: Long, bMs: Long, onClick: () -> Unit) {
 @Composable
 private fun FrameButton(id: String, label: Int, desc: Int, modifier: Modifier, onClick: () -> Unit) {
     val d = stringResource(desc)
+    // B365: small side padding and labelMedium so "◀ 1 frame" / "1 frame ▶" fit unclipped at 360 dp width.
     OutlinedButton(onClick = onClickLogged(id, onClick), modifier = modifier.heightIn(min = 40.dp).semantics { contentDescription = d }.testTag(id),
-        contentPadding = ButtonDefaults.TextButtonContentPadding) { Text(stringResource(label), maxLines = 1) }
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)) { Text(stringResource(label), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false) }
 }
 
 @Composable

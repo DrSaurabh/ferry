@@ -168,7 +168,8 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 16.dp, vertical = 8.dp)
             .testTag("controller"),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        // B365: a v3 TV's video controller uses 6 dp gaps (no scrolling at 360×800 with More controls open).
+        verticalArrangement = Arrangement.spacedBy(if (v3 && view.card == CardKind.Video) 6.dp else 8.dp),
     ) {
         // B364: with a v3 TV's video card the tab-root title and the "Playing …" line are left out (mockup
         // `phone-tv-more`: the card names the video; no scrolling at 360×800); a pushed controller keeps its Back.
@@ -263,7 +264,7 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
         FerryButton(
             onClick = onClickLogged("controller.browse") { browse = true },
             enabled = tv != null,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("ctl-browse"),
+            modifier = Modifier.fillMaxWidth().heightIn(min = if (v3 && view.card == CardKind.Video) 48.dp else 52.dp).testTag("ctl-browse"), // B365
         ) { Text(stringResource(R.string.ctl_browse), style = MaterialTheme.typography.titleMedium) }
     }
     if (browse && tv != null) {
