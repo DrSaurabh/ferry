@@ -716,7 +716,9 @@
   (`test_review_logs.py`); outcome rows are tested from the table itself.
 - `hasObject` waits for text that appears in place are the B289 flake (now also `SetupServerTest`, B399): use
   `SendHelpers.hasFresh`.
-- Next free B-id **B406**.
+- Next free B-id **B418**.
 - Ph35: anything another tab wants on the TV goes through `CastViewModel.pending` (`TvPending`); the controller hands it over.
   `TvOpen` builds every `open` for PC files (body limit, resume date). A test that pushes a screen and then presses Back must
   wait until that screen is drawn (B400).
+- B7: every list sent to a TV goes through `TvOpen.window` / `fit` (64 KB limit). In `AppGraph` a value is named `app`: use
+  imports there, not `app.ferry…` paths. Phase branches need `git push -u origin <branch>` the first time.
