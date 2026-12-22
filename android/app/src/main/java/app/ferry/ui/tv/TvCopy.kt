@@ -180,7 +180,12 @@ fun TvCopyOverlay() {
     if (c != null && c.id != hidden) {
         val install = c.kind == CopyInfo.INSTALL
         val from = c.from ?: stringResource(R.string.tv_copy_a_phone)
-        val title = if (install) stringResource(R.string.tv_update_title, from) else stringResource(R.string.tv_copy_title, c.name, from)
+        val title = when {
+            install && !c.done -> stringResource(R.string.tv_update_title, from)
+            install -> stringResource(R.string.tv_update_title_done, from)
+            !c.done -> stringResource(R.string.tv_copy_title, c.name, from)
+            else -> stringResource(R.string.tv_copy_title_done, c.name, from)
+        }
         val line = when (c.state) {
             CopyInfo.RUNNING -> if (c.size > 0) stringResource(R.string.tv_copy_progress, Format.size(c.got), Format.size(c.size)) else Format.size(c.got)
             CopyInfo.OK -> stringResource(R.string.tv_copy_ok)

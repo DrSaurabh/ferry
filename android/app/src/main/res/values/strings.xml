@@ -584,4 +584,6 @@
     <string name="choose_tv_chip">TV: %1$s</string>
     <string name="choose_tv_title">Which TV?</string>
     <string name="choose_current">In use now</string>
+    <string name="tv_copy_title_done">%1$s from %2$s</string>
+    <string name="tv_update_title_done">Ferry update from %1$s</string>
 </resources>

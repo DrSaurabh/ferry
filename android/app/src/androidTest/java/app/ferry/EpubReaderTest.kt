@@ -183,6 +183,8 @@ class EpubReaderTest {
             val a = runBlocking { phone.client.controlV2(ControlRequest(ControlRequest.ZOOM, level = 1.3)) }
             Probe.record("epub_zoom_answer", a)
             SendHelpers.waitUntil("text 130 %", 5_000) { TvBookState.textZoom == 130 }
+            // B394: the reader's state reaches the hub on its next composition (a frame after textZoom): wait for it.
+            SendHelpers.waitUntil("state zoom 1.3", 5_000) { Math.abs(TvStates.hub.snapshot().zoom.level - 1.3) < 0.001 }
             assertEquals(1.3, TvStates.hub.snapshot().zoom.level, 0.001)
             Thread.sleep(800)
             val savedSpine = TvBookState.spine
