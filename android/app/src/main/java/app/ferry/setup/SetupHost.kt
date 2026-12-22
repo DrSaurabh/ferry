@@ -43,6 +43,7 @@ object SetupHost {
         val home = AppGraph.homeNetworks
         val srv = SetupServer(
             ownApk(ctx), store(ctx).servable(),
+            portFallback = 9, // a phone cast may hold 8767 (CastFileServer): the screen shows the bound port (B393)
             log = { AppGraph.log("setup", it) },
             peerFilter = home::decide, onRefused = home.refusedBy("setup"),
             onServed = { path, result -> AppGraph.event("setup.server", "event" to "get", "served" to path, "result" to result) },

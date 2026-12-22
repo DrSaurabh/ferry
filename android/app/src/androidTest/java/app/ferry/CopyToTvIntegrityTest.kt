@@ -18,6 +18,7 @@ import app.ferry.ui.tv.TvCopy
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.security.MessageDigest
@@ -33,6 +34,12 @@ import kotlin.random.Random
 class CopyToTvIntegrityTest {
     private val ctx get() = Probe.context
     private val dir get() = ReceivedFiles.dir(ctx.filesDir)
+
+    /** Later classes in the same process must not find a copy overlay or received files. */
+    @After fun forget() {
+        TvCopy.resetForTest()
+        dir.deleteRecursively()
+    }
 
     private fun copy(f: CastFile): CopyInfo {
         val srv = CastFileServer(listOf(f), port = 0, portFallback = 0)

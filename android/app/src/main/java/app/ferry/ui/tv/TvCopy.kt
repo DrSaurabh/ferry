@@ -10,9 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -62,6 +59,9 @@ object TvCopy {
 
     /** A checked Ferry APK waiting for the overlay to open the installer (main thread, needs an activity). */
     val pendingInstall = MutableStateFlow<File?>(null)
+
+    /** The copy whose overlay the person closed (Hide / OK / Back): not shown again, also after a new activity. */
+    val closed = MutableStateFlow(0)
 
     private val ids = AtomicInteger()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -150,6 +150,7 @@ object TvCopy {
     fun resetForTest() {
         info.value = null
         pendingInstall.value = null
+        closed.value = 0
     }
 }
 
@@ -165,14 +166,15 @@ fun TvCopyOverlay() {
     val info by TvCopy.info.collectAsState()
     val pending by TvCopy.pendingInstall.collectAsState()
     val installer = rememberInstallFlow()
-    var hidden by remember { mutableIntStateOf(0) } // the id the user closed
+    val hidden by TvCopy.closed.collectAsState() // the id the user closed
+    fun hide(id: Int) { TvCopy.closed.value = id }
     LaunchedEffect(pending) {
         val f = pending ?: return@LaunchedEffect
         TvCopy.pendingInstall.value = null
         AppGraph.log("copy", "Ferry update checked: handing it to the installer")
         installer.install(ApkInstaller.uriFor(ctx, f))
         TvCopy.installerOpened()
-        hidden = TvCopy.info.value?.id ?: hidden
+        TvCopy.info.value?.id?.let { hide(it) }
     }
     val c = info
     if (c != null && c.id != hidden) {
@@ -199,10 +201,10 @@ fun TvCopyOverlay() {
             title = title,
             body = null,
             buttons = listOf(
-                if (running) OverlayButton(if (install) "tv_update.hide" else "tv_copy.hide", stringResource(R.string.tv_copy_hide), choice = "hide", tag = "tv-copy-hide") { hidden = c.id }
-                else OverlayButton(if (install) "tv_update.ok" else "tv_copy.ok", stringResource(R.string.ok), choice = "ok", tag = "tv-copy-ok") { hidden = c.id },
+                if (running) OverlayButton(if (install) "tv_update.hide" else "tv_copy.hide", stringResource(R.string.tv_copy_hide), choice = "hide", tag = "tv-copy-hide") { hide(c.id) }
+                else OverlayButton(if (install) "tv_update.ok" else "tv_copy.ok", stringResource(R.string.ok), choice = "ok", tag = "tv-copy-ok") { hide(c.id) },
             ),
-            dismiss = { hidden = c.id },
+            dismiss = { hide(c.id) },
             tag = "tv-copy",
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

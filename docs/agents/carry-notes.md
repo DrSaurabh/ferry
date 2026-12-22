@@ -691,3 +691,19 @@
 - Ph34 friend-ready grep: `core/setup/PcZipFetch.kt` holds `REPO = "DrSaurabh/ferry"` (M227, like `pc/updater.py`):
   allow-list it.
 - Next free B-id **B388**.
+
+## From Ph32 — resume (for Ph34 and 2.2.x)
+- Handoff lines for `docs/v2.2-handoff.md` (Ph34 writes the file; Ph32's Done item, CP249): **What CI does not prove
+  (Ph32)**: (1) "Get the PC program" from the real GitHub release (CI uses fake HTTP; the release must carry the API
+  `digest`, B387); (2) the Fire TV installer confirm after "Update Ferry on the TV" (system window, remote OK, M242);
+  (3) the M3 choosers with two real PCs / TVs (the emulators answer no broadcast from the host PCs, so the chips never
+  show in CI; `ChooserDefaultTest` covers the rule); (4) copies of several GB on a real stick (storage, time).
+- New events: `copy` (both; Ph32 review rule G12 on `result=failed`), `remote_needed` is now `both` (phone:
+  `reason=installer`). New outcome O17. New taps: `more.setup`, `setup.pc|tv|phone|get_pc_zip`, `browse.copy`,
+  `controller.update_tv`, `controller.choose_tv`, `send.choose_pc`, `pc.choose_pc`, `pc_chooser.pick`,
+  `tv_chooser.pick`, `tv_copy.hide|ok`, `tv_update.hide|ok`, `tv_home.received`. Overlays: `tv_copy`, `tv_update`,
+  `pc_chooser`, `tv_chooser`.
+- TV state `accepts` / `copy` (B388): a phone must check `TvFeatures.canCopy/canInstall`, never `api` alone.
+- `SetupHost` now gives the setup server `portFallback = 9` (B393): the address on screen carries the bound port.
+- Shots for the guide/tour: `setup-device` (phone, SetupServerTest), `tv-home-from-phones`, `tv-copy-overlay` (TV,
+  TvReachabilityTest). The guide uses `setup-device`.

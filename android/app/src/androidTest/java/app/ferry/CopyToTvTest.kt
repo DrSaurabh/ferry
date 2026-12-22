@@ -28,6 +28,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -46,6 +47,12 @@ import kotlin.random.Random
 class CopyToTvTest {
     private val ctx get() = Probe.context
     private val dir get() = ReceivedFiles.dir(ctx.filesDir)
+
+    /** Later classes in the same process must not find a copy overlay or received files. */
+    @After fun forget() {
+        TvCopy.resetForTest()
+        dir.deleteRecursively()
+    }
 
     private fun sha(b: ByteArray) = Hex.encode(MessageDigest.getInstance("SHA-256").digest(b))
     private fun sha(f: File) = sha(f.readBytes())
