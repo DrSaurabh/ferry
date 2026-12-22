@@ -35,6 +35,20 @@ If the phone ever stops a send when the screen goes off, Ferry says so and shows
 
 ![The TV home with the PC's outbox](shot:tv-home.png)
 
+## Set up another device from the phone
+
+The easiest way for a new home is the order above: the PC first (the Ferry zip from Ferry's **Releases** page on GitHub, unzip, **Ferry.bat**), then the phone from the QR code in the PC window, then the TV with Downloader and the address the PC window shows under **Add a device**.
+
+When the PC is not at hand, a phone that has Ferry can hand it on. On the phone tap **More** > **Set up another device** and choose:
+
+- **A PC**: on the PC open the browser and type the address the phone shows big, for example `192.168.1.23:8767`, and download the PC program. The phone first needs a copy of it: tap **Get the PC program (40 MB)** (it comes from your PC if the phone is connected to one, otherwise from Ferry's Releases page on the internet, checked before it is offered).
+- **A Fire TV**: in Downloader on the TV type the address the phone shows, for example `192.168.1.23:8767/tv`, then **Go**, **Install**, **Open**.
+- **Another phone**: on the other phone open the browser, type the address and download Ferry.
+
+The phone shares Ferry only while this screen is open; leaving it stops the sharing.
+
+![Set up another device](shot:setup-device.png)
+
 ## Send photos and videos
 
 1. Tap **Send photos & videos**, pick photos and videos (Recent or Albums; your picks are kept when you switch albums), then tap **Send**.
@@ -59,7 +73,7 @@ Put files in the **Ferry outbox** on the PC. On the phone tap **From PC**, then 
 
 Open Ferry on the TV first. On the phone tap **TV**. When the TV shows its home screen, **Browse** opens by itself:
 
-- **From this phone**: Videos, Photo slideshow, or A document (PDF or text).
+- **From this phone**: Videos, Photo slideshow, A document (PDF, text or book), or **A file for the TV (APK, PDF, book)**: the TV keeps a copy of it (checked on arrival) in the **From phones** row of its home, also without the PC. There OK opens a PDF or book; an APK can be installed only if it is a Ferry update.
 - **From PC**: what is in the Ferry outbox.
 
 ![Browse](shot:controller-idle-browse.png)
@@ -100,6 +114,8 @@ The Menu key also has **Something's wrong** and **About**. In a slideshow it add
 3. Press **Install**, then **Open**.
 
 ![Installing the update on the TV](shot:tv-install-dialog.png)
+
+Or from the phone: when the TV has an older Ferry, the **TV** tab shows **Update Ferry on the TV**. Tap it; the phone sends its own Ferry to the TV, the TV checks it and opens the installer: press **OK** on the TV remote to confirm (a system window the phone can't press for you). A TV with Ferry 2.1 can't take this yet: update it once with the steps above.
 
 If the phone says "Ferry on the TV is older than this phone", do these steps on the TV.
 

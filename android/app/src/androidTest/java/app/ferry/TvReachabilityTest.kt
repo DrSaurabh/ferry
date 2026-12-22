@@ -211,6 +211,8 @@ class TvReachabilityTest {
                 c.t.main { app.ferry.ui.tv.TvCopy.kept.value = app.ferry.ui.tv.TvCopy.kept.value + 1 }
                 SendHelpers.settle() // the row is read again at once (TvCopy.kept)
                 toRow(c, "phones", "From phone.pdf")
+                SendHelpers.settle()
+                app.ferry.probe.Shots.take("tv-home-from-phones") // Ph32: vs mockup tv-home (From phones row)
             },
             backDone = { c -> onHome(c) },
             leave = { c ->
@@ -225,6 +227,7 @@ class TvReachabilityTest {
             open = { c ->
                 c.t.main { app.ferry.ui.tv.TvCopy.info.value = app.ferry.core.model.CopyInfo(9001, "copy", "a.pdf", "ok", 10, 10, from = "Pixel") }
                 SendHelpers.waitUntil("copy overlay", 10_000) { c.phone.top() == "tv_copy" && OverlayHost.focusedButton != null }
+                app.ferry.probe.Shots.take("tv-copy-overlay")
             },
             backDone = { c -> onHome(c) },
             leave = { c -> c.t.main { app.ferry.ui.tv.TvCopy.resetForTest() } },

@@ -20,6 +20,14 @@ class SetupServerRoutesTest {
     private val http = FerryHttp.newClient(null, "Test phone").newBuilder().followRedirects(false).build()
     private val served = mutableListOf<String>()
 
+    /** onServed runs on the server thread after the answer was written: the client may read it first (B390). */
+    private fun waitServed(vararg want: String) {
+        val until = System.currentTimeMillis() + 5_000
+        fun ok() = synchronized(served) { served.containsAll(want.toList()) }
+        while (!ok() && System.currentTimeMillis() < until) Thread.sleep(20)
+        assertTrue(synchronized(served) { "$served" }, ok())
+    }
+
     @After
     fun tearDown() = servers.forEach { it.close() }
 
@@ -68,7 +76,7 @@ class SetupServerRoutesTest {
             assertEquals("application/zip", r.header("Content-Type"))
             assertArrayEquals(zipBytes, r.body!!.bytes())
         }
-        assertTrue(served.containsAll(listOf("/ page", "/tv redirect", "/Ferry.apk ok", "/Ferry-PC.zip ok")))
+        waitServed("/ page", "/tv redirect", "/Ferry.apk ok", "/Ferry-PC.zip ok")
     }
 
     @Test
@@ -90,7 +98,7 @@ class SetupServerRoutesTest {
         }
         get(port, "/Ferry.apk") { r -> assertEquals(404, r.code) }
         get(port, "/tv") { r -> assertEquals(302, r.code) } // the redirect target then answers 404
-        assertTrue(served.contains("/Ferry.apk split"))
+        waitServed("/Ferry.apk split")
     }
 
     @Test
