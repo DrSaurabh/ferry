@@ -157,6 +157,49 @@ class PlayOnTvTest {
         throw AssertionError("no sheet for $name")
     }
 
+    /** Step 2 (B262): the Send tab's picks and preview → a cast from this phone; a mix of kinds is not offered. */
+    @Test
+    fun fromTheSendTab() {
+        prefs(CastHelpers.loopback)
+        for (n in listOf("CAST_1.jpg", "CAST_2.jpg")) CastHelpers.pick(n, false) // in MediaStore
+        CastHelpers.pick("CAST_60s.mp4", true)
+        val show = str(R.string.show_on_tv)
+        val play = str(R.string.picker_play)
+        CastHelpers.launchLoopback().use { sc ->
+            PhoneNav.waitSend(sc)
+            SendHelpers.pick("CAST_1.jpg")
+            SendHelpers.pick("CAST_2.jpg")
+            PhoneNav.waitSelection(sc, "CAST_1.jpg", "CAST_2.jpg")
+            SendHelpers.settle()
+            Shots.take("send-select-tv")
+            SendHelpers.pick("CAST_60s.mp4") // a video too: neither button, but the reason
+            SendHelpers.waitText(str(R.string.tv_pick_one_media), 10_000)
+            assertFalse("no TV button for a mix", SendHelpers.hasFresh(By.text(show)) || SendHelpers.hasFresh(By.text(play)))
+            SendHelpers.settle()
+            Shots.take("send-select-tv-mixed")
+            SendHelpers.pick("CAST_60s.mp4") // out again
+            PhoneNav.waitSelection(sc, "CAST_1.jpg", "CAST_2.jpg")
+            SendHelpers.tapUntil(show, By.text(show), UiSelector().text(show)) { PhoneNav.tab(sc) == Tab.Tv }
+            SendHelpers.waitUntil("slideshow on the TV", 20_000) { CastHelpers.tv.let { it.kind == "photos" && it.count == 2 && it.playing } }
+            assertEquals(Screen.Controller, PhoneNav.screen(sc))
+
+            // The picks are still there (they can be sent too); cleared, the preview offers just its own item.
+            PhoneNav.select(sc, Tab.Send)
+            PhoneNav.waitSelection(sc, "CAST_1.jpg", "CAST_2.jpg")
+            sc.onActivity { ViewModelProvider(it)["picker-Send", app.ferry.ui.phone.send.PickerViewModel::class.java].reset() }
+            SendHelpers.waitUntil("nothing picked", 5_000) { PhoneNav.selection(sc).isEmpty() }
+            SendHelpers.settle()
+            SendHelpers.clickDesc("CAST_60s.mp4")
+            SendHelpers.waitUntil("preview open", 10_000) { PreviewProbe.open }
+            SendHelpers.settle()
+            Shots.take("send-preview-tv")
+            SendHelpers.tapUntil(play, By.text(play), UiSelector().text(play)) { PhoneNav.tab(sc) == Tab.Tv }
+            SendHelpers.waitUntil("video on the TV", 20_000) { CastHelpers.tv.let { it.kind == "video" && it.playing && it.title == "CAST_60s.mp4" } }
+            sc.onActivity { app.ferry.service.CastService.stop(it) }
+            SendHelpers.waitUntil("cast over", 15_000) { AppGraph.casting.session.value?.phase == app.ferry.cast.CastPhase.Ended }
+        }
+    }
+
     @Test
     fun noTvYetWaitsAndCancelDropsIt() {
         prefs(null)

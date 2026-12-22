@@ -391,7 +391,7 @@
 - Back in selection mode clears with a 5 s Undo (M233, `pick op=clear src=back` / `op=undo`); the "Discard N picks?"
   overlay is gone from the picker (B261). The album chip stays in selection mode (B260).
 - Ph27b: the destination chip goes into the row with the album chip (`SendScreen`, `Row` under the top bar).
-- B262: "Play on TV" is not in the Send tab's selection bar / preview yet (only the cast pickers have it).
+- B262: done in Ph35 ("Play on TV" in the Send tab's selection bar and preview).
 - Ph24a DONE: branch `ph24a` [emu] 49141780720 green (attempt 1) after a red first main run (Undo-bar timing in
   tests, fixed with the B263 `UndoTime.ms` hook); main fast-forwarded again (main run id in `docs/v2.2-progress.md`).
   Next phase confirms that main run green with a verified zip first. Next free B-id **B264**.
@@ -718,3 +718,6 @@
 - `hasObject` waits for text that appears in place are the B289 flake (now also `SetupServerTest`, B399): use
   `SendHelpers.hasFresh`.
 - Next free B-id **B400**.
+- Ph35: anything another tab wants on the TV goes through `CastViewModel.pending` (`TvPending`); the controller hands it over.
+  `TvOpen` builds every `open` for PC files (body limit, resume date). A test that pushes a screen and then presses Back must
+  wait until that screen is drawn (B400).

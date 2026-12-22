@@ -114,6 +114,10 @@ private fun TabScreen(tabs: TabNavigator, nav: Navigator, s: Screen, castVm: Cas
                     nav.popTo(Screen.Controller) // the picker → the controller (Browse opened it)
                 }
             },
+            onTv = if (s.mode != PickerMode.Send) null else { picks, name ->
+                val mode = if (picks.first().isVideo) PickerMode.CastVideo else PickerMode.CastPhotos
+                toTv(tabs, castVm, TvPending.Cast(name, mode, picks))
+            },
             header = if (s.mode == PickerMode.Send && nav.stack.size == 1) { { SendHeader(nav) } } else null,
             onLayer = { open -> tabs.setLayer(tabs.tabOfNav(nav), open) },
         )

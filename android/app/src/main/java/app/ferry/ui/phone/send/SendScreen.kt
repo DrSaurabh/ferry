@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -60,6 +60,7 @@ import app.ferry.media.SendRequest
 import app.ferry.core.fs.SendDest
 import app.ferry.net.ConnectionState
 import app.ferry.ui.common.FerryButton
+import app.ferry.ui.common.FerryTonalButton
 import app.ferry.ui.common.FerryChip
 import app.ferry.ui.common.FerryIconButton
 import app.ferry.ui.common.LogDialog
@@ -100,6 +101,8 @@ fun SendScreen(
     onCast: ((List<MediaPick>) -> Unit)? = null,
     header: (@Composable () -> Unit)? = null,
     onLayer: (Boolean) -> Unit = {},
+    /** Ph35 (design §3.1/§3.3, B262): "Play on TV" of the Send tab; the picks (one kind) and the first one's name. */
+    onTv: ((List<MediaPick>, String) -> Unit)? = null,
 ) {
     val ctx = LocalContext.current
     val app = ctx.applicationContext as Application
@@ -173,6 +176,16 @@ fun SendScreen(
         }
     }
 
+    // Ph35 (B262, B402): a cast is one kind, so a mix of photos and videos is not offered; a line says why.
+    val picksVideo = sel.any { lib.byId[it]?.isVideo == true }
+    val picksMixed = onTv != null && picksVideo && sel.any { lib.byId[it]?.isVideo == false }
+
+    fun toTv(picks: List<MediaPick>) {
+        val first = picks.firstOrNull() ?: return
+        AppGraph.event("pick", "count" to picks.size, "kind" to "tv")
+        onTv?.invoke(picks, lib.byId[first.id]?.name.orEmpty())
+    }
+
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).testTag("picker")) {
             if (selecting) {
@@ -237,11 +250,18 @@ fun SendScreen(
                 if (undo != null) UndoBar(undo!!.picks.size, Modifier.align(Alignment.BottomCenter)) { vm.undoClear() }
             }
             if (selecting) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("picker-bar"), verticalAlignment = Alignment.CenterVertically) {
+                if (picksMixed) Text(stringResource(R.string.tv_pick_one_media), Modifier.padding(horizontal = 16.dp).testTag("picker-tv-mixed"),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("picker-bar"), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val sendMode = mode == PickerMode.Send
-                    FerryButton(onClick = onClickLogged(if (sendMode) "send" else "cast") { send(vm.picks()) }, modifier = Modifier.weight(1f).height(56.dp)) {
+                    FerryButton(onClick = onClickLogged(if (sendMode) "send" else "cast") { send(vm.picks()) }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
                         Text(if (sendMode) stringResource(R.string.picker_send_n, sel.size) else stringResource(R.string.picker_play),
                             style = MaterialTheme.typography.titleMedium)
+                    }
+                    if (onTv != null && !picksMixed) FerryTonalButton(onClick = onClickLogged("send.tv") { toTv(vm.picks()) },
+                        modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("picker-tv")) {
+                        Text(stringResource(if (picksVideo) R.string.picker_play else R.string.show_on_tv), style = MaterialTheme.typography.titleMedium)
                     }
                 }
             }
@@ -286,6 +306,10 @@ fun SendScreen(
                 actionTap = if (mode == PickerMode.Send) "send" else "cast",
                 // "Send" sends the picks, or this item if nothing is picked (design §3.3).
                 onAction = { item -> send(vm.picks().ifEmpty { listOf(MediaPick(item.id, item.isVideo)) }) },
+                onTv = if (onTv == null || picksMixed) null else { item -> toTv(vm.picks().ifEmpty { listOf(MediaPick(item.id, item.isVideo)) }) },
+                tvLabel = { item -> ctx.getString(if (if (selecting) picksVideo else item.isVideo) R.string.picker_play else R.string.show_on_tv) },
+                tvTap = "send.tv",
+                note = if (picksMixed) ctx.getString(R.string.tv_pick_one_media) else null,
                 onClose = { i ->
                     vm.closePreview(i)
                     // The grid shows the last viewed item (scrolls only if it is off-screen, design §3.3).

@@ -66,6 +66,10 @@ Several PCs or TVs at home? When Ferry finds more than one it shows a small **PC
 
 ![Choosing a folder on the PC](shot:send-folder-chooser.png)
 
+**On the TV instead**: with photos or videos picked, or while you look at one, tap **Show on TV** or **Play on TV**. The phone must stay at home on the Wi-Fi while they play.
+
+![Picked photos can go to the TV too](shot:send-select-tv.png)
+
 **Other files** (documents and so on): tap **Other files** at the top of the Send tab. You can also share from the Gallery or any app: Share > **Ferry**. Ferry sends the original photo with its date and place; if another app removed the place before Ferry got it, Ferry tells you.
 
 **When the PC is off**, the send waits. Ferry checks about every 15 minutes and sends by itself once the PC is back (with the battery setting from setup); opening Ferry while the PC is on sends it at once. The Send tab shows the waiting send with a Cancel button.
@@ -78,10 +82,11 @@ The **PC** tab shows your PC: the Ferry inbox and outbox, Desktop, Downloads, Pi
 
 - Tap a photo or video to see it on the phone, tap another file for its details, then **Save to phone**.
 - Press and hold to pick several, then **Save N to phone**.
+- **Play on TV** or **Show on TV** next to it opens a video, photo, PDF, text or book on the TV, straight from the PC; the phone changes to the **TV** tab and is the remote. A photo starts a slideshow from there, a video is followed by the folder's other videos. Press and hold a folder for **Slideshow on TV**. Several picks must be all photos or all videos. A very long folder doesn't fit in one go; the phone then says that the TV has its first part.
 
 Photos and videos go to your Gallery (album "Ferry"), other files to Download/Ferry. Each one is checked after copying. Small pictures of photos and videos come from Windows; the first look at a big folder can take a moment, and a file Windows can't picture shows an icon.
 
-![The PC tab](shot:tour-pc-tab.png) ![A folder on the PC](shot:pc-folder-list.png) ![Picking files to save](shot:pc-select.png)
+![The PC tab](shot:tour-pc-tab.png) ![A folder on the PC](shot:pc-folder-list.png) ![Picking files to save](shot:pc-select.png) ![A document: to the TV or to the phone](shot:pc-sheet-tv.png)
 
 **Who can see what**: Ferry answers only devices on your home network. Anyone there with Ferry can look at and copy the files on this PC (not Windows' own or hidden folders) and send new files to it. Nobody can delete, move, rename or overwrite anything, and Ferry never opens a file by itself. Use Ferry at home only, and give visitors the guest Wi-Fi.
 
@@ -90,7 +95,7 @@ Photos and videos go to your Gallery (album "Ferry"), other files to Download/Fe
 On the phone tap **TV**. If Ferry isn't open on the TV, tap **Open Ferry on the TV**. Some Fire TVs don't let an app open itself; then the phone tells you once how to open Ferry with the TV remote. When the TV shows its home screen, **Browse** opens by itself:
 
 - **From this phone**: Videos, Photo slideshow, A document (PDF, text or book), or **A file for the TV (APK, PDF, book)**: the TV keeps a copy of it (checked on arrival) in the **From phones** row of its home, also without the PC. There OK opens a PDF or book; an APK can be installed only if it is a Ferry update.
-- **From PC**: what is in the Ferry outbox. For everything else on the PC, choose **Browse PC** on the TV with the phone's pad.
+- **From PC**: what is in the Ferry outbox. For everything else on the PC, use **Play on TV** in the **PC** tab, or **Browse PC** on the TV.
 
 ![Browse](shot:controller-idle-browse.png)
 
