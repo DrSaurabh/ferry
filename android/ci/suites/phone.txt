@@ -60,6 +60,8 @@ app.ferry.TransferDoneTest | |
 app.ferry.PreviewTest | push_cast_media |
 # Ph19 (A2, M25-C8): Settings › About (text, version 2.1.x, notices).
 app.ferry.AboutTest | |
+# 2.2 Ph32 (M1, M225): More › Set up another device: /Ferry.apk = the installed APK, /tv → 302, server only while shown.
+app.ferry.SetupServerTest | |
 app.ferry.BackEverywhereTest | |
 app.ferry.PickerDiscardTest | |
 # 2.2 Ph23 (N1): the bottom bar's tabs and Back rules (design §2.1); PICK_ photos from above.

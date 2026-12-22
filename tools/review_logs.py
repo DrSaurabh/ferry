@@ -671,7 +671,8 @@ def rule_device_22(devices):
     Ph27b: ``fs.mkdir result=failed`` (New folder / per-phone folder) is G12; ``dest result=fallback`` is no signal
     (the design's honest fallback to the inbox, its note is on screen).
     Ph28a: ``card.ok`` with neither ``opened=`` nor ``shown=`` (OK on a TV tile did nothing visible) is G12; O16
-    (tap id=tv_explorer.item → card.ok) is the outcome rule."""
+    (tap id=tv_explorer.item → card.ok) is the outcome rule.
+    Ph32: ``setup.server event=pc_zip`` with a result other than ok/offline/no_bundle is G12."""
     sigs = []
     for dev in devices:
         refused, fired, mism = defaultdict(list), set(), Counter()
@@ -714,6 +715,13 @@ def rule_device_22(devices):
             if ln.event == "book" and ln.f.get("event") == "page" and ln.f.get("result"):
                 sigs.append(Signal("G12", ln, "a book page couldn't be shown on %s (%s, chapter %s)" % (
                     dev.name, ln.f.get("result"), ln.f.get("spine") or "?")))
+                continue
+            # Ph32 (CP235, M1, M225): the PC program could not be got for "Set up another device" for another reason
+            # than no internet (shown on the phone) or a PC without its own zip (GitHub is tried next) — G12.
+            if (ln.event == "setup.server" and ln.f.get("event") == "pc_zip"
+                    and ln.f.get("result") not in (None, "ok", "offline", "no_bundle")):
+                sigs.append(Signal("G12", ln, "getting the PC program for another device failed on %s (%s, from %s)"
+                                   % (dev.name, ln.f.get("result"), ln.f.get("from") or "?")))
                 continue
             if ln.event == "update.apk" and ln.f.get("signature") == "mismatch":
                 sigs.append(Signal("G17", ln, "an app file that isn't Ferry was offered as an update on %s%s"
@@ -1006,6 +1014,20 @@ def facts(devices):
             bk["%s book text size changed" % ln.device] += 1
     section("EPUB books on the TV (T21; Amazon WebView on Fire OS 7 [uncertain]):",
             ["%s ×%d" % (k, v) for k, v in sorted(bk.items())])
+    # Ph32 (CP235, M1): "Set up another device" — what the setup server handed out (APK / page / PC zip) and how the
+    # PC program was got (from the PC or GitHub, with the result).
+    st = Counter()
+    for ln in lines:
+        if ln.event != "setup.server":
+            continue
+        ev = ln.f.get("event")
+        if ev == "get":
+            st["%s served %s → %s" % (ln.device, ln.f.get("served"), ln.f.get("result"))] += 1
+        elif ev == "pc_zip":
+            st["%s PC program from %s → %s" % (ln.device, ln.f.get("from"), ln.f.get("result"))] += 1
+        elif ev == "start":
+            st["%s setup screen shared" % ln.device] += 1
+    section("set up another device (M1):", ["%s ×%d" % (k, v) for k, v in sorted(st.items())])
     return out
 
 

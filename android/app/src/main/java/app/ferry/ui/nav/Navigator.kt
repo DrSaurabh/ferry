@@ -11,6 +11,8 @@ sealed interface Screen {
     object Settings : Screen
     /** Settings › About (Ph19, A2, CP145). */
     object About : Screen
+    /** 2.2 (Ph32, M1, design §6.5): More › Set up another device; the setup server runs only while it shows. */
+    object SetupDevice : Screen
     object Transfer : Screen
     object FromPc : Screen
     /** 2.2 PC tab (Ph27a, design §4.1): quick links + drives + the last folder + "Saved to phone". */
@@ -69,6 +71,7 @@ val Screen.logName: String
         Screen.More -> "more"
         Screen.Settings -> "settings"
         Screen.About -> "about"
+        Screen.SetupDevice -> "setup_device"
         Screen.Transfer -> "transfer"
         Screen.FromPc -> "from_pc"
         Screen.PcRoot -> "pc"

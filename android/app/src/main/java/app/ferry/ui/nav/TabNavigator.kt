@@ -123,7 +123,7 @@ class TabNavigator(
         fun tabOf(s: Screen): Tab = when (s) {
             Screen.FromPc, Screen.PcRoot, is Screen.PcFolder -> Tab.Pc
             Screen.Controller -> Tab.Tv
-            Screen.More, Screen.Settings, Screen.About -> Tab.More
+            Screen.More, Screen.Settings, Screen.About, Screen.SetupDevice -> Tab.More
             else -> Tab.Send
         }
     }

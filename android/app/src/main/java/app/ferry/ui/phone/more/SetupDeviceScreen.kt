@@ -44,9 +44,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Ph32 (M1, M225, design §6.5, mockup `phone-setup-device`): More › Set up another device. NOT wired yet (Ph32
- * partial): the resuming agent adds `Screen.SetupDevice` (log `setup_device`), the More row (tap
- * `more.setup`), `BackEverywhereTest` + tour rows and the I-P `SetupServerTest`, then shows it.
+ * Ph32 (M1, M225, design §6.5): More › Set up another device (`Screen.SetupDevice`, log `setup_device`; More row tap
+ * `more.setup`). I-P `SetupServerTest`, `BackEverywhereTest` row.
  * The setup server runs only while this screen is shown (rule 8): started on entry, closed on leave.
  */
 @Composable

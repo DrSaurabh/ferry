@@ -877,3 +877,27 @@ def test_book_rows_and_g15(tmp_path):
     assert any("O14" in s.what for s in g15), sigs
     assert not [s for s in sigs if s.rule == "G1" and "O14" in s.what], sigs
     assert any("book page couldn't be shown" in s.what and "renderer_gone" in s.what for s in sigs if s.rule == "G12"), sigs
+
+
+# ------------------------------------------------------------------ 2.2 set up another device (Ph32, CP235)
+
+def test_setup_server_rows(tmp_path):
+    """Ph32 (M1, M225): O17 `tap id=setup.get_pc_zip` needs `setup.server event=pc_zip` within 180 s; a PC zip that
+    failed for another reason than offline/no_bundle is G12; the facts list what was served and where the zip came from."""
+    ok = (Dev().at(1, "screen name=setup_device").at(2, "setup.server event=start port=8767")
+          .at(3, "tap id=setup.get_pc_zip screen=setup_device").at(4, "setup.server event=pc_zip result=no_bundle from=pc")
+          .at(9, "setup.server event=pc_zip result=ok from=github size=41000000")
+          .at(20, "setup.server event=get served=/Ferry.apk result=ok").at(30, "setup.server event=stop").at(40, "app.bg"))
+    report, sigs = run(tmp_path / "a", {"Pixel (12ab)": ok}, [])
+    assert not [s for s in sigs if s.rule in ("G1", "G12")], sigs
+    facts = report.split("FACTS TO CHECK")[1]
+    assert "Pixel (12ab) served /Ferry.apk → ok ×1" in facts
+    assert "Pixel (12ab) PC program from github → ok ×1" in facts
+    assert "Pixel (12ab) setup screen shared ×1" in facts
+
+    bad = (Dev().at(1, "tap id=setup.get_pc_zip screen=setup_device")
+           .at(2, "setup.server event=pc_zip result=mismatch from=github")
+           .at(10, "tap id=setup.get_pc_zip screen=setup_device").at(400, "app.bg"))
+    report, sigs = run(tmp_path / "b", {"Pixel (12ab)": bad}, [])
+    assert any("PC program" in s.what and "mismatch" in s.what for s in sigs if s.rule == "G12"), sigs
+    assert any("O17" in s.what for s in sigs if s.rule == "G1"), sigs

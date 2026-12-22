@@ -91,6 +91,7 @@ private fun TabScreen(tabs: TabNavigator, nav: Navigator, s: Screen, castVm: Cas
         Screen.Welcome -> WelcomeScreen(onDone = { tabs.welcomeDone() })
         Screen.Settings -> SettingsScreen(nav)
         Screen.About -> AboutScreen(nav)
+        Screen.SetupDevice -> app.ferry.ui.phone.more.SetupDeviceScreen(nav)
         Screen.Transfer -> TransferScreen(nav)
         Screen.FromPc -> FromPcScreen(nav)
         Screen.PcRoot -> app.ferry.ui.phone.pc.PcRootScreen(nav)

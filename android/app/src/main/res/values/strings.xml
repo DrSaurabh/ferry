@@ -476,6 +476,7 @@
     <string name="more_guide">Guide</string>
     <string name="more_guide_sub">How Ferry works, with pictures</string>
     <string name="more_guide_offline">Connect to your PC to open the guide</string>
+    <string name="more_setup_sub">A PC, a Fire TV or another phone</string>
     <string name="more_about_sub">Ferry %1$s · MIT licence</string>
     <!-- 2.2 (Ph24a, P21): Gallery-style Send tab and preview overlay (design §3, mockups phone-send/-select/-preview) -->
     <string name="picker_all_photos">All photos</string>

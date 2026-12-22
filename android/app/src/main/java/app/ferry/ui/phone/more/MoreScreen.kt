@@ -41,8 +41,7 @@ import app.ferry.ui.nav.Screen
 /**
  * The More tab (N1, design §2.2, mockup `phone-more`): **Something's wrong** (top) · Update (when available, the
  * 2.1 update banner, with the dot on the tab) · Settings · Guide (CO9: the PC's `/guide` in the browser, or "Connect
- * to your PC to open the guide") · About. "Set up another device" (M1) is added by the phase that builds it (Ph32):
- * nothing half-built is shown.
+ * to your PC to open the guide") · About. Ph32 (M1): "Set up another device" under Something's wrong.
  */
 @Composable
 fun MoreScreen(nav: Navigator) {
@@ -63,6 +62,14 @@ fun MoreScreen(nav: Navigator) {
             subtitle = stringResource(R.string.more_wrong_sub),
             icon = R.drawable.ic_bug_report,
             onClick = onClickLogged("more.wrong") { wrong = true },
+        )
+        FerryListRow(
+            stringResource(R.string.setup_title),
+            Modifier.testTag("more-setup"),
+            subtitle = stringResource(R.string.more_setup_sub),
+            icon = R.drawable.ic_person,
+            onClick = onClickLogged("more.setup") { nav.push(Screen.SetupDevice) },
+            trailing = { Chevron() },
         )
         UpdateBanner(update)
         FerryListRow(

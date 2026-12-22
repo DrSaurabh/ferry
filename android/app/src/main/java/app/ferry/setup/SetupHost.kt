@@ -14,8 +14,8 @@ import java.net.Inet4Address
 import java.util.concurrent.TimeUnit
 
 /**
- * Ph32 (M1, M225, design §6.5): the app side of the phone's setup server — NOT wired to a screen yet (Ph32
- * partial; the More › Set up another device screen calls [start] when it shows and [stop] when it leaves, rule 8).
+ * Ph32 (M1, M225, design §6.5): the app side of the phone's setup server (More › Set up another device calls
+ * [start] when it shows and [stop] when it leaves, rule 8).
  * Blocking calls: run [start], [getPcZipFromGitHub] and [getPcZipFromPc] on an IO thread.
  */
 object SetupHost {
