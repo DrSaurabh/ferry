@@ -135,8 +135,9 @@ class EpubReaderTest {
             assertEquals(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW, st.mixedContent)
             assertFalse("not focusable", st.focusable)
 
-            // What the WebView asked for: the chapter and the reader CSS from the book, the outside image → 404.
-            SendHelpers.waitUntil("outside image asked for", 10_000) { TvBookState.requests.toList().any { it.first.startsWith("https://example.com/") } }
+            // What the WebView asked for: the chapter and the reader CSS from the book; the outside image is stopped by
+            // the CSP before any request, or reaches the interceptor and gets 404 — never a 200, never the network.
+            Thread.sleep(1_500)
             val reqs = TvBookState.requests.toList()
             Probe.record("epub_requests", reqs)
             assertTrue(reqs.toString(), reqs.any { it.first.endsWith("OEBPS/text/ch1.xhtml") && it.second == 200 })
@@ -167,8 +168,12 @@ class EpubReaderTest {
             SendHelpers.waitUntil("back in chapter 1", 10_000) { TvBookState.spine == 0 }
             waitReady("chapter 1 end")
             assertTrue("at the end: ${TvBookState.fraction}", TvBookState.fraction > 0.9f)
-            phone.key("right") // → chapter 2 again
-            SendHelpers.waitUntil("chapter 2 again", 10_000) { TvBookState.spine == 1 }
+            var m = 0
+            while (TvBookState.spine == 0) { // → chapter 2 again (a last partial page may come first)
+                check(m++ < 3) { "still in chapter 1 at ${TvBookState.fraction}" }
+                phone.key("right")
+                Thread.sleep(500)
+            }
             waitReady("chapter 2 again")
             phone.key("right")
             SendHelpers.waitUntil("paged in chapter 2", 5_000) { TvBookState.fraction > 0f }
