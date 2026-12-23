@@ -277,7 +277,8 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
         opening = true
         scope.launch {
             try {
-                if (loadAll()) openNow(e)
+                // R209: a new sort order chosen meanwhile empties or reorders the list; then OK is simply pressed again
+                if (loadAll() && listing?.entries?.any { it.name == e.name } == true) openNow(e)
             } finally {
                 opening = false
             }
