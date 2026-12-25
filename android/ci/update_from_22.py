@@ -283,8 +283,8 @@ def wait_for(pred, secs, what):
 
 
 def screenshot(out, name):
-    shell("screencap -p /sdcard/ferry-upd.png")
-    adb("pull", "/sdcard/ferry-upd.png", os.path.join(out, "screenshots", "update", name + ".png"))
+    shell("screencap -p /data/local/tmp/ferry-upd.png")
+    adb("pull", "/data/local/tmp/ferry-upd.png", os.path.join(out, "screenshots", "update", name + ".png"))
 
 
 def get_apk22(dest):
@@ -393,8 +393,18 @@ def type_name(out):
         tap(find_text(nodes, T_DONE))
 
 
+def close_keyboard():
+    """The bottom bar is in the dump also when the keyboard covers it: a tap would land on a key."""
+    for _ in range(3):
+        if "mInputShown=true" not in shell("dumpsys input_method"):
+            return
+        shell("input keyevent BACK")
+        time.sleep(1.5)
+
+
 def go_tab(label):
     """Closes the keyboard and pushed screens until the bottom bar shows, then taps the tab."""
+    close_keyboard()
     for _ in range(6):
         nodes = dump()
         if all(lowest(nodes, t) for t in TABS):
@@ -521,6 +531,7 @@ def phone_before(a, check):
     sha = device_sha(path) if saved else None
     check(sha is not None and sha == sha256_file(os.path.join(a.pc_tree, *PC_FILE)), "old: %s saved on the phone as %s" % (PC_FILE[1], saved))
     screenshot(a.out, "old-pc")
+    push_photo(*PHOTOS[1])  # for the new Ferry: the grid reads the photos when it starts
     return path, sha
 
 
@@ -533,7 +544,6 @@ def phone_after(a, check, kept):
     screenshot(a.out, "new-send")
     path, sha = kept
     check(sha is not None and device_sha(path) == sha, "the file saved before the update is still there, the same")
-    push_photo(*PHOTOS[1])
     check(send_photo(PHOTOS[1][0]) and arrived(a, *PHOTOS[1]), "after the update a photo lands in the same folder")
     check(named_in_log(a, PHOTOS[1][0]), "after the update PC-N's log still has the phone as %s" % PHONE_NAME)
     screenshot(a.out, "new-sent")
@@ -653,7 +663,10 @@ def tv_cards():
 
 
 def tv_open_card(name):
-    """Home: D-pad to the card [name], OK."""
+    """Home: from the first row with the D-pad to the card [name], OK (rows out of sight are looked for downwards)."""
+    for _ in range(4):
+        tv_key("up")
+        time.sleep(0.7)
     for _ in range(14):
         nodes = dump()
         key = key_towards(nodes, name)

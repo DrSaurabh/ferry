@@ -527,6 +527,8 @@ log "hide_error_dialogs=$(adbs settings get global hide_error_dialogs)"
 adb logcat -c
 
 trim() { local s=$1; s=${s#"${s%%[![:space:]]*}"}; s=${s%"${s##*[![:space:]]}"}; printf '%s' "$s"; }
+# B440: a suite without that class runs in full, so it can never pass with nothing run.
+if [ -n "${FERRY_ONLY:-}" ] && ! grep -q "\.$FERRY_ONLY |" "$CI/suites/$suite.txt"; then FERRY_ONLY=""; fi
 # Suite file: one line per class, "Class | host steps before | host check after" (# comments) [PA10].
 # Read on fd 3: adb reads stdin and would swallow the rest of the file.
 while IFS='|' read -r cls before after <&3; do
