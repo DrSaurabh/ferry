@@ -111,7 +111,9 @@ class PagingTest {
         }
         return Settle(rule, rr, lastSeen, tr.toString().trim())
     }
-    private fun pagesOf(range: Int): Int = ((range - vw) / ((cssW + 48) * density)).roundToInt() + 1
+    /** Two known column widths (old WebViews: fractional; new ones: rounded up to a px): the one that divides the range wins. */
+    private fun pagesOf(range: Int): Int = listOf((cssW + 48.0) * density, kotlin.math.ceil(cssW * density - 0.001) + 48.0 * density)
+        .map { p -> val n = Math.round((range - vw) / p); abs(range - vw - n * p) to n.toInt() + 1 }.minByOrNull { it.first }!!.second
     private fun stepOf(range: Int, pages: Int) = if (pages > 1) (range - vw).toDouble() / (pages - 1) else 0.0
 
     private fun load(url: String, waitMs: Long = 30000): Triple<Long, Long, Settle> {
@@ -321,5 +323,19 @@ class PagingTest {
             main { w.scrollTo((3 * stepOf(st.last, n)).roundToInt(), 0) }; Thread.sleep(400); val s = shot()
             out("viewport tag of the book|$m|ours added after it $o|scale ${main { w.scale }} density $density|range ${st.last} pages $n step ${"%.3f".format(stepOf(st.last, n))}|contentHeight ${main { (w.contentHeight * w.scale).toInt() }} view $vh|edge ink ${edge(s)}") }
         bookMeta = null; ourMeta = false
+    }
+
+    /** What is at the end of a chapter, and beyond the page limit of old versions? */
+    @Test fun t10_end() {
+        setUp(); extraCss = "p:last-child{border-left:4px solid #FF00FF!important}"
+        for ((c, z) in listOf("plain" to 160, "plain" to 200, "big" to 100)) {
+            main { w.settings.textZoom = z }; val st = load("$c.html", 60000).third; val n = pagesOf(st.last); val step = stepOf(st.last, n)
+            val l = (maxOf(0, n - 4) until n).map { p -> main { w.scrollTo((p * step).roundToInt(), 0) }; Thread.sleep(1500); val s = shot(); if (p == n - 1) save(s, "end-$c-$z"); "p$p ink ${hasInk(s)} last paragraph ${s.px.any { magenta(it) }}" }
+            val ch = main { (w.contentHeight * w.scale).toInt() }; var v = ""
+            if (ch > vh * 1.5) { val lx = ((n - 1) * step).roundToInt()
+                for (y in listOf(vh * 92 / 100, ch / 2, ch - vh)) { main { w.scrollTo(lx, y) }; Thread.sleep(1500); val s = shot(); v += "y$y -> ${main { w.scrollX }},${main { w.scrollY }} ink ${hasInk(s)} edge ink ${edge(s)} last paragraph ${s.px.any { magenta(it) }}; " } }
+            out("end|$c zoom $z|pages $n|$l|contentHeight $ch view $vh|$v")
+        }
+        extraCss = ""
     }
 }

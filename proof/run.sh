@@ -11,8 +11,8 @@ adb logcat -G 16M; adb logcat -c
 s settings put global policy_control immersive.full=*; s settings put secure immersive_mode_confirmations confirmed
 adb install -r apks/app-debug.apk; adb install -r apks/app-debug-androidTest.apk
 if [ "$part" = dens ]; then
-  run 500 -e class "$P.PagingTest#t8_last_page,$P.PagingTest#t8_fast_turns,$P.PagingTest#t9_viewport" -e layout phone
-  for d in 360 400 408 450 480 500 540 560 612; do s wm density $d; sleep 4; run 120 -e class $P.PagingTest#t7_density -e layout dens; done; exit 0
+  run 400 -e class $P.PagingTest#t10_end -e layout phone
+  for d in 394 403 408 420 500 612; do s wm density $d; sleep 4; run 120 -e class $P.PagingTest#t7_density -e layout dens; done; exit 0
 fi
 if [ "$part" != files ]; then
   s wm size; s wm density; run 900 -e class $P.PagingTest -e layout $part; exit 0
