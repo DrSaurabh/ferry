@@ -70,6 +70,12 @@ class FilesTest {
             proof("P2|$api|ways in $what|setLastModified $r1 ${a.lastModified()}|touch $r2 '$e2' ${b.lastModified()}|by fd $r3 ${c.lastModified()}")
         } catch (e: Throwable) { proof("P2|$api|ways in $what|EXCEPTION $e") }
         for ((dir, f) in listOf(Environment.DIRECTORY_PICTURES to "photo.jpg", Environment.DIRECTORY_MOVIES to "film.mp4", Environment.DIRECTORY_DOWNLOADS to "paper.pdf")) try {
+            val part = File(ctx.getExternalFilesDir(null), "$f.part"); part.outputStream().use { o -> ins.context.assets.open(f).use { it.copyTo(o) }; o.fd.sync() }
+            val set = part.setLastModified(old); val d = File(Environment.getExternalStoragePublicDirectory(dir), "Proof2").apply { mkdirs() }; val t = File(d, f)
+            val rn = part.renameTo(t); val u = scan(t.path)
+            proof("P2|$api|$dir|written and dated in our own folder, then moved|set $set rename $rn: ${file(t.path)} length ${t.length()}; scan: ${u?.let { row(it) }}")
+        } catch (e: Throwable) { proof("P2|$api|$dir|own folder then move|EXCEPTION $e") }
+        for ((dir, f) in listOf(Environment.DIRECTORY_PICTURES to "photo.jpg", Environment.DIRECTORY_MOVIES to "film.mp4", Environment.DIRECTORY_DOWNLOADS to "paper.pdf")) try {
             val d = File(Environment.getExternalStoragePublicDirectory(dir), "Proof").apply { mkdirs() }
             val part = File(d, "$f.part"); part.outputStream().use { o -> ins.context.assets.open(f).use { it.copyTo(o) }; o.fd.sync() }
             val set = part.setLastModified(old); val t = File(d, f); val rn = part.renameTo(t); val u = scan(t.path)

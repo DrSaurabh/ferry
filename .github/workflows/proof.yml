@@ -29,9 +29,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { part: files, api: 30, target: google_apis, arch: x86, profile: pixel }
-          - { part: files, api: 34, target: google_apis, arch: x86_64, profile: pixel }
-          - { part: files, api: 36, target: google_apis, arch: x86_64, profile: pixel }
+          - { part: files, api: 25, target: default, arch: x86, profile: pixel }
+          - { part: files, api: 28, target: google_apis, arch: x86, profile: pixel }
     name: ${{ matrix.part }} ${{ matrix.api }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
