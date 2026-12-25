@@ -1,0 +1,20 @@
+# Throwaway: the Edge proof of CP318 (docs/build/2.3/proof-edge.md). Branch proof-edge only, never merged.
+name: proof-edge
+on:
+  push:
+    branches: [proof-edge]
+    paths: ["proof-edge/**", ".github/workflows/proof-edge.yml"]
+permissions: { contents: read }
+jobs:
+  edge:
+    strategy:
+      fail-fast: false
+      matrix: { mode: [app, tab] }
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - run: python -u proof-edge/edge_proof.py ${{ matrix.mode }}
+        env: { PYTHONIOENCODING: utf-8 }
