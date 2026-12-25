@@ -24,8 +24,7 @@ def go(f, n):
     t = time.time()
     try: r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", f, n], capture_output=True, text=True, timeout=25); print("made", n, "%.1fs" % (time.time() - t), (r.stdout + r.stderr).strip()[:200], flush=True)
     except subprocess.TimeoutExpired: print("TIMEOUT making", n, flush=True)
-for n in T: go("mk.ps1", n)
-for n in ("shell:Personal", "shell:Downloads", "shell:ControlPanelFolder"): go("kf.ps1", n)
+for n in ("file", "folder", "missing", "chain", "short"): go("mk.ps1", n)
 os.remove(b + r"\gone.txt")
 from ctypes import wintypes as w
 import uuid
@@ -40,9 +39,18 @@ def com(path, resolve):
     if resolve: r2 = m(p, 19, ctypes.c_void_p, w.DWORD)(p, None, 0x1 | 0x8 | 0x10 | 0x20 | 0x40) & 0xffffffff
     h3 = m(p, 3, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, w.DWORD)(p, ctypes.addressof(buf), 1024, None, 0)
     return buf.value, hex(h3 & 0xffffffff), hex(r2) if r2 is not None else "", "%.2fs" % (time.time() - t)
+
+def save(target, out):
+    p, f = ctypes.c_void_p(), ctypes.c_void_p()
+    o.CoCreateInstance(G("00021401-0000-0000-c000-000000000046"), None, 1, G("000214f9-0000-0000-c000-000000000046"), ctypes.byref(p))
+    h = m(p, 20, w.LPCWSTR)(p, target); m(p, 0, ctypes.c_void_p, ctypes.c_void_p)(p, ctypes.addressof(G("0000010b-0000-0000-c000-000000000046")), ctypes.addressof(f))
+    print("save", hex(h & 0xffffffff), hex(m(f, 6, w.LPCWSTR, w.BOOL)(f, out, 1) & 0xffffffff), ascii(target))
+os.makedirs(b + "\\Фото é\\हिन्दी 😀", exist_ok=True); open(b + "\\Фото é\\हिन्दी 😀\\a😀.mp4", "w").close(); os.makedirs(b + "\\été", exist_ok=True)
+subprocess.run(["net", "share", "f0b", "/delete", "/y"])
+save(b + "\\Фото é\\b.txt", L + "\\u1.lnk"); save(b + "\\Фото é\\हिन्दी 😀\\a😀.mp4", L + "\\u2.lnk"); save(b + "\\été", L + "\\u3.lnk"); save(b + r"\Folder", L + "\\u4_noshare.lnk")
 env = {k.lower(): v for k, v in os.environ.items()}; cp = "cp%d" % ctypes.windll.kernel32.GetACP()
 desk = os.path.expanduser(r"~\Desktop")
-for d in (L, desk):
+for d in (L,):
     for n in sorted(os.listdir(d)):
         if n.endswith(".lnk"):
             raw = open(d + "\\" + n, "rb").read()

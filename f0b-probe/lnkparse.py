@@ -86,7 +86,7 @@ def target(r, env):
     if p.startswith(("\\\\", "//")): return "refuse", "network"
     m = RX.match(p)
     if not m: return "refuse", "special"
-    if r["net"] or r["drive_type"] == 4: return "refuse", "network"
+    if r["drive_type"] == 4: return "refuse", "network"
     parts = m.group(2).rstrip("\\").split("\\") if m.group(2).strip("\\") else []
     if any(x in ("", ".", "..") or "/" in x or ":" in x for x in parts): return "refuse", "special"
     return "path", (m.group(1).upper(), parts)
