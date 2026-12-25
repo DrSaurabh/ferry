@@ -2,12 +2,14 @@ package app.ferry.service
 
 import app.ferry.AppGraph
 import app.ferry.core.SystemClock
+import app.ferry.core.device.DeviceKey
 import app.ferry.core.net.FerryApi
 import app.ferry.core.upload.EngineState
 import app.ferry.core.upload.ItemStatus
 import app.ferry.core.upload.UploadEngine
 import app.ferry.core.upload.UploadItem
 import app.ferry.core.upload.UploadSource
+import app.ferry.core.upload.UploadTarget
 import app.ferry.log.SendEvents
 import app.ferry.media.PreparedItem
 import kotlinx.coroutines.CoroutineScope
@@ -31,7 +33,10 @@ import java.util.concurrent.atomic.AtomicLong
  */
 class Transfers(
     private val api: () -> FerryApi?,
-    private val rediscover: suspend () -> FerryApi?,
+    /** 2.3: finds the device of a run again, and no other. */
+    private val rediscover: suspend (UploadTarget) -> FerryApi?,
+    /** 2.3 (rule 0): the device a run started now is for; it stays that one, whatever is chosen later. */
+    private val target: () -> UploadTarget,
     private val sourceFor: (PreparedItem) -> UploadSource,
     private val log: (String) -> Unit,
     /** 2.1 send events (L1): one per engine (batch); null in tests. */
@@ -75,11 +80,34 @@ class Transfers(
     fun take(token: Long): List<PreparedItem>? = handOvers.remove(token)
 
     /** Work in progress (checked without suspending, see `UploadEngine.isRunning`). */
-    val busy: Boolean get() = synchronized(this) { engine?.isRunning == true }
+    val busy: Boolean get() = synchronized(this) { engine?.isRunning == true || next.isNotEmpty() }
+
+    /**
+     * 2.3 (rule 0): files sent while a run for another PC is going (the PC was changed meanwhile): never into that run, they
+     * start when it has ended. Ph49a makes the visible line of this.
+     */
+    private val next = ArrayDeque<Pair<UploadTarget, List<PreparedItem>>>()
+
+    private fun startNext() = synchronized(this) {
+        if (engine?.isRunning == true) return@synchronized
+        next.removeFirstOrNull()?.let { (to, items) -> addLocked(items, "new_send", to) }
+    }
+
+    private fun sameDevice(a: DeviceKey, b: DeviceKey): Boolean =
+        if (a.unknown || b.unknown) a.unknown && b.unknown else if (a.id != null && b.id != null) a.id == b.id else a.copy(id = null).fits(null, b.name)
 
     fun add(items: List<PreparedItem>) {
         if (items.isEmpty()) return
-        synchronized(this) { addLocked(items, "new_send") }
+        synchronized(this) {
+            val to = target()
+            val e = engine
+            val last = next.lastOrNull()
+            when {
+                last != null && sameDevice(last.first.key, to.key) -> next[next.size - 1] = last.first to last.second + items
+                last != null || e != null && e.isRunning && !sameDevice(e.device, to.key) -> next.addLast(to to items)
+                else -> addLocked(items, "new_send", to)
+            }
+        }
     }
 
     /**
@@ -87,11 +115,11 @@ class Transfers(
      * merged into it by [add] already; here only when nothing runs.
      */
     fun resume(src: String): Boolean = synchronized(this) {
-        if (engine?.isRunning == true) return@synchronized false
-        addLocked(emptyList(), src)
+        if (busy) return@synchronized false
+        addLocked(emptyList(), src, target())
     }
 
-    private fun addLocked(newItems: List<PreparedItem>, src: String): Boolean {
+    private fun addLocked(newItems: List<PreparedItem>, src: String, to: UploadTarget): Boolean {
         retryLost.value = false
         var e = engine
         var items = newItems
@@ -112,8 +140,8 @@ class Transfers(
             follow?.cancel()
             keeper?.newRun(batch)
             val k = keeper
-            val fresh = UploadEngine(scope, api, rediscover, SystemClock, log = log, onWaiting = { if (k != null) scope.launch { k.copyNow() } },
-                event = { name, kv -> AppGraph.event(name, *kv) })
+            val fresh = UploadEngine(scope, api, { rediscover(to) }, SystemClock, log = log, onWaiting = { if (k != null) scope.launch { k.copyNow() } },
+                event = { name, kv -> AppGraph.event(name, *kv) }, target = to)
             e = fresh
             engine = fresh
             val ev = newSendEvents()
@@ -133,6 +161,7 @@ class Transfers(
                     } catch (e: Exception) {
                         log("send events: $e")
                     }
+                    if (it.phase.ended) scope.launch { startNext() }
                 }
             }
         }

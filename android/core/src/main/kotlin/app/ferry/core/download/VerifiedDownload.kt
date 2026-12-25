@@ -1,6 +1,7 @@
 package app.ferry.core.download
 
 import app.ferry.core.model.OutFile
+import app.ferry.core.net.HashWait
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -46,8 +47,8 @@ class NoHashAnswer(message: String) : Exception(message)
  * the bytes are written (no second read of the part file, which on the phone is a MediaStore entry, not a File).
  */
 object VerifiedDownload {
-    /** M209(3): wait for the PC's answer up to max(120 s, size / 50 MB/s). */
-    fun waitLimitMs(size: Long): Long = maxOf(120_000L, size / (50L * 1000 * 1000) * 1000)
+    /** 2.3 (design §2.3): room for one time-out of [HashWait.ms] and one repeat, at least 120 s (2.2, M209(3): max(120 s, size / 50 MB/s)). */
+    fun waitLimitMs(size: Long): Long = maxOf(120_000L, 2 * HashWait.ms(size) + 5_000)
 
     /**
      * Asks [expected] (the PC's hash endpoint) until it answers or [limitMs] is over (a failed ask is tried again

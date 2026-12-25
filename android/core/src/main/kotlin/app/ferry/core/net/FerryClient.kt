@@ -10,8 +10,11 @@ import app.ferry.core.fs.FsMkdirAnswer
 import app.ferry.core.fs.FsMkdirRequest
 import app.ferry.core.fs.FsLoc
 import app.ferry.core.fs.FsRoots
+import app.ferry.core.fs.FsRoutes
 import app.ferry.core.fs.FsSearch
 import app.ferry.core.fs.FsSort
+import app.ferry.core.fs.ShortcutAnswer
+import app.ferry.core.fs.ShortcutTarget
 import app.ferry.core.model.AppInfo
 import app.ferry.core.model.CheckBatchReply
 import app.ferry.core.model.CheckBatchRequest
@@ -100,8 +103,14 @@ interface FerryApi {
     /** 2.2 (X3, M234): `POST fs/mkdir {root, parts, name}`; an existing folder of that name is returned ("existed"). */
     suspend fun fsMkdir(loc: FsLoc, name: String): FsMkdirAnswer = throw FerryException.Http(404, null)
 
-    /** `GET fs/hash` (M209(2)); null = this PC has no explorer (never asked then). */
-    suspend fun fsHash(loc: FsLoc, timeoutMs: Long): HashAnswer? = null
+    /**
+     * `GET fs/hash` (M209(2)); null = this PC has no explorer (never asked then). 2.3: [timeoutMs] from [HashWait] for the
+     * whole call and for its silence; [fresh] = read the file now, whatever hash is remembered (design §7).
+     */
+    suspend fun fsHash(loc: FsLoc, timeoutMs: Long, fresh: Boolean = false): HashAnswer? = null
+
+    /** 2.3 (design §6): where a shortcut leads; [FerryException.Shortcut] says why not. Only a PC with `shortcuts`. */
+    suspend fun fsShortcut(loc: FsLoc): ShortcutTarget = throw FerryException.Http(404, null)
 
     /** Url paths (with query) for [download], ExoPlayer and Coil ([absoluteUrl]). */
     fun fsFileUrl(loc: FsLoc): String = FsUrls.path("api/v1/fs/file", loc)
@@ -129,6 +138,11 @@ class FerryClient(
     override val base: HostPort,
     /** Tests of a silent stall shorten this (Ph2b, B24); the app always uses the default. */
     uploadReadTimeoutMs: Long = 10 * 60_000L,
+    /**
+     * 2.3 (rule 0, CP322): the id of the device this client is for: `X-Ferry-To` on `upload` and `check-batch`, so that
+     * another device at the same address refuses before the first byte. null = not known (a 2.2 device).
+     */
+    private val to: String? = null,
 ) : FerryApi {
     /** Same pool and interceptors; a network interceptor marks "connection opened" for the error mapping. */
     private val http: OkHttpClient = http.newBuilder()
@@ -172,6 +186,7 @@ class FerryClient(
         val target = if (dest == null) url("api/v1/check-batch") else absoluteUrl(FsUrls.path("api/v1/check-batch", dest)).toHttpUrl()
         val req = Request.Builder().url(target).post(json.toRequestBody(JSON))
         if (batch != null) req.header(BATCH_HEADER, batch)
+        if (to != null) req.header(FsRoutes.TO_HEADER, to)
         val reply = call(checkHttp, req, 60_000) { decode(it, CheckBatchReply.serializer()) }
         if (!reply.ok || reply.results.size != files.size) {
             throw FerryException.BadReply("check-batch: ok=${reply.ok}, ${reply.results.size} of ${files.size} results")
@@ -197,7 +212,11 @@ class FerryClient(
         val req = Request.Builder().url(u.build()).post(body)
         if (trailer) req.header(TrailerBody.HEADER, TrailerBody.HEADER_VALUE)
         metaHeaders(item.meta).forEach { (k, v) -> req.header(k, v) }
-        val reply = call(uploadHttp, req, 0, body as SentBody) { decode(it, UploadReply.serializer()) }
+        if (to != null) req.header(FsRoutes.TO_HEADER, to)
+        val reply = call(uploadHttp, req, 0, body as SentBody) {
+            if (it.code == 403) throw noAccess(it)
+            decode(it, UploadReply.serializer())
+        }
         if (reply.result != "saved" && reply.result != "renamed" && reply.result != "skipped") {
             throw FerryException.BadReply("upload result ${reply.result}")
         }
@@ -248,7 +267,7 @@ class FerryClient(
     override suspend fun outboxHash(id: Int, timeoutMs: Long): HashAnswer? {
         if (!infoSeen) info()
         if (!sha256Trailer) return null // a 2.1 PC: no hash endpoint (its outbox URL would read "hash" as a name)
-        return call(http, get("api/v1/outbox/$id/hash"), timeoutMs) { resp ->
+        return call(patient(timeoutMs), get("api/v1/outbox/$id/hash"), timeoutMs) { resp ->
             if (resp.code != 200) throw httpError(resp)
             decode(resp, HashAnswer.serializer())
         }
@@ -271,16 +290,27 @@ class FerryClient(
         return call(http, req, 15_000) { decode(it, FsMkdirAnswer.serializer()) }
     }
 
-    override suspend fun fsHash(loc: FsLoc, timeoutMs: Long): HashAnswer? =
-        call(http, getPath(FsUrls.path("api/v1/fs/hash", loc)), timeoutMs) { resp ->
-            if (resp.code != 200) throw httpError(resp)
-            decode(resp, HashAnswer.serializer())
+    override suspend fun fsHash(loc: FsLoc, timeoutMs: Long, fresh: Boolean): HashAnswer? {
+        val path = if (fresh) FsUrls.path("api/v1/fs/hash", loc, "fresh" to "1") else FsUrls.path("api/v1/fs/hash", loc)
+        return call(patient(timeoutMs), getPath(path), timeoutMs) { decode(it, HashAnswer.serializer()) }
+    }
+
+    override suspend fun fsShortcut(loc: FsLoc): ShortcutTarget =
+        call(http, getPath(FsUrls.path("api/v1/fs/shortcut", loc)), 15_000) { resp ->
+            if (resp.code == 409) {
+                val e = errorOf(resp)
+                throw FerryException.Shortcut(e?.reason ?: "unreadable", e?.drive)
+            }
+            decode(resp, ShortcutAnswer.serializer()).target
         }
 
     override fun absoluteUrl(urlPath: String): String =
         "http://${base.host}:${base.port}" + (if (urlPath.startsWith("/")) urlPath else "/$urlPath")
 
     // ---------------------------------------------------------------- plumbing
+
+    /** The other side reads a whole file before it answers with its hash: silence is allowed as long as the call. */
+    private fun patient(ms: Long): OkHttpClient = http.newBuilder().readTimeout(ms, TimeUnit.MILLISECONDS).build()
 
     private fun url(path: String): HttpUrl =
         HttpUrl.Builder().scheme("http").host(base.host).port(base.port).addPathSegments(path).build()
@@ -340,16 +370,30 @@ class FerryClient(
 
     private fun httpError(resp: Response): FerryException {
         if (resp.code == 507) return FerryException.DiskFull()
-        val err = try {
-            resp.body?.string()?.let { FerryJson.decodeFromString(ErrorReply.serializer(), it) }
-        } catch (e: Exception) {
-            null
-        }
-        if (resp.code == 422 && err?.reason == "hash_mismatch") return FerryException.HashMismatch()
-        if (resp.code == 403 && err?.reason == "not_home_network") return FerryException.NotHome()
-        if (resp.code == 409 && err?.reason == "bad_destination") return FerryException.BadDestination(err.message)
-        if (resp.code == 409 && err?.reason == "bad_name") return FerryException.ProgramRefused(err.text ?: err.message)
-        return FerryException.Http(resp.code, err?.message)
+        return httpError(resp.code, errorOf(resp))
+    }
+
+    private fun errorOf(resp: Response): ErrorReply? = try {
+        resp.body?.string()?.let { FerryJson.decodeFromString(ErrorReply.serializer(), it) }
+    } catch (e: Exception) {
+        null
+    }
+
+    /** 2.3: only an upload tells "may not save here" apart; for looking, `no_access` stays the PC's 403 of 2.2. */
+    private fun noAccess(resp: Response): FerryException {
+        val err = errorOf(resp)
+        return if (err?.reason == "no_access") FerryException.NoAccess() else httpError(resp.code, err)
+    }
+
+    private fun httpError(code: Int, err: ErrorReply?): FerryException {
+        if (code == 422 && err?.reason == "hash_mismatch") return FerryException.HashMismatch()
+        if (code == 403 && err?.reason == "not_home_network") return FerryException.NotHome()
+        if (code == 409 && err?.reason == "wrong_device") return FerryException.WrongDevice()
+        if (code == 503 && err?.reason == "busy") return FerryException.Busy()
+        if (code == 503 && err?.reason == "closed") return FerryException.Closed()
+        if (code == 409 && err?.reason == "bad_destination") return FerryException.BadDestination(err.message)
+        if (code == 409 && err?.reason == "bad_name") return FerryException.ProgramRefused(err.text ?: err.message)
+        return FerryException.Http(code, err?.message)
     }
 
     companion object {

@@ -66,9 +66,9 @@ object Notifications {
     }
 
     /** "18 saved · 2 already on PC" (+ "2 failed. Tap to retry" with a Retry action) [A22]. */
-    fun postResults(ctx: Context, s: Summary, pcName: String) {
+    fun postResults(ctx: Context, s: Summary, pcName: String, deviceType: String = app.ferry.core.device.Device.PC) {
         val w = TransferWords(ctx.resources)
-        val extras = w.summaryExtras(s, pcName)
+        val extras = w.summaryExtras(s, pcName, deviceType)
         val b = NotificationCompat.Builder(ctx, FerryApp.CH_RESULTS)
             .setSmallIcon(R.drawable.ic_stat_ferry)
             .setContentTitle(w.summary(s, pcName))

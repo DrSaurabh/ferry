@@ -89,6 +89,15 @@ data class FsHit(
 @Serializable
 data class FsSearch(val results: List<FsHit> = emptyList(), val truncated: Boolean = false)
 
+/** 2.3: where a shortcut on the PC leads (`fs/shortcut`). */
+@Serializable
+data class ShortcutTarget(val root: String, val parts: List<String> = emptyList(), val kind: String = "other", val name: String = "") {
+    val loc: FsLoc get() = FsLoc(root, parts)
+}
+
+@Serializable
+data class ShortcutAnswer(val target: ShortcutTarget)
+
 /** `POST fs/mkdir` answer (Ph25b; used from Ph27b). */
 @Serializable
 data class FsMkdirAnswer(val parts: List<String> = emptyList(), val existed: Boolean = false)

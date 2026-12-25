@@ -103,6 +103,8 @@ data class ErrorReply(
     val reason: String? = null,
     /** 2.2 (M206/M244(3)): `409 bad_name` carries the sentence the phone shows as is. */
     val text: String? = null,
+    /** 2.3: `fs/shortcut` with reason `no_drive`: its letter. */
+    val drive: String? = null,
 )
 
 @Serializable

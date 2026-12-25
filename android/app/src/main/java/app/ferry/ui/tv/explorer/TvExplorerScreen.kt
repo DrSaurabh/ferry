@@ -52,6 +52,7 @@ import app.ferry.core.fs.FsListing
 import app.ferry.core.fs.FsLoc
 import app.ferry.core.fs.FsRoot
 import app.ferry.core.fs.FsSort
+import app.ferry.core.fs.child
 import app.ferry.core.net.FerryApi
 import app.ferry.net.ConnectionState
 import app.ferry.player.ResumeRule
@@ -224,7 +225,7 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
     fun openNow(e: FsEntry) {
         val entries = listing?.entries.orEmpty()
         val here = loc ?: return
-        val target = here.child(e.name)
+        val target = here.child(e)
         TvExplorer.focusKey = "item:" + e.name
         message = null
         when (e.kind) {
@@ -236,14 +237,14 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
             }
             FsKind.VIDEO -> {
                 val videos = entries.filter { it.kind == FsKind.VIDEO }
-                val list = videos.map { PlayItem(it.name, absolute(here.child(it.name)), ResumeRule.key(it.name, it.size, it.mtimeMs)) }
+                val list = videos.map { PlayItem(it.name, absolute(here.child(it)), ResumeRule.key(it.name, it.size, it.mtimeMs)) }
                 val i = videos.indexOfFirst { it.name == e.name }.coerceAtLeast(0)
                 nav.push(Screen.TvPlayer(e.name, list[i].url, list[i].resumeKey, list, i))
                 cardOk(e.kind, opened = "tv_player")
             }
             FsKind.PHOTO -> {
                 val photos = entries.filter { it.kind == FsKind.PHOTO }
-                    .map { TvPhoto(it.name, absolute(here.child(it.name)), ResumeRule.key(it.name, it.size, it.mtimeMs), dateMs = it.mtimeMs) }
+                    .map { TvPhoto(it.name, absolute(here.child(it)), ResumeRule.key(it.name, it.size, it.mtimeMs), dateMs = it.mtimeMs) }
                 val i = photos.indexOfFirst { it.name == e.name }.coerceAtLeast(0)
                 nav.push(Screen.TvViewer(photos, i, slideshow = false))
                 cardOk(e.kind, opened = "tv_viewer")
@@ -314,7 +315,7 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
                     message = res.getString(R.string.tv_explorer_no_photos)
                     TvExplorerProbe.message = message
                 } else {
-                    val list = photos.map { TvPhoto(it.name, absolute(here.child(it.name)), ResumeRule.key(it.name, it.size, it.mtimeMs), dateMs = it.mtimeMs) }
+                    val list = photos.map { TvPhoto(it.name, absolute(here.child(it)), ResumeRule.key(it.name, it.size, it.mtimeMs), dateMs = it.mtimeMs) }
                     nav.push(Screen.TvViewer(list, 0, slideshow = true))
                 }
             }
@@ -484,7 +485,7 @@ private fun Tile(api: FerryApi, here: FsLoc, e: FsEntry, modifier: Modifier, onF
         Box(Modifier.fillMaxSize()) {
             if (e.thumb && !thumbFailed) {
                 AsyncImage(
-                    model = api.absoluteUrl(api.fsThumbUrl(here.child(e.name))),
+                    model = api.absoluteUrl(api.fsThumbUrl(here.child(e))),
                     contentDescription = e.name,
                     imageLoader = app.ferry.ui.tv.TvThumbnails.loader(LocalContext.current),
                     contentScale = ContentScale.Crop,

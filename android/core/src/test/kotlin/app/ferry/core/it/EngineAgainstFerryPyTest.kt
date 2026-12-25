@@ -1,5 +1,6 @@
 package app.ferry.core.it
 
+import app.ferry.core.ANY_PC
 import app.ferry.core.BytesSource
 import app.ferry.core.Opened
 import app.ferry.core.SystemClock
@@ -85,7 +86,7 @@ class EngineAgainstFerryPyTest {
 
     private fun engine(client: FerryApi, config: EngineConfig = EngineConfig()): UploadEngine {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO).also { scopes += it }
-        return UploadEngine(scope, { client }, { null }, SystemClock, config, log = {
+        return UploadEngine(scope, { client }, { null }, SystemClock, config, target = ANY_PC, log = {
             engineLog += it
             println("[engine ${System.currentTimeMillis() % 100_000}] $it")
         })

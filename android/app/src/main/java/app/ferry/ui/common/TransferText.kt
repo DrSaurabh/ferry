@@ -2,6 +2,7 @@ package app.ferry.ui.common
 
 import android.content.res.Resources
 import app.ferry.R
+import app.ferry.core.device.Device
 import app.ferry.core.upload.EngineState
 import app.ferry.core.upload.FailReason
 import app.ferry.core.upload.ItemRow
@@ -60,6 +61,10 @@ object TransferText {
     /** U3: "Done — N sent to <PC>" counts saved files; "· M already on the PC" only when M > 0. */
     fun doneCounts(s: Summary): Pair<Int, Int> = s.saved to s.alreadyOnPc
 
+    /** 2.3 (design §2.5): "12 of 40 sent": what is on the device now, of all files of the send. */
+    fun arrived(s: Summary): Int = s.saved + s.alreadyOnPc
+    fun all(s: Summary): Int = arrived(s) + s.failed + s.notSent + s.cancelled
+
     /**
      * A7 (CO8, V5): "Done" only when nothing is left over: no failed / not-sent file and no stop other than the
      * user's Cancel. Otherwise the title says "Not all sent" (disk full, older PC, time limit, failures).
@@ -113,23 +118,40 @@ class TransferWords(private val r: Resources) {
      * The lines under the summary: the shared-photo hint (2.2 B12: only when ≥ 1 shared item went without its
      * location), failed (Retry), and why the queue stopped.
      */
-    fun summaryExtras(s: Summary, pcName: String): List<String> = listOfNotNull(
+    fun summaryExtras(s: Summary, pcName: String, deviceType: String = Device.PC): List<String> = listOfNotNull(
         if (TransferText.sharedHint(s)) r.getString(R.string.shared_location_hint) else null,
-        stopLine(s, pcName),
+        stopLine(s, pcName, deviceType),
         if (TransferMath.retryable(s) > 0) r.getString(R.string.summary_failed, TransferMath.retryable(s)) else null,
     )
 
-    private fun stopLine(s: Summary, pcName: String): String? = when (val stop = s.stop) {
+    private fun stopLine(s: Summary, pcName: String, deviceType: String): String? = when (val stop = s.stop) {
         is StopReason.DiskFull -> stop.missingBytes?.takeIf { it > 0 }
             ?.let { r.getString(R.string.pc_disk_full_need, Format.size(it)) } ?: r.getString(R.string.pc_disk_full)
-        StopReason.PcNotFound -> r.getQuantityString(R.plurals.gave_up_waiting, s.notSent, pcName, s.notSent)
+        StopReason.PcNotFound -> if (deviceType == Device.PC) r.getQuantityString(R.plurals.gave_up_waiting, s.notSent, pcName, s.notSent)
+        else r.getString(R.string.device_gave_up, pcName, TransferText.arrived(s), TransferText.all(s))
+        StopReason.Closed -> r.getString(R.string.device_gave_up_closed, pcName, TransferText.arrived(s), TransferText.all(s))
         StopReason.OldPc -> r.getString(R.string.status_old_pc)
         StopReason.TimeLimit -> r.getString(R.string.time_limit)
         StopReason.HandedOver -> r.getString(R.string.queued_line, pcName)
         StopReason.Cancelled, null -> null
     }
 
-    fun row(row: ItemRow): String = when (val st = row.status) {
+    /** 2.3 (design §2.5): [run] = the send of this row; a phone or TV is called by its name. */
+    fun row(row: ItemRow, run: EngineState? = null): String =
+        (if (run == null || run.deviceType == Device.PC) null else onDevice(row, pcName(run))) ?: row(row, row.status)
+
+    private fun onDevice(row: ItemRow, name: String): String? {
+        val st = row.status
+        return when {
+            st is ItemStatus.Saved && TransferText.saved(row, st).let { it != TransferText.Saved.WithoutLocation && it != TransferText.Saved.Renamed } ->
+                r.getString(R.string.row_saved_on, name)
+            st is ItemStatus.AlreadyOnPc -> r.getString(R.string.row_already_on, name)
+            st is ItemStatus.NotSent && (st.reason == StopReason.PcNotFound || st.reason == StopReason.Closed) -> r.getString(R.string.row_not_sent_device, name)
+            else -> null
+        }
+    }
+
+    private fun row(row: ItemRow, st: ItemStatus): String = when (st) {
         ItemStatus.Waiting -> r.getString(R.string.row_waiting)
         ItemStatus.Checking -> r.getString(R.string.row_checking)
         is ItemStatus.Sending -> r.getString(R.string.row_sending, TransferMath.percent(st))
@@ -152,13 +174,15 @@ class TransferWords(private val r: Resources) {
             FailReason.NotIntact -> r.getString(R.string.row_failed_intact)
             FailReason.BadDestination -> r.getString(R.string.row_failed_dest)
             // M244(3): the PC's own sentence when it sent one (same words), else ours.
+            FailReason.NoAccess -> r.getString(R.string.row_failed_no_access)
+            FailReason.TooBig -> r.getString(R.string.row_failed_too_big)
             FailReason.ProgramRefused -> st.detail ?: r.getString(R.string.row_failed_program)
         }
         ItemStatus.Cancelled -> r.getString(R.string.row_cancelled)
         ItemStatus.Unreadable ->
             if (row.meta?.shareAgain == true) r.getString(R.string.row_share_again) else r.getString(R.string.row_unreadable, row.name)
         is ItemStatus.NotSent -> when (st.reason) {
-            StopReason.PcNotFound -> r.getString(R.string.row_not_sent)
+            StopReason.PcNotFound, StopReason.Closed -> r.getString(R.string.row_not_sent)
             is StopReason.DiskFull -> r.getString(R.string.row_not_sent_disk)
             StopReason.TimeLimit -> r.getString(R.string.row_not_sent_time)
             StopReason.OldPc -> r.getString(R.string.row_not_sent_old)

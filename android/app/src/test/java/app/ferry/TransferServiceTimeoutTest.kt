@@ -9,6 +9,8 @@ import app.ferry.core.upload.StopReason
 import app.ferry.core.upload.UploadEngine
 import app.ferry.core.upload.UploadItem
 import app.ferry.core.upload.UploadSource
+import app.ferry.core.upload.UploadTarget
+import app.ferry.core.device.DeviceKey
 import app.ferry.queue.HandOver
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -29,7 +31,8 @@ class TransferServiceTimeoutTest {
 
     @Test fun onTimeoutSavesTheQueueAndEndsHandedOver() = runTest {
         // No PC known at all: the engine waits (WaitingForPc) at once.
-        val engine = UploadEngine(backgroundScope, { null }, { null }, Clock { testScheduler.currentTime })
+        val engine = UploadEngine(backgroundScope, { null }, { null }, Clock { testScheduler.currentTime },
+            target = UploadTarget.of(DeviceKey(null, ""), "pc"))
         engine.add(listOf(UploadItem(1, source, "a.jpg", 1, 1), UploadItem(2, source, "b.jpg", 1, 1)))
         engine.state.first { it.phase == Phase.WaitingForPc }
         val steps = mutableListOf<String>()

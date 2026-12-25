@@ -116,7 +116,7 @@ class FakeDownloadApi(private val content: (String) -> ByteArray) : FerryApi {
     @Volatile var fsHash: (suspend (app.ferry.core.fs.FsLoc) -> HashAnswer?)? = null
     val fsHashAsked: MutableList<app.ferry.core.fs.FsLoc> = Collections.synchronizedList(mutableListOf())
 
-    override suspend fun fsHash(loc: app.ferry.core.fs.FsLoc, timeoutMs: Long): HashAnswer? {
+    override suspend fun fsHash(loc: app.ferry.core.fs.FsLoc, timeoutMs: Long, fresh: Boolean): HashAnswer? {
         fsHashAsked += loc
         return fsHash?.invoke(loc)
     }

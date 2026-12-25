@@ -1,6 +1,7 @@
 package app.ferry.core.it
 
 import app.ferry.core.HostPort
+import app.ferry.core.device.DeviceId
 import org.junit.Assert.fail
 import org.junit.Assume
 import java.io.Closeable
@@ -24,6 +25,8 @@ class FerryPcProcess private constructor(
     val discoveryPort: Int?,
     private val freeBytes: Long?,
     private val appDir: File?,
+    /** 2.3 (CP321): its device id. Every instance of one machine would have the same without `--test-id`; a restart keeps it. */
+    val testId: String,
 ) : Closeable {
     val inbox = File(root, "in")
     val outbox = File(root, "out")
@@ -75,7 +78,7 @@ class FerryPcProcess private constructor(
         val deadline = System.currentTimeMillis() + 15_000
         var last = ""
         while (System.currentTimeMillis() < deadline) {
-            val (pc, out) = launch(root, base.port, freeBytes, discoveryPort != null, appDir, 10_000)
+            val (pc, out) = launch(root, base.port, freeBytes, discoveryPort != null, appDir, 10_000, testId = testId)
             if (pc != null) return pc
             last = out
             Thread.sleep(500)
@@ -127,7 +130,7 @@ class FerryPcProcess private constructor(
             }
             val root = Files.createTempDirectory("ferry-it").toFile()
             for (d in listOf("in", "out", "data")) File(root, d).mkdirs()
-            val (pc, out) = launch(root, 0, freeBytes, discovery, appDir, 15_000, flipHash, fsTestRoot)
+            val (pc, out) = launch(root, 0, freeBytes, discovery, appDir, 15_000, flipHash, fsTestRoot, DeviceId.new())
             if (pc == null) {
                 root.deleteRecursively()
                 fail("ferry.py did not print FERRY_READY within 15 s\n--- output ---\n$out")
@@ -145,6 +148,7 @@ class FerryPcProcess private constructor(
             timeoutMs: Long,
             flipHash: Int? = null,
             fsTestRoot: File? = null,
+            testId: String,
         ): Pair<FerryPcProcess?, String> {
             val ferry = File(pcDir, "ferry.py")
             check(ferry.isFile) { "ferry.py not found at $ferry" }
@@ -152,7 +156,7 @@ class FerryPcProcess private constructor(
                 python, "-u", ferry.absolutePath, "--no-open", "--port", port.toString(),
                 "--discovery-port", if (discovery) "0" else "off",
                 "--inbox", File(root, "in").absolutePath, "--outbox", File(root, "out").absolutePath,
-                "--data-dir", File(root, "data").absolutePath,
+                "--data-dir", File(root, "data").absolutePath, "--test-id", testId,
             )
             if (freeBytes != null) cmd += listOf("--test-free-bytes", freeBytes.toString())
             if (appDir != null) cmd += listOf("--app-dir", appDir.absolutePath)
@@ -160,7 +164,7 @@ class FerryPcProcess private constructor(
             if (fsTestRoot != null) cmd += listOf("--fs-test-root", fsTestRoot.absolutePath)
             val pb = ProcessBuilder(cmd).redirectErrorStream(true).directory(root)
             pb.environment()["PYTHONIOENCODING"] = "utf-8"
-            if (flipHash != null || fsTestRoot != null) pb.environment()["FERRY_CI"] = "1"
+            pb.environment()["FERRY_CI"] = "1"
             val proc = pb.start()
             val output = StringBuffer()
             val lines = LinkedBlockingQueue<String>()
@@ -192,7 +196,7 @@ class FerryPcProcess private constructor(
                     return null to output.toString()
                 }
                 val disc = m.groupValues[2].toIntOrNull()
-                return FerryPcProcess(root, proc, output, HostPort("127.0.0.1", p), disc, freeBytes, appDir) to output.toString()
+                return FerryPcProcess(root, proc, output, HostPort("127.0.0.1", p), disc, freeBytes, appDir, testId) to output.toString()
             }
         }
     }

@@ -135,7 +135,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.TransferBody(st: Engi
     }
     HorizontalDivider()
     LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(st.items, key = { it.id }) { row -> RowLine(row, words, finished = !running) }
+        items(st.items, key = { it.id }) { row -> RowLine(row, words, st, finished = !running) }
     }
 }
 
@@ -144,7 +144,7 @@ private fun SummaryCard(st: EngineState, words: TransferWords) {
     val sum = st.summary ?: return
     val ctx = LocalContext.current
     // The summary line itself is the headline above; the card holds the extras and the actions.
-    val extras = words.summaryExtras(sum, words.pcName(st))
+    val extras = words.summaryExtras(sum, words.pcName(st), st.deviceType)
     val already = st.items.filter { TransferText.offersSendAnyway(it) }.map { it.id }
     if (extras.isEmpty() && already.isEmpty() && TransferMath.retryable(sum) == 0) return
     Card(Modifier.fillMaxWidth().testTag("transfer-summary")) {
@@ -165,13 +165,13 @@ private fun SummaryCard(st: EngineState, words: TransferWords) {
 }
 
 @Composable
-private fun RowLine(row: ItemRow, words: TransferWords, finished: Boolean) {
+private fun RowLine(row: ItemRow, words: TransferWords, run: EngineState, finished: Boolean) {
     val ctx = LocalContext.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         RowThumb(row)
         Column(Modifier.weight(1f)) {
             Text(row.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-            Text(Format.size(row.size) + " · " + words.row(row), Modifier.testTag("row-status-${row.id}"),
+            Text(Format.size(row.size) + " · " + words.row(row, run), Modifier.testTag("row-status-${row.id}"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (TransferText.warnsWithoutLocation(row)) FerryTokens.warning else MaterialTheme.colorScheme.onSurfaceVariant)
         }

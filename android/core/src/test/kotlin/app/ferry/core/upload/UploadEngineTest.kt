@@ -1,5 +1,6 @@
 package app.ferry.core.upload
 
+import app.ferry.core.ANY_PC
 import app.ferry.core.Clock
 import app.ferry.core.model.UploadReply
 import app.ferry.core.net.FerryApi
@@ -30,7 +31,7 @@ class UploadEngineTest {
     private fun item(name: String, size: Long = 100_000, original: Boolean = true, source: FakeSource = FakeSource(size, name)) =
         UploadItem(ids.incrementAndGet(), source, name, size, 1_600_000_000_000L, original)
 
-    private class Env(val scope: TestScope, config: EngineConfig, rediscover: (suspend () -> FerryApi?)?) {
+    private class Env(val scope: TestScope, config: EngineConfig, target: UploadTarget, rediscover: (suspend () -> FerryApi?)?) {
         val clock = Clock { scope.testScheduler.currentTime }
         val fake = FakeApi(clock)
         val rediscoverTimes = mutableListOf<Long>()
@@ -46,13 +47,14 @@ class UploadEngineTest {
             config,
             log = { println("[${clock.nowMs()}] $it") },
             onWaiting = { waitingCalls.incrementAndGet() },
+            target = target,
         )
 
         fun statuses(): Map<String, ItemStatus> = engine.state.value.items.associate { it.name to it.status }
     }
 
-    private fun TestScope.env(config: EngineConfig = EngineConfig(), rediscover: (suspend () -> FerryApi?)? = null) =
-        Env(this, config, rediscover)
+    private fun TestScope.env(config: EngineConfig = EngineConfig(), target: UploadTarget = ANY_PC, rediscover: (suspend () -> FerryApi?)? = null) =
+        Env(this, config, target, rediscover)
 
     private fun interval(events: List<String>, name: String): LongRange {
         val s = events.first { it.startsWith("start:$name@") }.substringAfter('@').toLong()
@@ -173,8 +175,8 @@ class UploadEngineTest {
     }
 
     @Test
-    fun waitingForPcEndsAfter30MinWithNotSent() = runTest { // [B20] (2.0 stop, kept behind giveUpHandsOver=false)
-        val env = env(EngineConfig(giveUpHandsOver = false))
+    fun waitingForPcEndsAfter30MinWithNotSent() = runTest { // [B20] (2.0 stop: a target that doesn't hand over)
+        val env = env(target = ANY_PC.copy(handsOver = false))
         env.fake.reachable = false
         env.engine.add(listOf(item("a.jpg"), item("b.jpg")))
         val s = env.engine.awaitFinished()

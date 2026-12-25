@@ -25,6 +25,11 @@ class FakeApi(private val clock: Clock, override val base: HostPort = HostPort("
     @Volatile var reachable = true
     @Volatile var oldPc = false
     @Volatile var infoFree: Long? = 1L shl 40
+    /** What `info` says about this device (2.3). */
+    @Volatile var id: String? = null
+    @Volatile var name = "FAKE-PC"
+    @Volatile var type = "pc"
+    @Volatile var infoError: (() -> Exception)? = null
     @Volatile var checkFree: Long? = 1L shl 40
     @Volatile var checkError: (() -> Exception)? = null
 
@@ -56,7 +61,8 @@ class FakeApi(private val clock: Clock, override val base: HostPort = HostPort("
         delay(5)
         if (!reachable) down()
         if (oldPc) throw FerryException.OldPc(1)
-        return PcInfo(app = "ferry", protocol = 2, version = "2.0.0", name = "FAKE-PC", freeBytes = infoFree)
+        infoError?.let { throw it() }
+        return PcInfo(app = "ferry", protocol = 2, version = "2.0.0", name = name, deviceType = type, freeBytes = infoFree, id = id)
     }
 
     override suspend fun checkBatch(files: List<CheckFile>): CheckBatchReply {

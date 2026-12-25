@@ -1,8 +1,13 @@
 package app.ferry.core.upload
 
 import app.ferry.core.Clock
+import app.ferry.core.device.Device
+import app.ferry.core.device.DeviceKey
+import app.ferry.core.device.Devices
 import app.ferry.core.model.CheckBatchReply
 import app.ferry.core.model.CheckFile
+import app.ferry.core.model.CheckResult
+import app.ferry.core.model.PcInfo
 import app.ferry.core.model.UploadReply
 import app.ferry.core.net.FerryApi
 import app.ferry.core.net.FerryException
@@ -38,6 +43,10 @@ import kotlinx.coroutines.withTimeoutOrNull
  * - "Body fully sent" is remembered per row: a later `skipped` counts as Saved; Cancel waits ≤ 10 s for its reply [B18].
  * - File changed (size at open or [FerryException.SourceChanged]) → refresh once and retry, then Failed [B5].
  *
+ * 2.3 (rule 0, design §1.7): **one engine is for one device**, its [target]. Bytes go only through a client whose `info`
+ * answered as that device since the last lost connection ([ask], [checked]); anything else that answers at the address
+ * counts as "not there". `503 busy` puts the row back for a few seconds, `503 closed` counts as "gone"; neither is a failure.
+ *
  * Row state lives behind one lock (all critical sections are short and never suspend); workers, the PC prober and
  * the state publisher are coroutines in the caller's [scope]. State is published at most every
  * [EngineConfig.progressEveryMs] (and once more when the run finishes).
@@ -53,6 +62,8 @@ class UploadEngine(
     private val onWaiting: () -> Unit = {},
     /** 2.2: catalogue event lines (`verify dir=up …`, plan §2.1); the app passes `AppGraph.event`. */
     private val event: (String, Array<out Pair<String, Any?>>) -> Unit = { _, _ -> },
+    /** 2.3: no default on purpose: nobody builds an engine without saying for which device (PR3). */
+    private val target: UploadTarget,
 ) {
     private class Row(var item: UploadItem) {
         var status: ItemStatus = ItemStatus.Waiting
@@ -65,6 +76,9 @@ class UploadEngine(
         var hashRetried = false
         /** Send anyway was used once on this row: a later duplicate answer is final (U4, Ph14). */
         var sentAnyway = false
+        var startedMs = 0L
+        /** 2.3: saved without its date (H240). */
+        var dateLost = false
         /** Progress of the current attempt. */
         var sent = 0L
         var job: Job? = null
@@ -87,8 +101,23 @@ class UploadEngine(
     private var stop: StopReason? = null
     private var waiting = false
     private var waitStart = 0L
-    private var current: FerryApi? = null
-    private var pcName: String? = null
+    /** Waited before [waitStart] without the device having taken anything since (parked, or it answers but refuses). */
+    private var waitedMs = 0L
+    private var parked = false
+    /** The wait began although the device answers `info` (`closed`, `wrong_device`): only a reply to a file ends the count. */
+    private var refused = false
+    /** The last thing heard from the device was that Ferry is closed there. */
+    private var closedThere = false
+    private var wrongLogged = false
+    /** Since when the device takes no file, only answers `busy`; null = not so. */
+    private var busySince: Long? = null
+    /** Who this run is for; a name gets its id from the first answer (design §1.4). */
+    private var key: DeviceKey = target.key
+    /** The client whose `info` proved to be this run's device; null while waiting. The only one files are sent with. */
+    private var checked: FerryApi? = null
+    /** The client used last, asked again while waiting. */
+    private var last: FerryApi? = null
+    private var pcName: String? = target.key.name.ifBlank { null }
     private var runJob: Job? = null
     private var runScope: CoroutineScope? = null
     private var proberJob: Job? = null
@@ -107,9 +136,12 @@ class UploadEngine(
     private val finished = MutableStateFlow<Summary?>(null)
 
     private val _state = MutableStateFlow(
-        EngineState(Phase.Idle, emptyList(), 0, 0, 0, null, null, null),
+        EngineState(Phase.Idle, emptyList(), 0, 0, 0, null, pcName, null, target.type),
     )
     val state: StateFlow<EngineState> = _state
+
+    /** 2.3: the device of this run; a key that was only a name has its id once the device has answered. */
+    val device: DeviceKey get() = synchronized(lock) { key }
 
     // ------------------------------------------------------------------ public API
 
@@ -240,6 +272,33 @@ class UploadEngine(
         }
     }
 
+    /**
+     * 2.3 (design §1.7): a run that is only waiting for its device makes room for another one: it stops looking, keeps its
+     * rows and the time it has waited. [resume] goes on, looking at once. Both do nothing in any other state.
+     */
+    fun park() {
+        synchronized(lock) {
+            if (!runningLocked() || !waiting || parked) return
+            log("parked")
+            parked = true
+            waitedMs += clock.nowMs() - waitStart
+            proberJob?.cancel()
+            proberJob = null
+            bump()
+        }
+    }
+
+    fun resume() {
+        synchronized(lock) {
+            if (!runningLocked() || !parked) return
+            log("goes on after ${waitedMs / 1000} s of waiting")
+            parked = false
+            waitStart = clock.nowMs()
+            proberJob = runScope?.launch { probeLoop(atOnce = true) }
+            bump()
+        }
+    }
+
     /** The items a hand-over left for the send queue (NotSent(HandedOver)), in selection order. */
     fun handedOverItems(): List<UploadItem> = synchronized(lock) {
         rows.filter { it.status == ItemStatus.NotSent(StopReason.HandedOver) }.map { it.item }
@@ -252,7 +311,7 @@ class UploadEngine(
      * suspending, so `TransferService`'s idle check cannot mistake a run that has just been started (state not
      * published yet) for a finished one [PB10] (Ph5a, B43).
      */
-    val isRunning: Boolean get() = synchronized(lock) { runningLocked() }
+    val isRunning: Boolean get() = synchronized(lock) { runningLocked() && !parked }
 
     // ------------------------------------------------------------------ run
 
@@ -264,6 +323,12 @@ class UploadEngine(
         finishedFlag = false
         finished.value = null
         waiting = false
+        waitedMs = 0
+        parked = false
+        refused = false
+        closedThere = false
+        busySince = null
+        checked = null
         pcAvailable.value = true
         speed.reset()
         runJob = scope.launch { runAll() }
@@ -293,20 +358,35 @@ class UploadEngine(
         }
     }
 
-    /** First contact: info() (OldPc stops everything [B15]); no PC → WaitingForPc. False = stopped. */
+    /** First contact: [ask] (OldPc stops everything [B15]); no answer, or another device → WaitingForPc. False = stopped. */
     private suspend fun connect(): Boolean {
-        var a = pick()
-        if (a == null) {
-            a = safeRediscover()
-            if (a != null) synchronized(lock) { current = a }
+        val known = synchronized(lock) { last } ?: api()
+        var why = "no PC known yet"
+        if (known != null) {
+            try {
+                ask(known)
+                return true
+            } catch (e: FerryException.OldPc) {
+                stopWith(StopReason.OldPc)
+                return false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                why = "info: $e"
+                if (e !is FerryException.WrongDevice) {
+                    enterWaiting(why)
+                    return true
+                }
+            }
         }
-        if (a == null) {
-            enterWaiting("no PC known yet")
+        // nobody known, or another device at that address: look for this run's own one now, not in 30 s
+        val found = safeRediscover()
+        if (found == null) {
+            enterWaiting(why)
             return true
         }
         return try {
-            val info = a.info()
-            synchronized(lock) { pcName = info.name }
+            ask(found)
             true
         } catch (e: FerryException.OldPc) {
             stopWith(StopReason.OldPc)
@@ -317,6 +397,46 @@ class UploadEngine(
             enterWaiting("info: $e")
             true
         }
+    }
+
+    /**
+     * Rule 0 (design §1.7): `info` of [a]. Only the device of this run may answer; then [a] is the client files are sent
+     * with. Another one → [FerryException.WrongDevice].
+     */
+    private suspend fun ask(a: FerryApi): PcInfo {
+        val info = try {
+            a.info()
+        } catch (e: FerryException.Closed) {
+            synchronized(lock) { closedThere = true }
+            throw e
+        }
+        val right = synchronized(lock) {
+            val ok = if (key.unknown) info.deviceType == target.type
+            else Devices.fits(key, info.id, info.name, info.deviceType) && (key.id != null || info.deviceType == target.type)
+            if (ok) {
+                if (key.id == null) key = DeviceKey.of(info.id, info.name.ifBlank { key.name })
+                pcName = info.name
+                checked = a
+                last = a
+                wrongLogged = false
+            }
+            ok
+        }
+        if (!right) {
+            wrongDevice()
+            throw FerryException.WrongDevice()
+        }
+        return info
+    }
+
+    /** Once per time the device is away, not for every try. */
+    private fun wrongDevice() {
+        val k = synchronized(lock) {
+            if (wrongLogged) return
+            wrongLogged = true
+            key
+        }
+        event("device", arrayOf("event" to "wrong_device", "id" to Devices.short(k), "type" to target.type))
     }
 
     private suspend fun worker() {
@@ -347,6 +467,7 @@ class UploadEngine(
         if (!next.ready) return Claim.Recheck
         next.status = ItemStatus.Sending(0, next.item.size)
         next.sent = 0
+        next.startedMs = clock.nowMs()
         next.cancelRequested = false
         inFlight++
         if (next.item.size > config.bigFileBytes) bigRow = next
@@ -370,7 +491,7 @@ class UploadEngine(
                 b
             }
             if (batch.isEmpty()) return true
-            val a = pick()
+            val a = synchronized(lock) { checked }
             if (a == null) {
                 revert(batch)
                 enterWaiting("no PC for check-batch")
@@ -380,7 +501,7 @@ class UploadEngine(
             var free: Long? = null
             // Results are applied only after the last chunk, together with the space decision, so the other
             // worker cannot claim a row before "needed > free" has been checked [B3] (Ph2b run 1).
-            val results = ArrayList<Pair<Row, String?>>(batch.size)
+            val results = ArrayList<Pair<Row, CheckResult>>(batch.size)
             var unchecked: List<Row> = emptyList()
             // 2.2 (X3): one check-batch per destination folder (a "Send to Ferry inbox instead" row joins the inbox's).
             val chunks = batch.groupBy { it.item.dest }.values.flatMap { it.chunked(config.checkChunk) }
@@ -392,25 +513,28 @@ class UploadEngine(
                     revert(batch)
                     return false
                 } catch (e: Exception) {
-                    if (e !is FerryException.Unreachable && answers(a)) {
+                    val away = e is FerryException.Unreachable || e is FerryException.Closed || e is FerryException.WrongDevice
+                    if (!away && answers(a)) {
                         // [B4] the PC is there but could not check: upload unchecked (its hash still dedupes)
                         log("check-batch failed ($e); uploading unchecked")
                         unchecked = chunks.drop(index).flatten()
                         break
                     }
                     revert(batch)
-                    enterWaiting("check-batch: $e")
+                    if (e is FerryException.WrongDevice) wrongDevice()
+                    enterWaiting("check-batch: $e", e)
                     return false
                 }
-                for ((k, r) in chunk.withIndex()) results += r to reply.results[k].duplicate
+                for ((k, r) in chunk.withIndex()) results += r to reply.results[k]
                 needed += reply.neededBytes
                 if (reply.freeBytes != null) free = reply.freeBytes
             }
             synchronized(lock) {
-                for ((r, dup) in results) {
+                for ((r, res) in results) {
                     if (r.status !is ItemStatus.Checking) continue // cancelled or stopped meanwhile
                     r.checked = true
-                    r.status = if (dup != null) ItemStatus.AlreadyOnPc(dup, identical = r.sentAnyway) else ItemStatus.Waiting
+                    val dup = res.duplicate
+                    r.status = if (dup != null) ItemStatus.AlreadyOnPc(dup, r.sentAnyway, res.loc) else ItemStatus.Waiting
                 }
                 for (r in unchecked) {
                     if (r.status !is ItemStatus.Checking) continue
@@ -467,7 +591,7 @@ class UploadEngine(
                 changes.first { it != v }
             }
         }
-        val a = pick()
+        val a = synchronized(lock) { checked }
         if (a == null) {
             synchronized(lock) { requeueLocked(row) }
             enterWaiting("no PC for upload")
@@ -526,17 +650,23 @@ class UploadEngine(
                 event("verify", arrayOf("dir" to "up", "result" to if (again) "retry_ok" else "ok", "size" to item.size))
             }
             synchronized(lock) {
+                waitedMs = 0 // it took a file (or has it): the next wait counts from zero
+                refused = false
+                closedThere = false
+                busySince = null
+                row.dateLost = reply.dateKept == false && reply.result != "skipped"
                 // 2.2 (B12): the PC's own check is the second line of defence; the row keeps the worse answer.
                 val meta = row.item.meta
                 if (meta != null && meta.media && meta.gps != Gps.Removed && LocationLoss.pcSaysLost(meta.gps, reply.gps)) {
                     row.item = row.item.copy(meta = meta.copy(gps = Gps.Removed))
                 }
+                val ok = reply.verified == true
                 val st = when (reply.result) {
-                    "saved" -> ItemStatus.Saved(reply.savedAs, false)
-                    "renamed" -> ItemStatus.Saved(reply.savedAs, true)
+                    "saved" -> ItemStatus.Saved(reply.savedAs, false, reply.loc, ok)
+                    "renamed" -> ItemStatus.Saved(reply.savedAs, true, reply.loc, ok)
                     // [B18] an earlier attempt delivered every byte: this transfer did save it
-                    else -> if (row.bodySentOnce) ItemStatus.Saved(reply.savedAs, false)
-                    else ItemStatus.AlreadyOnPc(reply.savedAs, identical = row.sentAnyway) // U4: final after Send anyway
+                    else -> if (row.bodySentOnce) ItemStatus.Saved(reply.savedAs, false, reply.loc, ok)
+                    else ItemStatus.AlreadyOnPc(reply.savedAs, row.sentAnyway, reply.loc) // U4: final after Send anyway
                 }
                 endLocked(row, st)
             }
@@ -578,15 +708,51 @@ class UploadEngine(
                 log("$name: 409 bad_name (program outside the inbox)")
                 end(row, ItemStatus.Failed(FailReason.ProgramRefused, e.text))
             }
+            is FerryException.Busy -> busy(row)
+            is FerryException.Closed, is FerryException.WrongDevice -> { // as if it went away; the row keeps its place
+                log("$name: ${e.message}")
+                if (e is FerryException.WrongDevice) wrongDevice()
+                synchronized(lock) { requeueLocked(row) }
+                enterWaiting("upload: $e", e)
+            }
+            is FerryException.NoAccess -> {
+                log("$name: 403 no_access")
+                end(row, ItemStatus.Failed(FailReason.NoAccess))
+            }
             is FerryException.Http -> {
                 log("$name: HTTP ${e.code} ${e.serverMessage}")
-                val reason = if (e.code == 400 || e.code == 411 || e.code == 413) FailReason.BadRequest else FailReason.PcError
+                val reason = when (e.code) {
+                    413 -> if (target.type == Device.PC) FailReason.BadRequest else FailReason.TooBig
+                    400, 411 -> FailReason.BadRequest
+                    else -> FailReason.PcError
+                }
                 end(row, ItemStatus.Failed(reason, e.serverMessage))
             }
             is FerryException.Unreachable, is FerryException.ConnectionLost, is FerryException.Timeout -> netFailure(row, a, e as FerryException)
             is FerryException.BadReply -> end(row, ItemStatus.Failed(FailReason.PcError, e.message))
             else -> end(row, ItemStatus.Failed(FailReason.PcError, e.toString()))
         }
+    }
+
+    /**
+     * 2.3 (design §2.5): the device has no room for another upload right now. The row goes back, this worker tries again after
+     * a few seconds. As long as another file of this run is moving that is fine; with nothing moving for the whole limit the
+     * device counts as gone.
+     */
+    private suspend fun busy(row: Row) {
+        val now = clock.nowMs()
+        val over = synchronized(lock) {
+            requeueLocked(row)
+            val since = busySince ?: now.also { busySince = it }
+            // two rows that are both refused are "in flight" for a moment, too: only a file on its way for longer counts
+            now - since >= target.waitLimitMs && rows.none { it.status is ItemStatus.Sending && now - it.startedMs > config.busyRetryMs * 2 }
+        }
+        log("${row.item.name}: 503 busy")
+        if (over) {
+            giveUp()
+            return
+        }
+        withTimeoutOrNull(config.busyRetryMs) { changes.first { synchronized(lock) { stop != null } } }
     }
 
     /** Step 6. */
@@ -601,7 +767,7 @@ class UploadEngine(
         }
         log("${row.item.name}: $e (sent ${row.sent})")
         val info = try {
-            a.info()
+            ask(a)
         } catch (x: FerryException.OldPc) {
             stopWith(StopReason.OldPc)
             end(row, ItemStatus.NotSent(StopReason.OldPc))
@@ -688,16 +854,23 @@ class UploadEngine(
 
     // ------------------------------------------------------------------ waiting for the PC (step 6)
 
-    private fun enterWaiting(why: String) {
-        synchronized(lock) {
-            if (stop != null || waiting) return
+    /** [cause]: the device (or another one) answered and refused; then only a file it takes ends the count of the wait. */
+    private fun enterWaiting(why: String, cause: Exception? = null) {
+        val k = synchronized(lock) {
+            if (stop != null) return
+            if (cause != null) refused = true
+            if (cause is FerryException.Closed) closedThere = true
+            checked = null
+            if (waiting) return
             waiting = true
             waitStart = clock.nowMs()
             pcAvailable.value = false
             log("waiting for PC: $why")
             bump()
             proberJob = runScope?.launch { probeLoop() }
+            key
         }
+        if (target.type != Device.PC) event("device", arrayOf("event" to "gone", "id" to Devices.short(k), "type" to target.type, "in_use" to "yes"))
         try {
             onWaiting()
         } catch (e: Exception) {
@@ -705,40 +878,47 @@ class UploadEngine(
         }
     }
 
-    private suspend fun probeLoop() {
+    /** [atOnce]: after [resume] look before the first pause and before the limit counts, wherever the device may be now. */
+    private suspend fun probeLoop(atOnce: Boolean = false) {
         var lastRediscover = synchronized(lock) { waitStart }
+        var first = atOnce
         while (true) {
-            delay(config.probeEveryMs)
+            if (!first) delay(config.probeEveryMs)
             val now = clock.nowMs()
-            if (now - synchronized(lock) { waitStart } >= config.waitLimitMs) {
-                log("PC not found for ${config.waitLimitMs / 60_000} min")
-                stopWith(if (config.giveUpHandsOver) StopReason.HandedOver else StopReason.PcNotFound) // [B20], M5
+            if (!first && synchronized(lock) { waitedMs + now - waitStart } >= target.waitLimitMs) {
+                log("PC not found for ${target.waitLimitMs / 60_000} min")
+                giveUp()
                 return
             }
-            var a = pick()
-            if (now - lastRediscover >= config.rediscoverEveryMs) {
+            var found: FerryApi? = null
+            if (first || now - lastRediscover >= config.rediscoverEveryMs) {
                 lastRediscover = now
-                val found = safeRediscover()
-                if (found != null) {
-                    synchronized(lock) { current = found }
-                    a = found
-                }
+                found = safeRediscover()
+                if (found != null) synchronized(lock) { last = found }
             }
-            if (a == null) continue
-            val ok = try {
-                val info = a.info()
-                synchronized(lock) { pcName = info.name }
-                true
-            } catch (e: FerryException.OldPc) {
-                stopWith(StopReason.OldPc)
-                return
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                false
+            first = false
+            // the one just found, where the app sees it now, where it was: whoever answers must be this run's device
+            val places = listOfNotNull(found, api(), synchronized(lock) { last }).distinctBy { it.base }
+            var ok = false
+            for (a in places) {
+                ok = try {
+                    ask(a)
+                    true
+                } catch (e: FerryException.OldPc) {
+                    if (places.size > 1) continue // that address has another PC now
+                    stopWith(StopReason.OldPc)
+                    return
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    false
+                }
+                if (ok) break
             }
             if (ok) {
                 synchronized(lock) {
+                    if (parked || !waiting) return // parked while it answered: [resume] looks again
+                    waitedMs = if (refused) waitedMs + clock.nowMs() - waitStart else 0
                     waiting = false
                     proberJob = null
                     pcAvailable.value = true
@@ -750,8 +930,15 @@ class UploadEngine(
         }
     }
 
+    /** The limit is over: a PC's rest waits in its queue; a phone's or TV's run ends (design §2.5). */
+    private fun giveUp() = stopWith(when { // [B20], M5
+        target.handsOver -> StopReason.HandedOver
+        synchronized(lock) { closedThere } -> StopReason.Closed
+        else -> StopReason.PcNotFound
+    })
+
     private suspend fun answers(a: FerryApi): Boolean = try {
-        a.info()
+        ask(a)
         true
     } catch (e: FerryException.OldPc) {
         stopWith(StopReason.OldPc)
@@ -770,8 +957,6 @@ class UploadEngine(
         log("rediscover: $e")
         null
     }
-
-    private fun pick(): FerryApi? = synchronized(lock) { current } ?: api()
 
     // ------------------------------------------------------------------ row bookkeeping (under lock)
 
@@ -803,6 +988,7 @@ class UploadEngine(
         r.netFailures = 0
         r.refreshed = false
         r.hashRetried = false
+        r.dateLost = false
         r.cancelRequested = false
         r.sent = 0
     }
@@ -819,6 +1005,7 @@ class UploadEngine(
         proberJob?.cancel()
         proberJob = null
         waiting = false
+        parked = false
         pcAvailable.value = true
         bump()
     }
@@ -882,7 +1069,7 @@ class UploadEngine(
         val now = clock.nowMs()
         val bps = if (phase == Phase.Sending) speed.bytesPerSecond(now) else 0L
         val eta = if (bps > 0) (total - sent + bps - 1) / bps else null
-        return EngineState(phase, items, sent, total, bps, eta, pcName, if (finishedFlag) summaryLocked() else null)
+        return EngineState(phase, items, sent, total, bps, eta, pcName, if (finishedFlag) summaryLocked() else null, target.type)
     }
 
     private fun summaryLocked(): Summary {
@@ -891,6 +1078,7 @@ class UploadEngine(
         var already = 0
         var withoutLocation = 0
         var sharedWithout = 0
+        var withoutDate = 0
         var failed = 0
         var notSent = 0
         var cancelled = 0
@@ -899,6 +1087,7 @@ class UploadEngine(
                 is ItemStatus.Saved -> {
                     saved++
                     if (st.renamed) renamed++
+                    if (r.dateLost) withoutDate++
                     if (LocationLoss.lost(r.item.original, r.item.meta)) {
                         withoutLocation++
                         if (r.item.meta?.shared == true) sharedWithout++
@@ -912,7 +1101,7 @@ class UploadEngine(
                 else -> {}
             }
         }
-        return Summary(saved, renamed, already, withoutLocation, failed, notSent, cancelled, stop, sharedWithout)
+        return Summary(saved, renamed, already, withoutLocation, failed, notSent, cancelled, stop, sharedWithout, withoutDate)
     }
 
     private fun closeQuietly(c: java.io.Closeable) {

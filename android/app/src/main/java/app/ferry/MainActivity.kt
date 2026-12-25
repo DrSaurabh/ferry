@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import app.ferry.core.HostPort
 import app.ferry.media.SendCoordinator
 import app.ferry.net.ConnectionManager
 import kotlinx.coroutines.delay
@@ -60,6 +61,7 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG && intent?.getBooleanExtra(EXTRA_TREAT_LOOPBACK_AS_FOREIGN, false) == true) {
             AppGraph.homeNetworks.treatLoopbackAsForeign = true // CP207/CP223: refusal tests through loopback
         }
+        debugPeersFrom(intent)
         val override = if (BuildConfig.DEBUG) intent?.getStringExtra(DeviceMode.EXTRA_UI) else null
         val tv = DeviceMode.isTv(this, override)
         AppGraph.isTv = tv
@@ -157,8 +159,14 @@ class MainActivity : ComponentActivity() {
     /** singleTask: a notification tap while Ferry is open arrives here. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        debugPeersFrom(intent)
         setIntent(intent)
         openFrom(intent)
+    }
+
+    /** 2.3 (CP320), debug builds only, also while running: devices that no broadcast reaches; an empty text takes them away. */
+    private fun debugPeersFrom(i: Intent?) {
+        if (BuildConfig.DEBUG) i?.getStringExtra(EXTRA_PEERS)?.let { AppGraph.debugPeers = it.split(',').mapNotNull(HostPort::parse) }
     }
 
     /** Extra `open = transfer | fromPc | remote` (from the notifications) pushes that screen (plan §4.2) [A24]. */
@@ -288,6 +296,8 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_TREAT_LOOPBACK_AS_FOREIGN = "app.ferry.debug.TREAT_LOOPBACK_AS_FOREIGN"
         /** Debug only (CP223, Ph23): the B19 "not found" window in seconds (default 10). */
         const val EXTRA_UNREACHABLE_S = "app.ferry.debug.UNREACHABLE_S"
+        /** Debug only (CP320): `host:port,…`, added to what discovery finds. */
+        const val EXTRA_PEERS = "app.ferry.debug.PEERS"
         const val OPEN_FROM_PC = "fromPc"
         const val OPEN_REMOTE = "remote"
     }

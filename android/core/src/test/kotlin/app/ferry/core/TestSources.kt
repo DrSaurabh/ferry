@@ -1,9 +1,11 @@
 package app.ferry.core
 
+import app.ferry.core.device.DeviceKey
 import app.ferry.core.upload.OpenedSource
 import app.ferry.core.upload.SourceMeta
 import app.ferry.core.upload.UploadItem
 import app.ferry.core.upload.UploadSource
+import app.ferry.core.upload.UploadTarget
 import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.security.MessageDigest
@@ -18,6 +20,9 @@ class BytesSource(private val bytes: ByteArray, override val displayName: String
 class Opened(override val stream: InputStream, override val length: Long) : OpenedSource {
     override fun close() = stream.close()
 }
+
+/** Tests of 2.2 that don't care which PC: whoever answers first. */
+val ANY_PC = UploadTarget.of(DeviceKey(null, ""), "pc")
 
 private val ids = AtomicLong()
 

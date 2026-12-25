@@ -2,6 +2,7 @@ package app.ferry.data
 
 import android.content.Context
 import app.ferry.core.HostPort
+import app.ferry.core.device.DeviceId
 import app.ferry.core.discovery.PcStore
 
 /**
@@ -120,6 +121,15 @@ class Prefs(ctx: Context) : PcStore {
             sp.getString(K_INSTALL_ID, null) ?: newInstallId().also { sp.edit().putString(K_INSTALL_ID, it).commit() }
         }
 
+    /**
+     * 2.3 (design §1.1): this device's id for other Ferry devices, 16 hex, random, made once, never shown. Not the
+     * [installId] of the log folders. Kept by [clear]: with a new one it would be another device.
+     */
+    val deviceId: String
+        get() = sp.getString(K_DEVICE_ID, null)?.takeIf(DeviceId::ok) ?: synchronized(this) {
+            sp.getString(K_DEVICE_ID, null)?.takeIf(DeviceId::ok) ?: DeviceId.new().also { sp.edit().putString(K_DEVICE_ID, it).commit() }
+        }
+
     /** The user's own name for this phone (Settings, H76); null/blank = the system name. */
     var deviceNameOverride: String?
         get() = sp.getString(K_DEVICE_NAME, null)?.takeIf { it.isNotBlank() }
@@ -138,7 +148,11 @@ class Prefs(ctx: Context) : PcStore {
     /** Tests start from a clean state (plan §4.14: never `pm clear`, which would drop granted permissions). */
     fun clear() {
         val id = sp.getString(K_INSTALL_ID, null)
-        sp.edit().clear().apply { if (id != null) putString(K_INSTALL_ID, id) }.commit()
+        val device = sp.getString(K_DEVICE_ID, null)
+        sp.edit().clear().apply {
+            if (id != null) putString(K_INSTALL_ID, id)
+            if (device != null) putString(K_DEVICE_ID, device)
+        }.commit()
     }
 
     private fun host(key: String): HostPort? = sp.getString(key, null)?.let { HostPort.parse(it) }
@@ -161,6 +175,7 @@ class Prefs(ctx: Context) : PcStore {
         const val K_MEDIA_DENIED = "media_denied"
         const val K_LOG_DETAILED = "log_detailed"
         const val K_INSTALL_ID = "install_id"
+        const val K_DEVICE_ID = "device_id" // 2.3 (Ph45)
         const val K_DEVICE_NAME = "device_name_override"
         const val K_WAITING_SINCE = "waiting_since"
         const val K_CHECKS_STOPPED = "checks_stopped"
