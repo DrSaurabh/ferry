@@ -1,0 +1,21 @@
+/* Ferry 2.3 reader prototype: book pages from CSS columns, no script. The WebView is only as big as the text area
+   (margins are drawn by Ferry around it), so the last page lines up: scroll range = (pages-1) * (100vw + gap). */
+html { margin: 0 !important; padding: 0 !important; height: 100% !important; background: #0E1116 !important; direction: ltr !important; }
+body { margin: 0 !important; padding: 0 !important; border: 0 !important; box-sizing: border-box !important; position: static !important;
+  width: 100vw !important; max-width: none !important; min-width: 0 !important; height: 100vh !important; min-height: 0 !important; max-height: none !important;
+  -webkit-column-width: 100vw !important; column-width: 100vw !important; -webkit-column-count: auto !important; column-count: auto !important;
+  -webkit-column-gap: 48px !important; column-gap: 48px !important; -webkit-column-fill: auto !important; column-fill: auto !important;
+  overflow: visible !important; direction: ltr !important; color: #E8EDF4 !important; background: transparent !important;
+  font: 22px/1.55 serif; orphans: 1; widows: 1; overflow-wrap: break-word; word-break: break-word; }
+/* right-to-left books: Ferry adds class ferry-rtl to body; pages still run left to right, the text does not */
+body.ferry-rtl > * { direction: rtl !important; }
+body * { max-width: 100% !important; box-sizing: border-box; position: static !important; color: inherit !important; background-color: transparent !important; }
+body p, body div, body li, body blockquote, body td, body th, body dd, body dt, body section, body article { line-height: inherit !important; }
+body div, body section, body article, body main, body p, body blockquote, body ul, body ol, body li, body table, body pre, body figure {
+  height: auto !important; max-height: none !important; min-height: 0 !important; overflow: visible !important; min-width: 0 !important;
+  -webkit-column-count: auto !important; column-count: auto !important; -webkit-column-width: auto !important; column-width: auto !important; }
+h1, h2, h3, h4, h5, h6 { line-height: 1.25 !important; break-after: avoid; -webkit-column-break-after: avoid; break-inside: avoid; -webkit-column-break-inside: avoid; }
+img, svg, video { max-width: 100% !important; max-height: 88vh !important; height: auto !important; object-fit: contain; break-inside: avoid; -webkit-column-break-inside: avoid; }
+pre, code { white-space: pre-wrap !important; }
+tr { break-inside: avoid; -webkit-column-break-inside: avoid; }
+a { color: #3DDCFF !important; }
