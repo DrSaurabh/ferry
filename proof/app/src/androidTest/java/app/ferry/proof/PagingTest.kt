@@ -34,7 +34,7 @@ class PagingTest {
     private lateinit var w: PagedWeb
     private var extraCss = ""
     private var plainCss = false      // control: the 2.2 way, no columns
-    private var dropMeta = false
+    private var dropMeta = false; private var bookMeta: String? = null; private var ourMeta = false
     @Volatile private var finished = 0
     @Volatile private var finishedAt = 0L
     private val asked = CopyOnWriteArrayList<String>()
@@ -58,6 +58,8 @@ class PagingTest {
             n == "reader.css" && plainCss -> "body{background:#0E1116;color:#E8EDF4;font:22px/1.55 serif;margin:0}".toByteArray()
             n == "reader.css" -> (String(raw) + "\n" + extraCss).toByteArray()
             n.endsWith(".html") && dropMeta -> String(raw).replace(Regex("<meta name=\"viewport\"[^>]*>"), "").toByteArray()
+            n.endsWith(".html") && bookMeta != null -> String(raw).replace(Regex("<meta name=\"viewport\"[^>]*>"), "<meta name=\"viewport\" content=\"$bookMeta\">")
+                .let { if (ourMeta) it.replace("</head>", "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1\"></head>") else it }.toByteArray()
             else -> raw
         }
         val mime = when (n.substringAfterLast('.')) { "css" -> "text/css"; "png" -> "image/png"; else -> "text/html" }
@@ -67,7 +69,9 @@ class PagingTest {
     private fun setUp() {
         act = ins.startActivitySync(Intent(ins.targetContext, HostActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as HostActivity
         density = act.resources.displayMetrics.density
-        val (dw, dh) = if (layout == "tv") 720f to 404f else 379f to 700f
+        val m = android.util.DisplayMetrics(); act.windowManager.defaultDisplay.getRealMetrics(m)
+        val (dw, dh) = if (layout == "tv") 720f to 404f else if (layout == "phone") 379f to 700f else
+            (kotlin.math.floor(m.widthPixels / density) - 32) to (kotlin.math.floor(m.heightPixels / density) - 120)
         // round 2: the text area is a whole number of CSS px; its size in px is rounded DOWN (up gives a layout 1 CSS px wider)
         cssW = dw.toInt(); vw = kotlin.math.floor(dw * density + 0.001f).toInt(); vh = kotlin.math.floor(dh * density + 0.001f).toInt()
         main {
@@ -283,5 +287,39 @@ class PagingTest {
         if (layout == "tv") { val (fin, vis, st) = load("big.html", 60000)
             out("big 3 MB|finished ${fin}ms|visual +${vis}ms|rule +${st.ruleMs}ms ${if (st.ok) "ok" else "WRONG ${st.ruleRange} then ${st.last}"}|pages ${pagesOf(st.last)}|trace ${st.trace}|contentHeight ${main { w.contentHeight }}") }
         main { (w.parent as ViewGroup).removeView(w); w.destroy() }
+    }
+
+    /** Round 5: any density. Is the column where we scroll to, on every sampled page, and does the last page hold something? */
+    @Test fun t7_density() {
+        setUp()
+        for (z in listOf(100, 200)) { extraCss = "p{border-left:4px solid #FF00FF!important}"
+            main { w.settings.textZoom = z }; val (_, _, st) = load("plain.html"); val n = pagesOf(st.last); val step = stepOf(st.last, n)
+            val xs = sample(n, 10).map { p -> main { w.scrollTo((p * step).roundToInt(), 0) }; Thread.sleep(350); left(shot(), ::magenta) }
+            out("density|$density|text ${cssW} CSS px = $vw px|zoom $z|pages $n|step ${"%.4f".format(step)} vs ${(cssW + 48) * density}|column edge on 10 pages $xs|contentHeight ${main { (w.contentHeight * w.scale).toInt() }} view $vh") }
+        extraCss = ""
+    }
+    @Test fun t8_last_page() {
+        setUp()
+        for (fix in listOf(false, true)) { extraCss = if (fix) "body>:last-child{margin-bottom:0!important}" else ""; val l = ArrayList<String>()
+            for (c in listOf("chapter", "nested", "log", "plain")) for (z in listOf(80, 100, 120, 140, 160, 180, 200)) { main { w.settings.textZoom = z }
+                val st = load("$c.html").third; val n = pagesOf(st.last); main { w.scrollTo(((n - 1) * stepOf(st.last, n)).roundToInt(), 0) }; Thread.sleep(500)
+                if (!hasInk(shot())) l += "$c@$z p$n" }
+            out("last page|${if (fix) "last block without bottom margin" else "as in the prototype"}|of 28 chapters, blank last pages: $l") }
+        extraCss = ""
+    }
+    @Test fun t8_fast_turns() {
+        setUp(); main { w.settings.textZoom = 100 }; val st = load("plain.html").third; val n = pagesOf(st.last); val step = stepOf(st.last, n)
+        for (gap in listOf(20L, 60L, 200L)) { var miss = 0; var stay = 0; val k = if (gap == 200L) 100 else n - 1
+            for (p in 1..k) { val x = (p * step).roundToInt(); main { w.scrollTo(x, 0) }; Thread.sleep(gap)
+                if (abs(main { w.scrollX } - x) > 2) { miss++; Thread.sleep(400); if (abs(main { w.scrollX } - x) > 2) stay++ } }
+            out("fast turns|one each ${gap}ms|$k turns, wrong place after the turn $miss, still wrong 400 ms later $stay") }
+    }
+    @Test fun t9_viewport() {
+        setUp()
+        for (m in listOf("width=1200", "width=600, height=800", "width=1200, initial-scale=0.5", "initial-scale=2", "user-scalable=no, width=320")) for (o in listOf(false, true)) {
+            bookMeta = m; ourMeta = o; val st = load("chapter.html").third; val n = pagesOf(st.last)
+            main { w.scrollTo((3 * stepOf(st.last, n)).roundToInt(), 0) }; Thread.sleep(400); val s = shot()
+            out("viewport tag of the book|$m|ours added after it $o|scale ${main { w.scale }} density $density|range ${st.last} pages $n step ${"%.3f".format(stepOf(st.last, n))}|contentHeight ${main { (w.contentHeight * w.scale).toInt() }} view $vh|edge ink ${edge(s)}") }
+        bookMeta = null; ourMeta = false
     }
 }
