@@ -289,3 +289,4 @@ User-given permissions: use GitHub Actions minutes freely; self-approve stages; 
 | H245 | 2.3 design (25 Dec) | The phone's Devices tab has Continue reading and Received on top | Otherwise neither is found again; no file manager (Claude, to review) |
 | H246 | 2.3 design (25 Dec) | Guide with 11 cards instead of 15 | Same content, less to swipe (Claude, to review) |
 | H247 | 2.3 design (25 Dec) | Shortcuts can be opened but not ticked; a shortcut to a shortcut isn't followed | Simple and safe (Claude, to review) |
+| H248 | 2.3 plan audit (25 Dec) | A PC's id is computed from the machine and the Windows account, then stored | A PC whose id changes would never be found again, and its waiting sends would stay (Claude, to review) |
