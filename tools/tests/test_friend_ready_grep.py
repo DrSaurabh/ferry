@@ -15,7 +15,8 @@ import re
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 GUIDE = "docs/guide/guide.md"
 README = "pc/README.txt"
-STRINGS = "android/app/src/main/res/values/strings.xml"
+VALUES = "android/app/src/main/res/values"
+STRINGS = VALUES + "/strings.xml"
 WINDOW = ["pc/window/page.html", "pc/window/app.js", "pc/window/style.css"]
 REPO_CONSTANTS = {"pc/updater.py": "UPDATE_REPO", "android/core/src/main/kotlin/app/ferry/core/setup/PcZipFetch.kt": "REPO"}
 EXAMPLE_ADDRESSES = {"192.168.1.5", "192.168.1.23", "192.168.1.30"}
@@ -30,6 +31,12 @@ NOT_PLAIN = re.compile(r"for Claude|to Claude|tell Claude|SHA-?256|\bA–B\b|2\.
 def read(rel):
     with open(os.path.join(ROOT, *rel.split("/")), encoding="utf-8") as fh:
         return fh.read()
+
+
+def string_files():
+    """strings.xml and every strings_*.xml (2.3, CP306): all that the app says."""
+    found = sorted(glob.glob(os.path.join(ROOT, *VALUES.split("/"), "strings*.xml")))
+    return [VALUES + "/" + os.path.basename(p) for p in found]
 
 
 def problems(text):
@@ -87,7 +94,10 @@ def test_guide_and_readme():
 
 
 def test_app_strings():
-    assert problems(strip_xml_comments(read(STRINGS))) == []
+    files = string_files()
+    assert {VALUES + "/strings%s.xml" % n for n in ("", "_devices", "_reader", "_guide", "_delete")} <= set(files)
+    for rel in files:
+        assert problems(strip_xml_comments(read(rel))) == [], rel
     notices = os.path.join(ROOT, "android", "app", "src", "main", "res", "raw", "notices.txt")
     with open(notices, encoding="utf-8") as fh:
         assert problems(fh.read()) == []
@@ -97,11 +107,12 @@ OLD_LABEL = re.compile(r"something\s*(?:\\?['\u2019]|&#39;|&apos;)?s\s+wrong", r
 
 
 def test_the_old_feedback_label_is_gone():
-    """2.3 RF1 (A1): the button is "Feedback" everywhere a person reads; strings.xml writes the old one with \\'."""
+    """2.3 RF1 (A1): the button is "Feedback" everywhere a person reads, in every strings*.xml; they write the old one with \\'."""
     for old in ("Something's wrong", "Something\\'s wrong?", "something\u2019s  wrong"):
         assert OLD_LABEL.search(old), old
     texts = {rel: read(rel) for rel in (GUIDE, README)}
-    texts[STRINGS] = strip_xml_comments(read(STRINGS))
+    for rel in string_files():
+        texts[rel] = strip_xml_comments(read(rel))
     for rel in WINDOW:
         texts[rel] = strip_js_comments(read(rel)) if rel.endswith((".js", ".css")) else strip_xml_comments(read(rel))
     for rel in pc_modules():

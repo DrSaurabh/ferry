@@ -13,13 +13,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /** Finished-send wording (U3), Send anyway once (U4), shared row texts (M4); Ph14. */
 class TransferTextTest {
     private fun row(st: ItemStatus, original: Boolean = true, meta: ItemMeta? = null) = ItemRow(1, "a.jpg", 10, original, st, meta)
     private val saved = ItemStatus.Saved("a.jpg", false)
-    private val strings = File(RepoFiles.root, "android/app/src/main/res/values/strings.xml").readText()
+    private val strings = RepoFiles.strings
 
     @Test fun savedTexts() {
         assertEquals(Saved.Plain, TransferText.saved(row(saved), saved))

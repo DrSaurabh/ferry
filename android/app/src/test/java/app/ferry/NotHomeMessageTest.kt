@@ -9,7 +9,7 @@ import java.io.File
  * `core` `NotHomeLocateTest`), with the PC's name; and B19's "Looking for <PC>…" while the 10-s window runs.
  */
 class NotHomeMessageTest {
-    private val strings = File(RepoFiles.root, "android/app/src/main/res/values/strings.xml").readText()
+    private val strings = RepoFiles.strings
     private val status = File(RepoFiles.root, "android/app/src/main/java/app/ferry/ui/common/Status.kt").readText()
 
     @Test fun wordingAsM232() {

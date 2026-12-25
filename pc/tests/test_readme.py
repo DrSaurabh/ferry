@@ -77,12 +77,15 @@ def test_points_to_the_guide_and_2_1_essentials():
 def test_guide_and_readme_point_to_the_app_steps_by_their_button_name():
     """A7 re-check R4: the guide and README name the Settings button whose text the app really shows, so the
     pointer can't drift from the app (the steps themselves live only in the app, B212)."""
-    strings = os.path.join(ROOT, "..", "android", "app", "src", "main", "res", "values", "strings.xml")
+    values = os.path.join(ROOT, "..", "android", "app", "src", "main", "res", "values")
     guide = os.path.join(ROOT, "..", "docs", "guide", "guide.md")
-    if not (os.path.exists(strings) and os.path.exists(guide)):  # the user's zip has neither
+    if not (os.path.isdir(values) and os.path.exists(guide)):  # the user's zip has neither
         return
-    with open(strings, encoding="utf-8") as f:
-        button = re.search(r'<string name="settings_still_stopping">(.*?)</string>', f.read()).group(1)
+    texts = ""                                                    # 2.3 (CP306): strings.xml and strings_*.xml
+    for name in sorted(n for n in os.listdir(values) if n.startswith("strings") and n.endswith(".xml")):
+        with open(os.path.join(values, name), encoding="utf-8") as f:
+            texts += f.read()
+    button = re.search(r'<string name="settings_still_stopping">(.*?)</string>', texts).group(1)
     with open(guide, encoding="utf-8") as f:
         text = f.read()
     assert "**%s**" % button in text

@@ -1,0 +1,36 @@
+{
+  "about": "What Ferry 2.2.371 (main 8f72b1c) keeps in SharedPreferences, frozen: never taken from the working tree. PrefsCompat22Test checks that a phone or TV updated to 2.3 still reads all of it. `prefs` = file \"ferry\" (data/Prefs.kt): constant, key, how it is read, its default, and a made-up value as 2.2 stores it (host = \"address:port\"). `files` = the other files: one entry (key, value) as 2.2 writes it. Names and addresses are made up.",
+  "prefs": [
+    {"const": "K_LAST", "key": "last_pc", "read": "host", "default": "", "value": "192.0.2.20:8765"},
+    {"const": "K_MANUAL", "key": "manual_pc", "read": "host", "default": "", "value": "192.0.2.20:8765"},
+    {"const": "K_CHOSEN", "key": "chosen_pc_name", "read": "getString", "default": "null", "value": "WOHNZIMMER-पीसी"},
+    {"const": "K_LAST_TV", "key": "last_tv", "read": "host", "default": "", "value": "192.0.2.30:8766"},
+    {"const": "K_LAST_TV_NAME", "key": "last_tv_name", "read": "getString", "default": "null", "value": "Living room TV"},
+    {"const": "K_SLIDESHOW", "key": "slideshow_seconds", "read": "getInt", "default": "5", "value": 10},
+    {"const": "K_WELCOME", "key": "welcome_done", "read": "getBoolean", "default": "false", "value": true},
+    {"const": "K_SETUP_STEP", "key": "first_setup_step", "read": "getString", "default": "null", "value": "photos"},
+    {"const": "K_INTERRUPTED", "key": "interrupted_count", "read": "getInt", "default": "0", "value": 0},
+    {"const": "K_NOTIF", "key": "notifications_asked", "read": "getBoolean", "default": "false", "value": true},
+    {"const": "K_MEDIA_DENIED", "key": "media_denied", "read": "getBoolean", "default": "false", "value": false},
+    {"const": "K_LOG_DETAILED", "key": "log_detailed", "read": "getBoolean", "default": "true", "value": true},
+    {"const": "K_INSTALL_ID", "key": "install_id", "read": "getString", "default": "null", "value": "a3f9"},
+    {"const": "K_DEVICE_NAME", "key": "device_name_override", "read": "getString", "default": "null", "value": "Mia's phone"},
+    {"const": "K_WAITING_SINCE", "key": "waiting_since", "read": "getLong", "default": "0L", "value": 1782370800000},
+    {"const": "K_CHECKS_STOPPED", "key": "checks_stopped", "read": "getBoolean", "default": "false", "value": false},
+    {"const": "K_LAST_PC_NAME", "key": "last_pc_name", "read": "getString", "default": "null", "value": "WOHNZIMMER-पीसी"},
+    {"const": "K_FS_SORT", "key": "fs_sort", "read": "getString", "default": "\"name\"", "value": "date"},
+    {"const": "K_FS_LAST", "key": "fs_last_folder", "read": "getString", "default": "null", "value": "{\"root\":\"C\",\"parts\":[\"Users\",\"mia\",\"Pictures\"]}"},
+    {"const": "K_SEND_DEST", "key": "send_dest", "read": "getString", "default": "null", "value": "{\"OFFICE\":{\"root\":\"inbox\"},\"WOHNZIMMER-पीसी\":{\"root\":\"pictures\",\"parts\":[\"Urlaub 2026\",\"Tag 1\"]}}"},
+    {"const": "K_PER_PHONE", "key": "per_phone_folder", "read": "getBoolean", "default": "false", "value": false},
+    {"const": "K_CTL_MORE", "key": "ctl_more_open", "read": "getBoolean", "default": "false", "value": true},
+    {"const": "K_TV_STANDBY", "key": "tv_standby", "read": "getBoolean", "default": "true", "value": true},
+    {"const": "K_TV_OPENED", "key": "tv_opened_once", "read": "getBoolean", "default": "false", "value": false},
+    {"const": "K_FRONT_BLOCKED", "key": "front_blocked_tvs", "read": "getStringSet", "default": "emptySet()", "value": ["b1c2"]}
+  ],
+  "files": [
+    {"file": "resume", "class": "data/ResumeStore.kt", "key": "film.mp4|734003200|1764950400000", "value": "754000;3600000;1782370800000"},
+    {"file": "resume_items", "class": "data/ResumeStore.kt", "key": "film.mp4|734003200|1764950400000", "value": "/api/v1/fs/file?root=videos&p=film.mp4\nfilm.mp4"},
+    {"file": "books", "class": "data/BookStore.kt", "key": "5d41402abc4b2a76b9719d911017c5925d41402abc4b2a76b9719d911017c592", "value": "3;0.25;130;1782370800000;12"},
+    {"file": "book_items", "class": "data/BookStore.kt", "key": "5d41402abc4b2a76b9719d911017c5925d41402abc4b2a76b9719d911017c592", "value": "/api/v1/fs/file?root=documents&p=book.epub\nbook.epub"}
+  ]
+}
