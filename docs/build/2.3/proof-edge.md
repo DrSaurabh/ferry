@@ -29,7 +29,7 @@ At every 50 MB mark private memory was 15.5–15.6 MB. All Edge processes togeth
 
 ## What this proves, and what not
 - The debugging port alone proves only that the page gets the files: it skips the button, the dialog and Windows' drag and drop. That is why the second (a) and (b) rows exist: they use mouse input injected into Windows, the real dialog and a real Windows drag.
-- Still not a person: the dialog was filled in by window messages, and the drag came from a small test window, **not from Explorer**. Design §12 already leaves dropping from Explorer to his PC; it stays there.
+- Still not a person: the dialog was filled in by window messages, and the drag came from a small test window, **not from Explorer**. Design §15 already leaves dropping from Explorer to his PC; it stays there.
 - Edge had a fresh profile of its own. Ferry uses the person's normal profile, where Edge may already be running, with extensions or company rules. Not tested.
 - The receiver was a small `http.server` (HTTP/1.0, threads, 1 MiB reads, as in `ferry.py`), **not Ferry**, over loopback, and it only hashed. Passing the body on to a second Ferry is not covered: measure again in Ph39/Ph40.
 - The page had the window's CSP, except that inline styles were allowed.
