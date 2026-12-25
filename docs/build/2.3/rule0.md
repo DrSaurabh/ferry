@@ -8,25 +8,25 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | Clause | How it holds | Test | Phase | Run |
 |---|---|---|---|---|
 | 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `FsServerTest`: no trailer → 400; wrong trailer → 422 and `abort` | 44 | android 51843146598 |
-| 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `test_peer.py`: a wrong `fs/hash` keeps nothing | 39 |  |
+| 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `test_peer.py`: a wrong `fs/hash` keeps nothing | 39 | pc 51860726555 |
 | 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `ReceiverContractTest`: flipped byte (API 25, 29, 34, 36) | 46 |  |
 | 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `IntegrityTest` phone→phone: flipped byte | 47 |  |
 | 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `IntegrityTest` phone→TV: flipped byte | 53 |  |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `test_wrong_device.py`: another id → 409 before the body | 38 | pc 51853984951 |
-| 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `test_peer.py`: wrong id at the old address gets nothing | 39 |  |
+| 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `test_peer.py`: wrong id at the old address gets nothing | 39 | pc 51860726555 |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `FsServerTest`: wrong `X-Ferry-To` → 409 before a byte is read | 44 | android 51843146598 |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `EngineAgainstFsServerTest`: another device at the old address gets nothing | 45 |  |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `SendRunsTest`: two targets by content, queues, Retry after the default changed | 49a |  |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `ChoicesTest` + a broken-off download never goes on from another device | 49b |  |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `SendToDeviceTest`: the phone-peer as target; the share sheet still sends to the chosen PC | 50 |  |
-| 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | `test_peer.py`: name and date of a window send | 39 |  |
+| 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | `test_peer.py`: name and date of a window send | 39 | pc 51860726555 |
 | 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | date tests of the receiver on API 25, 29, 34, 36 | 46 |  |
 | 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | `IntegrityTest`: photo with location, phone→phone, byte for byte | 47 |  |
 | 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | date test of the TV receiver on API 28, 30 | 53 |  |
 | 4 Same name → new name, never replaced, never mixed | unique temp file, one lock, reserved free name (D§3.2) | `FsServerTest`: 20 uploads at once, nothing mixed | 44 | android 51843146598 |
 | 4 Same name → new name, never replaced, never mixed | unique temp file, one lock, reserved free name (D§3.2) | `ReceiverContractTest`: same name with other content; 20 at once; 40 of one name | 46 |  |
 | 4 Same name → new name, never replaced, never mixed | unique temp file, one lock, reserved free name (D§3.2) | the same cases against the TV's receiver | 53 |  |
-| 5 No partial files | pending rows, `.part` files, cleaned at start | `test_peer.py`: connection cut mid-file on the PC | 39 |  |
+| 5 No partial files | pending rows, `.part` files, cleaned at start | `test_peer.py`: connection cut mid-file on the PC | 39 | pc 51860726555 |
 | 5 No partial files | pending rows, `.part` files, cleaned at start | `StreamRouteTest`: cut at 1 GB → `abort`; `FsServerTest`: cut at any point, a failing receiver | 44 | android 51843146598 |
 | 5 No partial files | pending rows, `.part` files, cleaned at start | `ReceiverContractTest`: cut; process ended between reserving and renaming | 46 |  |
 | 5 No partial files | pending rows, `.part` files, cleaned at start | connection cut mid-file on the TV | 53 |  |
@@ -39,7 +39,7 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 7 The phone deletes only its own, verified, by Android's question | D§7: both files read now, looked at again before each question | `DeleteRuleTest`: every reason once; every id asked for was compared equal in the last look | 52 |  |
 | 7 The phone deletes only its own, verified, by Android's question | D§7: both files read now, looked at again before each question | `DeleteOriginalsTest`: 1, 1000, 1500, Deny, Undo; photo or PC file changed in between | 52 |  |
 | 7 The phone deletes only its own, verified, by Android's question | D§7: both files read now, looked at again before each question | `NoDeleteButtonTest` on API 25; none after a send to a phone or without `loc` | 52 |  |
-| 8 Only the home network | same rules in every new server and client | `test_peer.py`: foreign address and redirect refused | 39 |  |
+| 8 Only the home network | same rules in every new server and client | `test_peer.py`: foreign address and redirect refused | 39 | pc 51860726555 |
 | 8 Only the home network | same rules in every new server and client | `RefusedPeerTest` for the phone's server | 47 |  |
 | 8 Only the home network | same rules in every new server and client | `RefusedPeerTest` for the TV's new routes | 53 |  |
 | 9 Nothing received is run or installed | no open or install action for received files; TV: Ferry only | `ReceiveNoticeTest`: an APK and an EXE have no open button | 47 |  |
