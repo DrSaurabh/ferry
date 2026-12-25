@@ -161,10 +161,11 @@ class Runner:
 @pytest.fixture
 def pc(srv, tmp_path):
     root, links = make_contract_tree(tmp_path / "t")
-    guard = guard_for(tmp_path / "t", root)
+    guard = guard_for(tmp_path, root)                       # its inbox is the server's own (Ph38: `loc`)
     guard.system_drive = guard.home = guard.profiles_dir = None
     srv.app.fsguard = guard
     srv.root, srv.links = root, links
+    srv.app.device_id = "0123456789abcdef"                   # what main() gives it (names.this_device_id)
     st, info = srv.json("GET", "/api/v1/info")
     srv.runner = Runner("pc", srv.port, "T", info.get("id"))
     return srv

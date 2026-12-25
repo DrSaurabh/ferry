@@ -367,6 +367,19 @@ def thumb_possible(e: "Entry", media: bool = False) -> bool:
             and os.path.splitext(e.name)[1].lower() in (SHELL_THUMB_EXT if media else EXIF_THUMB_EXT))
 
 
+class _OneFile:
+    """The part of os.DirEntry that FsGuard._entry reads, for one known path."""
+
+    def __init__(self, name: str, path: str):
+        self.name, self.path = name, path
+
+    def stat(self, follow_symlinks: bool = True) -> os.stat_result:
+        return os.stat(self.path, follow_symlinks=follow_symlinks)
+
+    def is_symlink(self) -> bool:
+        return os.path.islink(self.path)
+
+
 class FsGuard:
     def __init__(self, roots: RootsTable, blocked: List[str], clock=time.monotonic):
         self.roots = roots
@@ -512,6 +525,19 @@ class FsGuard:
 
     def resolve(self, root: str, parts) -> str:
         return self.resolve_entry(root, parts)[2]
+
+    def loc(self, root: str, parts, folder: str, name: str) -> Optional[dict]:
+        """2.3 (plan 2.1): {"root","parts"} of the file ``name`` in ``folder``, which root/parts led to; None when
+        fs/hash wouldn't find it there (a hidden name, or the root is another folder by now). Looks at this one file
+        only: no folder scan per arriving photo."""
+        try:
+            full = self.check_parts(list(parts) + [name])
+            if not parts and os.path.normcase(self.roots.get(root).path) != os.path.normcase(_real(folder)):
+                return None
+        except FsError:
+            return None
+        entry = self._entry(_OneFile(name, os.path.join(folder, name)), folder)
+        return {"root": root, "parts": full} if entry is not None and entry.allowed and not entry.is_dir else None
 
     # -- fs/list ----------------------------------------------------------------------------------------------
     def listing(self, root, parts, sort="name", offset=0, limit=LIST_LIMIT, media: bool = False) -> dict:

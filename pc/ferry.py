@@ -73,7 +73,7 @@ VERSION_JSON = "version.json"    # 2.2 (CP203): package.py writes {"version":"2.
 PROTOCOL = 2
 CAPABILITIES = ["receive", "outbox", "check_batch", "app_update", "discovery", "logs", "sha256_trailer",
                 "fs", "dest",                               # 2.2: explorer (Ph25a), send to any folder (Ph25b, X3)
-                "upload"]                                   # 2.3 (Ph38)
+                "upload", "loc"]                            # 2.3 (Ph38)
 DEFAULT_PORT = 8765
 CHUNK = 1 << 20                  # 1 MiB
 SOCKET_TIMEOUT = 60              # seconds of silence before a connection is dropped
@@ -3276,6 +3276,9 @@ class FerryHandler(BaseHTTPRequestHandler):
         if dest is None:
             return
         res = dest[0].check_batch(items)
+        for r in res["results"]:
+            if r["duplicate"]:
+                r.update(self._loc(dest[0].path, dest[3], r["duplicate"]))
         dups = sum(1 for r in res["results"] if r["duplicate"])
         batch = parse_batch(self.headers.get(BATCH_HEADER))
         if batch is not None:
@@ -3286,13 +3289,13 @@ class FerryHandler(BaseHTTPRequestHandler):
         self.send_json(200, res)
 
     def _destination(self, drain: int):
-        """2.2 (§8.3, X3): (Inbox, root kind, folder label or None) for the request's root/p; no root = the Ferry
+        """2.2 (§8.3, X3): (Inbox, root kind, folder label or None, (root, parts) for `loc`) for the request's root/p; no root = the Ferry
         inbox (2.1). An unknown or refused destination is answered 409 bad_destination (never a silent redirect)
         after draining ``drain`` body bytes, and None is returned."""
         try:
             root, parts = fsapi.location(self)
             if not root and not parts:
-                return self.app.inbox, "inbox", None
+                return self.app.inbox, "inbox", None, ("inbox", [])
             g = self.app.fsguard
             real = g.check_dest(root, parts)
             r = g.roots.get(root)
@@ -3303,7 +3306,17 @@ class FerryHandler(BaseHTTPRequestHandler):
             self.send_json(409, {"result": "error", "reason": "bad_destination", "message": msg})
             return None
         label = None if (r.kind == "inbox" and not parts) else " › ".join([r.label] + list(parts))
-        return dest_inbox(self.app, real), r.kind, label
+        return dest_inbox(self.app, real), r.kind, label, (root, parts)
+
+    def _loc(self, folder: str, at, name: str) -> dict:
+        """2.3: {"loc": …} for an answer, or {} when fs/hash couldn't find the file (then the phone won't offer to
+        delete its original)."""
+        try:
+            loc = self.app.fsguard.loc(at[0], at[1], folder, name)
+        except Exception as e:                      # the file is saved: never an error because of this
+            self.app.console.error_once("loc: %s: %s" % (type(e).__name__, e))
+            loc = None
+        return {"loc": loc} if loc else {}
 
     def api_upload(self) -> None:
         if self.for_another_device():
@@ -3338,7 +3351,7 @@ class FerryHandler(BaseHTTPRequestHandler):
         if dest is None:
             batch_done("failed")
             return
-        inbox, kind, dest_label = dest
+        inbox, kind, dest_label, at = dest
         try:                                                       # 2.2 (M206(a)(b), M244(1))
             fsguard.FsGuard.check_dest_name(kind, name)
             fsguard.FsGuard.check_dest_name(kind, sanitize_name(name, inbox.path, inbox.is_win))
@@ -3403,6 +3416,7 @@ class FerryHandler(BaseHTTPRequestHandler):
         else:
             self.activity(who, "saved", res["saved_as"], ("%s  %s" % (fmt_size(length), fmt_speed(length, dt))).strip()
                           + (" to %s" % dest_label if dest_label else ""))
+        res.update(self._loc(inbox.path, at, res["saved_as"]))     # 2.3 (plan §2.1)
         res["verified"] = trailer                                  # 2.2 (S2): the PC compared the phone's hash
         res["gps"] = "unknown"                                     # 2.2 (B12): what the saved file holds
         try:                                                       # 2.1 readable line + batch (L5, M10)
@@ -3495,12 +3509,14 @@ class FerryHandler(BaseHTTPRequestHandler):
         # file under the old name, so a name in the URL has to be this file's name (audit S1).
         if name_part and unquote(name_part) != of.name:
             return self.not_found(gone)
-        self.send_file(of.path, of.name, guess_type(of.name), of.size, of.mtime_ns, of.name, gone, ("outbox", of.id))
+        self.send_file(of.path, of.name, guess_type(of.name), of.size, of.mtime_ns, of.name, gone, ("outbox", of.id),
+                       foreign=True)
 
     def send_file(self, path: str, name: str, ctype: str, expect_size: int, expect_mtime_ns: int,
-                  log_name: str, gone_message: str, play_key, f=None) -> None:
+                  log_name: str, gone_message: str, play_key, f=None, foreign: bool = False) -> None:
         """Shared sender for outbox files, the app and explorer files (Range, If-Range, HEAD, inline). `f`: a file
-        the caller already opened read-only (2.2 fs/file)."""
+        the caller already opened read-only (2.2 fs/file). `foreign` (2.3, D§5.3): somebody's file and not Ferry's own:
+        a browser may show it but runs nothing in it and doesn't guess its type."""
         app = self.app
         if f is None:
             try:
@@ -3530,6 +3546,9 @@ class FerryHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Disposition", content_disposition("inline" if inline else "attachment", name))
             self.send_header("Content-Length", str(length))
             self.send_header("Accept-Ranges", "bytes")
+            if foreign:
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Content-Security-Policy", "sandbox")
             self.send_header("ETag", etag)
             self.send_header("Last-Modified", last_mod)
             if rng:

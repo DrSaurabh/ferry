@@ -5,6 +5,7 @@ files are opened read-only and only streamed, never executed or shell-opened. Th
 (os.mkdir of one new folder inside a checked destination); nothing renames or deletes (test_fs_readonly_grep.py)."""
 from __future__ import annotations
 
+import collections
 import hashlib
 import json
 import os
@@ -103,22 +104,26 @@ def file(handler, guess_type) -> None:
         return send_error(handler, e)
     f = os.fdopen(fd, "rb")
     handler.send_file(real, name, guess_type(name), st.st_size, st.st_mtime_ns, name, fsguard.MSG_NOT_FOUND,
-                      ("fs", real), f=f)
+                      ("fs", real), f=f, foreign=True)
 
 
 _hash_lock = threading.Lock()
-_hashes: "dict" = {}
+_hashes: "collections.OrderedDict" = collections.OrderedDict()
+HASH_MEMORY = 5000                       # 2.3 (design 7, step 3): the last look before deleting asks for many files again
 
 
 def hash_(handler) -> None:
-    """{"sha256","size","mtime_ns"} of the file as it is now (M209(2)); digest cached by (path, size, mtime_ns)."""
+    """{"sha256","size","mtime_ns"} of the file as it is now (M209(2)); digest cached by (path, size, mtime_ns).
+    2.3: ``fresh=1`` reads the file whatever is remembered, and then remembers it (rule 0, clause 7)."""
     try:
         _name, real, fd, st = _open_file(handler)
     except FsError as e:
         return send_error(handler, e)
     key = (real, st.st_size, st.st_mtime_ns)
     with _hash_lock:
-        digest = _hashes.get(key)
+        digest = None if handler.q.get("fresh") == "1" else _hashes.get(key)
+        if digest is not None:
+            _hashes.move_to_end(key)
     if digest is None:
         h = hashlib.sha256()
         try:
@@ -129,13 +134,16 @@ def hash_(handler) -> None:
                     if not b:
                         break
                     h.update(b)
+                after = os.fstat(f.fileno())
         except OSError:
             return send_error(handler, FsError(403, "no_access", MSG_NO_ACCESS_FILE))
         digest = h.hexdigest()
         with _hash_lock:
-            if len(_hashes) > 256:
-                _hashes.clear()
-            _hashes[key] = digest
+            _hashes.pop(key, None)
+            if (after.st_size, after.st_mtime_ns) == key[1:]:      # written to while it was read: not remembered
+                _hashes[key] = digest
+            while len(_hashes) > HASH_MEMORY:
+                _hashes.popitem(last=False)
     if fd >= 0:
         os.close(fd)
     if handler.app.inbox.take_flip_down():                  # CI only (--test-flip-hash, Ph27a)
