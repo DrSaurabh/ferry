@@ -19,3 +19,7 @@ img, svg, video { max-width: 100% !important; max-height: 88vh !important; heigh
 pre, code { white-space: pre-wrap !important; }
 tr { break-inside: avoid; -webkit-column-break-inside: avoid; }
 a { color: #3DDCFF !important; }
+/* black line art with a see-through background must stay visible on the dark page */
+body img { background-color: #FFFFFF !important; }
+/* vertical writing is shown horizontally (pages always run left to right) */
+html, body, body * { -webkit-writing-mode: horizontal-tb !important; writing-mode: horizontal-tb !important; }
