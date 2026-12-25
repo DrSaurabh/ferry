@@ -35,6 +35,7 @@ import app.ferry.ui.tv.TvRoot
  * The single activity (plan §4.2): phone layout (edge-to-edge, FerryTheme) or TV layout (FerryTheme(tv = true); 2.2 Ferry Night, one theme).
  * Debug builds only: extras `app.ferry.debug.UI = tv|phone`, `app.ferry.debug.NET = any` [PR2] and
  * `app.ferry.debug.CAST_RECEIVER = true` (the TV's cast receiver in phone mode, for the loopback test) [B27].
+ * 2.3 (CP320): `app.ferry.debug.PEERS = host:port,…`, also in a new intent: devices the emulator's network hides.
  */
 class MainActivity : ComponentActivity() {
     /** The back stack shown now: the TV's, or the current phone tab's (tests read the top screen). */
