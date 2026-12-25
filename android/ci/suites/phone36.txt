@@ -1,0 +1,14 @@
+# Phone suite on API 36 (Ph37, CP315: green for the delivery, gates no push). Class | host steps before | host check after.
+# Ten classes: launch, tabs, permissions, send, save, Back. Same PCs and steps as in phone.txt. Later: receive (Ph46),
+# answer (Ph47), Downloads (Ph48), delete (Ph52), paging (Ph55).
+app.ferry.PhoneLaunchTest | |
+app.ferry.PhonePermissionTour | |
+app.ferry.PartialAccessBannerTest | grant READ_MEDIA_VISUAL_USER_SELECTED |
+app.ferry.GpsOriginalTest | grant READ_MEDIA_IMAGES; grant READ_MEDIA_VIDEO; grant ACCESS_MEDIA_LOCATION; push_media gps.jpg /sdcard/DCIM/Camera/IMG_20250101_120000.jpg; scan_media /sdcard/DCIM/Camera/IMG_20250101_120000.jpg | check_original
+app.ferry.PickerAcrossAlbumsTest | push_pick_photos | check_picker
+app.ferry.SaveToPhoneTest | |
+app.ferry.SendToFolderTest | |
+app.ferry.BackEverywhereTest | push_cast_media |
+app.ferry.TabsBackTest | |
+# Always last: `fresh_install` reinstalls the APK.
+app.ferry.SetupFlowTest | fresh_install | idle_whitelist off

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Host side of an emulator suite (plan CP6, §5.2). Runs inside reactivecircus/android-emulator-runner.
-#   run_instrumented.sh <phone|tv|api25|tv28> [attempt]
+#   run_instrumented.sh <phone|tv|api25|tv28|phone36|api29> [attempt]
 # Starts ferry.py 2.0 from a temp copy of pc/ (--no-open --port --discovery-port off --inbox --outbox
 # --data-dir) and waits for its FERRY_READY line (Ph1); installs the debug + androidTest APKs (no -g); runs the classes of
 # suites/<suite>.txt in order; pulls screenshots, probe results, logcat. Exit 1 if anything failed.
@@ -10,7 +10,7 @@
 #      Ferry.apk for the update step, default ./release-apk/Ferry.apk).
 set -uo pipefail
 
-suite=${1:?usage: run_instrumented.sh <phone|tv|api25|tv28> [attempt]}
+suite=${1:?usage: run_instrumented.sh <phone|tv|api25|tv28|phone36|api29> [attempt]}
 attempt=${2:-1}
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 CI=$ROOT/android/ci
@@ -423,27 +423,28 @@ idle_whitelist() {
   case $1 in on) adbs dumpsys deviceidle whitelist "+$PKG" > /dev/null 2>&1 ;; *) adbs dumpsys deviceidle whitelist "-$PKG" > /dev/null 2>&1 ;; esac
   log "idle_whitelist $1"
 }
-# Ph21d (CP209, CP224–CP226, CP247): the 2.1.185 → 2.2 update job, the `after` step of the no-op class HostUpdateStep,
-# the LAST suite line (phone and TV). Saves the screenshots/probe files so far (like fresh_install), then
-# update_from_21.py removes the debug app, installs 2.1.185 (pinned SHA, from snapshot/dist-2.1.185), walks it (phone)
-# and installs this run's release Ferry.apk over it. Nothing may follow: the debug app is gone afterwards.
-update_from_21() {
-  local mode=phone name=""
+# Ph37 (CP314; Ph21d CP209, CP247): the 2.2.371 → 2.3 update job, the `after` step of the no-op class HostUpdateStep,
+# the LAST suite line (phone and TV). Saves the screenshots/probe files so far (like fresh_install), starts PC-N (a PC of
+# its own with a generated drive T, so its inbox and log hold only this job), then update_from_22.py removes the debug
+# app, installs 2.2.371 (pinned SHA, from snapshot/dist-2.2.371), uses it and installs this run's release Ferry.apk over
+# it. Nothing may follow: the debug app is gone afterwards.
+update_from_22() {
+  local mode=phone name="" limit=1200
   [ "$suite" = tv ] && mode=tv
-  pull_files screenshots "$OUT" > /dev/null && log "update_from_21: screenshots so far saved"
-  mkdir -p "$TMP/pre-update" && pull_files probe "$TMP/pre-update" > /dev/null && log "update_from_21: probe results so far saved"
+  pull_files screenshots "$OUT" > /dev/null && log "update_from_22: screenshots so far saved"
+  mkdir -p "$TMP/pre-update" && pull_files probe "$TMP/pre-update" > /dev/null && log "update_from_22: probe results so far saved"
   UPDATED=1
-  if [ "$mode" = phone ]; then
-    name=$(curl -sf "http://127.0.0.1:${PC_PORT[A]}/api/v1/info" | "$PY" -c 'import json,sys; print(json.load(sys.stdin)["name"])')
-  fi
-  if (cd "$ROOT" && timeout 900 "$PY" "$CI/update_from_21.py" --mode "$mode" --new-apk "${FERRY_RELEASE_APK:-$ROOT/release-apk/Ferry.apk}" \
-        --out "$OUT" --pc-addr 10.0.2.2:18765 --pc-name "$name") > "$OUT/update_from_21.txt" 2>&1; then
-    log "update_from_21 ($mode): PASS"
+  "$PY" "$CI/make_fixtures.py" update-tree "$TMP/N-tree" && FSROOT=$TMP/N-tree start_pc N 18774 ||
+    { log "update_from_22 ($mode): FAIL (PC-N did not start)"; FAILED=1; return; }
+  name=$(curl -sf "http://127.0.0.1:18774/api/v1/info" | "$PY" -c 'import json,sys; print(json.load(sys.stdin)["name"])')
+  if (cd "$ROOT" && timeout "$limit" "$PY" "$CI/update_from_22.py" --mode "$mode" --new-apk "${FERRY_RELEASE_APK:-$ROOT/release-apk/Ferry.apk}" \
+        --out "$OUT" --pc-addr 10.0.2.2:18774 --pc-name "$name" --pc-dir "$TMP/N" --pc-tree "$TMP/N-tree") > "$OUT/update_from_22.txt" 2>&1; then
+    log "update_from_22 ($mode): PASS"
   else
-    log "update_from_21 ($mode): FAIL"; FAILED=1
+    log "update_from_22 ($mode): FAIL"; FAILED=1
   fi
-  cat "$OUT/update_from_21.txt" >> "$RESULTS"
-  cat "$OUT/update_from_21.txt"
+  cat "$OUT/update_from_22.txt" >> "$RESULTS"
+  cat "$OUT/update_from_22.txt"
 }
 judge() {
   grep -q 'INSTRUMENTATION_CODE: -1' "$1" && grep -q '^OK (' "$1" &&
@@ -488,7 +489,7 @@ case $suite in
         start_pc D 18770 "$CI/fixtures/portrait.mp4" "$CI/fixtures/report.pdf" "$CI/fixtures/three-pages.pdf" \
           "$CI/fixtures/notes-long.txt" "$CI/fixtures/broken.pdf" "$CI/fixtures/frame-counter.mp4"; } || exit 1 ;;   # PC-D (Ph17a/b, CP135; Ph29a frame-counter.mp4): the new TV fixtures
 
-  phone) { start_pc A 18765 &&
+  phone|phone36|api29) { start_pc A 18765 &&
            start_pc B 18766 "$CI/fixtures/report.pdf" "$CI/fixtures/small.mp4" "$CI/fixtures/photo1.jpg" &&
            start_pc_update && start_pc_fs &&
            FLIP=1 start_pc I1 18772 && FLIP=2 start_pc I2 18773; } || exit 1 ;;   # Ph21c: PC-I1/PC-I2 flip 1/2 trailers
@@ -507,30 +508,43 @@ INST_ARGS=(-e pcA 10.0.2.2:18765 -e pcB 10.0.2.2:18766 -e pcU 10.0.2.2:18767 -e 
 # API 25 image: its only network is reported as cellular, so the app uses the debug NET=any override [PR2].
 if [ "$suite" = api25 ]; then INST_ARGS+=(-e app.ferry.debug.NET any); fi
 
+# Ph37 (B443): a cold-booted API 29 image dropped the first install ("Broken pipe"): its package service was still starting.
+# Only the very first install waits and tries again; what the classes judge stays as it is.
+install_first() {
+  for _ in 1 2 3; do
+    adb install -r "$1" && return 0
+    log "install of $(basename "$1") failed, once more in 15 s"; sleep 15
+  done
+  return 1
+}
 adb uninstall "$PKG" > /dev/null 2>&1
 adb uninstall "$PKG.test" > /dev/null 2>&1
 # A retry reinstalls under a new UID: files the first attempt left in Android/data would be EACCES (Ph5a B49).
 adb shell rm -rf "/sdcard/Android/data/$PKG" > /dev/null 2>&1
-adb install -r "$APKS/app-debug.apk" || exit 1
-adb install -r "$APKS/app-debug-androidTest.apk" || exit 1
+install_first "$APKS/app-debug.apk" || exit 1
+install_first "$APKS/app-debug-androidTest.apk" || exit 1
 # Phone: the share helper app (another UID) for ShareToFerryTest [CP21].
 if [ "$suite" = phone ]; then
   adb uninstall "$PKG.sharehelper" > /dev/null 2>&1
   adb install -r "$APKS/sharehelper-debug.apk" || exit 1
 fi
 if [ "$SDK" -ge 33 ]; then grant POST_NOTIFICATIONS; fi
-if [ "$suite" = phone ]; then wait_wifi_route; fi
+case $suite in phone|phone36|api29) wait_wifi_route ;; esac
 # Ph7 B67: no ANR/crash dialogs of other apps (System UI on a cold boot) on top of the screen under test.
 adbs settings put global hide_error_dialogs 1 > /dev/null 2>&1
 log "hide_error_dialogs=$(adbs settings get global hide_error_dialogs)"
 adb logcat -c
 
 trim() { local s=$1; s=${s#"${s%%[![:space:]]*}"}; s=${s%"${s##*[![:space:]]}"}; printf '%s' "$s"; }
+# B440: a suite without that class runs in full, so it can never pass with nothing run.
+if [ -n "${FERRY_ONLY:-}" ] && ! grep -q "\.$FERRY_ONLY |" "$CI/suites/$suite.txt"; then FERRY_ONLY=""; fi
 # Suite file: one line per class, "Class | host steps before | host check after" (# comments) [PA10].
 # Read on fd 3: adb reads stdin and would swallow the rest of the file.
 while IFS='|' read -r cls before after <&3; do
   cls=$(trim "$cls")
   case $cls in ''|\#*) continue ;; esac
+  # B440: `[only:<class>]` in a branch commit's message (android.yml, never on main): only that class, said loudly.
+  if [ -n "${FERRY_ONLY:-}" ] && [ "${cls##*.}" != "$FERRY_ONLY" ]; then SKIPPED=$((${SKIPPED:-0} + 1)); continue; fi
   run_class "$cls" "$(trim "$before")" "$(trim "$after")"
   if ! alive; then
     log "emulator offline after $cls: suite stopped (the next attempt starts a new emulator)"
@@ -604,5 +618,6 @@ cat "$OUT/probe-results.txt" 2>/dev/null
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   { echo "### $suite (attempt $attempt)"; echo '```'; cat "$RESULTS" "$OUT/probe-results.txt" 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 fi
+[ -n "${FERRY_ONLY:-}" ] && log "NOT A FULL SUITE: only $FERRY_ONLY ran, ${SKIPPED:-0} lines skipped"
 [ "$FAILED" = 0 ] && log "suite $suite: PASS" || log "suite $suite: FAIL"
 exit "$FAILED"
