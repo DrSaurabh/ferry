@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Ferry 2.3 — Reader</title><style>
+:root{
+ --bg:#0E1116; --bg2:#121826; --surface:#161B22; --sc:#1C232D; --sch:#242D3A;
+ --on:#E8EDF4; --onv:#A9B4C2; --primary:#3DDCFF; --onp:#00202A; --pc:#00485A; --onpc:#BFF3FF;
+ --sec:#A78BFA; --onsec:#1E1240; --secc:#3B2A75; --onsecc:#E4DBFF;
+ --ok:#7CF29A; --warn:#FFC857; --err:#FF6B6B; --outline:#7A8AA3; --ov:#3A4656;
+ --r-s:12px; --r-m:16px; --r-l:24px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--on);font-family:Roboto,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+svg.i{width:24px;height:24px;fill:currentColor;flex:none}
+.tnum{font-variant-numeric:tabular-nums}
+.ph{position:absolute;inset:0}
+
+html,body{width:412px;height:915px}
+.status{height:28px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:13px;font-weight:500;color:var(--on)}
+.screen{position:absolute;top:28px;left:0;right:0;bottom:0;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:8px;padding:8px 16px 8px 16px;min-height:60px}
+.h{font-size:26px;font-weight:700;letter-spacing:-.2px}
+.title{font-size:19px;font-weight:600}
+.lab{font-size:14px;font-weight:600;letter-spacing:.2px}
+.cap{font-size:12px;font-weight:500;color:var(--onv)}
+.body{font-size:16px}
+.var{color:var(--onv)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:12px;background:var(--sc);border:1px solid var(--ov);font-size:14px;font-weight:600;white-space:nowrap}
+.chip.sel{background:var(--pc);color:var(--onpc);border-color:transparent}
+.chip.tv{background:var(--secc);color:var(--onsecc);border-color:transparent}
+.chip svg{width:18px;height:18px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:56px;padding:0 24px;border-radius:28px;background:var(--primary);color:var(--onp);font-size:16px;font-weight:700;letter-spacing:.2px}
+.btn.tonal{background:var(--sch);color:var(--on)}
+.btn.tvb{background:var(--secc);color:var(--onsecc)}
+.ib{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--on)}
+.ib.fill{background:var(--sch)}
+.nav{position:absolute;left:0;right:0;bottom:0;height:96px;background:var(--sc);display:flex;justify-content:space-around;padding-top:12px;border-top:1px solid #222a35}
+.nav .it{display:flex;flex-direction:column;align-items:center;gap:4px;width:80px;color:var(--onv);font-size:12px;font-weight:600}
+.nav .pill{width:64px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center}
+.nav .it.on{color:var(--on)} .nav .it.on .pill{background:var(--pc);color:var(--onpc)}
+.gest{position:absolute;bottom:6px;left:50%;width:108px;height:4px;margin-left:-54px;border-radius:2px;background:#5b6577}
+.banner{margin:0 16px 8px;padding:10px 12px 10px 14px;border-radius:var(--r-m);background:#2a2412;border:1px solid #4a3d18;display:flex;align-items:center;gap:10px;font-size:14px}
+.banner b{color:var(--warn)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
+.tile{position:relative;aspect-ratio:1/1;overflow:hidden}
+.tile .dur{position:absolute;right:5px;bottom:4px;font-size:11px;font-weight:700;text-shadow:0 1px 2px #000}
+.tile .play{position:absolute;left:5px;bottom:3px;width:16px;height:16px;fill:#fff;filter:drop-shadow(0 1px 1px #000)}
+.day{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px}
+.day .t{font-size:15px;font-weight:700}
+.day .a{font-size:14px;font-weight:700;color:var(--primary)}
+.sel-ring{position:absolute;left:6px;top:6px;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.25)}
+.tile.picked .ph{transform:scale(.86);border-radius:14px}
+.tile.picked{background:var(--pc)}
+.tick{position:absolute;left:5px;top:5px;width:24px;height:24px;border-radius:50%;background:var(--primary);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px var(--bg)}
+.tick svg{width:18px;height:18px;fill:var(--onp)}
+.ph{position:absolute;inset:0}
+.card{background:var(--surface);border-radius:var(--r-l);padding:16px}
+.row{display:flex;align-items:center;gap:14px;padding:12px 16px;min-height:64px}
+.row .ic{width:40px;height:40px;border-radius:12px;background:var(--sch);display:flex;align-items:center;justify-content:center;color:var(--primary)}
+.row .tx{flex:1;min-width:0}
+.row .t1{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .t2{font-size:13px;color:var(--onv);margin-top:2px}
+.sec-h{font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--onv);padding:14px 16px 6px}
+</style></head><body><div class="status"><span class="tnum">21:04</span><span style="display:flex;gap:6px"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><path fill-rule="evenodd" d="M12 21 0 6.5Q2.5 4.4 5.6 3.2T12 2t6.4 1.2T24 6.5z"/></svg><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><path fill-rule="evenodd" d="M8 22q-.4 0-.7-.3T7 21V5q0-.4.3-.7T8 4h2V2h4v2h2q.4 0 .7.3t.3.7v16q0 .4-.3.7T16 22z"/></svg></span></div><div class="screen"><div class="top" style="background:var(--surface)"><div class="ib"><svg class="i" viewBox="0 0 24 24" style=""><path fill-rule="evenodd" d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></div><div class="title" style="flex:1">Kim</div><div class="ib"><svg class="i" viewBox="0 0 24 24" style=""><path fill-rule="evenodd" d="M1 18v3h3a3 3 0 0 0-3-3zm0-4v2a5 5 0 0 1 5 5h2a7 7 0 0 0-7-7zm0-4v2a9 9 0 0 1 9 9h2A11 11 0 0 0 1 10zm20-7H3a2 2 0 0 0-2 2v3h2V5h18v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></svg></div><div class="ib"><svg class="i" viewBox="0 0 24 24" style=""><path fill-rule="evenodd" d="M12 16l-5-5 1.4-1.4 2.6 2.6V4h2v8.2l2.6-2.6L17 11zm-6 4q-.8 0-1.4-.6T4 18v-3h2v3h12v-3h2v3q0 .8-.6 1.4T18 20z"/></svg></div></div><div style="padding:18px 26px;font-family:Georgia,'Noto Serif',serif;font-size:19px;line-height:1.55"><div style="font-size:25px;font-weight:700;margin-bottom:10px">Chapter 1</div><p>He sat, in defiance of municipal orders, astride the gun Zam-Zammah on her brick platform opposite the old Ajaib-Gher — the Wonder House, as the natives call the Lahore Museum.</p><p style="text-indent:1.4em">Who hold Zam-Zammah, that “fire-breathing dragon”, hold the Punjab; for the great green-bronze piece is always first of the conqueror’s loot.</p><p style="text-indent:1.4em">There was some justification for Kim — he had kicked Lala Dinanath’s boy off the trunnions — since the English held the Punjab and Kim was English.</p></div></div><div style="position:absolute;left:0;right:0;bottom:0;padding:14px 16px 30px;background:var(--surface)"><div style="display:flex;align-items:center;gap:8px"><span class="btn tonal" style="height:48px;width:56px;padding:0">A−</span><span class="lab tnum" style="width:48px;text-align:center">120 %</span><span class="btn tonal" style="height:48px;width:56px;padding:0">A+</span><span style="flex:1"></span><span class="btn tonal" style="height:48px;padding:0 14px;font-size:14px">Chapters</span><span class="btn tonal" style="height:48px;padding:0 14px;font-size:14px">Go to</span></div><div style="display:flex;justify-content:space-between;margin-top:12px" class="cap"><span>Chapter 1 · page 1 of 31</span><span class="tnum">1 %</span></div></div><div class="gest"></div></body></html>
