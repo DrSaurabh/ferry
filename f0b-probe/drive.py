@@ -22,7 +22,7 @@ for fs, L in (("exfat", "V"), ("fat32", "W"), ("ntfs", "X")):
         try: print(name, "->", fn())
         except OSError as e: print(name, "-> ERR", e.winerror, e.strerror)
     e = dict(os.environ, FERRY_CI="1"); data = D + r"Ferry\data"; os.makedirs(data); os.makedirs(r"C:\f0b_in_" + fs); os.makedirs(r"C:\f0b_out_" + fs)
-    t = time.time(); p = subprocess.Popen([D + r"Ferry\runtime\python.exe", "-I", A + r"\ferry.py", "--port", "18800", "--discovery-port", "18801", "--data-dir", data, "--inbox", r"C:\f0b_in_" + fs, "--outbox", r"C:\f0b_out_" + fs, "--no-open", "--no-tray"], env=e, cwd="C:\\", stdout=open("out_%s.txt" % fs, "w"), stderr=subprocess.STDOUT)
+    t = time.time(); p = subprocess.Popen([D + r"Ferry\runtime\python.exe", "-I", A + r"\ferry.py", "--port", "18800", "--discovery-port", "18801", "--data-dir", data, "--inbox", r"C:\f0b_in_" + fs, "--outbox", r"C:\f0b_out_" + fs, "--no-open", "--background"], env=e, cwd="C:\\", stdout=open("out_%s.txt" % fs, "w"), stderr=subprocess.STDOUT)
     def get(path):
         try:
             s = socket.create_connection(("127.0.0.1", 18800), 3); s.sendall(("GET %s HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n" % path).encode()); s.settimeout(5); b = b""
@@ -44,5 +44,5 @@ for fs, L in (("exfat", "V"), ("fat32", "W"), ("ntfs", "X")):
         print(dp("select volume %s\nattributes volume set readonly\n" % L))
         try: open(D + "ro", "w"); print("still writable")
         except OSError as x: print("read-only write:", type(x).__name__, x.winerror, x.strerror)
-        r = subprocess.run([D + r"Ferry\runtime\python.exe", "-I", A + r"\ferry.py", "--port", "18802", "--discovery-port", "18803", "--data-dir", data, "--inbox", r"C:\f0b_in_" + fs, "--outbox", r"C:\f0b_out_" + fs, "--no-open", "--no-tray", "--selftest"], env=e, cwd="C:\\", capture_output=True, text=True, timeout=60) ; print("selftest on read-only drive", r.returncode, (r.stdout + r.stderr)[-500:])
+        r = subprocess.run([D + r"Ferry\runtime\python.exe", "-I", A + r"\ferry.py", "--port", "18802", "--discovery-port", "18803", "--data-dir", data, "--inbox", r"C:\f0b_in_" + fs, "--outbox", r"C:\f0b_out_" + fs, "--no-open", "--selftest"], env=e, cwd="C:\\", capture_output=True, text=True, timeout=60) ; print("selftest on read-only drive", r.returncode, (r.stdout + r.stderr)[-500:])
     dp("select vdisk file=%s\ndetach vdisk\n" % v)
