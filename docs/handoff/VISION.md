@@ -1,9 +1,9 @@
 # Ferry: vision and rules
 
-_Rev 2, 2026-12-03 (user's decisions for 2.2: trusted home Wi-Fi, no device approval; safety of devices and files first). Rev 1 = draft 1 of 2026-11-22, approved. Every reviewer and builder gets this document; work that conflicts with it is a defect, even if it is otherwise good engineering._
+_Rev 3, 2026-12-25 (user's answers for 2.3: any device to any device; the phone may delete its own originals after a verified send; pen drive). Rev 2, 2026-12-03 (user's decisions for 2.2: trusted home Wi-Fi, no device approval; safety of devices and files first). Rev 1 = draft 1 of 2026-11-22, approved. Every reviewer and builder gets this document; work that conflicts with it is a defect, even if it is otherwise good engineering._
 
 ## Vision
-Ferry makes moving and enjoying photos, videos and files between **phone, PC and TV at home** effortless: **no typing, no cables, no cloud, nothing to remember.** You pick something on one device and it is simply there, or playing, on the other, intact.
+Ferry makes moving and enjoying photos, videos and files between **phone, PC and TV at home** effortless: **no typing, no cables, no cloud, nothing to remember.** You pick something on one device and it is simply there, or playing, on the other, intact. This includes devices of the same kind: phone to phone and PC to PC (rev 3).
 
 ## Who it's for
 - **Saurabh** and his family: one non-developer owner who is happy to try things but should never need technical knowledge to use Ferry. Only trusted people use his home Wi-Fi and Ferry; the TV is in the same room as the PC.
@@ -12,7 +12,7 @@ Ferry makes moving and enjoying photos, videos and files between **phone, PC and
 
 ## Rules
 0. **Safety of devices and files comes first** (rev 2). Ferry must never become a way to harm the user's PC, phone or TV, or their files:
-   - **File integrity:** originals arrive byte-for-byte identical (verified), with name, dates and photo location. Same name, different content → a new name, never a replacement. No partial files left behind. Nothing is deleted, moved, renamed or edited on any device by another device.
+   - **File integrity:** originals arrive byte-for-byte identical (verified), with name, dates and photo location. Same name, different content → a new name, never a replacement. No partial files left behind. Nothing is deleted, moved, renamed or edited on any device by another device. One exception for a device's own files (rev 3): the phone may offer to delete **its own** photos and videos after sending them to a PC, only when the PC's copy is verified, only when the user taps the button, and only through Android's own confirmation. Never on a PC.
    - **Malware and hackers:** Ferry answers only devices on the home network (private addresses of the PC's own Wi-Fi/LAN; nothing reachable from the internet; no port opening on the router). It never runs, opens or installs a received file by itself; the only apps it installs are Ferry's own updates, checked against Ferry's signing key (Android) or the release checksum (PC). Paths sent by a device can never reach outside what the feature allows (no `..` tricks, no system folders written). Browsing the PC is read-only. Unexpected or malformed requests are refused and logged, never crash the program.
    - Within this, the home Wi-Fi is **trusted**: no device approvals, passwords or accounts (rule 10).
 1. **Never lose, corrupt or overwrite a file.** (Detail in rule 0.)
@@ -24,7 +24,7 @@ Ferry makes moving and enjoying photos, videos and files between **phone, PC and
 7. **Everything visible is usable.** On the TV, every control and every dialog can be reached with the remote **and** the phone controller; once Ferry is in use, the Fire TV remote is never needed.
 8. **Light on the devices.** Nothing of Ferry runs on the phone when it is not in use; battery use only during real work. On the PC, the background program is quiet and light.
 9. **Fast.** Transfers are limited only by the Wi-Fi.
-10. **Home only, private, friction-free** (rev 2). Works on the home network; no cloud, no accounts, nothing leaves the home. Any Ferry device on the home Wi-Fi is trusted — **no device approvals, no passwords**. Logs stay on the user's own devices.
+10. **Home only, private, friction-free** (rev 2). Works on the home network; no cloud, no accounts, nothing leaves the home. Any Ferry device on the home Wi-Fi is trusted — **no device approvals, no passwords**. Logs stay on the user's own devices. Ferry run from a pen drive on another Wi-Fi behaves the same (user's decision, rev 3); its window says plainly that anyone on that Wi-Fi with Ferry can look through that PC, and closing Ferry ends all access.
 11. **Observable without asking.** Every user intent and its outcome is logged, so problems are found from the logs, not by asking the user "how did it go?". A one-tap "Something's wrong" marks moments the logs can't judge.
 12. **Simple beats clever.** Fewer screens, fewer options. A feature must earn its place in daily use. Over-engineering is a defect; so is security machinery aimed at untrusted users on the home Wi-Fi (they are out of scope) — but the protections in rule 0 are required, not over-engineering.
 13. **Shareable.** Nothing tied to Saurabh's devices, names or addresses in the product; a friend's setup works the same way.

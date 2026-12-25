@@ -246,3 +246,20 @@ User-given permissions: use GitHub Actions minutes freely; self-approve stages; 
 | H202 | S1 finished: foreign `Referer` refused (22 Dec) | CO214 was rejected as a fix, but S1 is an agreed safety requirement ("requests made by web pages are refused too") and rule 0 comes first. The cheap option (refuse a `Referer` whose host is not this server, next to the existing Origin check, PC and Android guard) is built. It narrows the gap, it does not close it fully (a page may send no Referer), and the page could only trigger reading, never see the answer: said so in the hand-off. |
 | H203 | G2 "log detail" built, with this meaning (22 Dec) | CO212: agreed in G2, but nothing defined "normal". Decided: **Detailed** (default, as 2.1/2.2 trial logging) = everything; **Normal** leaves out only successful routine reading requests (window/status polling, folder lists, thumbnails, info); every EVENT row, every upload/download/change and every refused or failed request stays, so problems can still be found (rule 11). |
 | H204 | Removing received files on the TV: not in 2.2 (22 Dec) | CO205 second half is a new control that deletes files and is not in the requirements. The user is told at delivery and can choose it for later. |
+| H205 | Delete after transfer (25 Dec) | Covers phone originals only; Ferry never deletes originals on a PC. (User) |
+| H206 | Superseded by H210 | Was: the repairs ship first as 2.2.x. |
+| H207 | Superseded by H212 | Was: the feature requirements wait for approval. |
+| H208 | Run timing (25 Dec) | Runs go back to back, day and night, one five-hour slot at a time. (User) |
+| H209 | Split of the 2.2 findings | LR3, LR4 and LR9 are repairs built first; LR5–LR8 are features of 2.3. (Claude, to review) |
+| H210 | One delivery | Repairs first, then 2.3 on top; everything is tested together. (User) |
+| H211 | LR1 and LR2 | Built with the new reader, not twice; the repairs share the 2.3 code audit. (Claude, to review) |
+| H212 | 2.3 is built hands-free | From the user's answers, with no stop for approval of the written list. (User) |
+| H213 | Viewing a phone | Others can view its photos, videos and Downloads, only while Ferry is open on it. (User) |
+| H214 | Delete offer | A button on the Done screen. (User) |
+| H215 | Reader | Books, PDF and text on both TV and phone. (User) |
+| H216 | Files sent to a phone | Arrive without asking, with a notice. (User) |
+| H217 | Pen drive on other Wi-Fi | Same as at home, with a plain line about it in the window; files go to that PC's Downloads. (User) |
+| H218 | Guide | Animated picture cards in the phone app. (User) |
+| H219 | May slip to a later version | Running from a pen drive; music and web previews. (User) |
+| H220 | Resume on the phone (LR4) | A PC video continues by itself with a short "Continued from …" line and a Start over button, instead of the TV's question first. (Claude, to review) |
+| H221 | LR10 | Not changed: first thumbnails stay one after another; watched in the 2.3 logs. (Claude, to review) |
