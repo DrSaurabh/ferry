@@ -39,9 +39,9 @@ import app.ferry.ui.nav.Navigator
 import app.ferry.ui.nav.Screen
 
 /**
- * The More tab (N1, design §2.2, mockup `phone-more`): **Something's wrong** (top) · Update (when available, the
+ * The More tab (N1, design §2.2, mockup `phone-more`): **Feedback** (top) · Update (when available, the
  * 2.1 update banner, with the dot on the tab) · Settings · Guide (CO9: the PC's `/guide` in the browser, or "Connect
- * to your PC to open the guide") · About. Ph32 (M1): "Set up another device" under Something's wrong.
+ * to your PC to open the guide") · About. Ph32 (M1): "Set up another device" under Feedback.
  */
 @Composable
 fun MoreScreen(nav: Navigator) {

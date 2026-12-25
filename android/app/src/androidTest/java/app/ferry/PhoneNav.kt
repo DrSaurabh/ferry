@@ -115,7 +115,7 @@ object PhoneNav {
         SendHelpers.tapUntil("top Back", By.text(topBack), UiSelector().text(topBack), done)
     }
 
-    /** Opens ⋮ (its "Something's wrong" item shows). */
+    /** Opens ⋮ (its "Feedback" item shows). */
     fun tapMore() {
         SendHelpers.settle()
         val item = ctx.getString(R.string.wrong_menu)

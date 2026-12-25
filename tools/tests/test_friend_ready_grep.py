@@ -93,6 +93,25 @@ def test_app_strings():
         assert problems(fh.read()) == []
 
 
+OLD_LABEL = re.compile(r"something\s*(?:\\?['\u2019]|&#39;|&apos;)?s\s+wrong", re.I)
+
+
+def test_the_old_feedback_label_is_gone():
+    """2.3 RF1 (A1): the button is "Feedback" everywhere a person reads; strings.xml writes the old one with \\'."""
+    for old in ("Something's wrong", "Something\\'s wrong?", "something\u2019s  wrong"):
+        assert OLD_LABEL.search(old), old
+    texts = {rel: read(rel) for rel in (GUIDE, README)}
+    texts[STRINGS] = strip_xml_comments(read(STRINGS))
+    for rel in WINDOW:
+        texts[rel] = strip_js_comments(read(rel)) if rel.endswith((".js", ".css")) else strip_xml_comments(read(rel))
+    for rel in pc_modules():
+        texts[rel] = "\n".join(t for _, t in python_texts(rel))
+    for rel in kotlin_files():
+        texts[rel] = "\n".join(ln for ln in read(rel).splitlines() if not ln.lstrip().startswith(("*", "/*", "//")))
+    assert [rel for rel, t in texts.items() if OLD_LABEL.search(t)] == []
+    assert ">Feedback<" in texts[STRINGS] and "**Feedback**" in texts[GUIDE] and "Feedback" in texts[README]
+
+
 def test_pc_window():
     for rel in WINDOW:
         text = strip_js_comments(read(rel)) if rel.endswith((".js", ".css")) else strip_xml_comments(read(rel))

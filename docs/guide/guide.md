@@ -123,7 +123,7 @@ With the remote: OK plays or pauses, Left/Right go back/forward, Back goes back 
 
 ![The PC's folders on the TV](shot:tv-explorer.png)
 
-**Continue**: Ferry remembers where you stopped a video or a book. It waits in the **Continue** row at the top of the home; when you open it again, choose **Resume** or **Start over**.
+**Continue**: Ferry remembers where you stopped a video or a book. It waits in the **Continue** row at the top of the home; when you open it again, choose **Resume** or **Start over**. The phone also continues a PC video where you stopped. Phone and TV each remember their own place.
 
 ![The Continue row](shot:tv-home-continue.png)
 
@@ -157,11 +157,11 @@ Or from the phone: when the TV has an older Ferry, the **TV** tab shows **Update
 
 If the phone says "Ferry on the TV is older than this phone", do these steps on the TV.
 
-## Something's wrong and logs
+## Feedback and logs
 
-If Ferry does something odd, tap **Something's wrong** right away: on the phone in the **More** tab, in the menu at the top right (⋮) or in the send notification; on the TV with the Menu key. Ferry notes the moment and the screen in its log; you can add a few words.
+If something is not right, or you have an idea, tap **Feedback** right away: on the phone in the **More** tab, in the menu at the top right (⋮) or in the send notification; on the TV with the Menu key. Ferry notes the moment and the screen in its log; on the phone you can add a few words.
 
-![Something's wrong on the phone](shot:tour-wrong-dialog.png) ![Noted on the TV](shot:menu-noted.png)
+![Feedback on the phone](shot:tour-wrong-dialog.png) ![Noted on the TV](shot:menu-noted.png)
 
 Phones and TVs send their logs to your PC by themselves, and nowhere else. To have a problem looked at: in the Ferry window on the PC open **Logs** and click **Zip logs to send for help**. Ferry makes **ferry-logs-date.zip** in the logs folder (**Open logs folder** shows it); send that zip to the person who helps you with Ferry. It holds file and device names, not the files themselves.
 
@@ -195,7 +195,7 @@ Phone: More > **About**. TV: Menu key > **About**. PC: Ferry window > **About**.
 
 ## Rare items to check once
 
-These happen rarely, so no automatic test on a real device covers them. If one goes wrong, tap Something's wrong and zip the logs (see above).
+These happen rarely, so no automatic test on a real device covers them. If one goes wrong, tap Feedback and zip the logs (see above).
 
 - **First TV install** with Downloader and the `/tv` address (see Install on the Fire TV).
 - **First update install** on the phone and on the TV (allowing installs once; on Fire OS 8 Ferry restarts and you press OK once more).

@@ -8,6 +8,7 @@ photo1..5.jpg, broken.jpg, small.mp4, report.pdf (Ph7: the From PC download test
 for the cast loopback test), portrait.mp4 (Ph17a: rotation tag 90, CP120), three-pages.pdf, notes-long.txt,
 broken.pdf (Ph17b, CP121: the TV's document screen; `--docs` writes only these three, no Pillow/ffmpeg needed).
 frame-counter.mp4 (2.2 Ph29a: 30 fps numbered frames for the frame-step test; `--frame-counter` writes only it).
+film-one.mp4, film-two.mp4 (2.3 RF2: 2 minutes each, for "Continued from" on the phone; `--films` writes only them).
 
 2.2 Ph25b (CP217): `python3 make_fixtures.py fs-tree <dir>` GENERATES the explorer tree that PC-F serves as its test
 drive "T" (run by run_instrumented.sh in CI, stdlib only, nothing committed): folders, a 600-photo folder (small
@@ -136,6 +137,17 @@ def frame_counter_mp4(path):
                     "-c:a", "aac", "-b:a", "32k", "-movflags", "+faststart", path], check=True)
 
 
+def films():
+    """2.3 RF2: two different 2-minute videos (a place is only kept > 30 s in and > 30 s before the end), small and light,
+    a key frame every 2 s so a start in the middle is quick."""
+    for name, src, tone in (("film-one.mp4", "testsrc2=size=320x180:rate=10", 392), ("film-two.mp4", "testsrc=size=320x180:rate=10", 523)):
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error",
+                        "-f", "lavfi", "-i", src, "-f", "lavfi", "-i", "sine=frequency=%d" % tone,
+                        "-t", "120", "-c:v", "libx264", "-preset", "veryfast", "-crf", "35", "-pix_fmt", "yuv420p",
+                        "-g", "20", "-keyint_min", "20", "-sc_threshold", "0",
+                        "-c:a", "aac", "-b:a", "16k", "-ac", "1", "-movflags", "+faststart", os.path.join(OUT, name)], check=True)
+
+
 # 2.2 Ph25b fs-tree: a 320x240 JPEG and its 160x120 EXIF thumbnail (made once with Pillow, embedded as base64 so CI
 # needs no Pillow).
 FS_MAIN_JPEG_B64 = (
@@ -238,6 +250,9 @@ def fs_tree(dest, photos=600):
         write("Photos/Été 海 & 50%%/plage #%d é.jpg" % n, fs_photo(2000 + n))
     os.makedirs(j(dest, "Videos"), exist_ok=True)
     shutil.copyfile(j(OUT, "small.mp4"), j(dest, "Videos", "clip.mp4"))
+    os.makedirs(j(dest, "Photos", "Films"), exist_ok=True)   # 2.3 RF2: next to each other, away from clip.mp4 (its folder
+    shutil.copyfile(j(OUT, "film-one.mp4"), j(dest, "Photos", "Films", "Film one.mp4"))      # is "a one-video folder" in the
+    shutil.copyfile(j(OUT, "film-two.mp4"), j(dest, "Photos", "Films", "Film two.mp4"))      # TV tests)
     os.makedirs(j(dest, "Documents"), exist_ok=True)
     shutil.copyfile(j(OUT, "report.pdf"), j(dest, "Documents", "report.pdf"))
     write("Documents/notes.txt", b"Ferry test notes\n")
@@ -279,6 +294,7 @@ def main():
     cast_mp4(os.path.join(OUT, "cast.mp4"))
     portrait_mp4(os.path.join(OUT, "portrait.mp4"))
     frame_counter_mp4(os.path.join(OUT, "frame-counter.mp4"))
+    films()
     docs()
 
     sys.path.insert(0, PC)
@@ -297,6 +313,8 @@ if __name__ == "__main__":
         fs_tree(sys.argv[2])
     elif "--frame-counter" in sys.argv:  # Ph29a: only the new clip (the others stay byte-identical)
         frame_counter_mp4(os.path.join(OUT, "frame-counter.mp4"))
+    elif "--films" in sys.argv:
+        films()
     elif "--docs" in sys.argv:
         docs()
     else:

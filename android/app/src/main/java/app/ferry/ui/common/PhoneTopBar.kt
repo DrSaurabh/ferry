@@ -27,7 +27,7 @@ import app.ferry.R
 /**
  * The one top bar of every phone screen (CP138, PO5, design §5.1): **Back** (when [showBack]) goes through the
  * activity's back dispatcher — the same path as the system Back (H69), so each screen's `BackHandler` decides — then
- * the title, the screen's own [actions], and ⋮ with "Something's wrong" (L4, `wrong screen=<this screen>`).
+ * the title, the screen's own [actions], and ⋮ with "Feedback" (L4, `wrong screen=<this screen>`).
  */
 @Composable
 fun PhoneTopBar(title: String, showBack: Boolean, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
@@ -57,7 +57,7 @@ fun PhoneTopBar(
     }
 }
 
-/** ⋮ → "Something's wrong" (L4): the marker carries the screen it was opened on. */
+/** ⋮ → "Feedback" (L4): the marker carries the screen it was opened on. */
 @Composable
 private fun TopOverflow() {
     var open by remember { mutableStateOf(false) }

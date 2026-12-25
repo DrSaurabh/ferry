@@ -207,7 +207,7 @@ fun TvViewerScreen(
         AppGraph.detailed("slide", "event" to "interval_${next}s")
     }
 
-    // The Menu (M22): Zoom, Slideshow speed (3 → 5 → 10 s, then 3 again), Shuffle, Date (T10), Something's wrong. A cast from the phone: Something's wrong only (M22 "cast screens").
+    // The Menu (M22): Zoom, Slideshow speed (3 → 5 → 10 s, then 3 again), Shuffle, Date (T10), Feedback. A cast from the phone: Feedback only (M22 "cast screens").
     val res = ctx.resources
     fun onOff(b: Boolean) = res.getString(if (b) R.string.tv_on else R.string.tv_off)
     TvMenu.Items(

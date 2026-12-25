@@ -62,7 +62,7 @@ object TvMenuItems {
         TvMenuKind.TEXT, TvMenuKind.CAST, TvMenuKind.PC_NOT_FOUND -> listOf(TvMenuItem.WRONG, TvMenuItem.ABOUT)
         // Ph29c (M243, B366): the TV's one setting sits after About on the Home menu (OK switches it on/off).
         TvMenuKind.HOME -> listOf(TvMenuItem.WRONG, TvMenuItem.ABOUT, TvMenuItem.STANDBY)
-        // Ph28a (design §4.4): Sort (Name/Date), Slideshow this folder, Something's wrong (+ About, M22).
+        // Ph28a (design §4.4): Sort (Name/Date), Slideshow this folder, Feedback (+ About, M22).
         TvMenuKind.EXPLORER -> listOf(TvMenuItem.SORT, TvMenuItem.SLIDESHOW, TvMenuItem.WRONG, TvMenuItem.ABOUT)
         // Ph30 (design §5.5): Text size first (it gets the focus), as Zoom on the other screens.
         TvMenuKind.BOOK -> listOf(TvMenuItem.TEXT_SIZE, TvMenuItem.WRONG, TvMenuItem.ABOUT)
@@ -79,7 +79,7 @@ object TvMenuItems {
  * screen and for the phone's injected `menu`) opens / closes it. While it is open, Up / Down move the highlight, OK
  * picks, every other key is swallowed (the screen underneath does not move) and Back closes it ([Overlay]'s
  * `BackHandler`, added when the menu opens, so it comes first). No Compose focus is involved, so the menu behaves the same for the
- * remote and for injected keys. "Something's wrong" writes `wrong screen=<screen>` and shows "Noted".
+ * remote and for injected keys. "Feedback" writes `wrong screen=<screen>` and shows "Noted".
  */
 object TvMenu {
     /** One screen's menu: its log name, items, labels (with the current value) and what a pick does. */
@@ -99,7 +99,7 @@ object TvMenu {
     /** The open menu (null = closed) and its highlighted row. */
     val open = MutableStateFlow<Reg?>(null)
     val selected = MutableStateFlow(0)
-    /** "Noted" after Something's wrong (shown 2 s). */
+    /** "Noted" after Feedback (shown 5 s: two short sentences since 2.3). */
     val noted = MutableStateFlow(0)
     /** M243: the switch "Let my phone open Ferry on this TV" as shown in the menu (refreshed when the menu opens). */
     val standbyOn = MutableStateFlow(true)
@@ -266,7 +266,7 @@ object TvMenu {
                 if (n == 0) return@LaunchedEffect
                 visible = true
                 notedShown = true
-                delay(2_000)
+                delay(5_000)
                 visible = false
                 notedShown = false
             }

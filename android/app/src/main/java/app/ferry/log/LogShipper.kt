@@ -42,7 +42,7 @@ class LogShipper(
 
     fun afterSend() = ship("send", 30_000)
 
-    /** A7 (CO11): a "Something's wrong" marker goes to the PC at once (so Z on the PC right after has it). */
+    /** A7 (CO11): a "Feedback" marker goes to the PC at once (so Z on the PC right after has it). */
     fun afterMarker() = ship("wrong", 30_000)
 
     fun afterPcCall() {

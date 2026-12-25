@@ -7,6 +7,8 @@ import sys
 import zipfile
 from datetime import datetime, timedelta
 
+import pytest
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -155,10 +157,53 @@ def test_clock_offset_shifts_device_lines_onto_the_pc_clock(tmp_path):
     devices = rl.build_devices(rl.read_inputs([os.path.join(str(tmp_path), "logs")])[0])
     rx = [ln for d in devices for ln in d.lines if ln.event == "ctl.rx"][0]
     assert rx.t == T0 + timedelta(seconds=50.5)
-    # without the clock line the TV line would be 50 s early and the pair would fail
+    # 2.3 RF3 (LR9): without the clock line the TV line is 50 s early; the id still pairs it with the answered command
     tv2 = Dev(layout="tv", session="9c9c").at(0.5, "ctl.rx id=7 action=key result=applied").at(70, "screen name=tv_home")
     _, sigs = run(tmp_path / "b", {"vivo (a3f9)": phone, "Fire TV (bba0)": tv2})
-    assert "G9" in rules(sigs)
+    assert sigs == []
+
+
+def _command(tmp_path, ack, rx):
+    """One command (id 7, `key`) sent by the phone at 200 s; ``ack`` = (seconds, result) or None, ``rx`` = (seconds, text) or
+    None for the TV's receipt. → [(rule, text)]"""
+    phone = Dev().at(200, "ctl.tx id=7 action=key")
+    if ack:
+        phone.at(ack[0], "ctl.ack id=7 ms=30 result=%s" % ack[1])
+    phone.at(4000, "screen name=home")
+    tv = Dev(layout="tv", session="9c9c")
+    if rx:
+        tv.at(rx[0], "ctl.rx " + rx[1])
+    tv.at(4001, "screen name=tv_home")
+    _, sigs = run(tmp_path, {"vivo (a3f9)": phone, "Fire TV (bba0)": tv})
+    return [(s.rule, s.what) for s in sigs]
+
+
+RX = "id=7 action=key result=applied"
+
+
+@pytest.mark.parametrize("rx_at", [198, 220, 81, 319])
+def test_g9_not_raised_when_the_clocks_disagree_but_the_id_pairs(tmp_path, rx_at):
+    """2.3 RF3 (LR9): the receipt 2 s "before" the command, 20 s off, and just inside ± 120 s."""
+    assert _command(tmp_path, (200.1, "applied"), (rx_at, RX)) == []
+
+
+@pytest.mark.parametrize("rx", [None, (200.1, "id=8 action=key result=applied"), (200.1, "id=7 action=next result=applied"),
+                                (79, RX), (321, RX), (3800, RX)])
+def test_g9_still_raised_without_the_right_receipt(tmp_path, rx):
+    """No receipt, another id, another action (a second phone's command), and more than 120 s away."""
+    got = _command(tmp_path, (200.1, "applied"), rx)
+    assert [r for r, _ in got] == ["G9"]
+    assert got[0][1].startswith("O4") and "with this id and action within 120 s" in got[0][1]
+
+
+def test_g9_failed_or_missing_ack_is_judged_as_in_2_2(tmp_path):
+    """The phone gave up and the TV acted much later: that is a real fault and stays visible (RO1)."""
+    late = _command(tmp_path / "a", (201, "failed"), (220, RX))
+    assert [r for r, _ in late] == ["G9"] and late[0][1].startswith("O4") and "within 3 s" in late[0][1]
+    assert _command(tmp_path / "b", (201, "failed"), (201, RX)) == []
+    no_ack = _command(tmp_path / "c", None, (200.1, RX))
+    assert [r for r, _ in no_ack] == ["G9"] and no_ack[0][1].startswith("O3")
+    assert [r for r, _ in _command(tmp_path / "d", None, (220, RX))] == ["G9", "G9"]
 
 
 def test_merged_timeline_is_in_pc_time_order(tmp_path):

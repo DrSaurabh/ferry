@@ -17,7 +17,7 @@ import app.ferry.ui.overlay.FerryOverlay
 import app.ferry.ui.overlay.OverlayButton
 
 /**
- * "Something's wrong" (L4, design §7.1): one marker in the log with the screen it was opened on and an optional
+ * "Feedback" (L4, design §7.1): one marker in the log with the screen it was opened on and an optional
  * short note — `wrong screen=<screen> note="…"`. "Skip" (or Back) writes the marker without a note.
  */
 @Composable

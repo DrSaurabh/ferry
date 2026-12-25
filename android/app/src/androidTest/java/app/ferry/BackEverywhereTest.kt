@@ -18,7 +18,7 @@ import org.junit.runner.RunWith
  * Phone suite, Ph13 (B1, U1, L4; design §5.1, H69, CP138): the top Back and the system Back do the same thing on every
  * phone screen. Visits Settings (and Settings › About, Ph19), Transfer and From PC (each left once with the top Back and once with the system
  * Back → the Send tab's root), the picker (album → album list with both Backs, the Albums tab inside an album → list, picks kept),
- * checks ⋮ on each screen and writes one "Something's wrong" marker from the picker; leaving the picker with picks
+ * checks ⋮ on each screen and writes one "Feedback" marker from the picker; leaving the picker with picks
  * asks first. Ph14: Preview (long-press) with both Backs. Ph18: Controller/Browse (second test). Needs the PICK_ photos
  * (`push_pick_photos`) and media access (granted by the earlier classes). Checks are on app state (B57).
  * Ph23 (adapted, N1): the 2.1 Home is gone — the app starts on the Send tab, whose root is the picker (no top Back
@@ -128,10 +128,10 @@ class BackEverywhereTest {
             d.pressBack() // album → All photos (system Back, as the top Back)
             SendHelpers.waitUntil("system Back: All photos", 10_000) { vm.album.value == null }
 
-            // ---- ⋮ → Something's wrong in the picker: one marker with the picker's screen name (L4, PO5).
+            // ---- ⋮ → Feedback in the picker: one marker with the picker's screen name (L4, PO5).
             PhoneNav.tapMore()
             SendHelpers.tap(ctx.getString(R.string.wrong_menu))
-            SendHelpers.waitText(ctx.getString(R.string.wrong_title))
+            SendHelpers.waitText(ctx.getString(R.string.wrong_text)) // RF1: the title is now the same word as the button
             SendHelpers.tap(ctx.getString(R.string.wrong_skip))
             SendHelpers.waitUntil("wrong marker from the picker", 5_000) { SendHelpers.logged(" wrong screen=picker_send") }
 

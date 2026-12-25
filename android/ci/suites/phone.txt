@@ -55,7 +55,7 @@ app.ferry.OwnAddressTest | |
 app.ferry.IntegrityTest | | check_inbox_empty I2
 app.ferry.ApkSignatureTest | |
 # Ph13: Back is the same everywhere (B1, U1, L4) and leaving the picker with picks asks (H59); PICK_ photos from above.
-# Ph14 (U3, L4, P11): Done title/button, the send notification's text and "Something's wrong"; preview (P12).
+# Ph14 (U3, L4, P11): Done title/button, the send notification's text and "Feedback"; preview (P12).
 app.ferry.TransferDoneTest | |
 app.ferry.PreviewTest | push_cast_media |
 # Ph19 (A2, M25-C8): Settings › About (text, version 2.1.x, notices).
@@ -76,6 +76,8 @@ app.ferry.PreviewOverlayTest | push_cast_media |
 # 2.2 Ph27a (X1, X2, X5, M236b/g, M238): the PC tab's explorer and Save to phone against PC-F (test drive "T").
 app.ferry.PcExplorerTest | |
 app.ferry.SaveToPhoneTest | |
+# 2.3 RF2 (A2, H220): a PC video continues where it stopped, "Continued from" + Start over, two videos kept apart (PC-F).
+app.ferry.PreviewResumeTest | |
 # 2.2 Ph35 (X2, M236b): "Play on TV" / "Show on TV" from the PC tab (PC-F) to the loopback TV, and the Send
 # tab's picks (B262); no TV yet = it waits.
 app.ferry.PlayOnTvTest | push_cast_media |

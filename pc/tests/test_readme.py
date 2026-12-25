@@ -69,7 +69,7 @@ def test_points_to_the_guide_and_2_1_essentials():
     text = readme()
     # 2.2 (M207, Ph26c flip B333): no console any more - "Zip logs to send for help" is the window's Logs button.
     for must in ("Ferry-Guide.html", "8765/guide", "8765/tv", "click \"Zip logs to send for help\"", "ferry-logs-",
-                 "LICENSE", "Saurabh Sawhney", "MIT Licence", "Built with", "Claude (Anthropic)", "Something's wrong"):
+                 "LICENSE", "Saurabh Sawhney", "MIT Licence", "Built with", "Claude (Anthropic)", "Feedback"):
         assert must in text, must
     assert len(text.splitlines()) < 160, "README.txt is the short version (the guide has the details)"
 

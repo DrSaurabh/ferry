@@ -14,7 +14,7 @@ import org.junit.runner.RunWith
 
 /**
  * TV suite (Ph17b, T8): PC-D's `notes-long.txt` (400 UTF-8 lines with accents and kanji) → shown from line 1 at
- * 28 sp; Down scrolls by a screen; the Menu has Something's wrong and About; Back → Home.
+ * 28 sp; Down scrolls by a screen; the Menu has Feedback and About; Back → Home.
  */
 @RunWith(AndroidJUnit4::class)
 class TxtViewerTest {

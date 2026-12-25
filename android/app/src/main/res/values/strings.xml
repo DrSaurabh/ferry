@@ -170,6 +170,7 @@
     <string name="cant_play">Can\'t play this video. Press Back and try again.</string>
     <string name="resume_from">Resume from %1$s</string>
     <string name="start_over">Start over</string>
+    <string name="preview_continued">Continued from %1$s</string>
     <string name="cant_show_photo">Can\'t show this photo</string>
     <string name="cant_show_format">This TV can\'t show this photo format</string>
     <string name="lost_phone">Lost connection to the phone</string>
@@ -320,15 +321,15 @@
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
     </plurals>
-    <!-- 2.1 logging (Ph11b): Something's wrong (L4), Trial logging (L2), device name (H76) -->
-    <string name="wrong_menu">Something\'s wrong</string>
+    <!-- 2.1 logging (Ph11b): Feedback (L4), Trial logging (L2), device name (H76) -->
+    <string name="wrong_menu">Feedback</string>
     <string name="wrong_more">More</string>
-    <string name="wrong_title">Something\'s wrong?</string>
-    <string name="wrong_text">Ferry notes the time and this screen in its log, so it can be looked at later. Add a few words if you like.</string>
-    <string name="wrong_note_hint">What happened? (optional)</string>
+    <string name="wrong_title">Feedback</string>
+    <string name="wrong_text">Something not right, or an idea? Ferry notes the time and which screen you were on. Add a few words if you like.</string>
+    <string name="wrong_note_hint">What happened, or your idea (optional)</string>
     <string name="wrong_save">Note it</string>
     <string name="wrong_skip">Skip</string>
-    <string name="wrong_noted">Noted</string>
+    <string name="wrong_noted">Noted. To add words, use Feedback on the phone.</string>
     <string name="settings_logging">Logging</string>
     <string name="settings_trial_logging">Trial logging</string>
     <string name="settings_trial_logging_text">Keeps a detailed log, so a problem can be found later. It goes to your PC only.</string>
@@ -443,7 +444,7 @@
     <string name="tab_tv">TV</string>
     <string name="tab_more">More</string>
     <string name="btn_other_files">Other files</string>
-    <string name="more_wrong_sub">Marks this moment so the problem can be found in Ferry\'s logs</string>
+    <string name="more_wrong_sub">Report a problem or an idea</string>
     <string name="more_settings_sub">Device name, location, logging</string>
     <string name="more_guide">Guide</string>
     <string name="more_guide_sub">How Ferry works, with pictures</string>

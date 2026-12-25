@@ -64,6 +64,7 @@ import app.ferry.core.fs.FsRules
 import app.ferry.core.fs.FsSort
 import app.ferry.core.net.FerryApi
 import app.ferry.media.MediaItem
+import app.ferry.player.ResumeRule
 import app.ferry.ui.common.FerryButton
 import app.ferry.ui.common.FerryChip
 import app.ferry.ui.common.FerryIconButton
@@ -445,6 +446,8 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
             onAction = { m -> media.getOrNull(m.id.toInt())?.let { e -> PcExplorer.save(ctx, api, listOf(loc.child(e.name) to e)) } },
             onClose = { preview = -1 },
             remote = { m -> api.absoluteUrl(api.fsFileUrl(loc.child(m.name))) },
+            // RF2: the same key as the TV's (TvExplorerScreen), from the entry itself: MediaItem has whole seconds only.
+            resumeKey = { m -> media.getOrNull(m.id.toInt())?.let { e -> ResumeRule.key(e.name, e.size, e.mtimeMs) } },
             onTv = { m -> media.getOrNull(m.id.toInt())?.let { e -> showOnTv(api, e, loc.child(e.name)) } },
             tvLabel = { m -> ctx.getString(if (m.isVideo) R.string.picker_play else R.string.show_on_tv) },
             tvTap = "pc.tv",

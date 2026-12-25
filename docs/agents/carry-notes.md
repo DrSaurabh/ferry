@@ -722,3 +722,16 @@
   wait until that screen is drawn (B400).
 - B7: every list sent to a TV goes through `TvOpen.window` / `fit` (64 KB limit). In `AppGraph` a value is named `app`: use
   imports there, not `app.ferry…` paths. Phase branches need `git push -u origin <branch>` the first time.
+
+# 2.3
+
+## From R2 (for the 2.3 feature phases)
+- `PreviewOverlay(resumeKey = …)`: any viewer of another device's files gets "Continued from" by passing
+  `ResumeRule.key(name, size, mtimeMs)` from the entry itself. Never save a place by asking the shown page for its key:
+  `PreviewPlace` holds the key of what the player has.
+- Tests on a playing video: set `Configurator.waitForIdleTimeout` low (see `PreviewResumeTest`), or a line that lives 8 s is gone
+  before UiAutomator looks. `PreviewProbe.player` gives the player (main thread).
+- PC-F has `Photos/Films` (two 2-minute videos). `Videos` stays a one-video folder for the TV tests.
+- The build machine's ffmpeg may replace the asked x264 preset; read its output and write the settings really used.
+- A docs-only push starts no android run: the `[emu]` tag must be on a commit that touches `android/`, `pc/` or `tools/`.
+- Next free B-id **B428**.

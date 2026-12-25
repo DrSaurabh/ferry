@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -50,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem as ExoItem
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import app.ferry.AppGraph
@@ -57,6 +60,8 @@ import app.ferry.R
 import app.ferry.media.MediaItem
 import app.ferry.media.MediaRepo
 import app.ferry.media.MediaThumb
+import app.ferry.player.PhoneResume
+import app.ferry.player.ResumeRule
 import app.ferry.ui.common.FerryButton
 import app.ferry.ui.common.FerryTonalButton
 import app.ferry.ui.common.FerryIconButton
@@ -66,6 +71,7 @@ import app.ferry.ui.common.onClickLogged
 import app.ferry.ui.phone.PreviewLine
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -77,6 +83,59 @@ object PreviewProbe {
     @Volatile var page = -1
     @Volatile var photoScale = 1f
     @Volatile var videoPlaying = false
+    /** 2.3 RF2: the overlay's player, the place "Continued from …" names while it shows, and the view's keep-screen-on. */
+    @Volatile var player: ExoPlayer? = null
+    @Volatile var continuedMs: Long? = null
+    @Volatile var keepsScreenOn = false
+}
+
+/**
+ * 2.3 RF2 (A2): the saved place of the video the overlay's player **holds** ([key], null = none or not from another
+ * device). The shown page changes before the player does, so a save never asks the page for its key. Main thread.
+ */
+private class PreviewPlace(private val player: ExoPlayer) {
+    private var key: String? = null
+
+    /** The picture (or sound) of the loaded video has started: from now on its position counts. */
+    var reached = false
+
+    fun save(why: String) {
+        val k = key ?: return
+        val pos = player.currentPosition
+        val dur = player.duration.takeIf { it != androidx.media3.common.C.TIME_UNSET } ?: -1
+        val state = player.playbackState
+        when (PhoneResume.onStop(reached, state == Player.STATE_IDLE, state == Player.STATE_ENDED, pos, dur)) {
+            PhoneResume.Stop.SAVE -> {
+                AppGraph.resume.save(k, pos, dur)
+                AppGraph.detailed("play", "event" to "resume_saved", "why" to why, "pos" to pos)
+            }
+            PhoneResume.Stop.CLEAR -> forget(k, why)
+            PhoneResume.Stop.NOTHING -> {}
+        }
+    }
+
+    /** Saves the video being left; until [loaded] nothing the player reports is saved. */
+    fun leave(why: String) {
+        save(why)
+        key = null
+        reached = false
+    }
+
+    fun loaded(k: String?) {
+        key = k
+    }
+
+    fun startOver() {
+        key?.let { forget(it, "start_over") }
+        player.seekTo(0)
+        player.play()
+    }
+
+    private fun forget(k: String, why: String) {
+        if (AppGraph.resume.get(k) == null) return
+        AppGraph.resume.remove(k)
+        AppGraph.detailed("play", "event" to "resume_cleared", "why" to why)
+    }
 }
 
 /**
@@ -104,6 +163,11 @@ fun PreviewOverlay(
      * and video load from the PC; no MediaStore size query, no select tick). null = MediaStore items (Send tab).
      */
     remote: ((MediaItem) -> String)? = null,
+    /**
+     * 2.3 RF2 (A2, H220): the key of an item's saved place ([app.ferry.player.ResumeRule.key], from the other device's own
+     * listing): its video continues where it stopped. null = always from the start (Send tab).
+     */
+    resumeKey: ((MediaItem) -> String?)? = null,
     /** Ph35 (X2, design §3.3, M236b): the second button "Play on TV" / "Show on TV" ([tvTap] = its tap id); null = none. */
     onTv: ((MediaItem) -> Unit)? = null,
     tvLabel: (MediaItem) -> String = { "" },
@@ -117,41 +181,90 @@ fun PreviewOverlay(
     val item = items.getOrNull(page)
     BackHandler { onClose(page) }
     var zoomed by remember { mutableStateOf(false) }
+    var playing by remember { mutableStateOf(false) }
+    // 2.3 RF2: the video was loaded at this saved place; the line about it shows from the first picture on.
+    var continuedMs by remember { mutableStateOf<Long?>(null) }
+    var pictureShown by remember { mutableStateOf(false) }
     val player = remember {
         ExoPlayer.Builder(ctx).setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000)
             // A7 (CO21): a call or another app's sound pauses the preview (audio focus).
             .setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, true)
-            .build().apply {
-                addListener(object : androidx.media3.common.Player.Listener {
-                    override fun onIsPlayingChanged(isPlaying: Boolean) {
-                        PreviewProbe.videoPlaying = isPlaying
-                    }
-                })
+            .build()
+    }
+    val place = remember { PreviewPlace(player) }
+    DisposableEffect(player) {
+        fun reached() {
+            if (place.reached) return
+            place.reached = true
+            pictureShown = true
+            continuedMs?.let { AppGraph.event("play", "event" to "resumed", "pos" to it) }
+        }
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                PreviewProbe.videoPlaying = isPlaying
+                playing = isPlaying
+                if (isPlaying) reached() else place.save("pause")
             }
+
+            override fun onRenderedFirstFrame() = reached()
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                continuedMs = null // no picture, so nothing was continued (rule 5)
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
     }
     DisposableEffect(Unit) {
         // B315: the page is published with `open` (the LaunchedEffect below runs a frame later; a test that saw
         // `open` could read page -1, PcExplorerTest run 49676490352).
         PreviewProbe.page = page
         PreviewProbe.open = true
+        PreviewProbe.player = player
         AppGraph.log("preview", "overlay shown")
         onDispose {
             AppGraph.log("preview", "overlay disposed")
             PreviewProbe.open = false
             PreviewProbe.page = -1
             PreviewProbe.videoPlaying = false
+            PreviewProbe.player = null
+            PreviewProbe.continuedMs = null
+            PreviewProbe.keepsScreenOn = false
+            place.leave("close") // every way out of the overlay comes here, also without a Back
             player.release()
         }
     }
     // A7 (CO21, V8): Home, another app or the screen lock pauses the preview (no sound from "nowhere").
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { player.pause() }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+        player.pause()
+        place.save("stop")
+    }
+    LaunchedEffect(player) { // Android may end Ferry without a word: at most 10 s are lost
+        while (true) {
+            delay(ResumeRule.TICK_MS)
+            if (player.isPlaying) place.save("tick")
+        }
+    }
+    LaunchedEffect(continuedMs, pictureShown) {
+        if (continuedMs == null || !pictureShown) return@LaunchedEffect
+        delay(PhoneResume.LINE_MS)
+        continuedMs = null
+    }
     // The one player follows the shown page: a video plays, anything else stops it.
     LaunchedEffect(item?.id) {
         PreviewProbe.page = page
         zoomed = false
         PreviewProbe.photoScale = 1f
+        // RF2: the place of the video being left is read before the player gets anything new.
+        place.leave("next")
+        continuedMs = null
+        pictureShown = false
         if (item != null && item.isVideo) {
-            player.setMediaItem(ExoItem.fromUri(remote?.let { android.net.Uri.parse(it(item)) } ?: uriOf(item)))
+            val key = resumeKey?.invoke(item)
+            val startMs = PhoneResume.startMs(key?.let { AppGraph.resume.get(it) })
+            continuedMs = startMs.takeIf { it > 0 }
+            player.setMediaItem(ExoItem.fromUri(remote?.let { android.net.Uri.parse(it(item)) } ?: uriOf(item)), startMs)
+            place.loaded(key)
             player.prepare()
             player.playWhenReady = true
         } else {
@@ -213,7 +326,11 @@ fun PreviewOverlay(
                             setShowPreviousButton(false)
                         }
                     },
-                    update = { it.player = player },
+                    update = {
+                        it.player = player
+                        it.keepScreenOn = playing // RF2: the screen stays on while the video plays, not while it is paused
+                        PreviewProbe.keepsScreenOn = it.keepScreenOn
+                    },
                     onRelease = { it.player = null },
                     modifier = Modifier.fillMaxSize().testTag("preview-video"),
                 )
@@ -226,35 +343,53 @@ fun PreviewOverlay(
                 PreviewPhoto(m, remote?.invoke(m), onZoomed = { if (p == page) zoomed = it })
             }
         }
-        // Top: ← · name + info line · select tick.
-        Row(
-            Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.6f)).windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FerryIconButton(onClickLogged("preview.back") { onClose(page) }, R.drawable.ic_arrow_back, stringResource(R.string.back),
-                modifier = Modifier.testTag("preview-back"))
-            Column(Modifier.weight(1f)) {
-                Text(item?.name.orEmpty(), style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("preview-name"))
-                if (line.isNotEmpty()) Text(line, Modifier.testTag("preview-line"), style = MaterialTheme.typography.bodySmall, color = Color.White)
-                if (tooLarge) Text(stringResource(R.string.cast_too_large), Modifier.testTag("preview-too-large"),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-            }
-            if (item != null && remote == null) {
-                val picked = item.id in sel
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    FerryIconButton(
-                        onClickLogged("preview.select") { onToggle(item) },
-                        if (picked) R.drawable.ic_check_circle else R.drawable.ic_radio_button_unchecked,
-                        stringResource(if (picked) R.string.preview_selected else R.string.preview_select),
-                        filled = picked,
-                        modifier = Modifier.testTag("preview-tick"),
-                    )
-                    if (picked) Text(stringResource(R.string.preview_selected), style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary)
+        // Top: ← · name + info line · select tick; under it (RF2) "Continued from 12:34 · Start over".
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                // Top and sides only: the bottom inset left a gap between the title bar and the line under it.
+                Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.6f))
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FerryIconButton(onClickLogged("preview.back") { onClose(page) }, R.drawable.ic_arrow_back, stringResource(R.string.back),
+                    modifier = Modifier.testTag("preview-back"))
+                Column(Modifier.weight(1f)) {
+                    Text(item?.name.orEmpty(), style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("preview-name"))
+                    if (line.isNotEmpty()) Text(line, Modifier.testTag("preview-line"), style = MaterialTheme.typography.bodySmall, color = Color.White)
+                    if (tooLarge) Text(stringResource(R.string.cast_too_large), Modifier.testTag("preview-too-large"),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
+                if (item != null && remote == null) {
+                    val picked = item.id in sel
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        FerryIconButton(
+                            onClickLogged("preview.select") { onToggle(item) },
+                            if (picked) R.drawable.ic_check_circle else R.drawable.ic_radio_button_unchecked,
+                            stringResource(if (picked) R.string.preview_selected else R.string.preview_select),
+                            filled = picked,
+                            modifier = Modifier.testTag("preview-tick"),
+                        )
+                        if (picked) Text(stringResource(R.string.preview_selected), style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+            val from = continuedMs?.takeIf { pictureShown }
+            androidx.compose.runtime.SideEffect { PreviewProbe.continuedMs = from }
+            if (from != null) Row(
+                Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 16.dp, vertical = 4.dp).testTag("preview-continued"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(stringResource(R.string.preview_continued, ResumeRule.clock(from)), Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium, color = Color.White)
+                FerryTonalButton(onClickLogged("preview.start_over") {
+                    place.startOver()
+                    continuedMs = null
+                }, Modifier.testTag("preview-start-over")) { Text(stringResource(R.string.start_over)) }
             }
         }
         // Bottom: the action (Send N / Play on TV).
