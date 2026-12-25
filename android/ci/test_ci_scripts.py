@@ -483,7 +483,7 @@ def test_verify_readable_line(tmp_path):
 # ---------- Ph21d (CP208, CP209, CP224–CP226, CP232, CP247): update job + API 28 TV job ----------
 import re  # noqa: E402
 
-import update_from_21 as upd  # noqa: E402
+import update_from_22 as upd  # noqa: E402
 
 YML = os.path.join(HERE, "..", "..", ".github", "workflows", "android.yml")
 SUITES = os.path.join(HERE, "suites")
@@ -567,14 +567,13 @@ def test_tv28_job_shape():
     assert b.count("run_instrumented.sh tv28") == 2 and "-no-snapshot" in b
 
 
-def test_phone_and_tv_jobs_fetch_the_21_snapshot_and_the_release_apk():
+def test_phone_and_tv_jobs_fetch_the_22_snapshot_and_the_release_apk():
     text = _yml()
     for job in ("emulator-phone", "emulator-tv"):
         b = _job_block(text, job)
-        assert "git fetch --depth 1 origin" in b and "snapshot/dist-2.1.185" in b, job
+        assert "git fetch --depth 1 origin" in b and "snapshot/dist-2.2.371" in b, job
         assert "name: ferry-apk, path: release-apk" in b, job
-        assert "timeout-minutes: 70" in b, job
-    assert "refs/heads/dist " not in text.replace("dist-2.1.185", "")  # the update job never reads `dist`
+    assert "refs/heads/dist " not in text.replace("dist-2.2.371", "")  # the update job never reads `dist`
 
 
 def _suite(name):
@@ -585,7 +584,7 @@ def _suite(name):
 def test_update_step_is_the_last_line_of_phone_and_tv():
     for name in ("phone.txt", "tv.txt"):
         rows = _suite(name)
-        assert rows[-1][0].strip() == "app.ferry.HostUpdateStep" and rows[-1][2].strip() == "update_from_21", name
+        assert rows[-1][0].strip() == "app.ferry.HostUpdateStep" and rows[-1][2].strip() == "update_from_22", name
     assert _suite("phone.txt")[-2][0].strip() == "app.ferry.SetupFlowTest"
 
 
@@ -594,9 +593,33 @@ def test_tv28_suite():
     assert "app.ferry.ApkSignatureTest" in classes
 
 
-def test_apk21_pin_matches_the_plan():
-    assert upd.APK_21_SHA256 == "117277e094ddd392ee12bb7974e9d104f94e9b8a750701a15aff5f3107a4d409"
-    assert upd.APK_21_REF == "origin/snapshot/dist-2.1.185" and upd.APK_21_CODE == 20185
+def test_apk22_pin_matches_the_plan():
+    """CP314."""
+    assert upd.APK_22_SHA256 == "69e6dd45a62a39544260cb65a4baac0aec4b8997f0b84da10b7aa4e047d56254"
+    assert upd.APK_22_REF == "origin/snapshot/dist-2.2.371" and upd.APK_22_CODE == 20371
+
+
+def test_every_attempt_has_its_own_limit():
+    """B441: a hang costs one attempt, not the job: both attempts at their limits fit into the job's."""
+    text = _yml()
+    for job in sorted(j for j in _jobs(text) if j.startswith("emulator-")):
+        b = _job_block(text, job)
+        whole = int(re.search(r"^    timeout-minutes: (\d+)", b, re.M).group(1))
+        steps = re.findall(r"continue-on-error: true\n        timeout-minutes: (\d+)\n        uses: reactivecircus", b)
+        inner = re.findall(r"script: timeout -k 30 (\d+)m bash android/ci/run_instrumented\.sh", b)
+        assert len(steps) == len(inner) == 2 == b.count("run_instrumented.sh"), job
+        assert all(int(i) < int(s) for i, s in zip(inner, steps)), job
+        assert sum(map(int, steps)) + 5 <= whole, job
+        assert "Clear the way for attempt 2" in b, job
+
+
+def test_only_update_never_counts_on_main():
+    """B440: the shortcut for work on the update step is for branches; a full suite says nothing about it."""
+    line = [ln for ln in _yml().splitlines() if ln.strip().startswith("FERRY_ONLY:")]
+    assert len(line) == 1 and "github.ref != 'refs/heads/main'" in line[0] and "github.event_name == 'push'" in line[0]
+    assert "[only:update]" in line[0] and "'HostUpdateStep' || ''" in line[0]
+    with open(os.path.join(HERE, "run_instrumented.sh"), encoding="utf-8") as f:
+        assert "NOT A FULL SUITE" in f.read()
 
 
 def _ui(*nodes):
@@ -615,7 +638,7 @@ def test_parse_nodes_reads_texts_and_centres():
     assert upd.parse_nodes("not xml") == []
 
 
-def test_walk_decisions_follow_the_21_setup():
+def test_walk_decisions_follow_the_22_setup():
     F = "app.ferry"
     media = upd.parse_nodes(_ui(("Step 1 of 4", F, "", "v"), ("Photos and videos", F, "", "v"), ("Skip", F, "", "v"), ("Allow", F, "", "v")))
     assert upd.decide(media)[:2] == ("tap", upd.find_text(media, "Allow"))
@@ -628,14 +651,14 @@ def test_walk_decisions_follow_the_21_setup():
     settings = upd.parse_nodes(_ui(("Battery", "com.android.settings", "", "v")))
     assert upd.decide(settings)[0] == "back"
     name = upd.parse_nodes(_ui(("Almost done", F, "", "v"), ("Done", F, "", "v")))
-    assert upd.decide(name)[:2] == ("tap", upd.find_text(name, "Done")) and upd.is_setup(name)
-    home = upd.parse_nodes(_ui(("Ferry", F, "", "v"), ("Send photos &amp; videos", F, "", "v")))
+    assert upd.decide(name)[0] == "name" and upd.is_setup(name)
+    home = upd.parse_nodes(_ui(*((t, F, "", "v") for t in ("Send", "Other files", "Send", "PC", "TV", "More"))))
     assert upd.decide(home)[0] == "home" and not upd.is_setup(home)
     assert upd.decide([])[0] == "wait"
 
 
-def test_update_from_21_send_tab_after_the_update():
-    """CP243 (Ph23): after the update the Send tab shows (title "Send" + the bar Send · PC · TV · More)."""
+def test_send_tab_after_the_update():
+    """CP243: after the update the Send tab shows (title "Send" + the bar Send · PC · TV · More)."""
     def node(text):
         return {"text": text, "desc": "", "res": "", "pkg": "app.ferry", "center": (1, 1)}
     send_tab = [node(t) for t in ("Send", "Other files", "Send", "PC", "TV", "More")]
@@ -662,3 +685,42 @@ def test_grants_diff():
     assert g == {"android.permission.POST_NOTIFICATIONS", "android.permission.INTERNET"}
     assert upd.lost_grants(g, {"android.permission.INTERNET"}) == ["android.permission.POST_NOTIFICATIONS"]
     assert upd.lost_grants(g, g | {"x"}) == []
+
+
+def test_the_update_job_reads_the_cards_and_the_log():
+    assert upd.clock_ms("0:52 of 2:00") == 52_000 and upd.clock_ms("1:02:03 of 2:00:00") == 3_723_000
+    assert upd.clock_ms("2:00") is None and upd.clock_ms("12 % read") is None
+    assert upd.percent_read("12 % read") == 12 and upd.percent_read("read") is None
+    assert upd.chip_text("PC") == "To: PC › Update folder ▾"
+    ok = "2026-01-01 10:00:00.000\t127.0.0.1\tUpdate-Phone-22\tPOST\t/api/v1/upload?name=UPD_ONE.jpg&size&root&p\t-\t200\t9\t2\tsaved UPD_ONE.jpg\t-"
+    assert [o for _ln, o in upd.uploads(ok + "\n" + ok.replace("UPD_ONE", "UPD_TWO"), "UPD_ONE.jpg")] == ["saved"]
+    assert upd.uploads(ok.replace("/api/v1/upload", "/api/v1/ping"), "UPD_ONE.jpg") == []
+
+
+def test_dpad_towards_a_card():
+    def node(text, box, focused=False):
+        return {"text": text, "desc": "", "focused": focused, "box": box, "center": ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)}
+    here = node("", (0, 100, 300, 230), True)
+    screen = node("", (0, 0, 1920, 1080), True)            # a focused container never hides the card
+    assert upd.key_towards([screen, here, node("A", (10, 110, 200, 130))], "A") == "ok"
+    assert upd.key_towards([here, node("B", (320, 110, 500, 130))], "B") == "right"
+    assert upd.key_towards([here, node("C", (10, 400, 200, 420))], "C") == "down"
+    assert upd.key_towards([here, node("D", (10, 10, 200, 30))], "D") == "up"
+    assert upd.key_towards([here], "not on the screen") == "down"
+
+
+def test_the_update_tree_has_what_the_walk_uses(tmp_path):
+    import make_fixtures
+    make_fixtures.update_tree(str(tmp_path))
+    for parts in (upd.PC_FILE, upd.FILM, upd.BOOK):
+        assert os.path.isfile(os.path.join(str(tmp_path), *parts)), parts
+    assert os.listdir(os.path.join(str(tmp_path), upd.FOLDER)) == []
+    assert all(os.path.isfile(os.path.join(FIX, f)) for _n, f in upd.PHOTOS)
+
+
+def test_the_walk_uses_the_words_of_strings_xml():
+    """2.2.371's words; after the update the same ones are read again, so a changed text must show here first."""
+    with open(os.path.join(HERE, "..", "app", "src", "main", "res", "values", "strings.xml"), encoding="utf-8") as f:
+        xml = f.read()
+    for t in (upd.T_SAVE_TO_PHONE, upd.T_SEND_HERE, upd.T_SAVED_AS + "%1$s", upd.T_TV_CONTINUE, upd.T_TV_PHONES, upd.T_SEND, upd.T_PC, upd.T_MORE):
+        assert ">%s</string>" % t in xml, t

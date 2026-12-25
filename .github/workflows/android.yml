@@ -1,10 +1,14 @@
 # Ferry Android CI (plan §5.2). NEVER rename this file: versionCode = 20000 + its run number [H26].
 # Branch pushes run the fast jobs only; emulator suites run on main, on a manual run, or on a branch
 # when the head commit message carries [emu] / [emu:phone] / [emu:tv] / [emu:api25] / [emu:tv28] [H28] [CP18].
-# Ph21d: the phone and TV suites end with the 2.1.185 → 2.2 update job (CP209/CP226, needs the release Ferry.apk and
-# the branch snapshot/dist-2.1.185); `emulator-tv28` (API 28 TV, CP208) counts for the verified zip (CP232).
+# Ph21d: the phone and TV suites end with the 2.2.371 → 2.3 update job (Ph37, CP314; needs the release Ferry.apk and
+# the branch snapshot/dist-2.2.371); `emulator-tv28` (API 28 TV, CP208) counts for the verified zip (CP232).
 # On main, `package` builds the PC zip with the APK (artifact Ferry-2.3.<n>, or -UNVERIFIED unless all four
 # emulator suites passed [CP19, CP232]) and `dist` commits a verified zip + APK to the orphan branch `dist` (B38).
+# B441 (Ph37): every attempt of an emulator job has a limit of its own (`timeout` inside the emulator, a little more for
+# the whole step), so a hanging adb costs one attempt and not the job.
+# B440 (Ph37): `[only:update]` next to an emulator tag runs only the update step of that suite, for work on it; branches
+# only, main always runs everything.
 name: android
 on:
   push:
@@ -29,6 +33,7 @@ permissions:
 env:
   FERRY_RELEASE: ${{ github.ref == 'refs/heads/main' && '1' || '0' }}
   FERRY_RUN_NUMBER: ${{ github.run_number }}
+  FERRY_ONLY: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' && contains(github.event.head_commit.message, '[only:update]') && 'HostUpdateStep' || '' }}
 
 jobs:
   core-jvm:
@@ -127,13 +132,13 @@ jobs:
       || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[emu]')
           || contains(github.event.head_commit.message, '[emu:phone]')))
     runs-on: ubuntu-24.04
-    timeout-minutes: 70   # Ph21d (CP210, CP226(5)): the update job adds time
+    timeout-minutes: 95   # two attempts at their limits (B441)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: ferry-test-apks, path: apks }
-      - name: The 2.1.185 APK for the update job (CP224, CP247; pinned SHA checked by update_from_21.py)
-        run: git fetch --depth 1 origin +refs/heads/snapshot/dist-2.1.185:refs/remotes/origin/snapshot/dist-2.1.185
+      - name: The 2.2.371 APK for the update job (CP247, CP314; pinned SHA checked by update_from_22.py)
+        run: git fetch --depth 1 origin +refs/heads/snapshot/dist-2.2.371:refs/remotes/origin/snapshot/dist-2.2.371
       - uses: actions/download-artifact@v4
         with: { name: ferry-apk, path: release-apk }
       - name: Free disk space
@@ -171,6 +176,7 @@ jobs:
       - name: Phone suite (attempt 1)
         id: try1
         continue-on-error: true
+        timeout-minutes: 44
         uses: reactivecircus/android-emulator-runner@v2.33.0
         with:
           api-level: 34
@@ -180,11 +186,15 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save
-          script: bash android/ci/run_instrumented.sh phone 1
+          script: timeout -k 30 36m bash android/ci/run_instrumented.sh phone 1
+      - name: Clear the way for attempt 2
+        if: steps.try1.outcome == 'failure'
+        run: pkill -9 qemu-system; pkill -9 crashpad; pkill -9 -x adb; pkill -9 -f 'ferry.py --no-open'; true
       - name: Phone suite (attempt 2)
         id: try2
         if: steps.try1.outcome == 'failure'
         continue-on-error: true
+        timeout-minutes: 44
         uses: reactivecircus/android-emulator-runner@v2.33.0
         with:
           api-level: 34
@@ -194,7 +204,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save -no-snapshot-load
-          script: bash android/ci/run_instrumented.sh phone 2
+          script: timeout -k 30 36m bash android/ci/run_instrumented.sh phone 2
       - name: Result
         if: steps.try1.outcome == 'failure' && steps.try2.outcome != 'success'
         run: exit 1
@@ -213,13 +223,13 @@ jobs:
       || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[emu]')
           || contains(github.event.head_commit.message, '[emu:tv]')))
     runs-on: ubuntu-24.04
-    timeout-minutes: 70
+    timeout-minutes: 88
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: ferry-test-apks, path: apks }
-      - name: The 2.1.185 APK for the update job (CP224, CP247; pinned SHA checked by update_from_21.py)
-        run: git fetch --depth 1 origin +refs/heads/snapshot/dist-2.1.185:refs/remotes/origin/snapshot/dist-2.1.185
+      - name: The 2.2.371 APK for the update job (CP247, CP314; pinned SHA checked by update_from_22.py)
+        run: git fetch --depth 1 origin +refs/heads/snapshot/dist-2.2.371:refs/remotes/origin/snapshot/dist-2.2.371
       - uses: actions/download-artifact@v4
         with: { name: ferry-apk, path: release-apk }
       - name: Free disk space
@@ -273,6 +283,7 @@ jobs:
       - name: TV suite (attempt 1)
         id: try1
         continue-on-error: true
+        timeout-minutes: 40
         uses: reactivecircus/android-emulator-runner@v2.33.0
         with:
           api-level: 30
@@ -282,11 +293,15 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save
-          script: bash android/ci/run_instrumented.sh tv 1
+          script: timeout -k 30 32m bash android/ci/run_instrumented.sh tv 1
+      - name: Clear the way for attempt 2
+        if: steps.try1.outcome == 'failure'
+        run: pkill -9 qemu-system; pkill -9 crashpad; pkill -9 -x adb; pkill -9 -f 'ferry.py --no-open'; true
       - name: TV suite (attempt 2)
         id: try2
         if: steps.try1.outcome == 'failure'
         continue-on-error: true
+        timeout-minutes: 40
         uses: reactivecircus/android-emulator-runner@v2.33.0
         with:
           api-level: 30
@@ -296,7 +311,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save -no-snapshot-load
-          script: bash android/ci/run_instrumented.sh tv 2
+          script: timeout -k 30 32m bash android/ci/run_instrumented.sh tv 2
       - name: Result
         if: steps.try1.outcome == 'failure' && steps.try2.outcome != 'success'
         run: exit 1
@@ -354,6 +369,7 @@ jobs:
       - name: API 25 suite (attempt 1)
         id: try1
         continue-on-error: true
+        timeout-minutes: 18
         uses: reactivecircus/android-emulator-runner@v2.33.0
         with:
           api-level: 25
@@ -361,11 +377,15 @@ jobs:
           arch: x86
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
-          script: bash android/ci/run_instrumented.sh api25 1
+          script: timeout -k 30 12m bash android/ci/run_instrumented.sh api25 1
+      - name: Clear the way for attempt 2
+        if: steps.try1.outcome == 'failure'
+        run: pkill -9 qemu-system; pkill -9 crashpad; pkill -9 -x adb; pkill -9 -f 'ferry.py --no-open'; true
       - name: API 25 suite (attempt 2)
         id: try2
         if: steps.try1.outcome == 'failure'
         continue-on-error: true
+        timeout-minutes: 18
         uses: reactivecircus/android-emulator-runner@v2.33.0
         with:
           api-level: 25
@@ -373,7 +393,7 @@ jobs:
           arch: x86
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
-          script: bash android/ci/run_instrumented.sh api25 2
+          script: timeout -k 30 12m bash android/ci/run_instrumented.sh api25 2
       - name: Result
         if: steps.try1.outcome == 'failure' && steps.try2.outcome != 'success'
         run: exit 1
@@ -430,6 +450,7 @@ jobs:
       - name: API 28 TV suite (attempt 1)
         id: try1
         continue-on-error: true
+        timeout-minutes: 12
         uses: reactivecircus/android-emulator-runner@v2.33.0
         with:
           api-level: 28
@@ -438,11 +459,15 @@ jobs:
           profile: tv_1080p
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
-          script: bash android/ci/run_instrumented.sh tv28 1
+          script: timeout -k 30 9m bash android/ci/run_instrumented.sh tv28 1
+      - name: Clear the way for attempt 2
+        if: steps.try1.outcome == 'failure'
+        run: pkill -9 qemu-system; pkill -9 crashpad; pkill -9 -x adb; pkill -9 -f 'ferry.py --no-open'; true
       - name: API 28 TV suite (attempt 2)
         id: try2
         if: steps.try1.outcome == 'failure'
         continue-on-error: true
+        timeout-minutes: 12
         uses: reactivecircus/android-emulator-runner@v2.33.0
         with:
           api-level: 28
@@ -451,7 +476,7 @@ jobs:
           profile: tv_1080p
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
-          script: bash android/ci/run_instrumented.sh tv28 2
+          script: timeout -k 30 9m bash android/ci/run_instrumented.sh tv28 2
       - name: Result
         if: steps.try1.outcome == 'failure' && steps.try2.outcome != 'success'
         run: exit 1

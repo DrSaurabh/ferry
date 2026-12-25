@@ -423,27 +423,28 @@ idle_whitelist() {
   case $1 in on) adbs dumpsys deviceidle whitelist "+$PKG" > /dev/null 2>&1 ;; *) adbs dumpsys deviceidle whitelist "-$PKG" > /dev/null 2>&1 ;; esac
   log "idle_whitelist $1"
 }
-# Ph21d (CP209, CP224–CP226, CP247): the 2.1.185 → 2.2 update job, the `after` step of the no-op class HostUpdateStep,
-# the LAST suite line (phone and TV). Saves the screenshots/probe files so far (like fresh_install), then
-# update_from_21.py removes the debug app, installs 2.1.185 (pinned SHA, from snapshot/dist-2.1.185), walks it (phone)
-# and installs this run's release Ferry.apk over it. Nothing may follow: the debug app is gone afterwards.
-update_from_21() {
-  local mode=phone name=""
+# Ph37 (CP314; Ph21d CP209, CP247): the 2.2.371 → 2.3 update job, the `after` step of the no-op class HostUpdateStep,
+# the LAST suite line (phone and TV). Saves the screenshots/probe files so far (like fresh_install), starts PC-N (a PC of
+# its own with a generated drive T, so its inbox and log hold only this job), then update_from_22.py removes the debug
+# app, installs 2.2.371 (pinned SHA, from snapshot/dist-2.2.371), uses it and installs this run's release Ferry.apk over
+# it. Nothing may follow: the debug app is gone afterwards.
+update_from_22() {
+  local mode=phone name="" limit=1200
   [ "$suite" = tv ] && mode=tv
-  pull_files screenshots "$OUT" > /dev/null && log "update_from_21: screenshots so far saved"
-  mkdir -p "$TMP/pre-update" && pull_files probe "$TMP/pre-update" > /dev/null && log "update_from_21: probe results so far saved"
+  pull_files screenshots "$OUT" > /dev/null && log "update_from_22: screenshots so far saved"
+  mkdir -p "$TMP/pre-update" && pull_files probe "$TMP/pre-update" > /dev/null && log "update_from_22: probe results so far saved"
   UPDATED=1
-  if [ "$mode" = phone ]; then
-    name=$(curl -sf "http://127.0.0.1:${PC_PORT[A]}/api/v1/info" | "$PY" -c 'import json,sys; print(json.load(sys.stdin)["name"])')
-  fi
-  if (cd "$ROOT" && timeout 900 "$PY" "$CI/update_from_21.py" --mode "$mode" --new-apk "${FERRY_RELEASE_APK:-$ROOT/release-apk/Ferry.apk}" \
-        --out "$OUT" --pc-addr 10.0.2.2:18765 --pc-name "$name") > "$OUT/update_from_21.txt" 2>&1; then
-    log "update_from_21 ($mode): PASS"
+  "$PY" "$CI/make_fixtures.py" update-tree "$TMP/N-tree" && FSROOT=$TMP/N-tree start_pc N 18774 ||
+    { log "update_from_22 ($mode): FAIL (PC-N did not start)"; FAILED=1; return; }
+  name=$(curl -sf "http://127.0.0.1:18774/api/v1/info" | "$PY" -c 'import json,sys; print(json.load(sys.stdin)["name"])')
+  if (cd "$ROOT" && timeout "$limit" "$PY" "$CI/update_from_22.py" --mode "$mode" --new-apk "${FERRY_RELEASE_APK:-$ROOT/release-apk/Ferry.apk}" \
+        --out "$OUT" --pc-addr 10.0.2.2:18774 --pc-name "$name" --pc-dir "$TMP/N" --pc-tree "$TMP/N-tree") > "$OUT/update_from_22.txt" 2>&1; then
+    log "update_from_22 ($mode): PASS"
   else
-    log "update_from_21 ($mode): FAIL"; FAILED=1
+    log "update_from_22 ($mode): FAIL"; FAILED=1
   fi
-  cat "$OUT/update_from_21.txt" >> "$RESULTS"
-  cat "$OUT/update_from_21.txt"
+  cat "$OUT/update_from_22.txt" >> "$RESULTS"
+  cat "$OUT/update_from_22.txt"
 }
 judge() {
   grep -q 'INSTRUMENTATION_CODE: -1' "$1" && grep -q '^OK (' "$1" &&
@@ -531,6 +532,8 @@ trim() { local s=$1; s=${s#"${s%%[![:space:]]*}"}; s=${s%"${s##*[![:space:]]}"};
 while IFS='|' read -r cls before after <&3; do
   cls=$(trim "$cls")
   case $cls in ''|\#*) continue ;; esac
+  # B440: `[only:<class>]` in a branch commit's message (android.yml, never on main): only that class, said loudly.
+  if [ -n "${FERRY_ONLY:-}" ] && [ "${cls##*.}" != "$FERRY_ONLY" ]; then SKIPPED=$((${SKIPPED:-0} + 1)); continue; fi
   run_class "$cls" "$(trim "$before")" "$(trim "$after")"
   if ! alive; then
     log "emulator offline after $cls: suite stopped (the next attempt starts a new emulator)"
@@ -604,5 +607,6 @@ cat "$OUT/probe-results.txt" 2>/dev/null
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   { echo "### $suite (attempt $attempt)"; echo '```'; cat "$RESULTS" "$OUT/probe-results.txt" 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 fi
+[ -n "${FERRY_ONLY:-}" ] && log "NOT A FULL SUITE: only $FERRY_ONLY ran, ${SKIPPED:-0} lines skipped"
 [ "$FAILED" = 0 ] && log "suite $suite: PASS" || log "suite $suite: FAIL"
 exit "$FAILED"

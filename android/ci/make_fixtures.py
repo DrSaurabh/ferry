@@ -275,6 +275,33 @@ def fs_tree(dest, photos=600):
     return dest
 
 
+def update_tree(dest):
+    """2.3 Ph37: drive T of PC-N, the PC of the update job (update_from_22.py). Only made-up content."""
+    import shutil
+    import zipfile
+    j = os.path.join
+    for d in ("Update folder", "Documents", "Films", "Books"):
+        os.makedirs(j(dest, d), exist_ok=True)
+    with open(j(dest, "Documents", "Update notes.txt"), "wb") as f:
+        f.write(b"Saved on the phone before the update.\n" * 40)
+    shutil.copyfile(j(OUT, "film-one.mp4"), j(dest, "Films", "Update film.mp4"))          # two minutes
+    chapters = ["c%d.xhtml" % n for n in range(1, 4)]
+    with zipfile.ZipFile(j(dest, "Books", "Update book.epub"), "w") as z:
+        z.writestr(zipfile.ZipInfo("mimetype"), "application/epub+zip")
+        z.writestr("META-INF/container.xml", '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:'
+                   'tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book.opf" media-type="application/'
+                   'oebps-package+xml"/></rootfiles></container>')
+        z.writestr("book.opf", '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="2.0">'
+                   '<metadata><title xmlns="http://purl.org/dc/elements/1.1/">Update book</title></metadata><manifest>'
+                   + "".join('<item id="%s" href="%s" media-type="application/xhtml+xml"/>' % (c[:2], c) for c in chapters)
+                   + "</manifest><spine>" + "".join('<itemref idref="%s"/>' % c[:2] for c in chapters) + "</spine></package>")
+        for n, c in enumerate(chapters, 1):
+            z.writestr(c, '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>%d</title></head><body><h1>Chapter %d</h1>%s'
+                       "</body></html>" % (n, n, "".join("<p>Paragraph %d of chapter %d. %s</p>" % (i, n, "The ferry crosses the "
+                       "river and comes back. " * 6) for i in range(1, 31))))
+    return dest
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     gps_jpeg(os.path.join(OUT, "gps.jpg"))
@@ -309,7 +336,9 @@ def main():
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 3 and sys.argv[1] == "fs-tree":
+    if len(sys.argv) == 3 and sys.argv[1] == "update-tree":
+        update_tree(sys.argv[2])
+    elif len(sys.argv) == 3 and sys.argv[1] == "fs-tree":
         fs_tree(sys.argv[2])
     elif "--frame-counter" in sys.argv:  # Ph29a: only the new clip (the others stay byte-identical)
         frame_counter_mp4(os.path.join(OUT, "frame-counter.mp4"))
