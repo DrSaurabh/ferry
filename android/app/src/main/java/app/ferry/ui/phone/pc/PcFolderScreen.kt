@@ -62,6 +62,7 @@ import app.ferry.core.fs.FsListing
 import app.ferry.core.fs.FsLoc
 import app.ferry.core.fs.FsRules
 import app.ferry.core.fs.FsSort
+import app.ferry.core.fs.child
 import app.ferry.core.net.FerryApi
 import app.ferry.media.MediaItem
 import app.ferry.player.ResumeRule
@@ -194,7 +195,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
     BackHandler(enabled = st.selected.isNotEmpty()) { st.selected = emptySet() }
     BackHandler(enabled = st.searching) { st.searching = false; st.hits = null; st.query = "" }
 
-    fun open(e: FsEntry, at: FsLoc = loc.child(e.name)) {
+    fun open(e: FsEntry, at: FsLoc = loc.child(e)) {
         when {
             e.isFolder -> nav.push(Screen.PcFolder(at))
             e.isMedia && at.parent() == loc -> {
@@ -217,7 +218,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
     fun showOnTv(a: FerryApi, e: FsEntry, at: FsLoc) {
         val dir = if (e.isFolder) at else at.parent() ?: at
         fun go(list: List<FsEntry>, rest: Boolean) {
-            val url = { x: FsEntry -> a.absoluteUrl(a.fsFileUrl(dir.child(x.name))) }
+            val url = { x: FsEntry -> a.absoluteUrl(a.fsFileUrl(dir.child(x))) }
             val p = if (e.isFolder) TvOpen.folder(e.name, list, interval, rest, url) else TvOpen.one(e, list, interval, rest, url)
             if (p == null) {
                 sheetNote = ctx.getString(R.string.pc_no_photos)
@@ -346,7 +347,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
                             !e.isFolder -> if (canSave || TvOpen.castKind(e.kind) != null) st.selected = st.selected + e.name
                             st.selected.isEmpty() -> { // M236(b): the action sheet is for documents and folders
                                 sheetNote = null
-                                sheetLoc = loc.child(e.name)
+                                sheetLoc = loc.child(e)
                                 sheet = e
                             }
                         }
@@ -355,7 +356,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
                         LazyVerticalGrid(GridCells.Adaptive(104.dp), Modifier.fillMaxSize().padding(horizontal = 8.dp).testTag("pc-grid"),
                             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             items(st.entries, key = { it.name }) { e ->
-                                val gid = app.ferry.service.Downloads.fsId(loc.child(e.name))
+                                val gid = app.ferry.service.Downloads.fsId(loc.child(e))
                                 val gst = downloads[gid] // read always: it is what recomposes the cell when a save starts
                                 val gf = AppGraph.downloads.file(gid)
                                 val status = if (gf != null) PcExplorer.statusText(ctx.resources, gst, gf) else null
@@ -368,7 +369,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
                     } else {
                         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("pc-list"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(st.entries, key = { it.name }) { e ->
-                                val id = app.ferry.service.Downloads.fsId(loc.child(e.name))
+                                val id = app.ferry.service.Downloads.fsId(loc.child(e))
                                 val f = AppGraph.downloads.file(id)
                                 val dl = downloads[id]
                                 val sub = (if (f != null) PcExplorer.statusText(ctx.resources, dl, f) else null) ?: subtitle(e)
@@ -391,13 +392,13 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("pc-bar"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (canSave) FerryButton(onClick = onClickLogged("pc.save") {
-                    PcExplorer.save(ctx, api, st.entries.filter { it.name in st.selected }.map { loc.child(it.name) to it })
+                    PcExplorer.save(ctx, api, st.entries.filter { it.name in st.selected }.map { loc.child(it) to it })
                     st.selected = emptySet()
                 }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
                     Text(stringResource(R.string.pc_save_n, st.selected.size), style = MaterialTheme.typography.titleMedium)
                 }
                 if (picks == TvOpen.Picks.Video || picks == TvOpen.Picks.Show) FerryTonalButton(onClick = onClickLogged("pc.tv") {
-                    TvOpen.picked(chosen, st.entries, interval, more) { a -> api.absoluteUrl(api.fsFileUrl(loc.child(a.name))) }?.let {
+                    TvOpen.picked(chosen, st.entries, interval, more) { a -> api.absoluteUrl(api.fsFileUrl(loc.child(a))) }?.let {
                         onTv(it) // the picks stay, as in the Send tab (B402, B7)
                     }
                 }, modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("pc-bar-tv")) {
@@ -411,7 +412,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
     val s = sheet
     if (s != null && api != null) {
         PcProbe.sheetFor = s.name
-        val at = sheetLoc ?: loc.child(s.name)
+        val at = sheetLoc ?: loc.child(s)
         FerryOverlay(
             name = "pc_file", title = s.name, body = listOf(subtitle(s), sheetNote.orEmpty()).filter { it.isNotEmpty() }.joinToString("\n"),
             buttons = listOfNotNull(
@@ -443,12 +444,12 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
             onToggle = {},
             actionLabel = { ctx.getString(R.string.pc_save) },
             actionTap = "pc.save",
-            onAction = { m -> media.getOrNull(m.id.toInt())?.let { e -> PcExplorer.save(ctx, api, listOf(loc.child(e.name) to e)) } },
+            onAction = { m -> media.getOrNull(m.id.toInt())?.let { e -> PcExplorer.save(ctx, api, listOf(loc.child(e) to e)) } },
             onClose = { preview = -1 },
-            remote = { m -> api.absoluteUrl(api.fsFileUrl(loc.child(m.name))) },
+            remote = { m -> api.absoluteUrl(api.fsFileUrl(media.getOrNull(m.id.toInt())?.let { loc.child(it) } ?: loc.child(m.name))) },
             // RF2: the same key as the TV's (TvExplorerScreen), from the entry itself: MediaItem has whole seconds only.
             resumeKey = { m -> media.getOrNull(m.id.toInt())?.let { e -> ResumeRule.key(e.name, e.size, e.mtimeMs) } },
-            onTv = { m -> media.getOrNull(m.id.toInt())?.let { e -> showOnTv(api, e, loc.child(e.name)) } },
+            onTv = { m -> media.getOrNull(m.id.toInt())?.let { e -> showOnTv(api, e, loc.child(e)) } },
             tvLabel = { m -> ctx.getString(if (m.isVideo) R.string.picker_play else R.string.show_on_tv) },
             tvTap = "pc.tv",
         )
@@ -461,7 +462,7 @@ private fun GridCell(api: FerryApi?, loc: FsLoc, e: FsEntry, selected: Boolean?,
         Thumb(Modifier.fillMaxWidth().aspectRatio(1f), selected = selected) {
             if (e.thumb && api != null) {
                 // No EXIF thumbnail (404) → the type icon (design §8.4).
-                AsyncImage(model = api.absoluteUrl(api.fsThumbUrl(loc.child(e.name))), contentDescription = e.name,
+                AsyncImage(model = api.absoluteUrl(api.fsThumbUrl(loc.child(e))), contentDescription = e.name,
                     contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
                     error = painterResource(PcExplorer.icon(e.kind)))
             } else {

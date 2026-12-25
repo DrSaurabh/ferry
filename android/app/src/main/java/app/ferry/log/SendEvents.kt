@@ -78,6 +78,7 @@ class SendEvents(
     private fun reasonName(r: StopReason): String = when (r) {
         is StopReason.DiskFull -> "disk_full"
         StopReason.PcNotFound -> "pc_not_found"
+        StopReason.Closed -> "closed"
         StopReason.TimeLimit -> "time_limit"
         StopReason.OldPc -> "old_pc"
         StopReason.Cancelled -> "cancelled"

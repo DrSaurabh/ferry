@@ -189,7 +189,7 @@ class TransferService : Service() {
         if (uploadsSeen && s != null && s.phase == Phase.Queued) { // Ph15 (M5): waits for the background check
             Notifications.postQueued(this, s.pcName ?: AppGraph.sendQueue.queue.value?.pc?.name)
         } else if (uploadsSeen && s != null && sum != null && sum.stop != StopReason.Cancelled && s.phase == Phase.Finished) {
-            Notifications.postResults(this, sum, s.pcName ?: getString(app.ferry.R.string.your_pc))
+            Notifications.postResults(this, sum, s.pcName ?: getString(app.ferry.R.string.your_pc), s.deviceType)
         }
         File(cacheDir, UploadItemFactory.SHARE_CACHE).listFiles()?.forEach { it.delete() }
     }

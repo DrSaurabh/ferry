@@ -84,9 +84,31 @@ sealed interface ItemStatus {
     object Checking : ItemStatus
     data class Sending(val sent: Long, val total: Long) : ItemStatus
     /** renamed = "Saved as x (1).jpg" */
-    data class Saved(val savedAs: String, val renamed: Boolean) : ItemStatus
+    data class Saved(val savedAs: String, val renamed: Boolean) : ItemStatus {
+        constructor(savedAs: String, renamed: Boolean, loc: app.ferry.core.fs.FsLoc?, verified: Boolean) : this(savedAs, renamed) {
+            this.loc = loc
+            this.verified = verified
+        }
+
+        /**
+         * 2.3 (design §7): what the delete check starts from: where the file lies on the PC (null: a 2.2 PC, a phone or a TV)
+         * and that the receiver compared the hash. Not part of equality: two rows saying the same are the same (B523).
+         */
+        var loc: app.ferry.core.fs.FsLoc? = null
+            private set
+        var verified: Boolean = false
+            private set
+    }
     /** [identical] = an identical re-send after Send anyway: final, no further button (U4). */
-    data class AlreadyOnPc(val existing: String, val identical: Boolean = false) : ItemStatus
+    data class AlreadyOnPc(val existing: String, val identical: Boolean = false) : ItemStatus {
+        constructor(existing: String, identical: Boolean, loc: app.ferry.core.fs.FsLoc?) : this(existing, identical) {
+            this.loc = loc
+        }
+
+        /** 2.3: as in [Saved]. */
+        var loc: app.ferry.core.fs.FsLoc? = null
+            private set
+    }
     data class Failed(val reason: FailReason, val detail: String? = null) : ItemStatus
     object Cancelled : ItemStatus
     /** Ph15 (M1): a queued item that can't be opened any more ("Couldn't open <name> any more …"). */
@@ -100,7 +122,11 @@ enum class FailReason { ConnectionKeptDropping, FileChanged, CantRead, CantReadO
     /** 2.2 (X3): the chosen PC folder is gone or refused (`409 bad_destination`); nothing was written. */
     BadDestination,
     /** 2.2 (M206/M244(3)): a program/script outside the Ferry inbox; detail = the PC's sentence. "Send to Ferry inbox instead". */
-    ProgramRefused }
+    ProgramRefused,
+    /** 2.3: that phone doesn't allow Ferry to save files (`403 no_access`). */
+    NoAccess,
+    /** 2.3: a TV takes no file above 2 GB (`413 too_big`). */
+    TooBig }
 
 sealed interface StopReason {
     /** "Your PC needs 2.1 GB more free space" */
@@ -112,6 +138,8 @@ sealed interface StopReason {
     /** [B15] */
     object OldPc : StopReason
     object Cancelled : StopReason
+    /** 2.3: the phone or TV said that Ferry was closed there (`503 closed`), and it didn't come back in time. */
+    object Closed : StopReason
     /** Ph15 (M5, M14): the rest waits in the send queue for the background check (`Phase.Queued`, not failed). */
     object HandedOver : StopReason
 }
@@ -141,8 +169,11 @@ data class EngineState(
     val totalBytes: Long,
     val speedBps: Long,
     val etaSeconds: Long?,
+    /** The name of the device this run is for; 2.3: known from the start. */
     val pcName: String?,
     val summary: Summary?,
+    /** 2.3: pc | tv | phone, for the words. */
+    val deviceType: String = "pc",
 )
 
 data class Summary(
@@ -156,7 +187,29 @@ data class Summary(
     val stop: StopReason?,
     /** 2.2 (B12): of [savedWithoutLocation], the items that came through Share → Ferry (the finished screen's hint). */
     val sharedWithoutLocation: Int = 0,
+    /** 2.3 (H240): files of [saved] that the phone or TV couldn't give their date. */
+    val savedWithoutDate: Int = 0,
 )
+
+/**
+ * 2.3 (rule 0, design §1.7): the one device a run is for, fixed when Send is tapped. A [key] without id and name = the PC
+ * that isn't known yet (first send ever, PC not found): the first PC that answers becomes the device of the run.
+ * After [waitLimitMs] without the device the rest goes to the PC's queue ([handsOver]) or the run ends.
+ */
+data class UploadTarget(
+    val key: app.ferry.core.device.DeviceKey,
+    /** pc | tv | phone */
+    val type: String,
+    val waitLimitMs: Long,
+    val handsOver: Boolean,
+) {
+    companion object {
+        /** 2.2's rules for a PC; phones and TVs: 10 minutes, and nothing is kept for later. */
+        fun of(key: app.ferry.core.device.DeviceKey, type: String): UploadTarget =
+            if (type == app.ferry.core.device.Device.PC) UploadTarget(key, type, 30 * 60_000L, true)
+            else UploadTarget(key, type, 10 * 60_000L, false)
+    }
+}
 
 data class EngineConfig(
     val workers: Int = 2,
@@ -164,9 +217,8 @@ data class EngineConfig(
     val checkChunk: Int = 500,
     val probeEveryMs: Long = 3_000,
     val rediscoverEveryMs: Long = 30_000,
-    val waitLimitMs: Long = 30 * 60_000L,
-    /** Ph15 (M5): the 30-min give-up hands the rest over to the send queue; false = the 2.0 "Not sent" stop [B20]. */
-    val giveUpHandsOver: Boolean = true,
+    /** 2.3 (design §2.5): after `503 busy` the worker tries again so much later. */
+    val busyRetryMs: Long = 5_000,
     val maxNetFailures: Int = 3,
     val cancelGraceMs: Long = 10_000,
     val progressEveryMs: Long = 250,

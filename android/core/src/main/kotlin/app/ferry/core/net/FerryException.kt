@@ -28,6 +28,16 @@ sealed class FerryException(message: String, cause: Throwable? = null) : java.io
     class ProgramRefused(val text: String?) : FerryException("refused here: program or script")
     /** 507 */
     class DiskFull : FerryException("PC disk is full")
+    /** 2.3: `503 busy`: try the same again after a few seconds; not a failure. */
+    class Busy : FerryException("busy")
+    /** 2.3: `503 closed`: Ferry was closed on the other device; counts as "it went away". */
+    class Closed : FerryException("Ferry is closed there")
+    /** 2.3 (rule 0): `409 wrong_device`, or `/info` came from another device than the one asked for; counts as "not there". */
+    class WrongDevice : FerryException("another device answered")
+    /** 2.3: `403 no_access` for an upload: that phone doesn't let Ferry save files. */
+    class NoAccess : FerryException("no access to save there")
+    /** 2.3 (design §6): why the PC doesn't follow a shortcut; [drive] ("E") only for `no_drive`. */
+    class Shortcut(val reason: String, val drive: String?) : FerryException("shortcut: $reason")
     class BadReply(detail: String) : FerryException("unexpected reply: $detail")
     /** [B15] */
     class OldPc(val protocol: Int) : FerryException("older Ferry on the PC")

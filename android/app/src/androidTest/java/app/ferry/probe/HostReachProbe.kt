@@ -24,6 +24,8 @@ import app.ferry.core.upload.SourceMeta
 import app.ferry.core.upload.UploadEngine
 import app.ferry.core.upload.UploadItem
 import app.ferry.core.upload.UploadSource
+import app.ferry.core.upload.UploadTarget
+import app.ferry.core.device.DeviceKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -75,7 +77,7 @@ class HostReachProbe {
         val name = "probe-engine-sdk${Build.VERSION.SDK_INT}-${System.currentTimeMillis()}.bin"
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         try {
-            val engine = UploadEngine(scope, { client }, { null }, SystemClock)
+            val engine = UploadEngine(scope, { client }, { null }, SystemClock, target = UploadTarget.of(DeviceKey(null, ""), "pc"))
             engine.add(listOf(UploadItem(1, source, name, size, System.currentTimeMillis())))
             val summary = runBlocking { withTimeout(60_000) { engine.awaitFinished() } }
             val status = engine.state.value.items.single().status

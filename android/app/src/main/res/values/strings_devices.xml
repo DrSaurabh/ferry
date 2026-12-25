@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 2.3 (CP306): devices, sending to them, looking inside them, receiving, shortcuts. Filled by Ph46 to Ph54. -->
 <resources>
+    <!-- Ph45: a send to a phone or TV (design 2.5); %1$s = its name -->
+    <string name="device_gave_up">%1$s doesn\'t answer any more. %2$d of %3$d sent. Open Ferry on it, then tap Retry.</string>
+    <string name="device_gave_up_closed">Ferry was closed on %1$s. %2$d of %3$d sent. Open Ferry on it, then tap Retry.</string>
+    <string name="row_saved_on">Saved on %1$s</string>
+    <string name="row_already_on">Already on %1$s</string>
+    <string name="row_not_sent_device">Not sent: %1$s didn\'t answer</string>
+    <string name="row_failed_no_access">That phone doesn\'t allow Ferry to save files.</string>
+    <string name="row_failed_too_big">Too big for the TV. It takes files of up to 2 GB.</string>
 </resources>

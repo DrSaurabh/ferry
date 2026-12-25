@@ -763,6 +763,10 @@ def rule_device_22(devices):
                 sigs.append(Signal("G12", ln, "Play on TV from the %s tab didn't work on %s (%s)" % (
                     "PC" if ln.f.get("from") == "pc" else "Send", dev.name, r)))
                 continue
+            # 2.3 Ph45: a phone or TV that went away in the middle of a send or while it was looked into is G12.
+            if ln.event == "device" and ln.f.get("event") == "gone" and ln.f.get("in_use") == "yes":
+                sigs.append(Signal("G12", ln, "a %s stopped answering while %s was using it" % (ln.f.get("type") or "device", dev.name)))
+                continue
             if ln.event == "update.apk" and ln.f.get("signature") == "mismatch":
                 sigs.append(Signal("G17", ln, "an app file that isn't Ferry was offered as an update on %s%s"
                                    % (dev.name, " (version %s)" % ln.f["version"] if ln.f.get("version") else "")))
@@ -933,6 +937,8 @@ def summary(devices, pc_lines):
                 c["errors shown"] += 1
             elif ev == "wrong":
                 c["Feedback markers"] += 1
+            elif ev == "device" and ln.f.get("event") == "wrong_device":
+                c["another device at an address (nothing sent to it)"] += 1    # 2.3 Ph45, rule 0
             elif ev == "share.resolve" and ln.f.get("gps") == "removed":
                 # 2.2 (B11/B12, design §11): a shared photo whose location was removed before Ferry saw it
                 c["shared photos without location (B11)"] += 1

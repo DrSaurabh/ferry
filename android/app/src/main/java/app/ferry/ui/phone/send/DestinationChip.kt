@@ -42,6 +42,7 @@ import app.ferry.core.fs.FsEntry
 import app.ferry.core.fs.FsLoc
 import app.ferry.core.fs.FsRoot
 import app.ferry.core.fs.SendDest
+import app.ferry.core.fs.child
 import app.ferry.core.model.PcCaps
 import app.ferry.core.net.FerryApi
 import app.ferry.core.net.FerryException
@@ -235,7 +236,7 @@ fun FolderChooser(api: FerryApi, pcName: String, start: FsLoc, prefill: String, 
                     }
                 } else {
                     items(folders.orEmpty(), key = { "f" + it.name }) { f ->
-                        FerryListRow(f.name, icon = R.drawable.ic_folder, onClick = onClickLogged("chooser.folder") { at = loc.child(f.name) },
+                        FerryListRow(f.name, icon = R.drawable.ic_folder, onClick = onClickLogged("chooser.folder") { at = loc.child(f) },
                             modifier = Modifier.testTag("chooser-folder"))
                     }
                     if (folders?.isEmpty() == true) item(key = "empty") {

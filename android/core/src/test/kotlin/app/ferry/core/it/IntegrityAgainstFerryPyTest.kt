@@ -43,7 +43,7 @@ class IntegrityAgainstFerryPyTest {
         val events = Collections.synchronizedList(mutableListOf<String>())
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO).also { scopes += it }
         val engine = UploadEngine(scope, { client }, { null }, SystemClock, EngineConfig(), log = { println("[engine] $it") },
-            event = { n, kv -> events += n + " " + kv.joinToString(" ") { "${it.first}=${it.second}" } })
+            event = { n, kv -> events += n + " " + kv.joinToString(" ") { "${it.first}=${it.second}" } }, target = app.ferry.core.ANY_PC)
         engine.add(listOf(UploadItem(ids.incrementAndGet(), BytesSource(bytes, name), name, bytes.size.toLong(), 1_600_000_000_000L)))
         withTimeout(60_000) { engine.awaitFinished() }
         engine.state.value.items.single().status to events.toList()

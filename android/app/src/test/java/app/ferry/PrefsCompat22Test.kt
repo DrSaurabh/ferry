@@ -73,6 +73,15 @@ class PrefsCompat22Test {
         assertEquals(8765, app.ferry.core.HostPort.parse(value("last_pc"))?.port)
     }
 
+    /** Ph45: the id is new, made once, and survives `clear()` like the install id; 2.2 wrote none, so nothing can clash. */
+    @Test fun theDeviceIdIsNewAndKept() {
+        val prefs = src("data/Prefs.kt")
+        assertTrue(prefs.contains("const val K_DEVICE_ID = \"device_id\""))
+        assertTrue(prefs22.none { it.jsonObject.text("key") == "device_id" })
+        val clear = prefs.substringAfter("fun clear()").substringBefore("private fun host")
+        assertTrue(clear.contains("putString(K_DEVICE_ID, device)") && clear.contains("putString(K_INSTALL_ID, id)"))
+    }
+
     @Test fun aWaitingSendOf22StillDecodesAndIsWrittenTheSame() {
         val text = fixture("send-queue-2.2.371.json")
         val q = (SendQueueCodec.decode(text) as QueueRead.Ok).queue

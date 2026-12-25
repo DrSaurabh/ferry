@@ -25,6 +25,7 @@ class UploadVerifyTest {
         val engine = UploadEngine(
             scope.backgroundScope, { fake }, { null }, clock, EngineConfig(),
             event = { name, kv -> events += name + " " + kv.joinToString(" ") { "${it.first}=${it.second}" } },
+            target = app.ferry.core.ANY_PC,
         )
         fun status(name: String) = engine.state.value.items.first { it.name == name }.status
     }

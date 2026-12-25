@@ -81,7 +81,14 @@ object SendHelpers {
         }
     }
 
-    fun waitConnected() = waitUntil("connected", 30_000) { AppGraph.connection.state.value is ConnectionState.Connected }
+    /**
+     * 2.3 (Ph45): to the PC of this test. In a class with two PCs the state still shows the first one for a moment, and a
+     * send now stays with the PC it was started for (in 2.2 it went on to the next one by itself).
+     */
+    fun waitConnected() = waitUntil("connected", 30_000) {
+        val c = AppGraph.connection.state.value as? ConnectionState.Connected
+        c != null && AppGraph.prefs.manual.let { it == null || it == c.api.base }
+    }
 
     /** Text on screen (UiAutomator; substring). */
     fun waitText(text: String, timeoutMs: Long = 30_000): Unit {

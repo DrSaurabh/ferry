@@ -918,6 +918,15 @@ def test_tv_open_rows_and_failures(tmp_path):
 
 # ------------------------------------------------------------------ 2.2 books on the TV (Ph30, CP235)
 
+def test_ph45_device_gone_and_wrong_device(tmp_path):
+    """2.3 Ph45: `device event=gone in_use=yes` is G12, `in_use=no` isn't; `wrong_device` is counted in the summary."""
+    d = (Dev().at(1, "device event=list n=2").at(2, "device event=gone id=aaaa type=phone in_use=no")
+         .at(3, "device event=wrong_device id=aaaa type=pc").at(4, "device event=gone id=aaaa type=phone in_use=yes"))
+    text, sigs = run(tmp_path, {"vivo (a3f9)": d}, [])
+    assert [s.rule for s in sigs] == ["G12"] and "a phone stopped answering" in sigs[0].what
+    assert "another device at an address (nothing sent to it)" in text
+
+
 def test_book_rows_and_g15(tmp_path):
     """Ph30 (M218(5), M241): `tap id=book_open` needs `book event=open result=` within 10 s (O14 → G15); an open
     with another result than ok is G15; a page that couldn't be shown is G12; the facts count opens and pages."""

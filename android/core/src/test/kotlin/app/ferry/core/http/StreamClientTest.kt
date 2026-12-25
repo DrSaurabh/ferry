@@ -213,6 +213,8 @@ class StreamClientTest {
             assertEquals("$size", code, e.code)
             assertEquals("m$code", e.serverMessage)
             assertNull(e.why)
+        } catch (e: FerryException.WrongDevice) { // 2.3 Ph45: the client knows this answer by now
+            assertEquals("$size", code, 409)
         } catch (e: FerryException.DiskFull) {
             assertEquals("$size", code, 507)
         }

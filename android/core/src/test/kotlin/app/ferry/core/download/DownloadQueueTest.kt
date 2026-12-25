@@ -113,6 +113,23 @@ class DownloadQueueTest {
         env.assertContract()
     }
 
+    /** 2.3 Ph45 (design §2.5): 503 and another device at the address are not failures; but nobody waits for ever. */
+    @Test
+    fun refusedForNowIsTriedAgain() = runTest {
+        val env = Env(this)
+        val f = env.file(1, "a.mp4")
+        env.fake.plans += listOf(FerryException.Closed(), FerryException.Busy(), FerryException.WrongDevice()).map { FakeDownloadApi.Plan(refusal = it) }
+        env.queue.enqueue(f, env.factory)
+        assertEquals(DownloadStatus.Done("saved-a.mp4#4", "uri-a.mp4#4"), env.awaitEnd(1))
+        val g = env.file(2, "b.mp4")
+        env.fake.plans += List(2_000) { FakeDownloadApi.Plan(refusal = FerryException.Closed()) }
+        val from = testScheduler.currentTime
+        env.queue.enqueue(g, env.factory)
+        assertEquals(DownloadStatus.Failed(DownloadFail.PC_NOT_FOUND), env.awaitEnd(2))
+        assertTrue(testScheduler.currentTime - from in 30 * 60_000L..31 * 60_000L)
+        env.assertContract()
+    }
+
     @Test
     fun enqueueTwiceIsOneDownload() = runTest {
         val env = Env(this)

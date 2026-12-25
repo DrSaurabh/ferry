@@ -1,6 +1,7 @@
 package app.ferry.net
 
 import app.ferry.core.HostPort
+import app.ferry.core.device.DeviceKey
 import app.ferry.core.discovery.DatagramTransport
 import app.ferry.core.discovery.DiscoveryClient
 import app.ferry.core.discovery.LocateResult
@@ -10,7 +11,6 @@ import app.ferry.core.model.AppInfo
 import app.ferry.core.model.PcInfo
 import app.ferry.core.model.Peer
 import app.ferry.core.net.FerryApi
-import app.ferry.core.net.FerryClient
 import app.ferry.core.net.Reach
 import app.ferry.core.net.UnreachableTimer
 import app.ferry.core.update.AppUpdate
@@ -71,6 +71,8 @@ class ConnectionManager(
     private val onNotFound: (name: String, unreachableS: Long) -> Unit = { _, _ -> },
     /** The PC's name as last remembered (null: never found), for NotHome and the `not_found` line. */
     private val lastName: () -> String? = { null },
+    /** 2.3 (CP322): the app's one maker of clients; the second value = the id of the device it is for (`X-Ferry-To`). */
+    private val open: (HostPort, String?) -> FerryApi,
 ) {
     private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Looking)
     val state: StateFlow<ConnectionState> = _state
@@ -163,7 +165,8 @@ class ConnectionManager(
                 LocateResult.NotFound(emptyList())
             }
             val found = when (r) {
-                is LocateResult.Found -> ConnectionState.Connected(r.api, r.info)
+                // 2.3 (rule 0): from here on a client for exactly the PC that answered
+                is LocateResult.Found -> ConnectionState.Connected(DeviceKey.of(r.info.id, r.info.name).id?.let { open(r.api.base, it) } ?: r.api, r.info)
                 is LocateResult.OldPc -> ConnectionState.OldPc(r.base)
                 is LocateResult.NotHome -> ConnectionState.NotHome(r.base, lastName() ?: r.base.host)
                 is LocateResult.NotFound -> ConnectionState.NotFound(r.candidates)
@@ -208,23 +211,18 @@ class ConnectionManager(
     }
 
     /** Every PC that answers a broadcast now (Settings' list; PcLocator returns only the one it uses). */
-    suspend fun discoverPcs(): List<Peer> {
-        val d = discoveryClient() ?: return emptyList()
-        return try {
-            d.discover().filter { it.deviceType == "pc" }
-        } catch (e: IOException) {
-            log("discover failed: $e")
-            emptyList()
-        }
-    }
+    suspend fun discoverPcs(): List<Peer> = discoverAll().filter { it.deviceType == "pc" }
 
     /** TVs with Ferry open that answer a broadcast now (`device_type "tv"`, Play on TV, design §3.5) [P9]. */
-    suspend fun discoverTvs(): List<Peer> {
+    suspend fun discoverTvs(): List<Peer> = discoverAll().filter { it.deviceType == "tv" }
+
+    /** 2.3: every Ferry device that answers a broadcast now, this one too if it answers discovery (`Devices` drops it). */
+    suspend fun discoverAll(): List<Peer> {
         val d = discoveryClient() ?: return emptyList()
         return try {
-            d.discover().filter { it.deviceType == "tv" }
+            d.discover()
         } catch (e: IOException) {
-            log("discover TVs failed: $e")
+            log("discover failed: $e")
             emptyList()
         }
     }
@@ -259,7 +257,7 @@ class ConnectionManager(
     }
 
     private fun locator() = PcLocator(
-        clientFor = { hp -> FerryClient(network.httpClient(), hp) },
+        clientFor = { hp -> open(hp, null) },
         discovery = discoveryClient(),
         store = store,
         log = log,

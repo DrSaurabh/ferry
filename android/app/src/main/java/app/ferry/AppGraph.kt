@@ -1,7 +1,16 @@
 package app.ferry
 
 import app.ferry.core.cast.ReceivedFiles
+import app.ferry.core.HostPort
+import app.ferry.core.device.Device
+import app.ferry.core.device.DeviceKey
+import app.ferry.core.device.DeviceName
+import app.ferry.core.device.Devices
+import app.ferry.core.model.Peer
+import app.ferry.core.net.FerryApi
+import app.ferry.core.net.FerryClient
 import app.ferry.core.net.UnreachableTimer
+import app.ferry.core.upload.UploadTarget
 import android.app.Application
 import android.os.Build
 import android.util.Log
@@ -82,6 +91,43 @@ object AppGraph {
         private set
     lateinit var connection: ConnectionManager
         private set
+
+    /** 2.3: every Ferry device on the home network, and the way to exactly one of them (rule 0). */
+    lateinit var devices: Devices
+        private set
+
+    /** Debug only (CP320): `app.ferry.debug.PEERS`, devices that no broadcast reaches (emulator). Only added, never trusted. */
+    @Volatile var debugPeers: List<HostPort> = emptyList()
+
+    /** The PC found last in this process and where, for a send while it isn't there. */
+    @Volatile private var lastPc: Pair<DeviceKey, HostPort>? = null
+
+    /**
+     * 2.3 (rule 0): the PC a send goes to that is started now = the one the phone shows. Not there: the one chosen or found
+     * last. A typed address that never answered has no name yet: then it is the first PC that answers, as in 2.2.
+     */
+    private fun pcTarget(): UploadTarget {
+        val c = connection.state.value as? ConnectionState.Connected
+        val last = lastPc
+        val typed = prefs.manual
+        val chosen = prefs.chosenName
+        val key = when {
+            c != null -> DeviceKey.of(c.info.id, c.info.name)
+            last != null && (typed == null || typed == last.second) &&
+                (chosen == null || last.first.name == DeviceName.clean(chosen)) -> last.first
+            typed != null -> DeviceKey(null, "")
+            else -> DeviceKey(null, chosen ?: prefs.lastPcName ?: "")
+        }
+        return UploadTarget.of(key, Device.PC)
+    }
+
+    /** The PC of a waiting send: 2.2's way first (it also updates what the screens show); if that found another PC, by its key. */
+    private suspend fun findAgain(t: UploadTarget): FerryApi? {
+        val a = connection.relocate() ?: return null
+        val c = connection.state.value as? ConnectionState.Connected
+        if (t.key.unknown || c != null && Devices.fits(t.key, c.info.id, c.info.name, c.info.deviceType)) return a
+        return devices.find(t.key)?.api
+    }
 
     /** The upload queue (`AppGraph.transfer` of the plan is [Transfers.state]); driven by TransferService (Ph5a). */
     lateinit var transfers: Transfers
@@ -187,6 +233,7 @@ object AppGraph {
         network = NetworkBinder(app, { deviceName }, BuildConfig.VERSION_NAME, { prefs.installId }, { if (isTv) "tv" else "phone" }) {
             log("net", it)
         }
+        val open = { at: HostPort, to: String? -> FerryClient(network.httpClient(), at, to = to) } // the only one (CP322)
         connection = ConnectionManager(
             scope = scope,
             network = network,
@@ -206,9 +253,20 @@ object AppGraph {
             },
             onConnected = { info ->
                 if (info.name.isNotBlank() && prefs.lastPcName != info.name) prefs.lastPcName = info.name
+                (connection.state.value as? ConnectionState.Connected)?.let { lastPc = DeviceKey.of(info.id, info.name) to it.api.base }
                 info.timeMs?.let(::pcTime)
                 shipper.afterPcCall()
             },
+            open = open,
+        )
+        devices = Devices(
+            discover = {
+                // known addresses are asked, too: a network without broadcasts still has its PC (a Peer without name and type)
+                connection.discoverAll() + (listOfNotNull(prefs.manual, prefs.lastKnown) + debugPeers).map { Peer("", "", it.host, it.port, "", 2) }
+            },
+            open = open,
+            ownId = { prefs.deviceId },
+            event = { name, kv -> event(name, *kv) },
         )
         sendQueue = SendQueueStore(app.filesDir, {
             ResumeScheduler.cancel(app)
@@ -237,7 +295,8 @@ object AppGraph {
         )
         transfers = Transfers(
             api = { connection.api() },
-            rediscover = { connection.relocate() },
+            rediscover = ::findAgain,
+            target = ::pcTarget,
             sourceFor = { UploadItemFactory(app, { 0L }).sourceFor(it) },
             log = { log("engine", it) },
             newSendEvents = { SendEvents(events, System::currentTimeMillis, onEnded = { shipper.afterSend() }) },

@@ -157,7 +157,8 @@ class VerifiedDownloadTest {
     @Test
     fun waitLimitGrowsWithSize() {
         assertEquals(120_000L, VerifiedDownload.waitLimitMs(10_000_000))
-        assertEquals(200_000L, VerifiedDownload.waitLimitMs(10_000_000_000)) // 10 GB / 50 MB/s
+        // 2.3: 10 GB: the PC may read for 1030 s (HashWait), asked twice; 2.2 gave it 200 s
+        assertEquals(2_065_000L, VerifiedDownload.waitLimitMs(10_000_000_000))
     }
 
     @Test

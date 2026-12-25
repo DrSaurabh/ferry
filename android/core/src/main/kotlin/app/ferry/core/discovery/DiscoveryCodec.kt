@@ -1,6 +1,8 @@
 package app.ferry.core.discovery
 
 import app.ferry.core.FerryJson
+import app.ferry.core.device.DeviceId
+import app.ferry.core.device.DeviceName
 import app.ferry.core.model.DiscoveryReply
 import app.ferry.core.model.DiscoveryRequest
 import app.ferry.core.model.Peer
@@ -38,7 +40,8 @@ object DiscoveryCodec {
     }
 
     fun reply(r: DiscoveryReply): ByteArray {
-        val c = r.copy(name = cut(r.name))
+        // 2.3: the cleaned name, at most 40 units: with an id the reply stays below MAX_BYTES in every script
+        val c = r.copy(name = DeviceName.clean(r.name))
         return FerryJson.encodeToString(DiscoveryReply.serializer(), c).toByteArray(Charsets.UTF_8)
     }
 
@@ -46,7 +49,7 @@ object DiscoveryCodec {
         val r = decode(data, len) { FerryJson.decodeFromString(DiscoveryReply.serializer(), it) } ?: return null
         if (r.app != "ferry" || r.nonce != expectedNonce || r.port !in 1..65535 || r.deviceType.isEmpty()) return null
         val host = from.hostAddress ?: return null
-        return Peer(r.name, r.deviceType, host, r.port, r.version, r.protocol)
+        return Peer(r.name, r.deviceType, host, r.port, r.version, r.protocol, r.id?.takeIf(DeviceId::ok))
     }
 
     private fun cut(s: String): String {

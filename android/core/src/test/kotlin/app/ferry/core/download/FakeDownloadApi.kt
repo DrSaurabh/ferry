@@ -40,6 +40,8 @@ class FakeDownloadApi(private val content: (String) -> ByteArray) : FerryApi {
         val holdAt: Long? = null,
         val gate: CompletableDeferred<Unit> = CompletableDeferred(),
         val httpCode: Int? = null,
+        /** 2.3: any other answer (503 `closed` …). */
+        val refusal: FerryException? = null,
     )
 
     @Volatile var reachable = true
@@ -66,6 +68,7 @@ class FakeDownloadApi(private val content: (String) -> ByteArray) : FerryApi {
             delay(5)
             if (!reachable) throw FerryException.Unreachable(ConnectException("fake: unreachable"))
             val plan = synchronized(plans) { plans.removeFirstOrNull() } ?: Plan()
+            plan.refusal?.let { throw it }
             plan.httpCode?.let { throw FerryException.Http(it, "fake") }
             val bytes = content(urlPath)
             val len = plan.contentLength ?: bytes.size.toLong()
@@ -116,7 +119,7 @@ class FakeDownloadApi(private val content: (String) -> ByteArray) : FerryApi {
     @Volatile var fsHash: (suspend (app.ferry.core.fs.FsLoc) -> HashAnswer?)? = null
     val fsHashAsked: MutableList<app.ferry.core.fs.FsLoc> = Collections.synchronizedList(mutableListOf())
 
-    override suspend fun fsHash(loc: app.ferry.core.fs.FsLoc, timeoutMs: Long): HashAnswer? {
+    override suspend fun fsHash(loc: app.ferry.core.fs.FsLoc, timeoutMs: Long, fresh: Boolean): HashAnswer? {
         fsHashAsked += loc
         return fsHash?.invoke(loc)
     }

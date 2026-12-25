@@ -5,6 +5,7 @@ import app.ferry.core.fs.FsLoc
 import app.ferry.core.model.OutFile
 import app.ferry.core.net.FerryApi
 import app.ferry.core.net.FerryException
+import app.ferry.core.net.HashWait
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -177,6 +178,7 @@ class DownloadQueue(
         val id = e.file.id
         var drops = 0
         var mismatches = 0
+        var refusedSince: Long? = null
         while (true) {
             val a = pick() ?: if (awaitPc()) continue else return fail(id, DownloadFail.PC_NOT_FOUND)
             val sink = try {
@@ -256,6 +258,13 @@ class DownloadQueue(
                         }
                         continue // from zero, in a fresh sink [H20]
                     }
+                    // 2.3: Ferry was closed there, another device answers, or no room right now: wait, it is not a failure
+                    is FerryException.Closed, is FerryException.WrongDevice, is FerryException.Busy -> {
+                        set(id, DownloadStatus.Queued)
+                        val since = refusedSince ?: clock.nowMs().also { refusedSince = it }
+                        if (clock.nowMs() - since >= waitLimitMs || !awaitPc()) return fail(id, DownloadFail.PC_NOT_FOUND)
+                        continue
+                    }
                     is FerryException.Http -> return fail(id, if (x.code == 404) DownloadFail.GONE_FROM_PC else DownloadFail.PC_ERROR)
                     is FerryException.BadReply -> return fail(id, DownloadFail.CHANGED_ON_PC)
                     is FerryException.NotEnoughSpace -> return fail(id, DownloadFail.NOT_ENOUGH_SPACE)
@@ -322,8 +331,8 @@ class DownloadQueue(
      */
     private suspend fun hashOf(a: FerryApi, e: Entry): HashAnswer? = try {
         when (val src = e.source) {
-            Source.Outbox -> a.outboxHash(e.file.id, 30_000)
-            is Source.Fs -> a.fsHash(src.loc, 30_000)
+            Source.Outbox -> a.outboxHash(e.file.id, HashWait.ms(e.file.size))
+            is Source.Fs -> a.fsHash(src.loc, HashWait.ms(e.file.size))
         }
     } catch (x: FerryException.Http) {
         throw NoHashAnswer("HTTP ${x.code}")

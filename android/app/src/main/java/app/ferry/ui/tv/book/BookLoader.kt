@@ -5,6 +5,7 @@ import app.ferry.R
 import app.ferry.core.cast.CastFile
 import app.ferry.core.download.HashingStream
 import app.ferry.core.download.VerifiedDownload
+import app.ferry.core.net.HashWait
 import app.ferry.core.download.Verdict
 import app.ferry.core.epub.EpubBook
 import app.ferry.core.epub.EpubResult
@@ -157,8 +158,8 @@ object BookLoader {
         val file = OutFile(oid ?: 0, name, size, mtimeMs, kind, url)
         val log = { m: String -> AppGraph.log("tv", m) }
         return when {
-            loc != null -> VerifiedDownload.verify(hex, file, { api.fsHash(loc, 30_000) }, limitMs, log = log)
-            oid != null -> VerifiedDownload.verify(hex, file, { api.outboxHash(oid, 30_000) }, limitMs, log = log)
+            loc != null -> VerifiedDownload.verify(hex, file, { api.fsHash(loc, HashWait.ms(size)) }, limitMs, log = log)
+            oid != null -> VerifiedDownload.verify(hex, file, { api.outboxHash(oid, HashWait.ms(size)) }, limitMs, log = log)
             else -> Verdict.Timeout
         }
     }
