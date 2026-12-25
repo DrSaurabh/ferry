@@ -447,6 +447,19 @@ def open_tasks(lines):
     return sends, playing
 
 
+# 2.3 RF3 (LR9): two device clocks never agree exactly. The id proves which receipt answers which command, so a
+# command the TV answered (the phone's own `ctl.ack`, not `failed`) finds its receipt within this many seconds, either way.
+CROSS_CLOCK_S = 120
+
+
+def _answered(dev, ln, key, kv):
+    """The sending device's own log says the command was answered: a ``ctl.ack`` with this id that isn't ``failed``.
+    Ids are the log's line numbers, which can start again: only acks within CROSS_CLOCK_S after the command count."""
+    end = ln.t + timedelta(seconds=CROSS_CLOCK_S)
+    return any(x.event == "ctl.ack" and x.f.get(key) == kv and x.f.get("result") != "failed" and ln.t <= x.t <= end
+               for x in dev.lines)
+
+
 def rule_outcomes(cat, devices, last_t):
     """G1 / G9: every intent of catalogue part 2 needs one of its outcomes within the time limit."""
     sigs, notes = [], []
@@ -473,15 +486,22 @@ def rule_outcomes(cat, devices, last_t):
                     if not nxt:
                         continue           # still open at the end of the log (listed in the summary)
                     end = d.lines[nxt[0]].t
+                # RF3: only G9's receipt row (O4: `ctl.tx` → `ctl.rx(TV)`, key id) gets the wide window.
+                wide = o.id in cat.g9_ids and needs_tv and kv is not None and _answered(d, ln, o.key, kv)
+                cross = timedelta(seconds=CROSS_CLOCK_S)
                 found = False
                 for s in o.outcomes:
-                    pool = []
                     if s.kind == "tv":
-                        pool = [x for dd in devices if dd.kind == "tv" or dd is d for x in dd.lines]
+                        pool = [(x, dd is not d) for dd in devices if dd.kind == "tv" or dd is d for x in dd.lines]
                     else:
-                        pool = d.lines
-                    for x in pool:
-                        if x is ln or x.t < ln.t or x.t > end:
+                        pool = [(x, False) for x in d.lines]
+                    for x, other in pool:
+                        if x is ln:
+                            continue
+                        if wide and other:
+                            if abs(x.t - ln.t) > cross or x.f.get("action") != ln.f.get("action"):
+                                continue
+                        elif x.t < ln.t or x.t > end:
                             continue
                         if s.matches(x) and (o.key is None or x.f.get(o.key) == kv):
                             found = True
@@ -491,6 +511,8 @@ def rule_outcomes(cat, devices, last_t):
                 if not found:
                     rule = "G9" if o.id in cat.g9_ids else "G15" if o.id in cat.g15_ids else "G1"
                     lim = ("within %g s" % o.within) if o.within is not None else "before the next app start"
+                    if wide:
+                        lim = "with this id and action within %d s" % CROSS_CLOCK_S
                     sigs.append(Signal(rule, ln, "%s: %s — no %s %s" % (o.id, ln.text(), " | ".join(
                         s.text + (" (TV)" if s.kind == "tv" else "") for s in o.outcomes), lim)))
     return sigs, notes
@@ -550,7 +572,7 @@ def rule_device(dev, params):
             sigs.append(Signal("G10", ln, "permission %s refused" % ln.f.get("name")))
         if ln.event == "wrong":
             note = ln.f.get("note") or ""
-            sigs.append(Signal("G11", ln, "Something's wrong on %s%s" % (ln.f.get("screen"), (" — “%s”" % note) if note else "")))
+            sigs.append(Signal("G11", ln, "Feedback on %s%s" % (ln.f.get("screen"), (" — “%s”" % note) if note else "")))
     # G12 (A7, CO1): failed files, TV play errors, errors shown (once per text and session), crashes.
     seen_err = set()
     sess = None
@@ -905,7 +927,7 @@ def summary(devices, pc_lines):
             elif ev == "err.shown":
                 c["errors shown"] += 1
             elif ev == "wrong":
-                c["Something's wrong markers"] += 1
+                c["Feedback markers"] += 1
             elif ev == "share.resolve" and ln.f.get("gps") == "removed":
                 # 2.2 (B11/B12, design §11): a shared photo whose location was removed before Ferry saw it
                 c["shared photos without location (B11)"] += 1
