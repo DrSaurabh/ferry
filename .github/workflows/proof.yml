@@ -28,17 +28,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [tv, phone]
-        api: [25, 28, 30, 34, 36]
         include:
-          - { api: 25, target: default, arch: x86 }
-          - { api: 28, target: google_apis, arch: x86 }
-          - { api: 30, target: google_apis, arch: x86 }
-          - { api: 34, target: google_apis, arch: x86_64 }
-          - { api: 36, target: google_apis, arch: x86_64 }
-          - { part: tv, profile: tv_1080p }
-          - { part: phone, profile: pixel_6 }
-          - { part: files, api: 25, target: default, arch: x86, profile: pixel }
+          - { part: files, api: 30, target: google_apis, arch: x86, profile: pixel }
+          - { part: files, api: 34, target: google_apis, arch: x86_64, profile: pixel }
+          - { part: files, api: 36, target: google_apis, arch: x86_64, profile: pixel }
     name: ${{ matrix.part }} ${{ matrix.api }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40

@@ -96,6 +96,9 @@ class FilesTest {
         sb.append("question after ${SystemClock.uptimeMillis() - t}ms $texts; "); if (uris.size != 2000) shot("ask-${uris.size}-$trash")
         val t2 = SystemClock.uptimeMillis()
         when (press) { "ok" -> dev.findObject(By.res("android:id/button1")).click(); "no" -> dev.findObject(By.res("android:id/button2")).click(); else -> dev.pressBack() }
+        if (press == "back") { val q = act.results.poll(3, TimeUnit.SECONDS); val open = dev.findObject(By.res("android:id/button2"))
+            if (q == null && open != null) { open.click(); return "$sb back: the question stays open; then Deny -> result ${act.results.poll(20, TimeUnit.SECONDS)}; ${counts()}" }
+            return "$sb back -> result $q; ${counts()}" }
         val r = act.results.poll(120, TimeUnit.SECONDS)
         sb.append("$press -> result $r (${if (r == -1) "OK" else if (r == 0) "CANCELED" else "none"}) after ${SystemClock.uptimeMillis() - t2}ms; ${counts()}; activity ${act.life.map { it.substringBefore('@') }}")
         return sb.toString()
@@ -110,6 +113,7 @@ class FilesTest {
             while (it.moveToNext()) { uris += ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, it.getLong(0)); owners += it.getString(1) } }
         proof("P3|$api|items|${uris.size} owners $owners")
         fun step(n: Int, trash: Boolean, press: String) { val before = if (n == 1) " first item ${row(uris[0])}" else ""
+            if (dev.findObject(By.res("android:id/button2")) != null) proof("P3|$api|$n|an old question is still open")
             try { proof("P3|$api|$n|${if (trash) "trash" else "undo"} $press|${ask(act, uris.take(n), trash, press)}$before") } catch (e: Throwable) { proof("P3|$api|$n|trash $trash|EXCEPTION $e") }; Thread.sleep(800) }
         step(1, true, "no"); step(1, true, "back"); step(1, true, "ok"); step(1, false, "ok"); proof("P3|$api|1|after undo|${row(uris[0])}")
         step(1000, true, "back"); step(1000, true, "ok"); step(1000, false, "ok")
