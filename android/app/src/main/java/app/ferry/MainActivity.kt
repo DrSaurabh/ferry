@@ -273,7 +273,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN = "open"
         /** With `open = transfer`: the Results notification's Retry was tapped. */
         const val EXTRA_RETRY = "retry"
-        /** With `open = transfer`: the send notification's "Something's wrong" (L4, Ph14). */
+        /** With `open = transfer`: the send notification's "Feedback" (L4, Ph14). */
         const val EXTRA_WRONG = "wrong"
         /** With `open = transfer`: "<PC> is back — tap to send" (Ph15, H71). */
         const val EXTRA_RESUME = "resume"

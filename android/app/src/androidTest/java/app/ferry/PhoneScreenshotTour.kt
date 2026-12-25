@@ -116,13 +116,13 @@ class PhoneScreenshotTour {
             assertTrue("Trial logging is on by default (H55)", AppGraph.prefs.logDetailed)
             shot("settings-logging")
 
-            // ---- Ph11b (L4): the Send tab's ⋮ → "Something's wrong" → the dialog; Skip writes the marker.
+            // ---- Ph11b (L4): the Send tab's ⋮ → "Feedback" → the dialog; Skip writes the marker.
             go(sc, PhoneNav.sendRoot)
             // Ph13: Settings has a ⋮ too now, so the find can catch it while Send replaces it (stale) → tapUntil.
             SendHelpers.settle()
             SendHelpers.tapUntil("⋮", By.desc("More"), androidx.test.uiautomator.UiSelector().description("More")) { SendHelpers.device.hasObject(By.text(ctx.getString(R.string.wrong_menu))) }
             SendHelpers.tap(ctx.getString(R.string.wrong_menu))
-            SendHelpers.waitText(ctx.getString(R.string.wrong_title))
+            SendHelpers.waitText(ctx.getString(R.string.wrong_text)) // RF1: the title is now the same word as the button
             shot("wrong-dialog")
             SendHelpers.tap(ctx.getString(R.string.wrong_skip))
             SendHelpers.waitUntil("wrong marker logged", 5_000) { AppGraph.events.snapshot().any { it.contains(" wrong screen=picker_send") } }

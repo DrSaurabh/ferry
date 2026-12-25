@@ -640,7 +640,7 @@ def test_update_from_21_send_tab_after_the_update():
         return {"text": text, "desc": "", "res": "", "pkg": "app.ferry", "center": (1, 1)}
     send_tab = [node(t) for t in ("Send", "Other files", "Send", "PC", "TV", "More")]
     assert upd.is_send_tab(send_tab)
-    more_tab = [node(t) for t in ("More", "Something's wrong", "Send", "PC", "TV", "More")]
+    more_tab = [node(t) for t in ("More", "Feedback", "Send", "PC", "TV", "More")]
     assert not upd.is_send_tab(more_tab)
     home21 = [node(t) for t in ("Ferry", "Send photos & videos", "From PC", "TV")]
     assert not upd.is_send_tab(home21)

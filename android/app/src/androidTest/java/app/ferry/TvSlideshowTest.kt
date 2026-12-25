@@ -162,7 +162,7 @@ class TvSlideshowTest {
             SendHelpers.waitUntil("slideshow playing", 5_000) { TvViewerState.open && TvViewerState.playing }
             assertTrue("cross-fade ≤ 300 ms (T10)", app.ferry.ui.tv.CROSSFADE_MS <= 300)
 
-            // Menu: Zoom, Speed, Shuffle, Date, Something's wrong → Shuffle (2 down), OK; Date (1 down), OK.
+            // Menu: Zoom, Speed, Shuffle, Date, Feedback → Shuffle (2 down), OK; Date (1 down), OK.
             t.key(android.view.KeyEvent.KEYCODE_MENU)
             SendHelpers.waitUntil("menu open", 5_000) { app.ferry.ui.tv.TvMenu.open.value != null }
             t.key(android.view.KeyEvent.KEYCODE_DPAD_DOWN)

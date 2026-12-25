@@ -91,7 +91,7 @@ def test_the_real_guide_has_the_a3_sections_and_builds():
     heads = re.findall(r"^##+ (.+)$", md, re.M)
     for must in ("Start Ferry on the PC", "Install on the phone", "Install on the Fire TV", "Send photos and videos",
                  "Files from the PC", "Play on the TV and the phone as remote", "Watching on the TV",
-                 "Updating the TV", "Something's wrong and logs", "About", "Troubleshooting", "Rare items to check once"):
+                 "Updating the TV", "Feedback and logs", "About", "Troubleshooting", "Rare items to check once"):
         assert must in heads, must
     # 2.2 (M207, Ph26c flip B333): no console - the logs zip is the window's "Zip logs to send for help" button; the
     # install is Ferry.bat with "click Run" (no Unblock, no Python to install).

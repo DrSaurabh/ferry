@@ -27,7 +27,7 @@ class TvMenuItemsTest {
         for (k in TvMenuKind.values()) {
             val items = TvMenuItems.forScreen(k)
             if (TvMenuItem.ZOOM in items) assertEquals(TvMenuItem.ZOOM, items.first())
-            // M22: … Something's wrong, About; Ph29c (B366): the Home menu's TV setting comes after About.
+            // M22: … Feedback, About; Ph29c (B366): the Home menu's TV setting comes after About.
             val core = items - TvMenuItem.STANDBY
             assertEquals(TvMenuItem.ABOUT, core.last())
             assertEquals(TvMenuItem.WRONG, core[core.size - 2])

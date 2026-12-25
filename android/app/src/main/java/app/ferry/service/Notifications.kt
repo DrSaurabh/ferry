@@ -49,7 +49,7 @@ object Notifications {
             .setContentIntent(openTransfer(ctx))
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .addAction(0, ctx.getString(R.string.cancel), serviceAction(ctx, TransferService.ACTION_CANCEL, 1))
-            // L4, M25-C1: "Something's wrong" on the send notification → Transfer screen with the note dialog.
+            // L4, M25-C1: "Feedback" on the send notification → Transfer screen with the note dialog.
             .addAction(0, ctx.getString(R.string.wrong_menu), wrongFromSend(ctx))
         if (s == null) {
             b.setContentTitle(ctx.getString(R.string.preparing)).setProgress(0, 0, true)
@@ -266,7 +266,7 @@ object Notifications {
         .putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_TRANSFER)
         .putExtra(MainActivity.EXTRA_RETRY, true)
 
-    /** The send notification's "Something's wrong" (L4): Ferry's Transfer screen opens with the dialog. */
+    /** The send notification's "Feedback" (L4): Ferry's Transfer screen opens with the dialog. */
     internal fun wrongIntent(ctx: Context): Intent = Intent(ctx, MainActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         .putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_TRANSFER)

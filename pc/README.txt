@@ -84,12 +84,12 @@ The phone app has four tabs:
           nothing on the PC can be deleted, moved or renamed.
   TV      The phone becomes the TV's remote: Browse what to play (from the phone or
           the PC), arrows, OK, zoom, volume, speed, loop, frame by frame.
-  More    Something's wrong, Set up another device, Settings, Guide, About.
+  More    Feedback, Set up another device, Settings, Guide, About.
 Every copied file is checked: it arrived complete and unchanged, or it isn't kept.
 If the PC is off, sends wait; Ferry checks about every 15 minutes and sends them once
 the PC is back (opening Ferry sends them at once).
 On the TV: Browse PC shows the PC's folders; videos, photos, PDF, text files and EPUB
-books open there. The Menu key shows Zoom, Something's wrong and About.
+books open there. The Menu key shows Zoom, Feedback and About.
 
 ====================================================================================
 6. UPDATING FERRY
@@ -110,9 +110,10 @@ books open there. The Menu key shows Zoom, Something's wrong and About.
   (Ferry uses TCP and UDP 8765). The window's Status page says when Windows may be
   blocking Ferry. Still not found: tap "Enter address" (phone: PC tab; TV: home) and
   type the PC's address once, e.g. 192.168.1.5.
-Something's wrong: tap it (phone: More; TV: Menu key). Ferry notes the moment in its
-  log. Then in the Ferry window > Logs click "Zip logs to send for help": it makes
-  ferry-logs-<date>.zip in the logs folder; send it to the person who helps you.
+Something not right, or an idea: tap Feedback (phone: More; TV: Menu key). Ferry
+  notes the moment in its log. For help with a problem: in the Ferry window > Logs
+  click "Zip logs to send for help": it makes ferry-logs-<date>.zip in the logs
+  folder; send it to the person who helps you.
 Logs: ferry-log.txt (Ferry window > Logs > Open logs folder) lists every transfer;
   phones and TVs send their logs there by themselves. On the phone: More >
   Settings > Share diagnostics log.

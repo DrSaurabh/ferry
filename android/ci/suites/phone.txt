@@ -55,7 +55,7 @@ app.ferry.OwnAddressTest | |
 app.ferry.IntegrityTest | | check_inbox_empty I2
 app.ferry.ApkSignatureTest | |
 # Ph13: Back is the same everywhere (B1, U1, L4) and leaving the picker with picks asks (H59); PICK_ photos from above.
-# Ph14 (U3, L4, P11): Done title/button, the send notification's text and "Something's wrong"; preview (P12).
+# Ph14 (U3, L4, P11): Done title/button, the send notification's text and "Feedback"; preview (P12).
 app.ferry.TransferDoneTest | |
 app.ferry.PreviewTest | push_cast_media |
 # Ph19 (A2, M25-C8): Settings › About (text, version 2.1.x, notices).

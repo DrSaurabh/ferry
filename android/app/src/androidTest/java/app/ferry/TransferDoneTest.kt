@@ -22,8 +22,8 @@ import org.junit.runner.RunWith
 
 /**
  * Phone suite, Ph14 (U3, P11, L4/M25-C1): two picked photos go to PC-A; the send notification carries Cancel and
- * "Something's wrong"; the finished Transfer screen's title is "Done — N sent to <PC>" (+ "· M already on the PC"),
- * the Results notification says the same, rows show thumbnails; the notification's "Something's wrong" opens the
+ * "Feedback"; the finished Transfer screen's title is "Done — N sent to <PC>" (+ "· M already on the PC"),
+ * the Results notification says the same, rows show thumbnails; the notification's "Feedback" opens the
  * note dialog and logs `wrong screen=send_notification`; **Done** goes Home. Checks on app state (B57).
  */
 @RunWith(AndroidJUnit4::class)
@@ -43,7 +43,7 @@ class TransferDoneTest {
             assertTrue("batch header on every item", p.items.all { it.meta?.batch?.endsWith(";2") == true })
             SendCoordinator.start(ctx, p)
 
-            // The send notification's actions (L4, M25-C1): Cancel + Something's wrong.
+            // The send notification's actions (L4, M25-C1): Cancel + Feedback.
             val n = Notifications.progress(ctx, AppGraph.transfers.state.value)
             val actions = (0 until NotificationCompat.getActionCount(n)).map { NotificationCompat.getAction(n, it)!!.title.toString() }
             Probe.record("send_notification_actions", actions)
@@ -69,9 +69,9 @@ class TransferDoneTest {
                 }
             }
 
-            // L4: the send notification's "Something's wrong" → note dialog → marker.
+            // L4: the send notification's "Feedback" → note dialog → marker.
             ctx.startActivity(Notifications.wrongIntent(ctx))
-            SendHelpers.waitText(ctx.getString(R.string.wrong_title))
+            SendHelpers.waitText(ctx.getString(R.string.wrong_text)) // RF1: the title is now the same word as the button
             SendHelpers.settle()
             Shots.take("transfer-wrong-from-notification")
             SendHelpers.tap(ctx.getString(R.string.wrong_skip))
