@@ -263,6 +263,7 @@ def main():
                  "outer_inner": ws.js("[outerWidth,outerHeight,innerWidth,innerHeight,devicePixelRatio]")})
 
     def pick(paths):
+        ws.js("pick.value=''")          # the same file picked again fires no change event otherwise (first run)
         o = ws.call("Runtime.evaluate", expression="pick")["result"]["objectId"]
         ws.call("DOM.setFileInputFiles", files=paths, objectId=o)
 
