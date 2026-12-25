@@ -12,7 +12,7 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `ReceiverContractTest`: flipped byte (API 25, 29, 34, 36) | 46 |  |
 | 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `IntegrityTest` phone→phone: flipped byte | 47 |  |
 | 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `IntegrityTest` phone→TV: flipped byte | 53 |  |
-| 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `test_wrong_device.py`: another id → 409 before the body | 38 |  |
+| 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `test_wrong_device.py`: another id → 409 before the body | 38 | pc 51853984951 |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `test_peer.py`: wrong id at the old address gets nothing | 39 |  |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `FsServerTest`: wrong `X-Ferry-To` → 409 before a byte is read | 44 | android 51843146598 |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `EngineAgainstFsServerTest`: another device at the old address gets nothing | 45 |  |
@@ -35,7 +35,7 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | `FsContractTest`: the same list against `FsRoutes` | 44 | android 51843146598 |
 | 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | source test: only `DeleteOriginals.kt` may name `createTrashRequest` | 52 |  |
 | 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | `DownloadsSourceReadOnlyTest` | 48 |  |
-| 7 The phone deletes only its own, verified, by Android's question | D§7: both files read now, looked at again before each question | `test_hash_fresh.py`: `fresh=1` reads the file, not the memory | 38 |  |
+| 7 The phone deletes only its own, verified, by Android's question | D§7: both files read now, looked at again before each question | `test_hash_fresh.py`: `fresh=1` reads the file, not the memory | 38 | pc 51853984951 |
 | 7 The phone deletes only its own, verified, by Android's question | D§7: both files read now, looked at again before each question | `DeleteRuleTest`: every reason once; every id asked for was compared equal in the last look | 52 |  |
 | 7 The phone deletes only its own, verified, by Android's question | D§7: both files read now, looked at again before each question | `DeleteOriginalsTest`: 1, 1000, 1500, Deny, Undo; photo or PC file changed in between | 52 |  |
 | 7 The phone deletes only its own, verified, by Android's question | D§7: both files read now, looked at again before each question | `NoDeleteButtonTest` on API 25; none after a send to a phone or without `loc` | 52 |  |
@@ -56,6 +56,6 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 12 Bad requests are refused, never crash | stream limits, 411, 413, 503, 507 | `StreamRouteTest`: 411, limits per address and in all, stall | 44 | android 51843146598 |
 | 12 Bad requests are refused, never crash | stream limits, 411, 413, 503, 507 | `FsFuzzTest`: fuzz list of 2.2 against `FsRoutes` | 44 | android 51843146598 |
 | 12 Bad requests are refused, never crash | stream limits, 411, 413, 503, 507 | `TvShareTest`: full → 507, above 2 GB → 413 | 53 |  |
-| 13 Pages from other devices can't act in the window | D§5.3 headers and inline list | `test_inline_headers.py`: `nosniff` and `sandbox` on `fs/file` and outbox | 38 |  |
+| 13 Pages from other devices can't act in the window | D§5.3 headers and inline list | `test_inline_headers.py`: `nosniff` and `sandbox` on `fs/file` and outbox | 38 | pc 51853984951 |
 | 13 Pages from other devices can't act in the window | D§5.3 headers and inline list | `test_local_peer.py`: hostile device name is only text | 40 |  |
 | 13 Pages from other devices can't act in the window | D§5.3 headers and inline list | `test_local_peer.py`: `.html` and `.svg` from a peer stay attachments | 41 |  |
