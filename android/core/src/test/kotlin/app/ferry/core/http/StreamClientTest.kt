@@ -82,6 +82,25 @@ class StreamClientTest {
         assertTrue("$peak MB", peak < 100)
     }
 
+    /** The way a phone will do it: the same through `FsRoutes`, order of checks, trailer and commit included. */
+    @Test fun twoGigabytesThroughFsRoutes() {
+        val r = StreamFixtures.CountingReceiver()
+        val s = MiniHttpServer(0, log = { println("[server] $it") })
+        servers += s
+        StreamFixtures.routes(r).install(s)
+        val c = FerryClient(FerryHttp.newClient(null, "Test phone"), HostPort("127.0.0.1", s.start()))
+        val t0 = System.nanoTime()
+        val peak = StreamFixtures.peakHeapMb {
+            val reply = runBlocking { c.info(); c.send(TWO_GB) }
+            assertEquals("saved film.mp4 $TWO_GB true true", "${reply.result} ${reply.savedAs} ${reply.bytes} ${reply.verified} ${reply.dateKept}")
+        }
+        println("FERRY_NOTE stream client through FsRoutes: $TWO_GB bytes in ${(System.nanoTime() - t0) / 1_000_000} ms, heap in use $peak MB")
+        assertEquals(listOf("film.mp4 $TWO_GB ${StreamFixtures.sha256(StreamFixtures.source(TWO_GB))}"), r.placed.toList())
+        assertEquals(TWO_GB, r.received.get())
+        assertEquals(0, r.aborted.size)
+        assertTrue("$peak MB", peak < 100)
+    }
+
     @Test fun cancelledAtOneGigabyte() {
         val r = HashingReceiver()
         val (s, c) = server(handler = r)

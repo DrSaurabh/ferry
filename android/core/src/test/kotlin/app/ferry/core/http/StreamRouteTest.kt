@@ -127,6 +127,24 @@ class StreamRouteTest {
         connect(port).use { n -> n.head(1000 + 64); assertTrue(n.send(1000)); assertEquals(200, n.answer().code()) }
     }
 
+    /** Rule 0, clause 5, through `FsRoutes`: cut at 1 GB → `abort` once, nothing placed, and the next file arrives. */
+    @Test fun cutAtOneGigabyteAbortsTheReceiver() {
+        val r = StreamFixtures.CountingReceiver()
+        val s = MiniHttpServer(0).also { servers += it }
+        StreamFixtures.routes(r).install(s)
+        val port = s.start()
+        fun head(size: Long) = connect(port).apply { head(size + 64, "X-Ferry-Sha256: trailer\r\n", "/api/v1/upload?name=film.mp4&size=$size") }
+        val c = head(TWO_GB)
+        assertTrue(c.send(TWO_GB, stopAt = 1L shl 30, trailer = false))
+        c.close()
+        waitFor("abort") { r.aborted.size == 1 }
+        assertEquals(listOf(1L shl 30), r.aborted.toList())
+        assertEquals(0, r.placed.size)
+        waitFor("slot free") { s.activeConnections == 0 }
+        head(1_000).use { n -> assertTrue(n.send(1_000)); assertEquals(200, n.answer().code()) }
+        assertEquals(1, r.placed.size)
+    }
+
     /** Only the sending half ends (a proxy or a dying app): still never taken for a complete file. */
     @Test fun halfClosedSenderIsAnErrorToo() {
         val r = HashingReceiver()

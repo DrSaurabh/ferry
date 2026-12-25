@@ -1,5 +1,16 @@
 package app.ferry.core.http
 
+import app.ferry.core.fs.FsRefused
+import app.ferry.core.fs.FsRoutes
+import app.ferry.core.fs.Incoming
+import app.ferry.core.fs.IncomingFile
+import app.ferry.core.fs.Placed
+import app.ferry.core.fs.RecvEvent
+import app.ferry.core.fs.ShareEvents
+import app.ferry.core.fs.ShareGate
+import app.ferry.core.fs.UploadReceiver
+import app.ferry.core.fs.Work
+import app.ferry.core.model.PcInfo
 import app.ferry.core.util.Hex
 import java.io.InputStream
 import java.lang.management.ManagementFactory
@@ -91,6 +102,34 @@ object StreamFixtures {
             }
         }
     }
+
+    /** A receiver of `FsRoutes` that keeps nothing but the numbers. */
+    class CountingReceiver : UploadReceiver {
+        val received = AtomicLong()
+        val placed = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val aborted = java.util.Collections.synchronizedList(mutableListOf<Long>())
+        override fun check(m: IncomingFile): FsRefused? = null
+        override fun begin(m: IncomingFile) = object : Incoming {
+            var got = 0L
+            override fun write(b: ByteArray, n: Int) { got += n; received.addAndGet(n.toLong()) }
+            override fun commit(sha256: String): Placed {
+                placed += "${m.name} $got $sha256"
+                return Placed("saved", m.name, true)
+            }
+            override fun abort() { aborted += got }
+        }
+    }
+
+    private object Quiet : ShareGate, ShareEvents {
+        override fun allow(req: HttpRequest, what: Work) = true
+        override fun used(ip: String) {}
+        override fun recv(e: RecvEvent) {}
+        override fun serving(n: Int) {}
+    }
+
+    /** `FsRoutes` as a phone has it, with [to] as its place for files. */
+    fun routes(to: UploadReceiver) = FsRoutes({ PcInfo("ferry", 2, "2.3", "T", "phone", id = "0123456789abcdef",
+        capabilities = listOf("fs", "upload", "sha256_trailer")) }, { emptyList() }, { null }, to, Quiet, Quiet)
 
     private fun InputStream.readFully(n: Int): ByteArray {
         val b = ByteArray(n)

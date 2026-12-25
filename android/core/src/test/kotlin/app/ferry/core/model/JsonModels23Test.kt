@@ -7,6 +7,8 @@ import app.ferry.core.fs.FsListing
 import app.ferry.core.fs.FsLoc
 import app.ferry.core.fs.FsRoots
 import app.ferry.core.fs.child
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
