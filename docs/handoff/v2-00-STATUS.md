@@ -1,5 +1,7 @@
 # Ferry v2: live status
 
+**CURRENT (25 Dec 2026): 2.2 was delivered (2.2.371). Now 2.3: repairs built (main f585cb2), design rev 2 (`docs/v2.3-03-design.md`) and code plan rev 2 (`docs/v2.3-04-code-plan.md`) finished and audited. NEXT: code phase Ph36, then the slots of plan §3.0; progress in `docs/v2.3-progress.md`. One delivery, 2.3, repairs included. The log review of 2.2 and the owner's notes are private and not in this repo. Everything below is older.**
+
 _Updated: 2026-12-23 ~07:00 IST (scheduled run 23 Dec 01:22 UTC). **Ferry 2.2 is DELIVERED: Ferry-2.2.371** (main 8f72b1c; android #371 = 51211282967 and pc #138 = 51211283020 green on attempt 1; zip on `dist` 3a05102, sha256 7c4e5801…, integrity and APK hash checked; user messaged 23 Dec 01:25 UTC). Run lock = DELIVERED, scheduled task switched off. **NEXT (needs the user):** install and use 2.2 for a few days → logs zip → review (F30, `tools/review_logs.py`); go through the decisions; two answers wanted: publish on GitHub Releases (PC self-update; turn on immutable releases first) and a remove button for files on the TV (H204). Free ids: **B423+, H205+**. Read `00-HANDOFF.md` first in a new session._
 
 ## Morning summary (for the user)
