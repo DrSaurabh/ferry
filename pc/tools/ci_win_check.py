@@ -178,7 +178,7 @@ def used_none_state(work, port=8799):
     env = dict(os.environ, FERRY_CI="1", FERRY_NO_WAIT="1")
     ferry_py = os.path.join(os.path.dirname(HERE), "ferry.py")
     p = subprocess.Popen([sys.executable, ferry_py, "--background", "--no-open", "--port", str(port),
-                          "--data-dir", data, "--test-adapters=none", "--inbox", os.path.join(work, "un-in"),
+                          "--data-dir", data, "--test-adapters=none", "--test-id=c1000000000038aa", "--inbox", os.path.join(work, "un-in"),
                           "--outbox", os.path.join(work, "un-out")], env=env, stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)   # never inside a printed PNG
     try:

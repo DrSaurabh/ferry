@@ -753,3 +753,12 @@ def test_the_walk_uses_the_words_of_strings_xml():
         xml = f.read()
     for t in (upd.T_SAVE_TO_PHONE, upd.T_SEND_HERE, upd.T_SAVED_AS + "%1$s", upd.T_TV_CONTINUE, upd.T_TV_PHONES, upd.T_SEND, upd.T_PC, upd.T_MORE):
         assert ">%s</string>" % t in xml, t
+
+
+def test_every_pc_of_a_suite_has_an_id_of_its_own():
+    """Ph38 (CP321, PR1): all Ferrys of a job run on one machine; started again, a PC keeps its id."""
+    with open(os.path.join(HERE, "run_instrumented.sh"), encoding="utf-8") as f:
+        sh = f.read()
+    starts = [b for b in sh.split('(cd "$d/pc" && ')[1:]]
+    assert len(starts) == 2 and all(b.startswith("FERRY_CI=1 exec") for b in starts)
+    assert sh.count('--test-id "$(pc_test_id "$name")"') == 2

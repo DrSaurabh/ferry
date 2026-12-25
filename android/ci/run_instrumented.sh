@@ -48,6 +48,9 @@ alive() { [ "$(timeout 15 adb get-state 2>/dev/null | tr -d '\r')" = device ]; }
 # start_pc NAME PORT [outbox seed files…]   (env APPDIR: the PC's --app-dir, Ph7 update test; env FLIP: the CI-only
 # --test-flip-hash=<n>, Ph21c IntegrityTest; env FSROOT: the CI-only --fs-test-root <dir>, Ph25b PC-F — CI-only flags
 # need FERRY_CI=1, CP237)
+# Ph38 (CP321): all Ferrys here run on one machine, so each gets an id of its own; the same name = the same id, also
+# when it is started again.
+pc_test_id() { printf 'ferry-ci-%s' "$1" | sha256sum | cut -c1-16; }
 start_pc() {
   local name=$1 port=$2; shift 2
   local d=$TMP/$name extra=()
@@ -59,6 +62,7 @@ start_pc() {
   if [ -n "${APPDIR:-}" ]; then extra=(--app-dir "$APPDIR"); fi
   if [ -n "${FLIP:-}" ]; then extra+=(--test-flip-hash="$FLIP"); fi
   if [ -n "${FSROOT:-}" ]; then extra+=(--fs-test-root "$FSROOT"); fi
+  extra+=(--test-id "$(pc_test_id "$name")")
   (cd "$d/pc" && FERRY_CI=1 exec "$PY" -u ferry.py --no-open --port "$port" --discovery-port off \
       --inbox "$d/inbox" --outbox "$d/outbox" --data-dir "$d/data" "${extra[@]}") > "$OUT/console-$name.txt" 2>&1 &
   PIDS+=($!)
@@ -340,8 +344,8 @@ stop_pc() {
 start_pc_again() {
   local name=$1 port=${PC_PORT[$1]} d=$TMP/$1
   if curl -sf "http://127.0.0.1:$port/api/v1/info" > /dev/null 2>&1; then log "start_pc_again $name: already running"; return 0; fi
-  (cd "$d/pc" && exec "$PY" -u ferry.py --no-open --port "$port" --discovery-port off \
-      --inbox "$d/inbox" --outbox "$d/outbox" --data-dir "$d/data") >> "$OUT/console-$name.txt" 2>&1 &
+  (cd "$d/pc" && FERRY_CI=1 exec "$PY" -u ferry.py --no-open --port "$port" --discovery-port off \
+      --inbox "$d/inbox" --outbox "$d/outbox" --data-dir "$d/data" --test-id "$(pc_test_id "$name")") >> "$OUT/console-$name.txt" 2>&1 &
   PIDS+=($!)
   PC_PID[$name]=$!
   wait_pc_ready "$name" "$port" && log "start_pc_again $name"

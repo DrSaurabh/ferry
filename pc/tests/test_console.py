@@ -132,7 +132,8 @@ def test_rank_addresses():
 def test_state_roundtrip(tmp_path):
     p = str(tmp_path / "s.json")
     s = ferry.State.load(p)
-    assert s.data == {"last_ip": None, "first_run_done": False, "first_phone_seen": False}   # 2.1 adds M9
+    assert s.data == {"last_ip": None, "first_run_done": False, "first_phone_seen": False,   # 2.1 adds M9
+                      "device_id": None, "device_id_machine": None}                           # 2.3 (H248)
     s.data["last_ip"] = "1.2.3.4"
     s.save()
     assert ferry.State.load(p).data["last_ip"] == "1.2.3.4"

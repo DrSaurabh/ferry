@@ -54,6 +54,7 @@ import fsguard  # noqa: E402
 import guard  # noqa: E402
 import homenet  # noqa: E402
 import local_api  # noqa: E402
+import names  # noqa: E402
 import paths  # noqa: E402
 import thumbs  # noqa: E402
 import updater  # noqa: E402
@@ -635,7 +636,10 @@ class Config:
 class State:
     def __init__(self, path: Optional[str] = None):
         self.path = path or data_path(STATE_NAME)
-        self.data = {"last_ip": None, "first_run_done": False, "first_phone_seen": False}
+        self.data = {"last_ip": None, "first_run_done": False, "first_phone_seen": False,
+                     "device_id": None, "device_id_machine": None}         # 2.3 (H248): names.device_id
+        self.on_error: Callable[[str], None] = lambda text: None
+        self._told = False
 
     @classmethod
     def load(cls, path: Optional[str] = None) -> "State":
@@ -645,19 +649,26 @@ class State:
             with open(path, encoding="utf-8") as f:
                 d = json.load(f)
             if isinstance(d, dict):
-                s.data.update({k: d[k] for k in ("last_ip", "first_run_done", "first_phone_seen") if k in d})
+                s.data.update({k: d[k] for k in s.data if k in d})
         except Exception:
             pass
         return s
 
-    def save(self) -> None:
+    def save(self) -> bool:
+        """True = safely stored. A failure is told once per start (``on_error``)."""
         try:
             tmp = self.path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(self.data, f)
+                f.flush()
+                os.fsync(f.fileno())
             os.replace(tmp, self.path)
-        except Exception:
-            pass
+            return True
+        except Exception as e:
+            if not self._told:
+                self._told = True
+                self.on_error("Ferry can't save %s (%s)" % (STATE_NAME, type(e).__name__))
+            return False
 
 
 def _label(base: str, leaf: str) -> str:
@@ -2554,8 +2565,11 @@ class DiscoveryResponder:
         if not isinstance(nonce, str) or not RX_NONCE.match(nonce):
             return None
         info = self.reply_info()
-        return json.dumps({"app": "ferry", "protocol": PROTOCOL, "nonce": nonce, "name": info.get("name"),
-                           "device_type": "pc", "port": info.get("port"), "version": VERSION}).encode("utf-8")
+        reply = {"app": "ferry", "protocol": PROTOCOL, "nonce": nonce, "name": info.get("name"),
+                 "device_type": "pc", "port": info.get("port"), "version": VERSION}
+        if info.get("id"):                                   # 2.3 (H248); raw UTF-8 keeps every name under 512 bytes
+            reply["id"] = info["id"]
+        return json.dumps(reply, ensure_ascii=False).encode("utf-8", "replace")
 
     def _allow(self) -> bool:
         now = self.clock()
@@ -3109,6 +3123,7 @@ class FerryHandler(BaseHTTPRequestHandler):
         app = self.app
         state, meta, _ = app.bundle.status()
         self.send_json(200, {
+            **({"id": app.device_id} if app.device_id else {}),                   # 2.3 (H248)
             "app": "ferry", "protocol": PROTOCOL, "version": VERSION, "name": app.pc_name,
             "device_type": "pc", "os": "windows" if IS_WIN else "linux",
             "capabilities": CAPABILITIES,
@@ -3851,10 +3866,10 @@ def make_app(cfg: Config, console: Console, primary: Optional[str], is_win: bool
              reqlog: Optional[RequestLog] = None, logs_dir: Optional[str] = None,
              state: Optional[State] = None, guide_path: Optional[str] = None,
              homenets: Optional["homenet.HomeNets"] = None, data_dir: Optional[str] = None,
-             fs_test_root: Optional[str] = None) -> AppContext:
-    pc_name = socket.gethostname().split(".")[0] or "PC"
+             fs_test_root: Optional[str] = None, device_id: Optional[str] = None) -> AppContext:
+    pc_name = names.default_name()
     app = AppContext(cfg=cfg, console=console, primary=primary, primary_url=page_url(primary, cfg.port),
-                     pc_name=pc_name, reqlog=reqlog, state=state, guide_path=guide_path or os.path.join(HERE, GUIDE_NAME),
+                     pc_name=pc_name, device_id=device_id, reqlog=reqlog, state=state, guide_path=guide_path or os.path.join(HERE, GUIDE_NAME),
                      )
 
     def batch_line(text, ip, device):
@@ -4189,14 +4204,17 @@ def parse_args(argv=None):
     # 2.2 CI-only flags (CP237, CP250): refused unless FERRY_CI=1, and always in a packaged copy (version.json).
     p.add_argument("--test-adapters", choices=["none"], default=None, help=argparse.SUPPRESS)
     p.add_argument("--test-flip-hash", type=int, choices=[1, 2], default=None, help=argparse.SUPPRESS)
+    p.add_argument("--test-id", default=None, help=argparse.SUPPRESS)           # 2.3 (CP321): several Ferrys on one host
     p.add_argument("--fs-test-root", default=None, help=argparse.SUPPRESS)      # Ph25b (CP217): explorer drive "T"
     a = p.parse_args(argv)
     if a.port is not None and not (0 <= a.port <= 65535):
         p.error("port must be 1-65535")
     used = [f for f, v in (("--test-adapters", a.test_adapters), ("--test-flip-hash", a.test_flip_hash),
-                           ("--fs-test-root", a.fs_test_root)) if v is not None]
+                           ("--fs-test-root", a.fs_test_root), ("--test-id", a.test_id)) if v is not None]
     if used and not ci_flags_allowed():
         p.error("%s is a test switch for Ferry's own checks only" % ", ".join(used))
+    if a.test_id is not None and not names.id_ok(a.test_id):
+        p.error("--test-id is 16 characters of 0-9 a-f")
     return a
 
 
@@ -4263,10 +4281,12 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
         primary, others = detect_addresses()
         logs_dir = os.path.join(DATA_DIR, LOGS_DIR_NAME)
         reqlog = RequestLog(migrate_old_logs(DATA_DIR, console.note), console.note)   # 2.1: into logs/ [CP110]
+        state.on_error = reqlog.event
         homenets = homenet.HomeNets(adapters=[] if args.test_adapters == "none" else None)   # 2.2 (S1)
         app = make_app(cfg, console, primary, app_dir=args.app_dir, free_override=args.test_free_bytes,
                        reqlog=reqlog, logs_dir=logs_dir, state=state, homenets=homenets, data_dir=DATA_DIR,
-                       fs_test_root=os.path.abspath(args.fs_test_root) if args.fs_test_root else None)
+                       fs_test_root=os.path.abspath(args.fs_test_root) if args.fs_test_root else None,
+                       device_id=args.test_id or names.this_device_id(state, reqlog.event))   # 2.3 (H248, CP321)
         app.inbox.flip_hash = args.test_flip_hash or 0      # CI only (CP223)
         app.inbox.flip_down = args.test_flip_hash or 0      # CI only (Ph27a): the next n fs/hash answers too
         try:
@@ -4343,7 +4363,8 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
         console.print(line)
     discovery = None
     if args.discovery_port is not None:
-        discovery = DiscoveryResponder(args.discovery_port, lambda: {"name": app.pc_name, "port": cfg.port},
+        discovery = DiscoveryResponder(args.discovery_port, lambda: {"name": app.pc_name, "port": cfg.port,
+                                                                       "id": app.device_id},
                                        console, reqlog,
                                        address_hint=lambda: "%s:%d" % (primary or "the PC's address", cfg.port),
                                        is_home=app.homenets.is_home,
