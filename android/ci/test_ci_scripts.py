@@ -638,7 +638,8 @@ def test_every_attempt_has_its_own_limit():
         assert len(steps) == len(inner) == 2 == b.count("run_instrumented.sh"), job
         assert all(int(i) < int(s) for i, s in zip(inner, steps)), job
         assert sum(map(int, steps)) + 5 <= whole, job
-        assert "Clear the way for attempt 2" in b, job
+        clear = b.split("Clear the way for attempt 2", 1)[1].split("run: ", 1)[1].splitlines()[0]
+        assert clear.startswith("set +e; ") and clear.endswith("; true"), job   # `bash -e`: an empty pkill must not end the job
 
 
 def test_only_update_never_counts_on_main():

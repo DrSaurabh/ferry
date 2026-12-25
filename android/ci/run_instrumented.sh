@@ -508,12 +508,21 @@ INST_ARGS=(-e pcA 10.0.2.2:18765 -e pcB 10.0.2.2:18766 -e pcU 10.0.2.2:18767 -e 
 # API 25 image: its only network is reported as cellular, so the app uses the debug NET=any override [PR2].
 if [ "$suite" = api25 ]; then INST_ARGS+=(-e app.ferry.debug.NET any); fi
 
+# Ph37 (B443): a cold-booted API 29 image dropped the first install ("Broken pipe"): its package service was still starting.
+# Only the very first install waits and tries again; what the classes judge stays as it is.
+install_first() {
+  for _ in 1 2 3; do
+    adb install -r "$1" && return 0
+    log "install of $(basename "$1") failed, once more in 15 s"; sleep 15
+  done
+  return 1
+}
 adb uninstall "$PKG" > /dev/null 2>&1
 adb uninstall "$PKG.test" > /dev/null 2>&1
 # A retry reinstalls under a new UID: files the first attempt left in Android/data would be EACCES (Ph5a B49).
 adb shell rm -rf "/sdcard/Android/data/$PKG" > /dev/null 2>&1
-adb install -r "$APKS/app-debug.apk" || exit 1
-adb install -r "$APKS/app-debug-androidTest.apk" || exit 1
+install_first "$APKS/app-debug.apk" || exit 1
+install_first "$APKS/app-debug-androidTest.apk" || exit 1
 # Phone: the share helper app (another UID) for ShareToFerryTest [CP21].
 if [ "$suite" = phone ]; then
   adb uninstall "$PKG.sharehelper" > /dev/null 2>&1

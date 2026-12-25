@@ -189,7 +189,7 @@ jobs:
           script: timeout -k 30 36m bash android/ci/run_instrumented.sh phone 1
       - name: Clear the way for attempt 2
         if: steps.try1.outcome == 'failure'
-        run: pkill -9 qemu-system; pkill -9 crashpad; pkill -9 -x adb; pkill -9 -f 'ferry.py --no-open'; true
+        run: set +e; pkill -9 qemu-system; pkill -9 crashpad; pkill -9 -x adb; pkill -9 -f 'ferry.py --no-open'; true
       - name: Phone suite (attempt 2)
         id: try2
         if: steps.try1.outcome == 'failure'
@@ -296,7 +296,7 @@ jobs:
           script: timeout -k 30 32m bash android/ci/run_instrumented.sh tv 1
       - name: Clear the way for attempt 2
         if: steps.try1.outcome == 'failure'
-        run: pkill -9 qemu-system; pkill -9 crashpad; pkill -9 -x adb; pkill -9 -f 'ferry.py --no-open'; true
+        run: set +e; pkill -9 qemu-system; pkill -9 crashpad; pkill -9 -x adb; pkill -9 -f 'ferry.py --no-open'; true
       - name: TV suite (attempt 2)
         id: try2
         if: steps.try1.outcome == 'failure'
@@ -380,7 +380,7 @@ jobs:
           script: timeout -k 30 12m bash android/ci/run_instrumented.sh api25 1
       - name: Clear the way for attempt 2
         if: steps.try1.outcome == 'failure'
-        run: pkill -9 qemu-system; pkill -9 crashpad; pkill -9 -x adb; pkill -9 -f 'ferry.py --no-open'; true
+        run: set +e; pkill -9 qemu-system; pkill -9 crashpad; pkill -9 -x adb; pkill -9 -f 'ferry.py --no-open'; true
       - name: API 25 suite (attempt 2)
         id: try2
         if: steps.try1.outcome == 'failure'
@@ -462,7 +462,7 @@ jobs:
           script: timeout -k 30 9m bash android/ci/run_instrumented.sh tv28 1
       - name: Clear the way for attempt 2
         if: steps.try1.outcome == 'failure'
-        run: pkill -9 qemu-system; pkill -9 crashpad; pkill -9 -x adb; pkill -9 -f 'ferry.py --no-open'; true
+        run: set +e; pkill -9 qemu-system; pkill -9 crashpad; pkill -9 -x adb; pkill -9 -f 'ferry.py --no-open'; true
       - name: API 28 TV suite (attempt 2)
         id: try2
         if: steps.try1.outcome == 'failure'
@@ -530,7 +530,7 @@ jobs:
           script: timeout -k 30 20m bash android/ci/run_instrumented.sh phone36 1
       - name: Clear the way for attempt 2
         if: steps.try1.outcome == 'failure'
-        run: pkill -9 qemu-system; pkill -9 crashpad; pkill -9 -x adb; pkill -9 -f 'ferry.py --no-open'; true
+        run: set +e; pkill -9 qemu-system; pkill -9 crashpad; pkill -9 -x adb; pkill -9 -f 'ferry.py --no-open'; true
       - name: API 36 suite (attempt 2)
         id: try2
         if: steps.try1.outcome == 'failure'
@@ -598,7 +598,7 @@ jobs:
           script: timeout -k 30 10m bash android/ci/run_instrumented.sh api29 1
       - name: Clear the way for attempt 2
         if: steps.try1.outcome == 'failure'
-        run: pkill -9 qemu-system; pkill -9 crashpad; pkill -9 -x adb; pkill -9 -f 'ferry.py --no-open'; true
+        run: set +e; pkill -9 qemu-system; pkill -9 crashpad; pkill -9 -x adb; pkill -9 -f 'ferry.py --no-open'; true
       - name: API 29 suite (attempt 2)
         id: try2
         if: steps.try1.outcome == 'failure'
