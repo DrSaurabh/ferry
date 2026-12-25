@@ -29,7 +29,7 @@ class AboutTest {
             val want = "Ferry ${BuildConfig.VERSION_NAME} · © 2026 Saurabh Sawhney · MIT Licence · Built with Claude (Anthropic)"
             SendHelpers.waitUntil("About text on screen", 10_000) { d.hasObject(By.text(want)) }
             Probe.record("about_text", want)
-            assertTrue("version 2.2.x: ${BuildConfig.VERSION_NAME}", BuildConfig.VERSION_NAME.startsWith("2.2."))
+            assertTrue("version 2.3.x: ${BuildConfig.VERSION_NAME}", BuildConfig.VERSION_NAME.startsWith("2.3."))
             assertTrue("notices shown", d.hasObject(By.textContains("Media3")))
             assertTrue("notices name the QR library", d.hasObject(By.textContains("Nayuki")))
             SendHelpers.settle()

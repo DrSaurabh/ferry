@@ -141,15 +141,15 @@ In a video the Menu key also has **Frame by frame** (Left/Right move one frame, 
 
 The PC comes first; the phone and the TV then get the new version from the PC.
 
-1. On the PC: Ferry looks once a day for a new version on Ferry's GitHub page. When there is one, its window shows **Ferry 2.2.x is ready**: click **Install**. Ferry downloads and checks it, then restarts; folders, settings and logs stay. If a new version doesn't start, Ferry goes back to the one before. Under **Settings** you can click **Check now**, turn the daily check off, or turn on **Install updates automatically** (only when no phone is sending and the PC has been quiet for 10 minutes).
+1. On the PC: Ferry looks once a day for a new version on Ferry's GitHub page. When there is one, its window shows **Ferry 2.3.x is ready**: click **Install**. Ferry downloads and checks it, then restarts; folders, settings and logs stay. If a new version doesn't start, Ferry goes back to the one before. Under **Settings** you can click **Check now**, turn the daily check off, or turn on **Install updates automatically** (only when no phone is sending and the PC has been quiet for 10 minutes).
 2. Or by hand: unzip the new Ferry zip and double-click its **Ferry.bat**. Ferry closes itself, adds the new version and starts again. An older or the same zip changes nothing.
-3. On the phone: the **More** tab gets a dot and shows **New Ferry 2.2.x is ready → Update**. Tap it, then Install.
+3. On the phone: the **More** tab gets a dot and shows **New Ferry 2.3.x is ready → Update**. Tap it, then Install.
 
 ![Update on the phone](shot:update-banner.png)
 
 ### Updating the TV
 
-1. Open Ferry on the TV. The bar **New Ferry 2.2.x is ready → Update** is at the top: press **Up** until it is highlighted, then **OK**.
+1. Open Ferry on the TV. The bar **New Ferry 2.3.x is ready → Update** is at the top: press **Up** until it is highlighted, then **OK**.
 2. The first time, the TV asks to allow Ferry to install apps: press OK, turn **Ferry ON**, press Back. On some Fire TVs (Fire OS 8) Ferry restarts after this: press OK on Update once more.
 3. Press **Install**, then **Open**.
 

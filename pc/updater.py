@@ -77,7 +77,7 @@ class Release:
 
 
 def parse_version(text: Optional[str]) -> Optional[Tuple[int, ...]]:
-    """"2.2.300" or "v2.2.300" → (2, 2, 300); dev versions ("2.2.0-dev.5") and anything else → None."""
+    """"2.2.300" or "v2.2.300" → (2, 2, 300); dev versions ("2.3.0-dev.5") and anything else → None."""
     m = re.match(r"^v?(\d+)\.(\d+)\.(\d+)$", (text or "").strip())
     return tuple(int(x) for x in m.groups()) if m else None
 

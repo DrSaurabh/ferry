@@ -30,7 +30,7 @@ def test_release_workflow_is_dispatch_only_with_a_dry_run():
     assert "default: true" in on                                   # dry_run is the default
     assert "inputs.dry_run || github.ref != 'refs/heads/main'" in text   # a branch is always a dry run
     assert "--draft" in text and "gh release delete" in text
-    assert 'select(.name == "Ferry-2.2.$RUN")' not in text and 'grep -qx "Ferry-2.2.$RUN"' in text   # never -UNVERIFIED
+    assert 'select(.name == "Ferry-2.3.$RUN")' not in text and 'grep -qx "Ferry-2.3.$RUN"' in text   # never -UNVERIFIED
     assert "status=success" in text and "branch=main" in text
     assert "pc/tools/release_check.py" in text and "SHA256SUMS" in text
 
@@ -79,3 +79,27 @@ def test_release_needs_green_windows_tests_too():
     line = next(ln for ln in find.splitlines() if "workflows/pc.yml/runs" in ln)
     assert "head_sha=$SHA" in line and "status=success" in line
     assert 'if [ -z "$PC" ]' in find and "exit 1" in find.split('if [ -z "$PC" ]', 1)[1].splitlines()[0]
+
+
+# Files of pc/ that are not in the app folder of the user's zip, each with its reason. Everything else must be listed
+# in USER_FILES of package.py, or the installed program would miss a module (2.3 Ph36).
+NOT_IN_USER_FILES = {"launcher.pyw": "goes beside the app folders", "Ferry.bat": "goes to the top of the zip"}
+
+
+def user_files():
+    spec = importlib.util.spec_from_file_location("package_py", os.path.join(ROOT, "tools", "package.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.USER_FILES
+
+
+def test_every_module_and_window_file_is_in_the_zip():
+    have = {n for n in os.listdir(ROOT) if n.endswith((".py", ".pyw", ".bat"))}
+    for folder, dirs, names in os.walk(os.path.join(ROOT, "window")):
+        dirs[:] = [d for d in dirs if d != "__pycache__"]
+        have |= {os.path.relpath(os.path.join(folder, n), ROOT).replace(os.sep, "/") for n in names}
+    listed = set(user_files())
+    assert {"ferry.py", "updater.py", "window/page.html"} <= have
+    assert have - listed - set(NOT_IN_USER_FILES) == set(), "add it to USER_FILES in pc/tools/package.py"
+    assert not listed & set(NOT_IN_USER_FILES) and set(NOT_IN_USER_FILES) <= have
+    assert [n for n in listed if not os.path.isfile(os.path.join(ROOT, *n.split("/")))] == []

@@ -286,6 +286,27 @@ def make_updater(tmp_path, r, installed=True, **kw):
     return u, root, logs, quits, spawned
 
 
+def test_an_installed_2_2_371_takes_a_2_3_release(tmp_path):
+    """2.3 Ph36 (D§13): the delivered 2.2.371 (whose updater.py is this one, but for a comment) finds a 2.3 release
+    newer, checks it, unpacks it beside itself and restarts into it. A 2.3 never goes back to a 2.2."""
+    assert updater.is_newer("2.3.372", "2.2.371") and updater.is_newer("2.3.1", "2.2.9999")
+    assert not updater.is_newer("2.2.400", "2.3.372")
+    z = make_zip("2.3.372")
+    url = "https://github.com/x/releases/download/v2.3.372/Ferry-PC-2.3.372.zip"
+    r = {API: release_json(z, tag="v2.3.372", name="Ferry-PC-2.3.372.zip", zip_url=url), url: z,
+         SUMS_URL: ("%s  Ferry-PC-2.3.372.zip\n" % hashlib.sha256(z).hexdigest()).encode()}
+    root = install_tree(tmp_path, cur="app-2.2.371")
+    logs, quits, spawned = [], [], []
+    u = updater.Updater("2.2.371", str(root), str(root / "data"), logs.append, lambda: quits.append(1),
+                        opener_factory=lambda: Opener(r), spawn=lambda cmd, **k: spawned.append(cmd))
+    s = u.check("now")
+    assert (s["state"], s["version"]) == ("available", "2.3.372")
+    assert u.install()["state"] == "restarting" and quits == [1] and len(spawned) == 1
+    assert json.loads((root / "current.json").read_text()) == {"app": "app-2.3.372", "previous": "app-2.2.371",
+                                                               "pending": True}
+    assert "update step=swap result=ok from=2.2.371 to=2.3.372" in logs
+
+
 def test_updater_check_and_install(tmp_path):
     z = make_zip()
     u, root, logs, quits, spawned = make_updater(tmp_path, routes(z))

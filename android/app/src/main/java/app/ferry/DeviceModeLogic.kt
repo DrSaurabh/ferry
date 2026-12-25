@@ -19,17 +19,17 @@ object DeviceModeLogic {
 
 /**
  * The version rule (design §3.3, plan §4.1) [H26] [CP13]: on `main` (`FERRY_RELEASE=1`, `FERRY_RUN_NUMBER=n`)
- * versionCode = 20000 + n and versionName = "2.2.n" (2.2, CP203; 2.1.n before); off `main` with a run number
+ * versionCode = 20000 + n and versionName = "2.3.n" (2.3, CP302); off `main` with a run number
  * (CP225: codes keep growing, so a branch release APK can update 2.1.185 in the Ph21d job) 20000 + n and
- * "2.2.0-dev.n"; without a run number (local builds) 1 / "2.2.0-dev". `app/build.gradle.kts` applies
+ * "2.3.0-dev.n"; without a run number (local builds) 1 / "2.3.0-dev". `app/build.gradle.kts` applies
  * the same rule (a build script cannot call app code); VersionRuleTest checks the rule and that BuildConfig
  * follows it for the environment the test runs in.
  */
 object VersionRule {
     fun code(release: Boolean, runNumber: Int?): Int = if (runNumber != null) 20000 + runNumber else 1
     fun name(release: Boolean, runNumber: Int?): String = when {
-        runNumber == null -> "2.2.0-dev"
-        release -> "2.2.$runNumber"
-        else -> "2.2.0-dev.$runNumber"
+        runNumber == null -> "2.3.0-dev"
+        release -> "2.3.$runNumber"
+        else -> "2.3.0-dev.$runNumber"
     }
 }

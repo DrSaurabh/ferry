@@ -67,8 +67,8 @@ except Exception:  # missing, or incompatible: run without a QR code
 # Constants
 # =============================================================================================
 
-VERSION = "2.2.0"
-VERSION_JSON = "version.json"    # 2.2 (CP203): package.py writes {"version":"2.2.<run>"} next to ferry.py
+VERSION = "2.3.0"
+VERSION_JSON = "version.json"    # 2.2 (CP203): package.py writes {"version":"2.3.<run>"} next to ferry.py
 PROTOCOL = 2
 CAPABILITIES = ["receive", "outbox", "check_batch", "app_update", "discovery", "logs", "sha256_trailer",
                 "fs", "dest"]                               # 2.2: explorer (Ph25a), send to any folder (Ph25b, X3)

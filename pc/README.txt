@@ -1,16 +1,16 @@
-FERRY 2.2
+FERRY 2.3
 Move photos, videos and files between your phone, your Fire TV and this PC over your
 home Wi-Fi (home network only). Ferry for the PC needs Windows 10 or 11 (64-bit).
 Nothing else to install: Ferry brings its own copy of Python.
 
 THE FULL GUIDE WITH PICTURES: while Ferry runs, open http://localhost:8765/guide in
 any browser (phones and TVs can open http://<PC address>:8765/guide). The same page
-is the file Ferry-Guide.html in the app-2.2.x folder. This README is the short version.
+is the file Ferry-Guide.html in the app-2.3.x folder. This README is the short version.
 
 What is in this folder:
   Ferry.bat                installs Ferry on this PC and starts it (double-click it)
-  app-2.2.x\app\Ferry.apk  the Ferry app for your phone and Fire TV
-  runtime, app-2.2.x,      Ferry's own files (Ferry.bat copies them, see below)
+  app-2.3.x\app\Ferry.apk  the Ferry app for your phone and Fire TV
+  runtime, app-2.3.x,      Ferry's own files (Ferry.bat copies them, see below)
   launcher.pyw
   LICENSES                 Ferry's licence (MIT) and Python's licence
 
@@ -62,7 +62,7 @@ WAY A: WITH THE "DOWNLOADER" APP
 WAY B: FROM THE PC WITH ADB (only if way A doesn't work)
    Turn on ADB debugging on the TV, then on the PC with Android's platform-tools:
      adb connect <TV address>
-     adb install "<unzipped folder>\app-2.2.x\app\Ferry.apk"
+     adb install "<unzipped folder>\app-2.3.x\app\Ferry.apk"
 
 ====================================================================================
 4. PHONE BATTERY SETTINGS (once, important)
@@ -95,10 +95,10 @@ books open there. The Menu key shows Zoom, Feedback and About.
 6. UPDATING FERRY
 ====================================================================================
 1. PC: Ferry looks once a day for a new version on Ferry's GitHub page. When its
-   window shows "Ferry 2.2.x is ready", click Install (Settings > Check now looks
+   window shows "Ferry 2.3.x is ready", click Install (Settings > Check now looks
    at once). Or unzip a new Ferry zip and double-click its Ferry.bat. Your folders,
    settings and logs stay. (An older or the same zip changes nothing.)
-2. Phone and TV then say "New Ferry 2.2.x is ready -> Update". Tap it (on the TV
+2. Phone and TV then say "New Ferry 2.3.x is ready -> Update". Tap it (on the TV
    press Up to the bar, then OK), then Install. On some Fire TVs (Fire OS 8) Ferry
    restarts after you allow installs: just press OK on Update once more.
 
@@ -137,15 +137,15 @@ outside your home network are refused. Use Ferry at home only.
 10. ADVANCED OPTIONS
 ====================================================================================
 Folders, port and Start with Windows: Ferry window > Folders and Settings.
-Check this PC, in a Command Prompt (use the app-2.2.x folder name you see there):
+Check this PC, in a Command Prompt (use the app-2.3.x folder name you see there):
   cd /d "%LOCALAPPDATA%\Ferry"
-  runtime\python.exe -I app-2.2.x\ferry.py --selftest
+  runtime\python.exe -I app-2.3.x\ferry.py --selftest
 Other options of ferry.py: --port N, --inbox PATH, --outbox PATH, --version, --help
 
 ====================================================================================
 11. CREDITS AND LICENCES
 ====================================================================================
-Ferry 2.2 (c) 2026 Saurabh Sawhney - MIT Licence (LICENSES\Ferry-LICENSE.txt, and
+Ferry 2.3 (c) 2026 Saurabh Sawhney - MIT Licence (LICENSES\Ferry-LICENSE.txt, and
 LICENSE in the app folder) - Built with Claude (Anthropic). Python (c) Python
 Software Foundation (LICENSES\Python-LICENSE.txt). QR codes: QR Code generator
 library by Project Nayuki (MIT, LICENSE-qrcodegen.txt). The app uses AndroidX and

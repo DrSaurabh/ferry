@@ -12,9 +12,9 @@ val ferryRelease = System.getenv("FERRY_RELEASE") == "1"
 val ferryRun = System.getenv("FERRY_RUN_NUMBER")?.toIntOrNull()
 val ferryVersionCode = if (ferryRun != null) 20000 + ferryRun else 1
 val ferryVersionName = when {
-    ferryRun == null -> "2.2.0-dev"
-    ferryRelease -> "2.2.$ferryRun"
-    else -> "2.2.0-dev.$ferryRun"
+    ferryRun == null -> "2.3.0-dev"
+    ferryRelease -> "2.3.$ferryRun"
+    else -> "2.3.0-dev.$ferryRun"
 }
 
 // Release signing [H38]: the keystore is committed ENCRYPTED (android/signing/ferry-release.jks.enc).

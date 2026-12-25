@@ -73,7 +73,7 @@ import kotlin.math.roundToInt
  * size with ←/→, or the phone's Zoom control as "Text size"). The position `{spine, fraction, textZoom}` is saved on
  * every page turn and stop and restored after `onPageFinished` + one visual-state callback (retried once after
  * 300 ms). A renderer that dies (API 26+) or a chapter over 3 MB (API 25) shows "This book page is too big for this TV".
- * Back closes it ([cast] true: ends the cast). Chapter menu: slipped to 2.2.x (B382, plan §5).
+ * Back closes it ([cast] true: ends the cast). Chapter menu: slipped in 2.2 (B382, plan §5).
  */
 @Composable
 fun TvBookScreen(s: Screen.TvBook, onBack: () -> Unit) {

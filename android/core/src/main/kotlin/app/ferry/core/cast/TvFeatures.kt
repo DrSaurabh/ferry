@@ -34,7 +34,7 @@ object TvFeatures {
     }
 
     /**
-     * "2.2.339" / "2.2.0-dev.339" / "2.1.185" → (major, minor, run); null when unreadable. A dev build's run is the
+     * "2.2.339" / "2.3.0-dev.339" / "2.1.185" → (major, minor, run); null when unreadable. A dev build's run is the
      * number after `-dev.` (the CI run), so a dev phone and a dev TV compare by run as release builds do.
      */
     fun parse(v: String?): Triple<Int, Int, Int>? {

@@ -1,6 +1,6 @@
 """Ferry 2.2: where the PC program keeps its data (plan §2.2, CP246 [E204]).
 
-data_dir(): an installed copy (Ph26c layout: <install>\\app-2.2.x\\ferry.py next to <install>\\current.json) keeps
+data_dir(): an installed copy (Ph26c layout: <install>\\app-<ver>\\ferry.py next to <install>\\current.json) keeps
 its data in %LOCALAPPDATA%\\Ferry\\data; every other copy keeps it beside ferry.py, as in 2.1. The hidden
 --data-dir flag (test harnesses) wins over both.
 """

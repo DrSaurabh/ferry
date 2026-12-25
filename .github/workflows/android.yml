@@ -3,7 +3,7 @@
 # when the head commit message carries [emu] / [emu:phone] / [emu:tv] / [emu:api25] / [emu:tv28] [H28] [CP18].
 # Ph21d: the phone and TV suites end with the 2.1.185 → 2.2 update job (CP209/CP226, needs the release Ferry.apk and
 # the branch snapshot/dist-2.1.185); `emulator-tv28` (API 28 TV, CP208) counts for the verified zip (CP232).
-# On main, `package` builds the PC zip with the APK (artifact Ferry-2.2.<n>, or -UNVERIFIED unless all four
+# On main, `package` builds the PC zip with the APK (artifact Ferry-2.3.<n>, or -UNVERIFIED unless all four
 # emulator suites passed [CP19, CP232]) and `dist` commits a verified zip + APK to the orphan branch `dist` (B38).
 name: android
 on:
@@ -93,7 +93,7 @@ jobs:
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           echo "build-tools: $BT"
-          CODE=$((20000 + FERRY_RUN_NUMBER)); if [ "$FERRY_RELEASE" = 1 ]; then NAME="2.2.$FERRY_RUN_NUMBER"; else NAME="2.2.0-dev.$FERRY_RUN_NUMBER"; fi
+          CODE=$((20000 + FERRY_RUN_NUMBER)); if [ "$FERRY_RELEASE" = 1 ]; then NAME="2.3.$FERRY_RUN_NUMBER"; else NAME="2.3.0-dev.$FERRY_RUN_NUMBER"; fi
           APK=android/app/build/outputs/apk/release/app-release.apk
           mkdir -p out/ferry-apk out/test-apks
           "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" > out/manifest.txt
