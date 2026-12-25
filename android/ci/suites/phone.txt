@@ -35,6 +35,7 @@ app.ferry.WaitForPcNoExemptA | stop_pc A; clear_inbox A; idle_whitelist off | ki
 app.ferry.WaitForPcNoExemptB | | check_waiting_sent A
 # 2.3 Ph45 (CP320, CP321, rule 0): devices by the debug extra PEERS (PC-B, PC-F), each with its own id, found by id only.
 app.ferry.DevicesPeersTest | |
+app.ferry.SendStaysWithItsPcTest | |
 # Ph7: From PC downloads [P7] (empty Download/Ferry first) and the app update through PC-U [C3].
 app.ferry.FromPcDownloadTest | clear_downloads |
 app.ferry.UpdateBannerTest | |
