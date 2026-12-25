@@ -1,0 +1,63 @@
+# Throwaway experiments for the 2.3 design (docs/v2.3-03p-proofs.md). Branch proof-2.3 only, never merged.
+name: proof
+on:
+  push:
+    branches: [proof-2.3]
+    paths: ["proof/**", ".github/workflows/proof.yml"]
+permissions: { contents: read }
+concurrency: { group: proof, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Fixtures
+        run: |
+          A=proof/app/src/main/assets/book; P=docs/design/v2.3/prototypes; T=proof/app/src/androidTest/assets
+          mkdir -p $A $T; python3 $P/make_fixtures.py $A; cp $P/reader.css $P/unsafe-book-page.html $A/
+          cp android/ci/fixtures/photo1.jpg $T/photo.jpg; cp android/ci/fixtures/small.mp4 $T/film.mp4; cp android/ci/fixtures/report.pdf $T/paper.pdf
+      - run: android/gradlew --no-daemon -p proof :app:assembleDebug :app:assembleDebugAndroidTest
+      - run: mkdir apks && cp proof/app/build/outputs/apk/debug/app-debug.apk proof/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apks/
+      - uses: actions/upload-artifact@v4
+        with: { name: proof-apks, path: apks/ }
+  emu:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [web, files]
+        api: [25, 28, 29, 30, 34, 36]
+        include:
+          - { api: 25, target: default, arch: x86 }
+          - { api: 28, target: google_apis, arch: x86 }
+          - { api: 29, target: google_apis, arch: x86 }
+          - { api: 30, target: google_apis, arch: x86 }
+          - { api: 34, target: google_apis, arch: x86_64 }
+          - { api: 36, target: google_apis, arch: x86_64 }
+    name: ${{ matrix.part }} ${{ matrix.api }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: proof-apks, path: apks }
+      - name: Free disk space, enable KVM
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2.33.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: ${{ matrix.arch }}
+          profile: pixel
+          cores: 4
+          ram-size: ${{ matrix.api >= 34 && '4096M' || '2048M' }}
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: bash proof/run.sh ${{ matrix.part }} ${{ matrix.api }}
