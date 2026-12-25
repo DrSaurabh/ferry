@@ -1,41 +1,40 @@
-# Brief for a Ferry implementation-phase agent (2.2)
+# Brief for a Ferry implementation-phase agent (2.3)
 
-You implement ONE phase of the Ferry **2.2** code plan. Repo: /home/claude/ferry (GitHub DrSaurabh/ferry, **public**; you have push access via `git -c push.negotiate=true push`).
-**Public repo [PO218/PS218]:** every commit, build-log line and CI job log is world-readable. Never put real family logs, IP addresses, device or person names, the signing passphrase or project-only documents (e.g. the signing-key backup) into the repo, commits, CI logs or test fixtures; use generated fixtures only.
-Ferry = a home tool for ONE non-developer user and his family: Windows PC program (`pc/ferry.py` + stdlib modules next to it, Python stdlib only) + Android app (phone + Fire TV, one APK).
-(Rewritten for 2.2 at the B4 plan stage. The 2.1 documents `v2.1-04-code-plan.md`, `v2.1-06-build-log.md` are history: read them only where the 2.2 plan points to them.)
+You build ONE phase of the Ferry **2.3** code plan. Repo: GitHub DrSaurabh/ferry, **public**; work in the worktree the coordinator names; push with `git -c push.negotiate=true push`.
+**Public repo:** commits, records and CI logs are readable by everyone. Never put real logs, addresses, device or person names, the signing passphrase or project-only documents into them; generated fixtures only.
+Ferry is a home tool for ONE non-developer and his family: Windows PC program (`pc/`, Python standard library only) and one Android app for phone and Fire TV (`android/`).
 
-## Read first (in this order, only the parts you need)
-1. `docs/v2.2-audit-brief.md` and `docs/handoff/VISION.md` rev 2 (who it's for; rule 0 = safety of devices and files first; NON-GOALS — no TLS, passwords, approvals/pairing, accounts, cloud; do not add unrequested features or hardening; rule 12: simple beats clever).
-2. `docs/v2.2-04-code-plan.md` **rev 2** §0 (ground rules, CP201–CP252 decisions, toolchain), §2 (shared interfaces — implement them exactly), then YOUR PHASE in §3, then the §1/§4 rows your phase names.
-3. Source of truth for *what*: `docs/v2.2-01-requirements.md` **rev 2** and `docs/v2.2-02-design.md` **rev 1** — §0–§16 with the **§17 amendments M201–M250, which override** earlier sections (re-check: `docs/v2.2-03c-design-recheck.md`). Read every M amendment your phase names. Mockups: `docs/design/v2.2/png/`.
-4. `docs/v2.2-06-build-log.md` and `docs/v2.2-progress.md` (what earlier phases did, deviations) if they exist; `docs/agents/carry-notes.md` "2.2" heading (and the "2.1" heading where your files were touched in 2.1).
-5. Only where the plan says so: 2.1 plan `docs/v2.1-04-code-plan.md` (§2 interfaces, §4 CI) and 2.0 plan `docs/v2-04-code-plan.md` §4.14 (instrumented test conventions) and §5.2 (CI).
+## Read first, only the parts you need
+1. `docs/v2.3-audit-brief.md`, `docs/handoff/VISION.md` rev 3. Rule 0 (safety of devices and files) wins over everything; rule 12: simple beats clever. No TLS, passwords, pairing, accounts, cloud, no features nobody asked for.
+2. `docs/v2.3-04-code-plan.md`, newest revision: §0, §2 (build the interfaces exactly), §3.0 (lanes, file ownership), **your phase**, its rows in §1 and §4.
+3. *What* to build: `docs/v2.3-02-requirements.md` ("User" lines may not be changed) and the sections of `docs/v2.3-03-design.md` your phase names (newest revision; it wins over the plan). Proof results: `docs/v2.3-03p-proofs.md`, code on branch `proof-2.3`. Mockups: `docs/design/v2.3/png/`.
+4. `docs/build/2.3/` of the phases yours needs, and "2.3" at the end of `docs/agents/carry-notes.md` (older headings only for files you touch).
+5. Everything the design doesn't name stays as in 2.2 (`docs/v2.2-02-design.md`, §17 there overrides).
 
 ## How to work
-- Phase ids: Ph21a, Ph21b, Ph21c, Ph21d, Ph22a, Ph22b, Ph23, Ph24a, Ph24b, Ph25a, Ph25b, Ph26a, Ph26b, Ph26c, Ph27a, Ph27b, Ph28a, Ph28b, Ph29a, Ph29b, Ph29c, Ph30, Ph31, Ph32, Ph33, Ph34. Branch = the phase id in lower case (`ph21a`, `ph29c`, …) from current `origin/main`; **if `origin/<id>` already exists (resume), check it out and rebase it onto `origin/main`; never recreate it** [PO219]. Commit messages start with the phase id. **Pipeline** (plan CP234/CP245): start work at once, but before your **first fast-forward** confirm the previous phase's `main` run is green with a verified zip; if it is red and its agent is no longer active, fix it first on your branch and say so in the progress line. After a rebase that only brings in files owned by the other lane, re-running the fast jobs is enough for the fast-forward. Small compile-safe steps. **Main stays releasable**: nothing half-built is reachable by the user.
-- Toolchain is frozen (H104): no new library, no version jump; a patch-level bump only if it unblocks a requirement (B-row).
-- Before every push run `cd pc && python3 -m pytest -q`, `python3 -m pytest -q android/ci` and `python3 -m pytest -q tools/tests` from the repo root.
-- Kotlin only compiles on GitHub Actions. Emulator suites run on a branch only with `[emu]`, `[emu:phone]`, `[emu:tv]`, `[emu:api25]` or `[emu:tv28]` (API 28 TV job, from Ph21d) in the head commit message. Use the targeted tags on intermediate pushes and `[emu]` once before the fast-forward. After each push, wait for CI with `docs/agents/ci.sh` (copy to /home/claude/tools/ci.sh; waits for runs on HEAD and prints failing log lines; more detail with `gh api repos/DrSaurabh/ferry/actions/jobs/<id>/logs`). `gh api` works even though `gh auth status` says otherwise; `gh run watch`/`gh run view` may not.
-- CI artifacts cannot be downloaded here. Screenshots and logs reach you through the job log: `android/ci/shots_from_log.py` (PNGs; `--logs` for the `FERRY_LOG_BEGIN/END` log blocks).
-- Logging is part of every feature: tap ids on new clickables, `screen`/`dialog` for new screens/overlays, every new event in `docs/v2.2-log-events.md` part 1 and every new intent in part 2 in the same phase; remove events you now emit from `EventCatalogueTest.PENDING`; add the `tools/review_logs.py` rule + fixture for every event you start emitting (CP235).
-- UI phases: add your TV screens to `TvReachabilityTest`, your phone screens to `BackEverywhereTest`, your screens to the tour, and compare the shots with the mockup PNG in your build-log section (CP236).
-- CI-only PC flags (`--fs-test-root`, `--test-flip-hash`, `--test-adapters`) need `FERRY_CI=1` (CP237, CP250).
-- Commit messages end with the attribution lines your session's instructions give (if none: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`).
-- Push with `git -c push.negotiate=true push` (after `git pull --rebase` where you share a branch). If a push or fetch hiccups ("remote end hung up"), wait a few seconds and retry once. Tag pushes and branch deletion are refused by the proxy: snapshots are branches; leave phase branches on the remote.
-- The phase is DONE when: the branch is green on every workflow and emulator suite it touches (last run `[emu]` on the same tree), the phase's Done items are met, `main` is fast-forwarded to the branch (`git checkout main && git merge --ff-only <branch> && git push`) and the resulting `main` run has **started** (pipeline, CP234). Write its run id in the progress line; the next phase confirms it green with a verified (non-`-UNVERIFIED`) zip (from Ph26b on also `package-win` green). If you still have time, wait for it yourself.
-- **Red `main` after a fast-forward** [PO219]: while you are still active, the phase is not done; fix on the same branch and fast-forward again (if you have stopped, the next agent fixes it first, see Pipeline). Never force-push or revert `main`. Out of time → record it as the next agent's first step.
-- **Main lock** (when the coordinator runs a PC lane in parallel): before a fast-forward check that no `android.yml` run on `main` is queued **or pending** (`gh api 'repos/DrSaurabh/ferry/actions/runs?branch=main&status=queued'` and `…&status=pending` both list none; a run waiting behind another main run has status `pending`, not `queued` — H195; otherwise wait), fast-forward, and wait until your `main` run is `in_progress` before leaving (you hold the lock until then); note it in your progress line. GitHub keeps only one pending `main` run, so two quick fast-forwards would lose one phase's proof.
-- **CI re-run** [PO217]: a failed job may be re-run **once** (`gh api -X POST repos/DrSaurabh/ferry/actions/runs/<id>/rerun-failed-jobs`); record it in the build log. A second failure is real: investigate. If `emulator-tv28` failed to boot in 2 of its last 5 runs, the M211 fallback may be applied (B-row; update `test_ci_scripts.py`'s expected job list in the same commit, CP248). Never push fix-ups straight to `main`; never weaken a test (adapt one only where 2.2 deliberately changes the behaviour, and list it in the build log).
-- If you must deviate from the plan (an API behaves differently, a test is impossible, an emulator image doesn't boot), choose the smallest safe change, keep the honest fallback the plan names, and record it as a B-row. Slipping an item is allowed only for the slip list in plan §5, logged.
-- Never change agreed requirements. If something would, stop and report it instead.
-- **Stop time**: stop working **at least 30 minutes before the hard stop time the coordinator gives you**. Don't start an emulator cycle that can't finish by then; push with a fast-jobs-only message instead and record the open item [PO219]. Use those minutes to push, write the progress line, the build-log section ("what is left", next step, open CI run ids) and carry-notes, so the next agent can resume from your branch.
+- **Branch** = phase id in lower case (`ph44`) from `origin/main`. If `origin/<id>` exists, check it out, rebase it, go on; never make it anew. Commit messages start with the phase id. Small steps that compile.
+- **`main` stays releasable:** no entry point for unfinished code; a device advertises a capability only when it works (CP303). No hidden switches.
+- **Stay in your files** (§3.0). In shared files change only a few lines. New texts go into the `strings_*.xml` of your subject.
+- Toolchain is frozen (CP301): no new library, no version jump.
+- **Before every push:** `cd pc && python3 -m pytest -q`; from the root `python3 -m pytest -q android/ci` and `python3 -m pytest -q tools/tests`.
+- **CI:** Kotlin compiles only on GitHub Actions. Emulators run on a branch only with a tag in the head commit message: `[emu:phone]`, `[emu:tv]`, `[emu:api25]`, `[emu:tv28]`, from Ph37 `[emu:phone36]`, `[emu:api29]`; `[emu]` = all. Use single ones on the way and `[emu]` once before the fast-forward. The tag must be on a commit that touches `android/`, `pc/` or `tools/`. Wait with `docs/agents/ci.sh`; details `gh api repos/DrSaurabh/ferry/actions/jobs/<id>/logs`. Artifacts can't be downloaded here: screenshots and logs come out of the job log with `android/ci/shots_from_log.py` (`--logs` for log blocks).
+- **Two devices in tests:** broadcasts don't reach the emulator; use the `PEERS` extra and the phone-peer PC-P (CP313, CP320, §4.3). Test flags of `ferry.py` need `FERRY_CI=1`.
+- **Logging belongs to the feature:** tap ids, `screen` / `dialog` names, events as in `docs/v2.3-log-events.md`; take what you now write out of `PENDING` / `PENDING_PC`; add the rule and fixture to `tools/review_logs.py`. Never log names or paths of other people's files.
+- **Screens:** add them to `BackEverywhereTest` (phone) or `TvReachabilityTest` (TV) and to the tour; look at the screenshots and compare them with the mockup.
+- **Tests:** never weaken one. Adapt one only where 2.3 changes the behaviour on purpose, and list it. A failed job may be run again **once** (`gh api -X POST repos/DrSaurabh/ferry/actions/runs/<id>/rerun-failed-jobs`), noted; the second failure is real. API 36 and 29 are informative (CP315, CP316): a red one is looked at and noted.
+- **Deviating:** if an API behaves differently, make the smallest safe change, keep the honest message, note it as a B-row; if an interface of §2 changes, change §2 in the same commit. Leaving something out is allowed only for the slip list (§5) and only when the coordinator says so. If a requirement would change: stop and report.
 
-## Records (write AS YOU GO — you may be interrupted by usage limits)
-- `docs/v2.2-progress.md`: one line per step (`Ph23 · step · commit · run id · what is left`).
-- `docs/v2.2-06-build-log.md`: a section for your phase (create the file if missing): start time, steps/commits, CI results, adapted tests and why, deviations with reasons, new decisions numbered **B221, B222…** continuing from the log, anything left for later. Commit it with your code.
-- Notes for later phases: `docs/agents/carry-notes.md` under the "2.2" heading.
-- If interrupted, the next agent must be able to resume from your branch + progress lines + build-log section.
+## Finishing
+- **Done** = branch green in every job it touches, last run `[emu]` on the same tree; the phase's Done items met; `main` fast-forwarded (`git checkout main && git merge --ff-only <branch> && git push`) and its run **started**. Note the run id. The next phase of either lane confirms it is green with a zip not called `-UNVERIFIED`, before its own fast-forward.
+- **Main lock:** before a fast-forward no `android.yml` run on `main` may be queued or pending (`gh api 'repos/DrSaurabh/ferry/actions/runs?branch=main&status=queued'`, and `status=pending`); wait until your own is `in_progress`. GitHub keeps only one waiting run. If the other lane was first: rebase, and run the emulator suites again when shared files changed; otherwise the fast jobs are enough.
+- **Red `main`:** repair it on your branch and fast-forward again. If its agent has stopped, the next one repairs it first. Never force-push or revert `main`; no fix-ups straight onto it.
+- Tags and branch deletion are refused by the proxy: snapshots are branches, phase branches stay. If a push hiccups, wait a few seconds and try once more.
+- **Stop 30 minutes before the hard stop** the coordinator gives you. Start no emulator run that can't end by then. Push, write the records, name the next step. After 90 minutes compare with your steps (plan §6.1).
 
-## Final message (< 250 words)
-Phase status (done / partially done + what's left), branch/commit, CI run result, deviations and decisions, anything the coordinator must know.
+## Records: `docs/build/2.3/ph<nn>.md`, yours alone, written as you go
+Start time · one line per step (`step · commit · run id · what is left`) · adapted tests and why · deviations and decisions (numbers B(430 + 10·(n − 36)) and the nine after it, CP308) · **Notes for later phases** · what is left. The next agent must be able to go on from your branch and this file alone.
+
+Commit messages end with the attribution lines your session's instructions give.
+
+## Final message (under 250 words)
+Done or what is left; branch, commit, run ids; deviations and decisions; what the coordinator must know.
