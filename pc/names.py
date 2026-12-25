@@ -52,6 +52,12 @@ def id_ok(s) -> bool:
     return isinstance(s, str) and RX_ID.fullmatch(s) is not None
 
 
+def wrong_device(own: Optional[str], header: Optional[str]) -> bool:
+    """X-Ferry-To (plan 2.1, B432): True = meant for another device. Missing or empty = no check (2.2)."""
+    header = (header or "").strip()
+    return bool(header) and header != own
+
+
 # ----------------------------------------------------------------------------------------- this machine
 def computer_name() -> str:
     try:
@@ -69,8 +75,7 @@ def account_name() -> str:
             if ctypes.WinDLL("advapi32").GetUserNameW(buf, ctypes.byref(n)):
                 return buf.value
         else:
-            import pwd
-            return pwd.getpwuid(os.getuid()).pw_name
+            return "uid %d" % os.getuid()
     except Exception:
         pass
     return os.environ.get("USERNAME") or os.environ.get("USER") or ""

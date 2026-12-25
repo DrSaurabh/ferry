@@ -72,7 +72,8 @@ VERSION = "2.3.0"
 VERSION_JSON = "version.json"    # 2.2 (CP203): package.py writes {"version":"2.3.<run>"} next to ferry.py
 PROTOCOL = 2
 CAPABILITIES = ["receive", "outbox", "check_batch", "app_update", "discovery", "logs", "sha256_trailer",
-                "fs", "dest"]                               # 2.2: explorer (Ph25a), send to any folder (Ph25b, X3)
+                "fs", "dest",                               # 2.2: explorer (Ph25a), send to any folder (Ph25b, X3)
+                "upload"]                                   # 2.3 (Ph38)
 DEFAULT_PORT = 8765
 CHUNK = 1 << 20                  # 1 MiB
 SOCKET_TIMEOUT = 60              # seconds of silence before a connection is dropped
@@ -173,6 +174,8 @@ TAKEN_HEADER = "X-Ferry-Taken"
 GPS_HEADER = "X-Ferry-Gps"
 ORIGINAL_HEADER = "X-Ferry-Original"
 BATCH_HEADER = "X-Ferry-Batch"
+TO_HEADER = "X-Ferry-To"                            # 2.3 (CP322): the id of the device the sender means
+READ_OFF_SILENCE_S = 5.0                            # 2.3 (B454): a refused body is read until the sender is silent this long
 RX_BATCH = re.compile(r"^([0-9A-Za-z]{1,16});(\d{1,7});(\d{1,7})$")
 BATCH_IDLE_S = 60.0
 EXIF_PROBE_BYTES = 128 << 10
@@ -2043,7 +2046,7 @@ def is_first_phone(ip: str, headers, ua: str) -> bool:
         return False
     if device_type(ua) == "Fire TV":
         return False
-    return (headers.get(DEVICE_TYPE_HEADER) or "").strip().lower() != "tv"
+    return (headers.get(DEVICE_TYPE_HEADER) or "").strip().lower() not in ("tv", "pc")    # 2.3: other PCs send, too
 
 
 # =============================================================================================
@@ -2844,6 +2847,35 @@ class _CountingReader:
         return b
 
 
+class _BodyReader:
+    """2.3 (B454): ``rfile`` of a POST that knows how much of its body hasn't been read."""
+
+    def __init__(self, raw, length: int):
+        self._raw, self.left = raw, max(length, 0)
+
+    def read(self, n: int = -1) -> bytes:
+        b = self._raw.read(n)
+        self.left -= len(b)
+        return b
+
+    def __getattr__(self, name):
+        return getattr(self._raw, name)
+
+    def read_off(self, sock) -> None:
+        """After an early answer: take in what is still coming. Closing with unread bytes resets the connection, and
+        the sender (on Windows nearly always) loses the answer that says why. No limit in bytes, as on the phone (B510)."""
+        try:
+            sock.shutdown(socket.SHUT_WR)                    # the answer is complete
+            sock.settimeout(READ_OFF_SILENCE_S)
+            while self.left > 0:
+                b = self._raw.read1(min(CHUNK, self.left))
+                if not b:
+                    break
+                self.left -= len(b)
+        except (OSError, ValueError):
+            pass
+
+
 class FerryHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"
     server_version = "Ferry/" + VERSION
@@ -2934,6 +2966,10 @@ class FerryHandler(BaseHTTPRequestHandler):
         self.q = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
         self.ua = self.headers.get("User-Agent", "")
         self.device = device_label(self.headers, self.ua)
+        body = None
+        if method == "POST":
+            chunked = self.headers.get("Transfer-Encoding") and self.headers.get("Content-Length") is None   # a 411
+            self.rfile = body = _BodyReader(self.rfile, DRAIN_LIMIT if chunked else self.content_length() or 0)
         try:
             if path == "/local" or path.startswith("/local/"):          # 2.2 the Ferry window (design §9.2)
                 local = getattr(self.app, "local", None)
@@ -2968,6 +3004,10 @@ class FerryHandler(BaseHTTPRequestHandler):
                 pass
         finally:
             self._log_request(method, path)
+            # 413 stays as it was (M220(5)): what is far too large isn't taken in at all.
+            if body is not None and body.left > 0 and self._status not in (None, 413):
+                self.close_connection = True
+                body.read_off(self.connection)
 
     def _log_request(self, method: str, path: str) -> None:
         reqlog = getattr(self.app, "reqlog", None)
@@ -3182,7 +3222,19 @@ class FerryHandler(BaseHTTPRequestHandler):
             self.activity(who, "FAILED", res.get("name", name) or name, "PC disk is full")
         self.send_json(200, res)
 
+    def for_another_device(self) -> bool:
+        """2.3 (rule 0, clause 2; CP322): X-Ferry-To names another device -> 409 before the body is read. The address
+        of a device that is gone can belong to this PC now."""
+        if not names.wrong_device(self.app.device_id, self.headers.get(TO_HEADER)):
+            return False
+        self.close_connection = True
+        self.server.note_refused(self.client_address[0], "wrong_device")
+        self.send_json(409, {"result": "error", "reason": "wrong_device", "message": "This is another device."})
+        return True
+
     def api_check_batch(self) -> None:
+        if self.for_another_device():
+            return
         length = self.content_length()
         if length is None:
             self.close_connection = True
@@ -3254,6 +3306,8 @@ class FerryHandler(BaseHTTPRequestHandler):
         return dest_inbox(self.app, real), r.kind, label
 
     def api_upload(self) -> None:
+        if self.for_another_device():
+            return
         app = self.app
         who = "from " + self.device
         batch = parse_batch(self.headers.get(BATCH_HEADER))
@@ -3268,7 +3322,7 @@ class FerryHandler(BaseHTTPRequestHandler):
             return self.send_json(411, {"result": "error", "message": "Content-Length required"})
         if length < 0:
             self.close_connection = True
-            return self.send_json(400, {"result": "error", "message": "bad Content-Length"})
+            return self.send_json(400, {"result": "error", "reason": "bad_request", "message": "bad Content-Length"})
         name = self.q.get("name", "")
         size = parse_int(self.q.get("size"))
         mtime = parse_int(self.q.get("mtime"))
@@ -3276,7 +3330,7 @@ class FerryHandler(BaseHTTPRequestHandler):
         if not name or (trailer and (size is None or size < 0 or size + TRAILER_LEN != length)) \
                 or (not trailer and size is not None and size != length):
             self.drain(length)
-            return self.send_json(400, {"result": "error", "message": "bad upload request"})
+            return self.send_json(400, {"result": "error", "reason": "bad_request", "message": "bad upload request"})
         if trailer:
             length = size
         body_len = length + (TRAILER_LEN if trailer else 0)
