@@ -1,10 +1,18 @@
 # Ferry v2: live status
 
-**CURRENT (25 Dec 2026): 2.2 was delivered (2.2.371). Now 2.3: repairs built (main f585cb2), design rev 2 (`docs/v2.3-03-design.md`) and code plan rev 2 (`docs/v2.3-04-code-plan.md`) finished and audited. NEXT: code phase Ph36, then the slots of plan §3.0; progress in `docs/v2.3-progress.md`. One delivery, 2.3, repairs included. The log review of 2.2 and the owner's notes are private and not in this repo. Everything below is older.**
+**CURRENT (25 Dec 2026): 2.2 was delivered (2.2.371). Now 2.3: repairs built (main f585cb2), design rev 2 (`docs/v2.3-03-design.md`) and code plan rev 2 (`docs/v2.3-04-code-plan.md`) finished and audited. Code: Ph36, Ph37, Ph44 in main 5b22e85 (Ferry-2.3.391). Ph38 built on branch `ph38` (90a6bd6), its emulator run is android 51856425997; what is left is in `docs/build/2.3/ph38.md` there. NEXT: hand in Ph38, then Ph45 beside Ph39 (plan §3.0); progress in `docs/v2.3-progress.md`. One delivery, 2.3, repairs included. The log review of 2.2 and the owner's notes are private and not in this repo. Everything below is older.**
 
 _Updated: 2026-12-23 ~07:00 IST (scheduled run 23 Dec 01:22 UTC). **Ferry 2.2 is DELIVERED: Ferry-2.2.371** (main 8f72b1c; android #371 = 51211282967 and pc #138 = 51211283020 green on attempt 1; zip on `dist` 3a05102, sha256 7c4e5801…, integrity and APK hash checked; user messaged 23 Dec 01:25 UTC). Run lock = DELIVERED, scheduled task switched off. **NEXT (needs the user):** install and use 2.2 for a few days → logs zip → review (F30, `tools/review_logs.py`); go through the decisions; two answers wanted: publish on GitHub Releases (PC self-update; turn on immutable releases first) and a remove button for files on the TV (H204). Free ids: **B423+, H205+**. Read `00-HANDOFF.md` first in a new session._
 
 ## Morning summary (for the user)
+**26 Dec (early morning, automatic run): building Ferry 2.3 has started; 3 of 27 steps are finished and a fourth is nearly there.** Nothing new to see yet; this is the groundwork.
+- **Your update is tested every time now:** each new build is installed over 2.2.371 on a test phone, a test Fire TV and a test PC. Settings, names, received files and the places where you stopped were all kept.
+- **The part that will let phones and TVs receive files** is built and tested. A 2 GB file went through with very little memory and arrived identical; broken-off transfers left nothing behind. This was on test computers, not yet over real Wi-Fi.
+- **The PC program knows itself** (a lasting identity, and a name you can choose in its window), so that a file can't land on the wrong device. Built, waiting for its last test on test phones and TVs.
+- **Sending files from the Ferry window on the PC** by choosing or dropping them: tried out on a Windows test machine, it works.
+- **Next:** finish that fourth step, then device-to-device sending. At the present pace about 7 to 10 more runs of building, then the code check and the one delivery.
+- **Nothing for you to do.** Please don't install or test anything yet.
+
 **23 Dec (morning, automatic run): Ferry 2.2 is delivered.** The final build **Ferry-2.2.371** passed every automatic test on phone, Fire TV and PC (not yet tried on your real devices). The message in the chat has the download link, the install steps, what's new and the decisions to review. The hourly automatic runs are switched off.
 What's next for you: install it, use it for a few days, and send the logs zip. Two questions to answer when you like: may Ferry be published on GitHub Releases (so the PC can update itself), and do you want a remove button for files copied to the TV?
 
