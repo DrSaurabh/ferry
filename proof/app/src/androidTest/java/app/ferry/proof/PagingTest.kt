@@ -39,7 +39,7 @@ class PagingTest {
     @Volatile private var finishedAt = 0L
     private val asked = CopyOnWriteArrayList<String>()
     private var density = 1f
-    private var vw = 0; private var vh = 0
+    private var cssW = 0; private var vw = 0; private var vh = 0
     private val shotDir get() = File(ins.targetContext.getExternalFilesDir(null), "shots").apply { mkdirs() }
 
     private fun out(s: String) = proof("P1|$api|$layout|$s")
@@ -68,7 +68,8 @@ class PagingTest {
         act = ins.startActivitySync(Intent(ins.targetContext, HostActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as HostActivity
         density = act.resources.displayMetrics.density
         val (dw, dh) = if (layout == "tv") 720f to 404f else 379f to 700f
-        vw = (dw * density).roundToInt(); vh = (dh * density).roundToInt()
+        // round 2: the text area is a whole number of CSS px; its size in px is rounded DOWN (up gives a layout 1 CSS px wider)
+        cssW = dw.toInt(); vw = kotlin.math.floor(dw * density + 0.001f).toInt(); vh = kotlin.math.floor(dh * density + 0.001f).toInt()
         main {
             w = PagedWeb(act)
             with(w.settings) {
@@ -106,7 +107,7 @@ class PagingTest {
         }
         return Settle(rule, rr, lastSeen, tr.toString().trim())
     }
-    private fun pagesOf(range: Int): Int = ((range - vw) / (vw + 48 * density)).roundToInt() + 1
+    private fun pagesOf(range: Int): Int = ((range - vw) / ((cssW + 48) * density)).roundToInt() + 1
     private fun stepOf(range: Int, pages: Int) = if (pages > 1) (range - vw).toDouble() / (pages - 1) else 0.0
 
     private fun load(url: String, waitMs: Long = 30000): Triple<Long, Long, Settle> {
@@ -120,12 +121,20 @@ class PagingTest {
 
     private class Shot(val px: IntArray, val w: Int, val h: Int, val bmp: Bitmap)
     private fun shot(): Shot {
-        val full = ins.uiAutomation.takeScreenshot()
+        val full = ins.uiAutomation.takeScreenshot() ?: screencap() ?: return softShot()
         val loc = IntArray(2); main { w.getLocationOnScreen(loc) }
         val b = Bitmap.createBitmap(full.copy(Bitmap.Config.ARGB_8888, false), loc[0], loc[1], vw, vh)
         val p = IntArray(vw * vh); b.getPixels(p, 0, vw, 0, 0, vw, vh)
         return Shot(p, vw, vh, b)
     }
+    private var how = ""
+    private fun said(s: String) { if (how != s) { how = s; out("pictures by $s") } }
+    /** API 25: UiAutomation gives no picture there. */
+    private fun screencap(): Bitmap? = try { ins.uiAutomation.executeShellCommand("screencap -p").use { p ->
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(p).use { android.graphics.BitmapFactory.decodeStream(it) } }?.also { said("screencap ${it.width}x${it.height}") } } catch (e: Exception) { null }
+    private fun softShot(): Shot { said("WebView.draw into a bitmap"); val b = Bitmap.createBitmap(vw, vh, Bitmap.Config.ARGB_8888)
+        main { val c = android.graphics.Canvas(b); c.translate(-w.scrollX.toFloat(), -w.scrollY.toFloat()); w.draw(c) }
+        val p = IntArray(vw * vh); b.getPixels(p, 0, vw, 0, 0, vw, vh); return Shot(p, vw, vh, b) }
     private fun ink(c: Int) = abs(Color.red(c) - 0x0E) > 40 || abs(Color.green(c) - 0x11) > 40 || abs(Color.blue(c) - 0x16) > 40
     private fun magenta(c: Int) = Color.red(c) > 200 && Color.green(c) < 80 && Color.blue(c) > 200
     private fun rowInk(s: Shot, y: Int) = (0 until s.w).count { ink(s.px[y * s.w + it]) }
@@ -159,7 +168,7 @@ class PagingTest {
             if (p == savePage) save(s, "$tag-$zoom-p$p")
         }
         val ch = main { (w.contentHeight * w.scale).toInt() }; val ry = main { w.rangeY }
-        out("chapter|$tag|zoom $zoom|finished ${fin}ms|visual +${vis}ms|rule +${st.ruleMs}ms ${if (st.ok) "ok" else "WRONG ${st.ruleRange} then ${st.last}"}|trace ${st.trace}|range $range|pages $pages|step ${"%.3f".format(step)} vs ${vw + 48 * density}|scrollX bad $bad worst $worst $firstBad|shots ${sm.size} cut $cut $cutAt blank $blank|ink left>=$minL right>=$minR|draw max ${tMax}ms|contentHeight $ch rangeY $ry view $vh")
+        out("chapter|$tag|zoom $zoom|finished ${fin}ms|visual +${vis}ms|rule +${st.ruleMs}ms ${if (st.ok) "ok" else "WRONG ${st.ruleRange} then ${st.last}"}|trace ${st.trace}|range $range|pages $pages|step ${"%.3f".format(step)} vs ${(cssW + 48) * density}|scrollX bad $bad worst $worst $firstBad|shots ${sm.size} cut $cut $cutAt blank $blank|ink left>=$minL right>=$minR|draw max ${tMax}ms|contentHeight $ch rangeY $ry view $vh")
     }
 
     @Test fun t1_chapters() {
@@ -231,19 +240,36 @@ class PagingTest {
         extraCss = ""
     }
 
+    /** Jumps many times: how often is one lost, and which way brings the same target a second time? */
+    @Test fun t4b_jump_again() {
+        setUp(); extraCss = "#p300,#p20,#p399{background-color:#FF00FF!important}"
+        fun at(): String { val r = main { w.rangeX }; val n = pagesOf(r); val x = main { w.scrollX }; return if (n < 2) "?" else "%.2f/%d".format(x / stepOf(r, n), n) }
+        for (z in listOf(100, 160, 200)) for (id in listOf("p300", "p399")) {
+            main { w.settings.textZoom = z }
+            val l = (1..6).map { load("chapter.html"); load("plain.html#$id"); at() }
+            out("jump x6|fresh #$id zoom $z|$l")
+        }
+        main { w.settings.textZoom = 160 }
+        load("plain.html"); fun go(u: String) { main { w.loadUrl(BASE + u) }; Thread.sleep(1200) }
+        go("plain.html#p20"); val a = at(); main { w.scrollTo(0, 0) }; go("plain.html#x"); go("plain.html#p20"); val b = at()
+        main { w.scrollTo(0, 0) }; go("plain.html?j=2#p20"); val c = at()
+        go("plain.html?j=2#p399"); val d = at(); go("plain.html?j=2#p300"); val e = at()
+        out("jump again|#p20 $a|after #x then #p20 $b|new load ?j=2#p20 $c|same chapter #p399 $d|same chapter #p300 $e"); extraCss = ""
+    }
+
     @Test fun t5_zoom() {
         setUp()
-        for (name in listOf("chapter", "plain")) {
+        for (name in listOf("chapter", "plain") + if (layout == "tv") listOf("big") else listOf()) {
             main { w.settings.textZoom = 100 }
             var st = load("$name.html").third; val r0 = st.last; val p0 = pagesOf(r0); val page = p0 * 2 / 5; val frac = (page + 0.5) / p0
             main { w.scrollTo((page * stepOf(r0, p0)).roundToInt(), 0) }; Thread.sleep(300); val before = shot()
             for (z in listOf(160, 100, 200, 80, 100)) {
                 val t = now(); main { w.settings.textZoom = z }
-                var v = -1L; val th = Thread { val l = CountDownLatch(1); ins.runOnMainSync { w.postVisualStateCallback(2, object : WebView.VisualStateCallback() { override fun onComplete(id: Long) { v = now() - t; l.countDown() } }) }; l.await(9, TimeUnit.SECONDS) }
+                var v = -1L; var atCb = -1; val th = Thread { val l = CountDownLatch(1); ins.runOnMainSync { w.postVisualStateCallback(2, object : WebView.VisualStateCallback() { override fun onComplete(id: Long) { v = now() - t; atCb = w.rangeX; l.countDown() } }) }; l.await(9, TimeUnit.SECONDS) }
                 th.start(); st = settle(3000); th.join()
                 val r = st.last; val n = pagesOf(r); val pg = minOf(n - 1, (frac * n).toInt())
                 main { w.scrollTo((pg * stepOf(r, n)).roundToInt(), 0) }; Thread.sleep(400); val s = shot()
-                out("zoom|$name|to $z|rule from the change: ${st.ruleMs}ms ${if (st.ok) "ok" else "WRONG ${st.ruleRange} then ${st.last}"}|visual callback ${v}ms|trace ${st.trace}|pages $n page $pg|edge ink ${edge(s)}" +
+                out("zoom|$name|to $z|rule from the change: ${st.ruleMs}ms ${if (st.ok) "ok" else "WRONG ${st.ruleRange} then ${st.last}"}|visual callback ${v}ms range then ${if (atCb == st.last) "new" else "OLD $atCb"}|trace ${st.trace}|pages $n page $pg|edge ink ${edge(s)}" +
                     if (z == 100) "|same range as at first ${r == r0}, same picture ${s.px.contentEquals(before.px)}" else "")
             }
         }

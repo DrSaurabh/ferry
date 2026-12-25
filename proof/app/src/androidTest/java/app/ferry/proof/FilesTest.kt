@@ -61,6 +61,14 @@ class FilesTest {
     }
 
     private fun dateOld() {
+        val pub = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "ways").apply { mkdirs() }
+        for ((what, dir) in listOf("Download" to pub, "own folder on the shared storage" to ctx.getExternalFilesDir(null)!!, "internal" to ctx.filesDir)) try {
+            val a = File(dir, "a.bin").apply { writeText("x") }; val b = File(dir, "b.bin").apply { writeText("x") }; val c = File(dir, "c.bin")
+            val r1 = a.setLastModified(old)
+            val pr = Runtime.getRuntime().exec(arrayOf("touch", "-t", "201903051234.56", b.path)); val r2 = pr.waitFor(); val e2 = pr.errorStream.bufferedReader().readText().trim()
+            val pfd = ParcelFileDescriptor.open(c, ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_READ_WRITE); val r3 = File("/proc/self/fd/${pfd.fd}").setLastModified(old); pfd.close()
+            proof("P2|$api|ways in $what|setLastModified $r1 ${a.lastModified()}|touch $r2 '$e2' ${b.lastModified()}|by fd $r3 ${c.lastModified()}")
+        } catch (e: Throwable) { proof("P2|$api|ways in $what|EXCEPTION $e") }
         for ((dir, f) in listOf(Environment.DIRECTORY_PICTURES to "photo.jpg", Environment.DIRECTORY_MOVIES to "film.mp4", Environment.DIRECTORY_DOWNLOADS to "paper.pdf")) try {
             val d = File(Environment.getExternalStoragePublicDirectory(dir), "Proof").apply { mkdirs() }
             val part = File(d, "$f.part"); part.outputStream().use { o -> ins.context.assets.open(f).use { it.copyTo(o) }; o.fd.sync() }

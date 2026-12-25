@@ -4,17 +4,16 @@ part=$1 api=$2; P=app.ferry.proof; F=android/ci/fixtures
 s() { timeout 60 adb shell "$@" | tr -d '\r'; }
 run() { echo "== $*"; timeout "$1" adb shell am instrument -w "${@:2}" $P.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tail -25; }
 dump() { echo "=== PROOF lines"; timeout 60 adb logcat -d -v raw -s PROOF:I | tr -d '\r' | grep '^P[0-9]'
-  mkdir -p shots; timeout 90 adb pull /sdcard/Android/data/$P/files/shots shots >/dev/null 2>&1
+  mkdir -p shots; timeout 90 adb pull /sdcard/Android/data/$P/files/shots shots 2>&1 | tail -1
   for f in $(find shots -name '*.png' | head -40); do echo "FERRY_PNG_BEGIN $(basename "$f")"; base64 -w 0 "$f"; echo; echo FERRY_PNG_END; done; }
 trap dump EXIT
 adb logcat -G 16M; adb logcat -c
 s settings put global policy_control immersive.full=*; s settings put secure immersive_mode_confirmations confirmed
 adb install -r apks/app-debug.apk; adb install -r apks/app-debug-androidTest.apk
-if [ "$part" = web ]; then
-  s wm size 1920x1080; s wm density 320; sleep 5; run 700 -e class $P.PagingTest -e layout tv
-  s wm size 1080x2400; s wm density 420; sleep 5; run 700 -e class $P.PagingTest -e layout phone
-  exit 0
+if [ "$part" != files ]; then
+  s wm size; s wm density; run 900 -e class $P.PagingTest -e layout $part; exit 0
 fi
+s "mount | grep -E \"sdcard|emulated\"" | head -3
 for p in READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE; do [ "$api" -lt 29 ] && s pm grant $P android.permission.$p; done
 run 300 -e class $P.FilesTest#date
 echo "--- after the rescan, seen by the shell"; s "ls -l /sdcard/Pictures/Proof /sdcard/Movies/Proof /sdcard/Download/Proof"
