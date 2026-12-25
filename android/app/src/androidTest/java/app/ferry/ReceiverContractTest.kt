@@ -51,7 +51,8 @@ class ReceiverContractTest {
 
     @After fun tidy() = Place.values().forEach { p -> PublicFolders.list(p).filter { it.name.contains(stamp) }.forEach { it.delete() } }
 
-    private fun mine(p: Place) = PublicFolders.list(p).filter { it.name.contains(stamp) }
+    /** This run's files, and whatever is still arriving (its name isn't the real one yet). */
+    private fun mine(p: Place) = PublicFolders.list(p).filter { it.name.contains(stamp) || it.pending }
     private fun incoming(name: String, b: ByteArray, mtime: Long? = old) = IncomingFile(name, b.size.toLong(), mtime, null, "Test", "phone")
 
     private fun send(name: String, b: ByteArray, mtime: Long? = old): Placed {

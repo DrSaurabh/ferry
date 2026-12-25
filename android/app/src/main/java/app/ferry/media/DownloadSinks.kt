@@ -223,7 +223,9 @@ class MediaStoreDownloadSink(
 
     /**
      * 2.3 (rule 0, B531): a file arrives under a name of its own and gets the real one in [place], under the lock. Two files of
-     * one name that arrive at once got the same row on Android 16 (both written into one file) and none on Android 10.
+     * one name that arrive at once got the same row on Android 16 (both written into one file).
+     * **Not on Android 10:** there a new name for a row replaces a file that has it already. So the real name is reserved
+     * at the start ([reserve]) and never changed.
      */
     private val arriving = "ferry-" + java.util.UUID.randomUUID() + name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
 
@@ -241,9 +243,11 @@ class MediaStoreDownloadSink(
             put(MediaStore.MediaColumns.RELATIVE_PATH, place.relativePath)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val u = cr.insert(place.collection(), v) ?: throw IOException("MediaStore refused the new download")
-        uri = u
-        val pfd = cr.openFileDescriptor(u, "w") ?: throw IOException("cannot open $u")
+        val pfd = if (ANDROID_10) synchronized(DownloadSinks.placing) { reserve(cr, v) } else {
+            val u = cr.insert(place.collection(), v) ?: throw IOException("MediaStore refused the new download")
+            uri = u
+            cr.openFileDescriptor(u, "w") ?: throw IOException("cannot open $u")
+        }
         val out = ParcelFileDescriptor.AutoCloseOutputStream(pfd)
         return object : OutputStream() {
             private var closed = false
@@ -261,6 +265,23 @@ class MediaStoreDownloadSink(
                 }
             }
         }
+    }
+
+    /** Android 10: the real name now; the empty file is there before the next one looks for its name. */
+    private fun reserve(cr: ContentResolver, v: ContentValues): ParcelFileDescriptor {
+        var problem: Exception? = null
+        for (i in 0..MAX_DATED) {
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, if (i == 0) name else FreeNames.dated(name, System.currentTimeMillis(), i - 1))
+            val u = try {
+                cr.insert(place.collection(), v)
+            } catch (e: IllegalStateException) { // no free number left
+                problem = e
+                null
+            } ?: continue
+            uri = u
+            return cr.openFileDescriptor(u, "w") ?: throw IOException("cannot open $u")
+        }
+        throw IOException("MediaStore refused the new download", problem)
     }
 
     override fun place(sha256: String?): Placed = synchronized(DownloadSinks.placing) {
@@ -285,7 +306,11 @@ class MediaStoreDownloadSink(
     private fun publish(cr: ContentResolver, u: Uri) {
         val v = ContentValues().apply {
             put(MediaStore.MediaColumns.IS_PENDING, 0)
-            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            if (!ANDROID_10) put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+        }
+        if (ANDROID_10) {
+            if (cr.update(u, v, null, null) != 1) throw IOException("$u can't be published")
+            return
         }
         var problem: Exception? = null
         for (i in 0..MAX_DATED) {
@@ -343,5 +368,6 @@ class MediaStoreDownloadSink(
 
     private companion object {
         const val MAX_DATED = 200
+        val ANDROID_10 = Build.VERSION.SDK_INT == 29
     }
 }

@@ -2,6 +2,8 @@
 # Ph8a: classes 1, 5, 6 (TvLaunchAndFocusTest replaces Ph4's TvLaunchTest [PB20]); Ph8b: classes 2, 3, 4, 7
 app.ferry.TvLaunchAndFocusTest | | check_device_log T device_name,app.start
 app.ferry.TvLongPauseTest | |
+# 2.3 Ph46 (B531): the phone's receiver on Android 11, the first version that gives the real name at the end.
+app.ferry.ReceiverContractTest | |
 app.ferry.TvResumeTest | |
 # Ph28a (B17): ⏮/⏭ in the Videos row's playlist.
 app.ferry.TvPlaylistTest | |
