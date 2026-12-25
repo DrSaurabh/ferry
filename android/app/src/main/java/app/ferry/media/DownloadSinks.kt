@@ -221,6 +221,12 @@ class MediaStoreDownloadSink(
 ) : PlacingSink {
     private var uri: Uri? = null
 
+    /**
+     * 2.3 (rule 0, B531): a file arrives under a name of its own and gets the real one in [place], under the lock. Two files of
+     * one name that arrive at once got the same row on Android 16 (both written into one file) and none on Android 10.
+     */
+    private val arriving = "ferry-" + java.util.UUID.randomUUID() + name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
+
     /** From then on [abort] has nothing to take back: [uri] is a finished file, perhaps one that was there before. */
     private var placed = false
 
@@ -230,16 +236,12 @@ class MediaStoreDownloadSink(
     override fun open(): OutputStream {
         val cr = ctx.contentResolver
         val v = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.DISPLAY_NAME, arriving)
             put(MediaStore.MediaColumns.MIME_TYPE, mime)
             put(MediaStore.MediaColumns.RELATIVE_PATH, place.relativePath)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val u = try {
-            cr.insert(place.collection(), v)
-        } catch (e: IllegalStateException) { // Android 10 looks for a free name here already, see [publish]
-            cr.insert(place.collection(), v.apply { put(MediaStore.MediaColumns.DISPLAY_NAME, FreeNames.dated(name, System.currentTimeMillis(), 0)) })
-        } ?: throw IOException("MediaStore refused the new download")
+        val u = cr.insert(place.collection(), v) ?: throw IOException("MediaStore refused the new download")
         uri = u
         val pfd = cr.openFileDescriptor(u, "w") ?: throw IOException("cannot open $u")
         val out = ParcelFileDescriptor.AutoCloseOutputStream(pfd)
@@ -281,7 +283,10 @@ class MediaStoreDownloadSink(
 
     /** MediaStore finds "name (1)" itself, but gives up after about 32 of them: then the name gets the time, too. */
     private fun publish(cr: ContentResolver, u: Uri) {
-        val v = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+        val v = ContentValues().apply {
+            put(MediaStore.MediaColumns.IS_PENDING, 0)
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+        }
         var problem: Exception? = null
         for (i in 0..MAX_DATED) {
             if (i > 0) v.put(MediaStore.MediaColumns.DISPLAY_NAME, FreeNames.dated(name, System.currentTimeMillis(), i - 1))

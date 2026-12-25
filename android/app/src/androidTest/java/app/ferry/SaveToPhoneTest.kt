@@ -120,6 +120,8 @@ class SaveToPhoneTest {
             val vs = done(v)
             assertArrayEquals("clip.mp4", direct(v), bytes(vs.openUri))
             assertEquals(listOf(vs.savedAs), names(1))
+            assertEquals("the date of the film", PcProbe.listing!!.entries.first { it.name == "clip.mp4" }.mtimeMs / 1000,
+                PublicFolders.list(Place.Movies).first { it.name == vs.savedAs }.dateS)
             d.pressBack()
             SendHelpers.waitUntil("preview closed", 10_000) { !PreviewProbe.open }
 

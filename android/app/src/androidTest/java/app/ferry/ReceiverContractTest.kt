@@ -82,7 +82,8 @@ class ReceiverContractTest {
             assertTrue("$name: date kept", r.dateKept)
             val e = mine(place).single { it.name == n }
             assertArrayEquals(name, b, e.bytes())
-            assertEquals("$name: date", old / 1000, e.dateS)
+            // Android 10 gives a film it can't read no date in MediaStore; with a real one: SaveToPhoneTest
+            if (place != Place.Movies || Build.VERSION.SDK_INT != 29) assertEquals("$name: date", old / 1000, e.dateS)
         }
         assertEquals("unknown to the sender: nothing is lost", true, send("$stamp undated.txt", byteArrayOf(1), null).dateKept)
     }
