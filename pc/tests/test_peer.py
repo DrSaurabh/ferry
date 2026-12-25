@@ -312,6 +312,30 @@ def test_a_list_without_end_is_cut(fake, monkeypatch):
     assert (e.value.reason, e.value.detail) == ("bad_reply", "too_long")
 
 
+def test_an_answer_that_drips_is_not_waited_for(monkeypatch):
+    """The limit is for the whole call: a byte now and then doesn't stretch it."""
+    monkeypatch.setattr(peer, "INFO_S", 0.5)
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    s.listen(1)
+
+    def drip():
+        c, _ = s.accept()
+        try:
+            for b in b"HTTP/1.1 200 OK\r\nContent-Length: 500\r\n\r\n" + b" " * 500:
+                c.sendall(bytes([b]))
+                time.sleep(0.05)
+        except OSError:
+            pass
+        c.close()
+    threading.Thread(target=drip, daemon=True).start()
+    t0 = time.monotonic()
+    with pytest.raises(peer.PeerError) as e:
+        client(s.getsockname()[1]).info()
+    s.close()
+    assert (e.value.reason, e.value.detail) == ("gone", "timeout") and time.monotonic() - t0 < 2
+
+
 def test_nobody_there():
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
