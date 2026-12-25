@@ -263,3 +263,29 @@ User-given permissions: use GitHub Actions minutes freely; self-approve stages; 
 | H219 | May slip to a later version | Running from a pen drive; music and web previews. (User) |
 | H220 | Resume on the phone (LR4) | A PC video continues by itself with a short "Continued from …" line and a Start over button, instead of the TV's question first. (Claude, to review) |
 | H221 | LR10 | Not changed: first thumbnails stay one after another; watched in the 2.3 logs. (Claude, to review) |
+| H222 | 2.3 design (25 Dec) | The phone's tab "PC" becomes "Devices" (same place, opens the last device). **Changes the bar he named in 2.2** | It now also shows phones and TVs; "PC" would be untrue (Claude, to review) |
+| H223 | 2.3 design (25 Dec) | A phone or TV stays chosen (Send and Devices) until Ferry was away for more than 30 minutes or starts new; then the PC again | Phones are rarely reachable; photos must not go to the last target unnoticed (Claude, to review) |
+| H224 | 2.3 design (25 Dec) | Choices by a hidden id, names free, equal names allowed | A rename must not lose anything (Claude, to review) |
+| H225 | 2.3 design (25 Dec) | A phone shares whenever Ferry is open, with one line in Settings and no switch | B4, B5; fewer options (Claude, to review) |
+| H226 | 2.3 design (25 Dec) | "All files access" is asked once and can be skipped; Android 10 shows photos, videos and Ferry's own files in Downloads | Smallest permission that works. Android 10's old storage switch would change all of Ferry's storage there: not now. **Narrows B4 on Android 10 and when refused** (Claude, to review) |
+| H227 | 2.3 design (25 Dec) | A TV can receive and be looked into in standby; playing still needs Ferry in front | Sending should work whenever the TV is on (Claude, to review) |
+| H228 | 2.3 design (25 Dec) | Between PCs: from the card into the Ferry inbox; into another folder with Send files here in Look inside | B6: the same folder rules as for the phone, without a question each time (Claude, to review) |
+| H229 | 2.3 design (25 Dec) | Sending from the TV: only files copied to it, one at a time, from Menu | B8; rare use (Claude, to review) |
+| H230 | 2.3 design (25 Dec) | Delete button only on Android 11+. **Narrows C1 on old phones** | Rule 0 wants Android's own confirmation and a trash (Claude, to review) |
+| H231 | 2.3 design (25 Dec) | Delete reads and compares both files again, also when the send was verified, and looks once more right before Android's question | Catches edits and moved files; costs time for large videos (Claude, to review) |
+| H232 | 2.3 design (25 Dec) | Books: paging without JavaScript; the book's fonts not loaded; pages run left to right in every language | Safety of 2.2 stays; one look. **Narrows E2** only for a single chapter of 2000 pages or more on an old WebView, which is scrolled (Claude, to review) |
+| H233 | 2.3 design (25 Dec) | Reading places are not passed between phone and TV | Same as videos; sync is a non-goal (Claude, to review) |
+| H234 | 2.3 design (25 Dec) | "Fit" is gone for books and text; PDFs have Whole page / Full width | LR1 (Claude, to review) |
+| H235 | 2.3 design (25 Dec) | "Go to" slider kept | PDFs and text have no chapters (Claude, to review) |
+| H236 | 2.3 design (25 Dec) | Web preview shows the page without its picture files | Fetching them needs much more code; the item may slip anyway (Claude, to review) |
+| H237 | 2.3 design (25 Dec) | Own `.lnk` reader; symlinks and junctions stay closed | Windows' own resolver touches the network (Claude, to review) |
+| H238 | 2.3 design (25 Dec) | Ferry makes the pen drive itself | No unpacking; files carry no "from the internet" mark (Claude, to review) |
+| H239 | 2.3 design (25 Dec) | Update test starts from 2.2.371 only | All his devices have it (Claude, to review) |
+| H240 | 2.3 design (25 Dec) | Missing file date doesn't stop a transfer; the sender is told | The file itself is intact (Claude, to review) |
+| H241 | 2.3 design (25 Dec) | A send belongs to the device shown when Send was tapped; other targets wait in line; one waiting queue per PC | Rule 0: files never reach another device (Claude, to review) |
+| H242 | 2.3 design (25 Dec) | The phone's screen stays on while another device is using it, 2 minutes after the last request | Otherwise it vanishes in the middle (Claude, to review) |
+| H243 | 2.3 design (25 Dec) | No install on a Fire TV from the pen drive. **Narrows G2** | The stick can't open drives without extra hardware and apps; Downloader with the short address stays (Claude, to review) |
+| H244 | 2.3 design (25 Dec) | The delete button isn't kept after Ferry is closed; sending the same photos again brings it back | No stored list that could be out of date (Claude, to review) |
+| H245 | 2.3 design (25 Dec) | The phone's Devices tab has Continue reading and Received on top | Otherwise neither is found again; no file manager (Claude, to review) |
+| H246 | 2.3 design (25 Dec) | Guide with 11 cards instead of 15 | Same content, less to swipe (Claude, to review) |
+| H247 | 2.3 design (25 Dec) | Shortcuts can be opened but not ticked; a shortcut to a shortcut isn't followed | Simple and safe (Claude, to review) |
