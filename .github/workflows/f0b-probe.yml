@@ -1,0 +1,28 @@
+name: f0b-probe (temporary research run, removed after use)
+on:
+  push:
+    branches: [f0-b]
+    paths: ["f0b-probe/**"]
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: links
+        if: always()
+        timeout-minutes: 5
+        working-directory: f0b-probe
+        run: python links.py
+      - name: drive
+        if: always()
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          cd f0b-probe
+          python -c "import sys;sys.path.insert(0,'../pc/tools');sys.path.insert(0,'../pc');import package,io,zipfile;zipfile.ZipFile(io.BytesIO(package.get_embeddable('../c'))).extractall('../rt')"
+          rm -f ../rt/python314._pth; printf 'python314.zip\r\n.\r\n' > ../rt/python314._pth
+          python drive.py ../rt ../pc
