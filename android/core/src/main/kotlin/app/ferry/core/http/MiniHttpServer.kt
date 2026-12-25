@@ -32,6 +32,8 @@ data class MiniHttpConfig(
     val maxHeaderLine: Int = 8 * 1024,
     val maxJsonBody: Int = 64 * 1024,
     val watchdogTickMs: Long = 1_000,
+    /** 2.3: limits of the [MiniHttpServer.stream] routes. */
+    val stream: StreamLimits = StreamLimits(),
 )
 
 /**
@@ -41,6 +43,8 @@ data class MiniHttpConfig(
  * a socket whose write has made no progress for [MiniHttpConfig.writeStallMs] is closed, which unblocks the
  * writer and frees its slot (a paused or vanished TV must not use up the slots).
  * All threads are daemon threads named `ferry-http-*`.
+ *
+ * 2.3 (design §2.3): [stream] routes get their body as a stream of any length; all others keep the 64 KB limit.
  *
  * 2.2 safety (design §7.1, M202, M203, M246; plan §2.3): [peerFilter] runs on the accept thread before any byte
  * is read (default: only loopback is home — owners pass `HomeNetworks`' rule); [guard] (M202 Host/Origin) runs
@@ -56,7 +60,7 @@ class MiniHttpServer(
     private val onRefused: (peer: String, reason: Refusal) -> Unit = { _, _ -> },
     private val log: (String) -> Unit = {},
 ) : Closeable {
-    private class Route(val method: String, val prefix: String, val handler: Handler)
+    private class Route(val method: String, val prefix: String, val handler: Handler?, val stream: StreamHandler? = null)
 
     /** One live connection; [writingSinceNs] > 0 while a write call is blocked. */
     private class Conn(val socket: Socket) {
@@ -67,6 +71,8 @@ class MiniHttpServer(
     private val conns = ConcurrentHashMap.newKeySet<Conn>()
     private val active = AtomicInteger()
     private val refusing = AtomicInteger()
+    /** Bodies being received, by address; its own lock. */
+    private val streaming = HashMap<String, Int>()
     @Volatile private var server: ServerSocket? = null
     @Volatile private var closed = false
     private var pool: ThreadPoolExecutor? = null
@@ -77,6 +83,16 @@ class MiniHttpServer(
     fun route(method: String, pathPrefix: String, handler: Handler) {
         check(server == null) { "route() must be called before start()" }
         routes += Route(method.uppercase(), pathPrefix, handler)
+    }
+
+    /**
+     * 2.3: like [route], but the body reaches [handler] as a stream. The server answers 411 (no length) and 503 `busy`
+     * ([StreamLimits]) itself; an answer given before the whole body was read reaches a sender that is still writing
+     * ([readOff]).
+     */
+    fun stream(method: String, pathPrefix: String, handler: StreamHandler) {
+        check(server == null) { "stream() must be called before start()" }
+        routes += Route(method.uppercase(), pathPrefix, null, handler)
     }
 
     /** Binds port..port+portFallback (0 = any free port) and returns the bound port. */
@@ -210,7 +226,15 @@ class MiniHttpServer(
             val out = WatchedOutput(sock.getOutputStream(), c)
             val res = Responder(out)
             val req = try {
-                readRequest(input, sock).also { consumed = true }
+                val head = readHead(input, sock) ?: return // connection closed before a request line
+                val route = find(head)
+                if (route?.stream != null) {
+                    val body = LimitedBody(input, streamLength(head))
+                    consumed = true // serveStream reads off what is left
+                    serveStream(sock, head, route.stream, body, res)
+                    return
+                }
+                withBody(head, input).also { consumed = true }
             } catch (e: HttpError) {
                 res.json(e.code, errorBody(e.code))
                 return
@@ -222,14 +246,14 @@ class MiniHttpServer(
                 }
                 RefusalAnswer.write(sock, e.refusal, e.html)
                 return
-            } ?: return // connection closed before a request line
+            }
             val route = find(req)
             if (route == null) {
                 res.json(404, errorBody(404))
                 return
             }
             try {
-                route.handler.handle(req, res)
+                route.handler!!.handle(req, res)
             } catch (e: IOException) {
                 throw e
             } catch (e: Exception) {
@@ -248,14 +272,123 @@ class MiniHttpServer(
         }
     }
 
+    private fun streamLength(req: HttpRequest): Long {
+        if (req.headers.containsKey("transfer-encoding")) throw HttpError(411)
+        val n = (req.headers["content-length"] ?: throw HttpError(411)).toLongOrNull() ?: throw HttpError(400)
+        if (n < 0) throw HttpError(400)
+        return n
+    }
+
+    private fun serveStream(sock: Socket, req: HttpRequest, handler: StreamHandler, body: LimitedBody, res: Responder) {
+        val ip = req.remoteIp
+        if (!takeSlot(ip)) {
+            res.json(503, BUSY_BODY)
+            readOff(sock, body)
+            return
+        }
+        // Given back just before the answer goes out: a sender that starts its next file as soon as it has the answer
+        // must not be told "busy" because of the file it has just finished.
+        var held = true
+        val release = {
+            if (held) {
+                held = false
+                freeSlot(ip)
+            }
+        }
+        res.onBegin = release
+        try {
+            sock.soTimeout = config.stream.stallMs
+            try {
+                handler.handle(req, body.length, body, res)
+            } catch (e: IOException) {
+                throw e
+            } catch (e: Exception) {
+                log("stream handler ${req.method} ${req.path}: $e")
+                if (!res.sent) res.json(500, errorBody(500))
+            }
+            if (!res.sent) res.empty(204)
+        } finally {
+            release()
+        }
+        readOff(sock, body)
+    }
+
+    private fun takeSlot(ip: String): Boolean = synchronized(streaming) {
+        val mine = streaming[ip] ?: 0
+        if (mine >= config.stream.perAddress || streaming.values.sum() >= config.stream.total) return false
+        streaming[ip] = mine + 1
+        true
+    }
+
+    private fun freeSlot(ip: String) = synchronized(streaming) {
+        val left = (streaming[ip] ?: 1) - 1
+        if (left > 0) streaming[ip] = left else streaming.remove(ip)
+        Unit
+    }
+
+    /**
+     * 2.3 (design §2.3): the answer is out while the sender may still be writing. Half-close, then drop what still comes,
+     * at most [READ_OFF_BYTES] / [READ_OFF_MS]: up to there every sender ends normally and reads the answer. A longer
+     * body is cut after that; the answer then already lies in the sender's receive buffer.
+     */
+    private fun readOff(sock: Socket, body: LimitedBody) {
+        if (body.left == 0L || body.failed) return
+        try {
+            sock.shutdownOutput()
+            val until = System.nanoTime() + READ_OFF_MS * 1_000_000L
+            val buf = ByteArray(64 * 1024)
+            var total = 0L
+            while (body.left > 0 && total < READ_OFF_BYTES) {
+                val ms = (until - System.nanoTime()) / 1_000_000L
+                if (ms <= 0) break
+                sock.soTimeout = minOf(ms, READ_OFF_QUIET_MS).toInt()
+                total += body.read(buf, 0, buf.size)
+            }
+        } catch (e: IOException) {
+            // cut, silent or reset: close
+        }
+    }
+
+    /** The body of a stream route: ends after [length] bytes; an earlier end of the connection is an error. */
+    private class LimitedBody(private val input: InputStream, val length: Long) : InputStream() {
+        var left = length
+            private set
+        var failed = false
+            private set
+
+        override fun read(): Int {
+            val one = ByteArray(1)
+            return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xff
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (len == 0) return 0
+            if (left == 0L) return -1
+            val n = try {
+                input.read(b, off, minOf(len.toLong(), left).toInt())
+            } catch (e: IOException) {
+                failed = true
+                throw e
+            }
+            if (n < 0) {
+                failed = true
+                throw java.io.EOFException("body ended after ${length - left} of $length bytes")
+            }
+            left -= n
+            return n
+        }
+
+        override fun available(): Int = minOf(input.available().toLong(), left).toInt()
+    }
+
     private fun find(req: HttpRequest): Route? {
         val m = if (req.method == "HEAD") "GET" else req.method
         return routes.filter { (it.method == req.method || it.method == m) && req.path.startsWith(it.prefix) }
             .maxByOrNull { it.prefix.length }
     }
 
-    /** null = the client closed without sending anything. Throws [HttpError] for bad requests. */
-    private fun readRequest(input: InputStream, sock: Socket): HttpRequest? {
+    /** The request without its body; null = the client closed without sending anything. [HttpError] for bad requests. */
+    private fun readHead(input: InputStream, sock: Socket): HttpRequest? {
         var line = readLine(input, config.maxRequestLine, 414) ?: return null
         while (line.isEmpty()) line = readLine(input, config.maxRequestLine, 414) ?: return null // stray CRLF
         val parts = line.split(' ')
@@ -278,22 +411,26 @@ class MiniHttpServer(
             headers[k] = headers[k]?.let { "$it, $v" } ?: v
         }
         guard(headers)?.let { throw Refused(it, headers["accept"]?.contains("text/html", ignoreCase = true) == true) }
-        var body: ByteArray? = null
-        val cl = headers["content-length"]
-        if (headers.containsKey("transfer-encoding")) throw HttpError(411)
-        if (cl != null) {
-            val n = cl.toLongOrNull() ?: throw HttpError(400)
-            if (n < 0) throw HttpError(400)
-            if (n > config.maxJsonBody) throw HttpError(413)
-            body = readExactly(input, n.toInt())
-        } else if (method == "POST" || method == "PUT") {
-            throw HttpError(411)
-        }
         val q = target.indexOf('?')
         val path = if (q < 0) target else target.substring(0, q)
-        val query = if (q < 0) emptyMap() else parseQuery(target.substring(q + 1))
+        val query = if (q < 0) "" else target.substring(q + 1)
         val ip = sock.inetAddress?.hostAddress ?: ""
-        return HttpRequest(method, path, query, headers, body, ip)
+        return HttpRequest(method, path, parseQuery(query), headers, null, ip, parseQueryAll(query))
+    }
+
+    /** [head] with the small body of a normal route (≤ [MiniHttpConfig.maxJsonBody]). */
+    private fun withBody(head: HttpRequest, input: InputStream): HttpRequest {
+        val cl = head.headers["content-length"]
+        if (head.headers.containsKey("transfer-encoding")) throw HttpError(411)
+        if (cl == null) {
+            if (head.method == "POST" || head.method == "PUT") throw HttpError(411)
+            return head
+        }
+        val n = cl.toLongOrNull() ?: throw HttpError(400)
+        if (n < 0) throw HttpError(400)
+        if (n > config.maxJsonBody) throw HttpError(413)
+        val body = readExactly(input, n.toInt())
+        return HttpRequest(head.method, head.path, head.query, head.headers, body, head.remoteIp, head.queryAll)
     }
 
     /** ISO-8859-1 line without CRLF; null on EOF before any byte; [HttpError] ([tooLong]) past [limit] bytes. */
@@ -359,9 +496,13 @@ class MiniHttpServer(
         var sent = false
             private set
 
+        /** Runs once, before the first byte of the answer. */
+        var onBegin: () -> Unit = {}
+
         private fun begin() {
             check(!sent) { "response already sent" }
             sent = true
+            onBegin()
         }
 
         override fun json(code: Int, body: String) {
@@ -480,11 +621,19 @@ class MiniHttpServer(
         /** Refusal answers being written at once; more are closed without an answer (a flood can't make threads). */
         const val MAX_REFUSING = 16
 
+        /** 2.3 [readOff]: the same amount as `DRAIN_LIMIT` of the PC. */
+        const val READ_OFF_BYTES = 64L shl 20
+        const val READ_OFF_MS = 10_000L
+        const val READ_OFF_QUIET_MS = 2_000L
+
+        private const val BUSY_BODY = """{"result":"error","reason":"busy","message":"busy"}"""
+
         private val REASONS = mapOf(
             200 to "OK", 302 to "Found", 204 to "No Content", 206 to "Partial Content", 400 to "Bad Request", 403 to "Forbidden",
             404 to "Not Found", 405 to "Method Not Allowed", 409 to "Conflict", 411 to "Length Required",
             413 to "Payload Too Large", 414 to "URI Too Long", 416 to "Range Not Satisfiable",
-            431 to "Request Header Fields Too Large", 500 to "Internal Server Error", 503 to "Service Unavailable",
+            422 to "Unprocessable Entity", 431 to "Request Header Fields Too Large", 500 to "Internal Server Error",
+            503 to "Service Unavailable", 507 to "Insufficient Storage",
         )
 
         /** `a=1&b=x%20y` → decoded map (UTF-8, `+` = space); the first value of a repeated key wins. */
@@ -498,6 +647,14 @@ class MiniHttpServer(
                 if (k != null && v != null && !m.containsKey(k)) m[k] = v
             }
             return m
+        }
+
+        /** Every pair in order; what can't be decoded stays as it is. */
+        fun parseQueryAll(q: String): List<Pair<String, String>> = q.split('&').filter { it.isNotEmpty() }.map { part ->
+            val eq = part.indexOf('=')
+            val k = if (eq < 0) part else part.substring(0, eq)
+            val v = if (eq < 0) "" else part.substring(eq + 1)
+            (decode(k) ?: k) to (decode(v) ?: v)
         }
 
         private fun decode(s: String): String? = try {

@@ -14,6 +14,11 @@ class HttpRequest(
     val headers: Map<String, String>,
     val body: ByteArray?,
     val remoteIp: String,
+    /**
+     * 2.3: every pair in order; [query] keeps only one value per name (`p` is repeated in the `fs` calls). A value that
+     * can't be decoded stays as it was sent, so a part of a place is never lost silently.
+     */
+    val queryAll: List<Pair<String, String>> = emptyList(),
 )
 
 /** A file that can be served with ranges. [etag] is the bare value (the server adds the quotes). */
@@ -44,6 +49,18 @@ interface HttpResponder {
 fun interface Handler {
     fun handle(req: HttpRequest, res: HttpResponder)
 }
+
+/**
+ * 2.3 (design §2.3): a route that gets its body as a stream ([MiniHttpServer.stream]). [length] = `Content-Length`.
+ * [body] ends after [length] bytes; a connection that is cut or silent before that is an IOException, never an end.
+ * An IOException that leaves the handler closes the connection without an answer.
+ */
+fun interface StreamHandler {
+    fun handle(req: HttpRequest, length: Long, body: java.io.InputStream, res: HttpResponder)
+}
+
+/** 2.3: bodies being received at once by all stream routes of one server (above: 503 `busy`); [stallMs] without a byte = cut. */
+data class StreamLimits(val perAddress: Int = 2, val total: Int = 4, val stallMs: Int = 60_000)
 
 /** In-memory [RangeSource] (tests, small payloads). */
 class BytesRangeSource(private val bytes: ByteArray, override val etag: String = "${bytes.size}") : RangeSource {

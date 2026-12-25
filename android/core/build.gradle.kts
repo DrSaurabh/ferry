@@ -35,7 +35,11 @@ tasks.test {
     systemProperty("ferry.requirePython", System.getenv("CI") ?: "false")
     // ApiLevelScanTest / NoAndroidImportsTest read the compiled main classes (plan §3.7).
     systemProperty("ferry.coreClasses", layout.buildDirectory.dir("classes/kotlin/main").get().asFile.absolutePath)
+    // 2.3: the vectors both languages share (CP309).
+    systemProperty("ferry.testdata", rootDir.parentFile.resolve("testdata").absolutePath)
     maxParallelForks = 1
+    maxHeapSize = "256m" // 2.3 Ph44 (CP318): the 2 GB streaming tests prove constant memory with it
+    inputs.dir(rootDir.parentFile.resolve("testdata")).withPropertyName("testdata").withPathSensitivity(PathSensitivity.RELATIVE)
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
