@@ -327,23 +327,17 @@ class MiniHttpServer(
     }
 
     /**
-     * 2.3 (design §2.3): the answer is out while the sender may still be writing. Half-close, then drop what still comes,
-     * at most [READ_OFF_BYTES] / [READ_OFF_MS]: up to there every sender ends normally and reads the answer. A longer
-     * body is cut after that; the answer then already lies in the sender's receive buffer.
+     * 2.3 (design §2.3, B510): the answer is out while the sender may still be writing. Half-close, then drop what still
+     * comes until the body ends or the sender is silent for [READ_OFF_QUIET_MS]. Not cut earlier, however long the file is:
+     * closing with unread bytes resets the connection, and a sender on Windows then loses the answer it already has.
      */
     private fun readOff(sock: Socket, body: LimitedBody) {
         if (body.left == 0L || body.failed) return
         try {
             sock.shutdownOutput()
-            val until = System.nanoTime() + READ_OFF_MS * 1_000_000L
+            sock.soTimeout = READ_OFF_QUIET_MS
             val buf = ByteArray(64 * 1024)
-            var total = 0L
-            while (body.left > 0 && total < READ_OFF_BYTES) {
-                val ms = (until - System.nanoTime()) / 1_000_000L
-                if (ms <= 0) break
-                sock.soTimeout = minOf(ms, READ_OFF_QUIET_MS).toInt()
-                total += body.read(buf, 0, buf.size)
-            }
+            while (body.left > 0) body.read(buf, 0, buf.size)
         } catch (e: IOException) {
             // cut, silent or reset: close
         }
@@ -625,10 +619,8 @@ class MiniHttpServer(
         /** Refusal answers being written at once; more are closed without an answer (a flood can't make threads). */
         const val MAX_REFUSING = 16
 
-        /** 2.3 [readOff]: the same amount as `DRAIN_LIMIT` of the PC. */
-        const val READ_OFF_BYTES = 64L shl 20
-        const val READ_OFF_MS = 10_000L
-        const val READ_OFF_QUIET_MS = 2_000L
+        /** 2.3 [readOff]. */
+        const val READ_OFF_QUIET_MS = 5_000
 
         private const val BUSY_BODY = """{"result":"error","reason":"busy","message":"busy"}"""
 

@@ -189,7 +189,7 @@ class StreamClientTest {
         }
     }
 
-    /** The same with 2 GB, of which the server reads only the first part ([MiniHttpServer.READ_OFF_BYTES]); ten in a row. */
+    /** The same with 2 GB, ten in a row: also on Windows, where a cut connection loses the answer (B510). */
     @Test fun refusalOfTwoGigabytesIsRead() {
         val (_, c) = server { _, _, _, res -> res.json(409, """{"result":"error","reason":"wrong_device","message":"m409"}""") }
         val t0 = System.nanoTime()

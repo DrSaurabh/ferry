@@ -203,7 +203,7 @@ class StreamRouteTest {
         assertTrue("$peak MB", peak < 100)
     }
 
-    /** Refused after the head, the sender goes on writing: it ends normally and reads the answer (≤ [MiniHttpServer.READ_OFF_BYTES]). */
+    /** Refused after the head, the sender goes on writing: it ends normally and reads the answer. */
     @Test fun refusalWhileTheSenderIsWriting() {
         val (s, port) = server({ _, _, _, res -> res.json(409, """{"reason":"wrong_device"}""") })
         for (size in listOf(0L, 1L, 100_000L, 60L shl 20)) {
@@ -234,20 +234,21 @@ class StreamRouteTest {
         }
     }
 
-    /** A 2 GB file that is refused isn't taken to its end, and the refused sender doesn't hold the connection. */
-    @Test fun refusedTwoGigabytesAreNotReadToTheEnd() {
+    /** However long the file is, the refused sender ends normally and reads the answer; one that falls silent is let go. */
+    @Test fun refusedTwoGigabytes() {
         val (s, port) = server({ _, _, _, res -> res.json(409, "{}") })
         connect(port).use { c ->
             c.head(TWO_GB + 64)
             val t0 = System.nanoTime()
-            assertFalse(c.send(TWO_GB))
-            println("FERRY_NOTE stream refused 2 GB: the sender was stopped after ${(System.nanoTime() - t0) / 1_000_000} ms, answer '${c.answer().take(12)}'")
+            assertTrue(c.send(TWO_GB))
+            assertEquals(409, c.answer().code())
+            println("FERRY_NOTE stream refused 2 GB: sent off and answer read in ${(System.nanoTime() - t0) / 1_000_000} ms")
         }
         waitFor("slot free") { s.activeConnections == 0 }
         val silent = connect(port)
         silent.head(TWO_GB + 64) // refused and then says nothing
         assertEquals(409, silent.answer().code())
-        val ms = waitFor("silent refused sender let go", 6_000) { s.activeConnections == 0 }
+        val ms = waitFor("silent refused sender let go", 15_000) { s.activeConnections == 0 }
         println("FERRY_NOTE stream refused, silent sender: let go after $ms ms")
     }
 
