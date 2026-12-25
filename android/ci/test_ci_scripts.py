@@ -490,6 +490,8 @@ SUITES = os.path.join(HERE, "suites")
 # Every emulator job must gate the verified zip (package-win gates dist, test_package_win_gates_dist); the M211 fallback (CP248) removes
 # emulator-tv28 from this list in the same commit that removes the job.
 EXPECTED_GATE_JOBS = {"emulator-phone", "emulator-tv", "emulator-api25", "emulator-tv28"}
+# Ph37 (CP315, CP316): green for the delivery, but they gate no push.
+EXPECTED_OTHER_JOBS = {"emulator-phone36", "emulator-api29"}
 
 
 def _yml():
@@ -512,7 +514,7 @@ def _job_block(text, name):
 def test_gate_jobs_are_the_expected_list():
     jobs = set(_jobs(_yml()))
     gate = {j for j in jobs if j.startswith("emulator-")}
-    assert gate == EXPECTED_GATE_JOBS
+    assert gate == EXPECTED_GATE_JOBS | EXPECTED_OTHER_JOBS
     assert "package-win" in jobs                 # 2.2 Ph26b (CP211)
 
 
@@ -542,6 +544,8 @@ def test_pc_yml_runs_the_windows_zip_check():
     assert "python tools/package.py --no-apk --out" in pc and "python tools/ci_win_check.py" in pc
     assert "--layout" not in pc
     assert "matrix.os == 'windows-latest' && matrix.py == '3.13'" in pc
+    assert "python tools/ci_win_update.py ../dist-v22/Ferry-*.zip" in pc                         # Ph37 (CP314)
+    assert "python pc/tools/ci_win_update.py dl/Ferry-*.zip" in _job_block(_yml(), "package-win")
 
 
 def test_every_gate_job_is_in_package_needs_verified_and_guide_condition():
@@ -558,6 +562,30 @@ def test_every_gate_job_is_in_package_needs_verified_and_guide_condition():
         assert job in env, job
         assert '"$%s" = success' % env[job] in verified_line[0], job
         assert '"$%s" != success' % env[job] in allow_line[0], job
+
+
+def test_jobs_that_gate_no_push():
+    """CP315, CP316: on main, by `[emu]` and by their own tag; never in `package`, and red doesn't make the run red."""
+    text = _yml()
+    pkg = _job_block(text, "package")
+    for job, api in (("emulator-phone36", 36), ("emulator-api29", 29)):
+        b, tag = _job_block(text, job), job.split("-")[1]
+        assert "api-level: %d\n" % api in b and "[emu:%s]" % tag in b and "'[emu]'" in b and '"%s"' % tag in b, job
+        assert "github.ref == 'refs/heads/main'" in b and re.search(r"^    continue-on-error: true$", b, re.M), job
+        assert job not in pkg, job
+    for job in EXPECTED_GATE_JOBS:
+        assert not re.search(r"^    continue-on-error", _job_block(text, job), re.M), job
+    with open(os.path.join(HERE, "..", "..", "docs", "agents", "ci.sh"), encoding="utf-8") as f:
+        assert '.conclusion!="success" and .conclusion!="skipped"' in f.read()   # a red one is seen all the same
+
+
+def test_suites_of_phone36_and_api29():
+    phone = {r[0].strip() for r in _suite("phone.txt")}
+    p36, a29 = ([r[0].strip().rsplit(".", 1)[1] for r in _suite(n)] for n in ("phone36.txt", "api29.txt"))
+    assert {"app.ferry." + c for c in p36 + a29} <= phone
+    assert {"PhoneLaunchTest", "TabsBackTest", "PartialAccessBannerTest", "PickerAcrossAlbumsTest", "SaveToPhoneTest",
+            "BackEverywhereTest"} <= set(p36) and len(p36) >= 10 and p36[-1] == "SetupFlowTest"
+    assert {"PhoneLaunchTest", "SaveToPhoneTest"} <= set(a29)
 
 
 def test_tv28_job_shape():

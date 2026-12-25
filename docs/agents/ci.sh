@@ -11,11 +11,10 @@ for i in $(seq 1 120); do
   sleep 20
 done
 echo "$runs"
+# Failed jobs of every run, also of a green one: emulator-phone36 and emulator-api29 gate nothing, so the run stays green.
 echo "$runs" | while read id name st concl; do
-  if [ "$concl" != "success" ]; then
-    gh api "repos/DrSaurabh/ferry/actions/runs/$id/jobs" --jq '.jobs[] | select(.conclusion!="success") | .id' | while read jid; do
-      echo "=== failed job $jid ($name) ==="
-      gh api "repos/DrSaurabh/ferry/actions/jobs/$jid/logs" 2>/dev/null | grep -vE "^\s*$" | grep -iE "error|fail|exception|what went wrong|e: |w: " | head -40
-    done
-  fi
+  gh api "repos/DrSaurabh/ferry/actions/runs/$id/jobs?per_page=50" --jq '.jobs[] | select(.conclusion!="success" and .conclusion!="skipped") | "\(.id) \(.name)"' | while read jid job; do
+    echo "=== failed job $jid $job ($name) ==="
+    gh api "repos/DrSaurabh/ferry/actions/jobs/$jid/logs" 2>/dev/null | grep -vE "^\s*$" | grep -iE "error|fail|exception|what went wrong|e: |w: " | head -40
+  done
 done

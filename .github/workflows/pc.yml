@@ -47,6 +47,11 @@ jobs:
         run: |
           python tools/package.py --no-apk --out ../dist-v22
           python tools/ci_win_check.py ../dist-v22/Ferry-*.zip
+      # 2.3 Ph37 (CP314): the PC update from the user's 2.2.371 zip (fetched from its snapshot branch, pinned SHA-256).
+      - name: Update from the 2.2.371 zip (ci_win_update.py)
+        if: matrix.os == 'windows-latest' && matrix.py == '3.13'
+        shell: bash
+        run: python tools/ci_win_update.py ../dist-v22/Ferry-*.zip
       # 2.2 Ph33 (plan §3 Ph33): the real shell thumbnail worker on generated PNG/BMP/JPEG/MP4. Not gating
       # (continue-on-error); the lines are recorded in the build log.
       - name: Shell thumbnails smoke (not gating)

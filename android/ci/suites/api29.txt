@@ -1,0 +1,4 @@
+# Phone suite on API 29, Android 10 (Ph37, CP316: green for the delivery, gates no push). Class | host steps before | host check after.
+# Launch and save; later receive with its dates (Ph46), the answer (Ph47), the Downloads list (Ph48).
+app.ferry.PhoneLaunchTest | |
+app.ferry.SaveToPhoneTest | grant READ_EXTERNAL_STORAGE; grant ACCESS_MEDIA_LOCATION |
