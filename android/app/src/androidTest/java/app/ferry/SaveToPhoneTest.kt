@@ -1,13 +1,12 @@
 package app.ferry
 
 import android.net.Uri
-import android.os.Bundle
-import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import app.ferry.core.HostPort
 import app.ferry.core.download.DownloadStatus
 import app.ferry.core.fs.FsLoc
+import app.ferry.media.DownloadSinks.Place
 import app.ferry.net.ConnectionState
 import app.ferry.probe.Probe
 import app.ferry.probe.Shots
@@ -21,6 +20,7 @@ import okhttp3.Request
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -28,6 +28,7 @@ import org.junit.runner.RunWith
  * 2.2 Ph27a (X2, S2, M238; design §4.2): Save to phone from PC-F's test drive. Two photos picked by long-press + tap
  * → "Save 2 to phone" → `Pictures/Ferry`; a video from the preview overlay → `Movies/Ferry`; a text file from the
  * action sheet → `Download/Ferry`. Each is byte-identical to the PC's file and was checked with `fs/hash`
+ * 2.3 Ph46: also on Android 7.1 (by path), and with the date of the PC's file.
  * (`fs.save … verified=yes`, `verify dir=down result=ok`). [PO214] PC-I2 (`--test-flip-hash=2`, whose next two
  * fs/hash answers are wrong): "Couldn't copy intact", nothing kept.
  */
@@ -38,34 +39,17 @@ class SaveToPhoneTest {
     private val d get() = SendHelpers.device
     private val pcF get() = Probe.arg("pcF", "10.0.2.2:18771")
 
-    private val places = listOf(
-        MediaStore.Images.Media.EXTERNAL_CONTENT_URI to "Pictures/Ferry",
-        MediaStore.Video.Media.EXTERNAL_CONTENT_URI to "Movies/Ferry",
-        MediaStore.Downloads.EXTERNAL_CONTENT_URI to "Download/Ferry",
-    )
-
-    private fun query(uri: Uri, path: String): List<Pair<Long, String>> {
-        val out = mutableListOf<Pair<Long, String>>()
-        cr.query(uri, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
-            Bundle().apply {
-                putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?")
-                putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf("$path/%"))
-                putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
-            }, null)?.use { c -> while (c.moveToNext()) out += c.getLong(0) to c.getString(1) }
-        return out
-    }
+    private val places = listOf(Place.Pictures, Place.Movies, Place.Downloads)
 
     /** Rows this run added (rows of an earlier install can't be deleted by this one: RecoverableSecurityException). */
     private var before: List<Set<String>> = emptyList()
 
     private fun clearOwn() {
-        for ((uri, path) in places) for ((id, _) in query(uri, path)) {
-            runCatching { cr.delete(android.content.ContentUris.withAppendedId(uri, id), null, null) }
-        }
-        before = places.indices.map { i -> query(places[i].first, places[i].second).map { it.second }.toSet() }
+        places.forEach { p -> PublicFolders.list(p).forEach { it.delete() } }
+        before = places.map { p -> PublicFolders.list(p).map { it.name }.toSet() }
     }
 
-    private fun names(i: Int) = query(places[i].first, places[i].second).map { it.second }.filter { it !in before[i] }.sorted()
+    private fun names(i: Int) = PublicFolders.list(places[i]).map { it.name }.filter { it !in before[i] }.sorted()
 
     private fun bytes(uri: String): ByteArray = cr.openInputStream(Uri.parse(uri))!!.use { it.readBytes() }
 
@@ -116,6 +100,8 @@ class SaveToPhoneTest {
                 val s = done(loc)
                 assertTrue("${s.savedAs} for $n", s.savedAs.startsWith(n.substringBeforeLast('.')))
                 assertArrayEquals(n, direct(loc), bytes(s.openUri))
+                val there = PcProbe.listing!!.entries.first { it.name == n }.mtimeMs / 1000
+                assertEquals("the date of $n", there, PublicFolders.list(Place.Pictures).first { it.name == s.savedAs }.dateS)
             }
             assertEquals(2, names(0).size)
 
@@ -163,6 +149,7 @@ class SaveToPhoneTest {
 
     @Test
     fun twoWrongHashesKeepNothing() {
+        assumeTrue("PC-I2 runs in the phone suites only", android.os.Build.VERSION.SDK_INT >= 29)
         clearOwn()
         val pcI2 = Probe.arg("pcI2", "10.0.2.2:18773")
         val name = "flip-" + System.currentTimeMillis() + ".txt"

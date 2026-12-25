@@ -4,6 +4,7 @@ import app.ferry.ui.common.MediaAccess
 import app.ferry.ui.common.PermissionPlanner
 import app.ferry.ui.common.PermissionPlanner.ACCESS_MEDIA_LOCATION
 import app.ferry.ui.common.PermissionPlanner.READ_EXTERNAL_STORAGE
+import app.ferry.ui.common.PermissionPlanner.WRITE_EXTERNAL_STORAGE
 import app.ferry.ui.common.PermissionPlanner.READ_MEDIA_IMAGES
 import app.ferry.ui.common.PermissionPlanner.READ_MEDIA_VIDEO
 import app.ferry.ui.common.PermissionPlanner.READ_MEDIA_VISUAL_USER_SELECTED
@@ -29,8 +30,9 @@ class PermissionPlannerTest {
 
     @Test
     fun listsPerSdk() {
-        assertEquals(listOf(READ_EXTERNAL_STORAGE), PermissionPlanner.mediaPermissions(25))
-        assertEquals(listOf(READ_EXTERNAL_STORAGE), PermissionPlanner.mediaPermissions(28))
+        // 2.3 Ph46: saving by path needs the other half of the storage permission, asked in the same question
+        assertEquals(listOf(READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE), PermissionPlanner.mediaPermissions(25))
+        assertEquals(listOf(READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE), PermissionPlanner.mediaPermissions(28))
         assertEquals(listOf(READ_EXTERNAL_STORAGE, ACCESS_MEDIA_LOCATION), PermissionPlanner.mediaPermissions(29))
         assertEquals(listOf(READ_EXTERNAL_STORAGE, ACCESS_MEDIA_LOCATION), PermissionPlanner.mediaPermissions(32))
         assertEquals(listOf(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, ACCESS_MEDIA_LOCATION), PermissionPlanner.mediaPermissions(33))

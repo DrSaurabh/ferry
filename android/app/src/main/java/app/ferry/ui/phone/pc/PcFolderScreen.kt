@@ -149,7 +149,6 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
     var sheetLoc by remember { mutableStateOf<FsLoc?>(null) }
     var sheetNote by remember { mutableStateOf<String?>(null) }
     var tvBusy by remember { mutableStateOf(false) }
-    val canSave = app.ferry.media.DownloadSinks.supported
 
     /** The next page ([more]), or the folder again: as many pages as were shown, and on until every pick is in them. */
     suspend fun load(a: FerryApi, more: Boolean) {
@@ -318,9 +317,6 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
                     stringResource(R.string.pc_sort_date), Modifier.testTag("pc-sort-date"))
             }
         }
-        // CP17 (2.1 From PC): saving needs Android 10; browsing and the preview still work on older phones.
-        if (!canSave) Text(stringResource(R.string.downloads_need_android10), Modifier.padding(horizontal = 16.dp).testTag("need-android10"),
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
         Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
             val h = st.hits
@@ -344,7 +340,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
                     }
                     val long = { e: FsEntry ->
                         when {
-                            !e.isFolder -> if (canSave || TvOpen.castKind(e.kind) != null) st.selected = st.selected + e.name
+                            !e.isFolder -> st.selected = st.selected + e.name
                             st.selected.isEmpty() -> { // M236(b): the action sheet is for documents and folders
                                 sheetNote = null
                                 sheetLoc = loc.child(e)
@@ -391,7 +387,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
             if (picks == TvOpen.Picks.Mixed) Text(stringResource(R.string.tv_pick_one_kind), Modifier.padding(horizontal = 16.dp).testTag("pc-tv-mixed"),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("pc-bar"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (canSave) FerryButton(onClick = onClickLogged("pc.save") {
+                FerryButton(onClick = onClickLogged("pc.save") {
                     PcExplorer.save(ctx, api, st.entries.filter { it.name in st.selected }.map { loc.child(it) to it })
                     st.selected = emptySet()
                 }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
@@ -421,7 +417,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
                 OverlayButton("pc.save", stringResource(R.string.pc_save), choice = "save", tag = "pc-sheet-save") {
                     PcExplorer.save(ctx, api, listOf(at to s))
                     sheet = null
-                }.takeIf { canSave && !s.isFolder },
+                }.takeIf { !s.isFolder },
                 OverlayButton("pc.sheet_cancel", stringResource(R.string.cancel), choice = "cancel") { sheet = null },
             ),
             dismiss = { sheet = null },

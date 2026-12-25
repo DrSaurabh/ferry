@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -16,9 +17,14 @@ import androidx.annotation.RequiresApi
 import app.ferry.AppGraph
 import app.ferry.core.download.DownloadSink
 import app.ferry.core.download.FileSink
+import app.ferry.core.files.FileNames
+import app.ferry.core.files.FileTypes
+import app.ferry.core.files.FreeNames
+import app.ferry.core.fs.Placed
 import app.ferry.core.model.OutFile
 import app.ferry.core.net.FerryException
 import app.ferry.install.ApkInstaller
+import app.ferry.ui.common.PermissionPlanner
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
@@ -29,7 +35,7 @@ import java.io.OutputStream
  * - phone, API 29+: a new MediaStore Downloads entry in `Download/Ferry` with `IS_PENDING = 1`, published only when
  *   complete (MediaStore picks "name (1).ext" on a clash, so nothing is ever overwritten); deleted on any failure;
  * - TV APKs [PB18]: `filesDir/apk/<outbox id>.apk` (the PC's name is never used as a path), Ph8a wires the dialog;
- * - API 25–28: no download sink at all [CP17].
+ * - phone, API 25–28 (2.3): [PublicFileSink], through Ferry's own folder, with the storage permission;
  * Every sink is created only after the start-up cleanup has finished [PB16].
  */
 object DownloadSinks {
@@ -49,6 +55,10 @@ object DownloadSinks {
             Movies -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
         }
 
+        /** 2.3, Android 7.1 to 9: the folder itself. */
+        @Suppress("DEPRECATION")
+        fun folder(): File = File(Environment.getExternalStorageDirectory(), relativePath)
+
         companion object {
             /** By `fs/list` kind (photo / video / anything else). */
             fun forKind(kind: String): Place = when (kind) {
@@ -56,19 +66,35 @@ object DownloadSinks {
                 "video" -> Movies
                 else -> Downloads
             }
+
+            /**
+             * 2.3 (design §3.2): where a received file goes, by its ending. MediaStore refuses a gallery row whose type is
+             * not image or video: such a file goes to Downloads.
+             */
+            fun forName(name: String): Place {
+                val mime = mimeFor(name)
+                return when (FileTypes.of(name)) {
+                    FileTypes.Open.Photo -> if (mime.startsWith("image/")) Pictures else Downloads
+                    FileTypes.Open.Video -> if (mime.startsWith("video/")) Movies else Downloads
+                    else -> Downloads
+                }
+            }
         }
     }
     private const val MARGIN = 50L * 1000 * 1000 // free-space margin [A16]
 
-    /** Downloads to `Download/Ferry` exist from Android 10 (API 29) [CP17]. */
-    val supported: Boolean get() = Build.VERSION.SDK_INT >= 29
+    /** 2.3: one file at a time gets its place on this phone, whoever brings it (a sender, Save to phone, the outbox). */
+    internal val placing = Any()
+
+    /** 2.3: Android 7.1 to 9 need the storage permission to save; from Android 10 on none is needed. */
+    fun mayWrite(ctx: Context): Boolean = Build.VERSION.SDK_INT >= 29 ||
+        ctx.checkSelfPermission(PermissionPlanner.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
 
     /** The queue's sink factory on the phone (runs on the queue's IO coroutine). */
     fun forPhone(ctx: Context): (OutFile) -> DownloadSink = { f ->
         awaitCleanup()
         checkSpace(publicDownloads(), f.size)
-        if (Build.VERSION.SDK_INT >= 29) MediaStoreDownloadSink(ctx.applicationContext, f.name, mimeFor(f.name))
-        else throw IOException("downloads need API 29") // never offered in the UI [CP17]
+        sink(ctx, f.name, Place.Downloads, f.mtime)
     }
 
     /** 2.2 Save to phone from the PC explorer (design §4.2): the gallery for photos/videos, Downloads otherwise. */
@@ -78,8 +104,14 @@ object DownloadSinks {
         val mime = mimeFor(f.name)
         // MediaStore refuses a gallery row whose type is not image/* or video/*: such a file goes to Downloads.
         val place = Place.forKind(f.kind).takeIf { mime.startsWith("image/") || mime.startsWith("video/") } ?: Place.Downloads
-        if (Build.VERSION.SDK_INT >= 29) MediaStoreDownloadSink(ctx.applicationContext, f.name, mime, place)
-        else throw IOException("downloads need API 29") // never offered in the UI [CP17]
+        sink(ctx, f.name, place, f.mtime)
+    }
+
+    /** The one way a file gets into the phone's public folders (2.3: Save to phone and `PublicReceiver` alike). */
+    fun sink(ctx: Context, name: String, place: Place, mtimeMs: Long?): PlacingSink = when {
+        Build.VERSION.SDK_INT >= 29 -> MediaStoreDownloadSink(ctx.applicationContext, name, mimeFor(name), place, mtimeMs)
+        mayWrite(ctx) -> PublicFileSink(ctx.applicationContext, FileNames.clean(name), place, mtimeMs)
+        else -> throw SecurityException("no storage permission")
     }
 
     /** A TV/outbox APK into Ferry's own folder (`filesDir/apk/<id>.apk`) [PB18]. */
@@ -91,7 +123,7 @@ object DownloadSinks {
         FileSink(apkFile(ctx, f))
     }
 
-    private fun awaitCleanup() {
+    internal fun awaitCleanup() {
         val c = AppGraph.cleanup
         if (!c.isCompleted) runBlocking { c.await() } // short, on the queue's IO thread [PB16]
     }
@@ -120,7 +152,7 @@ object DownloadSinks {
      * [B7]. Pending rows are only visible with `QUERY_ARG_MATCH_PENDING` (API 30+) or `setIncludePending` (API 29)
      * [PR4]. Returns how many were deleted.
      */
-    fun cleanupLeftovers(ctx: Context): Int = if (Build.VERSION.SDK_INT >= 29) cleanupPending(ctx) else 0
+    fun cleanupLeftovers(ctx: Context): Int = if (Build.VERSION.SDK_INT >= 29) cleanupPending(ctx) else PublicFileSink.cleanup(ctx)
 
     @RequiresApi(29)
     private fun cleanupPending(ctx: Context): Int {
@@ -184,8 +216,16 @@ class MediaStoreDownloadSink(
     private val mime: String,
     /** 2.2 (design §4.2): Pictures/Movies for Save to phone of photos/videos. */
     private val place: DownloadSinks.Place = DownloadSinks.Place.Downloads,
-) : DownloadSink {
+    /** 2.3: the file's own date; null = the sender knows none. */
+    private val mtimeMs: Long? = null,
+) : PlacingSink {
     private var uri: Uri? = null
+
+    /** From then on [abort] has nothing to take back: [uri] is a finished file, perhaps one that was there before. */
+    private var placed = false
+
+    override var dateKept = true
+        private set
 
     override fun open(): OutputStream {
         val cr = ctx.contentResolver
@@ -195,7 +235,11 @@ class MediaStoreDownloadSink(
             put(MediaStore.MediaColumns.RELATIVE_PATH, place.relativePath)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val u = cr.insert(place.collection(), v) ?: throw IOException("MediaStore refused the new download")
+        val u = try {
+            cr.insert(place.collection(), v)
+        } catch (e: IllegalStateException) { // Android 10 looks for a free name here already, see [publish]
+            cr.insert(place.collection(), v.apply { put(MediaStore.MediaColumns.DISPLAY_NAME, FreeNames.dated(name, System.currentTimeMillis(), 0)) })
+        } ?: throw IOException("MediaStore refused the new download")
         uri = u
         val pfd = cr.openFileDescriptor(u, "w") ?: throw IOException("cannot open $u")
         val out = ParcelFileDescriptor.AutoCloseOutputStream(pfd)
@@ -217,17 +261,70 @@ class MediaStoreDownloadSink(
         }
     }
 
-    override fun commit(): String {
+    override fun place(sha256: String?): Placed = synchronized(DownloadSinks.placing) {
         val u = uri ?: throw IOException("nothing to publish")
         val cr = ctx.contentResolver
-        val n = cr.update(u, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-        if (n != 1) throw IOException("publish of $u changed $n rows")
-        return cr.query(u, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use {
+        if (sha256 != null) sameFile(cr, u, sha256)?.let { (there, theirName) ->
+            abort()
+            uri = there
+            placed = true
+            return Placed("skipped", theirName, true)
+        }
+        setDate(cr, u) // before publishing: MediaStore then takes the file's date over (proof 2)
+        publish(cr, u)
+        placed = true
+        val now = cr.query(u, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
         } ?: name
+        Placed(if (now == name) "saved" else "renamed", now, dateKept)
+    }
+
+    /** MediaStore finds "name (1)" itself, but gives up after about 32 of them: then the name gets the time, too. */
+    private fun publish(cr: ContentResolver, u: Uri) {
+        val v = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+        var problem: Exception? = null
+        for (i in 0..MAX_DATED) {
+            if (i > 0) v.put(MediaStore.MediaColumns.DISPLAY_NAME, FreeNames.dated(name, System.currentTimeMillis(), i - 1))
+            try {
+                if (cr.update(u, v, null, null) == 1) return
+            } catch (e: Exception) {
+                problem = e
+            }
+        }
+        throw IOException("$u can't be published", problem)
+    }
+
+    /** `DATE_MODIFIED` can't be written; the date of our own pending file can (Android 10 to 16, proof 2). */
+    private fun setDate(cr: ContentResolver, u: Uri) {
+        val ms = mtimeMs ?: return
+        dateKept = try {
+            @Suppress("DEPRECATION")
+            val path = cr.query(u, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+            path != null && File(path).let { it.setLastModified(ms) && it.lastModified() / 1000 == ms / 1000 }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** The same bytes are there already under this name, or under one that was made from it. */
+    private fun sameFile(cr: ContentResolver, own: Uri, sha256: String): Pair<Uri, String>? {
+        val size = cr.openFileDescriptor(own, "r")?.use { it.statSize } ?: return null
+        val rows = ArrayList<Pair<Uri, String>>()
+        cr.query(place.collection(), arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
+            "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.SIZE} = ?", arrayOf(place.relativePath + "/", "$size"), null)?.use {
+            while (it.moveToNext()) rows += ContentUris.withAppendedId(place.collection(), it.getLong(0)) to (it.getString(1) ?: continue)
+        }
+        return rows.firstOrNull { (u, n) ->
+            u != own && FreeNames.madeFrom(name, n) && try {
+                cr.openInputStream(u)?.use { FreeNames.sha256(it) } == sha256
+            } catch (e: Exception) { // not ours to read (an earlier installation's): then it is another file
+                false
+            }
+        }
     }
 
     override fun abort() {
+        if (placed) return
         val u = uri ?: return
         uri = null
         try {
@@ -238,4 +335,8 @@ class MediaStoreDownloadSink(
     }
 
     override fun openUri(): String = uri?.toString().orEmpty()
+
+    private companion object {
+        const val MAX_DATED = 200
+    }
 }

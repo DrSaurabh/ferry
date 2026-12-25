@@ -63,6 +63,24 @@ private fun Context.findActivity(): Activity? {
 }
 
 /**
+ * 2.3 (design §3.2): [save] now, or after Android's question for the storage permission (7.1 to 9 only; a phone that lets
+ * Ferry read photos already gives it without asking). Refused: the download runs anyway and its row says why it failed.
+ */
+fun withSavePermission(ctx: Context, save: () -> Unit) {
+    val activity = ctx.findActivity() as? androidx.activity.ComponentActivity
+    if (app.ferry.media.DownloadSinks.mayWrite(ctx) || activity == null) return save()
+    var question: androidx.activity.result.ActivityResultLauncher<String>? = null
+    val q = activity.activityResultRegistry.register("save_permission", ActivityResultContracts.RequestPermission()) { ok ->
+        question?.unregister()
+        AppGraph.event("perm", "name" to "storage", "result" to if (ok) "granted" else "denied")
+        save()
+    }
+    question = q
+    AppGraph.event("perm", "name" to "storage", "ask" to 1)
+    q.launch(PermissionPlanner.WRITE_EXTERNAL_STORAGE)
+}
+
+/**
  * "Send photos & videos" permission flow (design §4.2, plan §4.6) [A15] [H23]: with Full or Partial access [open]
  * goes straight on; otherwise the rationale "Choose Allow all…" → one request for photos, videos and photo location
  * → Full/Partial: on; None the second time (Android no longer shows its dialog) → a button to Ferry's Settings page.

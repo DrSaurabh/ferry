@@ -80,15 +80,16 @@ object PcExplorer {
 
     /** Save to phone (design §4.2): files only (a folder is never saved), each verified before it is kept. */
     fun save(ctx: Context, api: FerryApi, items: List<Pair<FsLoc, FsEntry>>) {
-        if (!app.ferry.media.DownloadSinks.supported) return // Android 9 and older: never offered (CP17)
         val list = items.filter { !it.second.isFolder }.map { (loc, e) -> FsSaveItem(outFile(api, loc, e), loc) }
         if (list.isEmpty()) return
         AppGraph.log("download", "save to phone: ${list.size} file(s)")
         val json = FerryJson.encodeToString(ListSerializer(FsSaveItem.serializer()), list)
-        ContextCompat.startForegroundService(
-            ctx,
-            Intent(ctx, TransferService::class.java).setAction(TransferService.ACTION_SAVE_FS).putExtra(TransferService.EXTRA_FILES, json),
-        )
+        app.ferry.ui.common.withSavePermission(ctx) {
+            ContextCompat.startForegroundService(
+                ctx,
+                Intent(ctx, TransferService::class.java).setAction(TransferService.ACTION_SAVE_FS).putExtra(TransferService.EXTRA_FILES, json),
+            )
+        }
     }
 
     /** Opens [loc] with every folder above it on the tab's stack, so Back goes up one folder (design §4.1). */

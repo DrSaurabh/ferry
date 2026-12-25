@@ -37,7 +37,6 @@
     <string name="row_failed_location">Can\'t read this photo\'s location. Send it again.</string>
     <string name="preparing">Preparing…</string>
     <string name="download_failed">Download failed. Tap the file to try again.</string>
-    <string name="downloads_need_android10">Downloading from the PC needs Android 10 or newer.</string>
     <string name="row_failed_intact">Couldn\'t send intact — try again</string>
     <!-- 2.2 Ph27b (X3, design §3.4/§8.3; M206/M244(3)) -->
     <string name="row_failed_dest">That PC folder isn\'t there any more — choose another folder.</string>

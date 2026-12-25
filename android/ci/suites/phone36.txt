@@ -7,6 +7,9 @@ app.ferry.PartialAccessBannerTest | grant READ_MEDIA_VISUAL_USER_SELECTED |
 app.ferry.GpsOriginalTest | grant READ_MEDIA_IMAGES; grant READ_MEDIA_VIDEO; grant ACCESS_MEDIA_LOCATION; push_media gps.jpg /sdcard/DCIM/Camera/IMG_20250101_120000.jpg; scan_media /sdcard/DCIM/Camera/IMG_20250101_120000.jpg | check_original
 app.ferry.PickerAcrossAlbumsTest | push_pick_photos | check_picker
 app.ferry.SaveToPhoneTest | |
+# 2.3 Ph46: receiving and the photos for others.
+app.ferry.ReceiverContractTest | |
+app.ferry.PhoneSourcesTest | |
 app.ferry.SendToFolderTest | |
 app.ferry.BackEverywhereTest | push_cast_media |
 app.ferry.TabsBackTest | |

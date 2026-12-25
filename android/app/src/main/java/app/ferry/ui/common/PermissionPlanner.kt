@@ -13,6 +13,8 @@ object PermissionPlanner {
     const val READ_MEDIA_VIDEO = "android.permission.READ_MEDIA_VIDEO"
     const val READ_MEDIA_VISUAL_USER_SELECTED = "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
     const val READ_EXTERNAL_STORAGE = "android.permission.READ_EXTERNAL_STORAGE"
+    /** 2.3: only Android 7.1 to 9 need it, to save files into the public folders. */
+    const val WRITE_EXTERNAL_STORAGE = "android.permission.WRITE_EXTERNAL_STORAGE"
     const val ACCESS_MEDIA_LOCATION = "android.permission.ACCESS_MEDIA_LOCATION"
     const val POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
 
@@ -21,7 +23,7 @@ object PermissionPlanner {
         sdk >= 34 -> listOf(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, READ_MEDIA_VISUAL_USER_SELECTED, ACCESS_MEDIA_LOCATION)
         sdk == 33 -> listOf(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, ACCESS_MEDIA_LOCATION)
         sdk >= 29 -> listOf(READ_EXTERNAL_STORAGE, ACCESS_MEDIA_LOCATION)
-        else -> listOf(READ_EXTERNAL_STORAGE)
+        else -> listOf(READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE) // one question of Android for both
     }
 
     fun access(granted: Set<String>, sdk: Int): MediaAccess {

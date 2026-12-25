@@ -2,3 +2,6 @@
 # Launch and save; later receive with its dates (Ph46), the answer (Ph47), the Downloads list (Ph48).
 app.ferry.PhoneLaunchTest | |
 app.ferry.SaveToPhoneTest | grant READ_EXTERNAL_STORAGE; grant ACCESS_MEDIA_LOCATION |
+# 2.3 Ph46: receiving and the photos for others.
+app.ferry.ReceiverContractTest | |
+app.ferry.PhoneSourcesTest | push_media gps.jpg /sdcard/DCIM/Camera/IMG_20250101_120000.jpg; scan_media /sdcard/DCIM/Camera/IMG_20250101_120000.jpg |

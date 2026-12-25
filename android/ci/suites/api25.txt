@@ -1,6 +1,10 @@
 # API 25 suite (Fire OS 6 level). Class | host steps before | host check after (plan CP6, §4.14)
 # Ph4:
 app.ferry.Api25LaunchTest | |
+# 2.3 Ph46: receiving, the photos for others and Save to phone on Android 7.1, by path.
+app.ferry.ReceiverContractTest | grant READ_EXTERNAL_STORAGE; grant WRITE_EXTERNAL_STORAGE |
+app.ferry.PhoneSourcesTest | push_media gps.jpg /sdcard/DCIM/Camera/IMG_20250101_120000.jpg; scan_media /sdcard/DCIM/Camera/IMG_20250101_120000.jpg |
+app.ferry.SaveToPhoneTest | |
 # Stage 7 (audit O6): what a Fire OS 6 stick really runs, the TV layout (debug UI=tv, PC-T on 18769): TV home,
 # D-pad focus, keep-screen-on; the cast receiver (discovery answer, TCP 8766) and the Media3 player on API 25.
 app.ferry.TvLaunchAndFocusTest | tv_mode |

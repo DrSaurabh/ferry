@@ -96,10 +96,12 @@ object FromPcActions {
         if (files.isEmpty()) return
         AppGraph.log("download", "download tapped: ${files.joinToString { it.name }}")
         val json = FerryJson.encodeToString(ListSerializer(OutFile.serializer()), files)
-        ContextCompat.startForegroundService(
-            ctx,
-            Intent(ctx, TransferService::class.java).setAction(TransferService.ACTION_DOWNLOAD).putExtra(TransferService.EXTRA_FILES, json),
-        )
+        app.ferry.ui.common.withSavePermission(ctx) {
+            ContextCompat.startForegroundService(
+                ctx,
+                Intent(ctx, TransferService::class.java).setAction(TransferService.ACTION_DOWNLOAD).putExtra(TransferService.EXTRA_FILES, json),
+            )
+        }
     }
 
     fun cancel(ctx: Context, id: Int) {
@@ -187,7 +189,6 @@ fun FromPcScreen(nav: Navigator, vm: OutboxViewModel = viewModel()) {
             }
         }
     }
-    val canDownload = DownloadSinks.supported
     val files = if (connected != null) outbox?.files.orEmpty() else emptyList()
     val start = { list: List<OutFile> ->
         FromPcActions.download(ctx, list)
@@ -215,18 +216,14 @@ fun FromPcScreen(nav: Navigator, vm: OutboxViewModel = viewModel()) {
                     }
                 }
             }
-        } else if (canDownload) {
+        } else {
             Text(stringResource(R.string.from_pc_where, connected.name), style = MaterialTheme.typography.bodyMedium)
-        }
-        if (!canDownload) {
-            Text(stringResource(R.string.downloads_need_android10), Modifier.testTag("need-android10"),
-                style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
         }
         if (waiting) Text(stringResource(R.string.waiting_for_pc, connected?.name ?: stringResource(R.string.your_pc)))
         if (connected != null && outbox != null && files.isEmpty()) {
             Text(stringResource(R.string.from_pc_empty), style = MaterialTheme.typography.bodyLarge)
         }
-        if (canDownload && files.size > 1) {
+        if (files.size > 1) {
             FerryButton(onClick = onClickLogged("from_pc.download_all") { start(files.filter { !FromPcActions.active(downloads[it.id]) }) }, Modifier.testTag("download-all")) {
                 Text(stringResource(R.string.download_all))
             }
@@ -234,7 +231,7 @@ fun FromPcScreen(nav: Navigator, vm: OutboxViewModel = viewModel()) {
         HorizontalDivider()
         LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(files, key = { it.id }) { f ->
-                OutboxRow(f, downloads[f.id], canDownload,
+                OutboxRow(f, downloads[f.id],
                     onDownload = { start(listOf(f)) },
                     onCancel = { FromPcActions.cancel(ctx, f.id) },
                     onOpen = { uri -> FromPcActions.open(ctx, f, uri, installer) })
@@ -248,7 +245,6 @@ fun FromPcScreen(nav: Navigator, vm: OutboxViewModel = viewModel()) {
 private fun OutboxRow(
     f: OutFile,
     st: DownloadStatus?,
-    canDownload: Boolean,
     onDownload: () -> Unit,
     onCancel: () -> Unit,
     onOpen: (String) -> Unit,
@@ -257,7 +253,7 @@ private fun OutboxRow(
     val active = FromPcActions.active(st)
     Row(
         Modifier.fillMaxWidth().testTag("outbox-${f.id}")
-            .clickable(enabled = canDownload && !active, onClick = onClickLogged("from_pc.download", onDownload)),
+            .clickable(enabled = !active, onClick = onClickLogged("from_pc.download", onDownload)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         KindBadge(f)

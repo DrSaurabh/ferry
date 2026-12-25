@@ -207,7 +207,8 @@ def test_manifest_each_rule_can_fail():
         ('<uses-permission android:name="android.permission.INTERNET" />', "", "INTERNET"),
         ('<uses-permission android:name="android.permission.INTERNET" />',
          '<uses-permission android:name="android.permission.INTERNET" />'
-         '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />', "WRITE_EXTERNAL_STORAGE"),
+         '<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />', "ACCESS_LOCAL_NETWORK"),
+        ('android:maxSdkVersion="28"', 'android:maxSdkVersion="29"', "maxSdkVersion 28"),   # 2.3 Ph46
         ('android:maxSdkVersion="32"', 'android:maxSdkVersion="28"', "maxSdkVersion 32"),
         ('android:minSdkVersion="25"', 'android:minSdkVersion="26"', "minSdkVersion"),
         ('<category android:name="android.intent.category.LEANBACK_LAUNCHER" />', "", "LEANBACK_LAUNCHER"),
