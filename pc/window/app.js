@@ -118,6 +118,8 @@
     show("no_address", !st.address);
     show("row_start", !!st.can_start_with_windows);
     $("set_start_with_windows").checked = !!st.settings.start_with_windows;
+    $("set_name").placeholder = st.default_name;
+    if (document.activeElement !== $("set_name")) $("set_name").value = st.settings.name;
     if (document.activeElement !== $("set_port")) $("set_port").value = st.settings.port;
     show("port_pending", st.settings.port !== st.port);
     show("btn_restart", !!st.can_restart);
@@ -243,6 +245,11 @@
   // settings
   $("set_start_with_windows").addEventListener("change", function (e) {
     post("/local/settings", { start_with_windows: e.target.checked }).then(function (j) {
+      if (j.result === "ok") { msg("settings_msg", "Saved."); render(j.status); } else msg("settings_msg", j.message, true);
+    });
+  });
+  $("btn_save_name").addEventListener("click", function () {
+    post("/local/settings", { name: $("set_name").value }).then(function (j) {
       if (j.result === "ok") { msg("settings_msg", "Saved."); render(j.status); } else msg("settings_msg", j.message, true);
     });
   });

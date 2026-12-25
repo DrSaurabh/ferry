@@ -13,11 +13,14 @@ import json
 import os
 from typing import Callable, Dict, List, Optional, Tuple
 
+import names
+
 CONFIG_NAME = "ferry-config.json"
 MAX_BYTES = 64 << 10
 LOG_DETAILS = ("detailed", "normal")
 DEFAULTS = {"schema": 1, "inbox": None, "outbox": None, "start_with_windows": True, "log_detail": "detailed",
-            "updates": {"check": True, "auto_install": False}, "port": 8765, "per_phone_folders": False}
+            "updates": {"check": True, "auto_install": False}, "port": 8765, "per_phone_folders": False,
+            "name": None}                         # 2.3 (B2): this PC's name in Ferry; None = the computer's name
 
 
 def defaults() -> dict:
@@ -94,6 +97,10 @@ def load_config(path: str, dest_check: Optional[Callable[[str], Optional[str]]] 
             for k, v in u.items():
                 if k not in DEFAULTS["updates"]:
                     cfg["updates"][k] = v
+    if data.get("name") is not None:                # "" is the same as not set
+        cfg["name"] = names.clean_name(data["name"]) or None
+        if not isinstance(data["name"], str):
+            problems.append(_mistake("name", "the computer's name"))
     for k in ("inbox", "outbox"):
         if k not in data or data[k] is None:
             continue
@@ -131,7 +138,7 @@ def file_mtime(path: str) -> Optional[float]:
 
 def apply_settings(cfg: dict, body: Dict) -> Tuple[dict, List[str]]:
     """The window's simple settings (start_with_windows, log_detail, updates.check/auto_install, port,
-    per_phone_folders) applied to a copy of ``cfg``; folders are changed elsewhere (they need the chooser and the
+    per_phone_folders, name) applied to a copy of ``cfg``; folders are changed elsewhere (they need the chooser and the
     destination rule). Returns (new config, changed keys); raises ValueError(plain words) for a bad value."""
     new = copy.deepcopy(cfg)
     changed: List[str] = []
@@ -148,6 +155,13 @@ def apply_settings(cfg: dict, body: Dict) -> Tuple[dict, List[str]]:
         if new.get("log_detail") != body["log_detail"]:
             new["log_detail"] = body["log_detail"]
             changed.append("log_detail")
+    if "name" in body:                              # 2.3 (B2)
+        if not isinstance(body["name"], str):
+            raise ValueError("The name is a text of up to %d characters." % names.NAME_MAX)
+        name = names.clean_name(body["name"]) or None
+        if new.get("name") != name:
+            new["name"] = name
+            changed.append("name")
     if "port" in body:
         p = body["port"]
         if isinstance(p, str) and p.strip().isdigit():

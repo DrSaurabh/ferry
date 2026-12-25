@@ -136,7 +136,7 @@ def test_settings_round_trip(srv):
     assert saved["start_with_windows"] is False and saved["port"] == 9000 and saved["schema"] == 1
     assert "_file" not in saved
     st, j = srv.json("GET", "/local/status")
-    assert j["settings"] == {"start_with_windows": False, "port": 9000, "log_detail": "detailed",      # + H203
+    assert j["settings"] == {"name": "", "start_with_windows": False, "port": 9000, "log_detail": "detailed",      # + H203
                              "updates": {"check": True, "auto_install": False}} and j["port"] == srv.port
     st, j = post(srv, "/local/settings", {"port": 80})
     assert st == 400 and "1024" in j["message"]
@@ -450,3 +450,31 @@ def test_log_detail_setting_works(srv):
     text = "\n".join(new)
     assert "/favicon.svg" not in text and "/local/status" not in text
     assert "/nothing-b" in text and "/api/v1/fs/list" in text and "/local/settings" in text
+
+
+def test_this_pcs_name(srv):
+    """2.3 Ph38 (B2): saved cleaned, counts at once in info and in the window; empty = the computer's name again; the
+    log says that it changed, not to what."""
+    import names
+    default = names.default_name()
+    st, j = post(srv, "/local/settings", {"name": "  बैठक \u202e PC  "}, tok(srv))
+    assert st == 200 and j["changed"] == ["name"]
+    s = j["status"]
+    assert (s["pc_name"], s["settings"]["name"], s["default_name"]) == ("बैठक PC", "बैठक PC", default)
+    assert json.load(open(srv.app.config_path, encoding="utf-8"))["name"] == "बैठक PC"
+    assert srv.json("GET", "/api/v1/info")[1]["name"] == "बैठक PC"
+    assert post(srv, "/local/settings", {"name": 5}, tok(srv))[0] == 400
+    st, j = post(srv, "/local/settings", {"port": 9000}, tok(srv))
+    assert j["status"]["pc_name"] == "बैठक PC"                                    # another setting leaves it alone
+    st, j = post(srv, "/local/settings", {"name": ""}, tok(srv))
+    assert j["changed"] == ["name"] and j["status"]["pc_name"] == default == srv.json("GET", "/api/v1/info")[1]["name"]
+    lines = await_log(srv)
+    assert any("window action=settings changed=name" in ln for ln in lines) and not any("बैठक" in ln for ln in lines)
+
+
+def test_a_name_written_into_the_file_by_hand(srv):
+    srv.json("GET", "/local/status")
+    with open(srv.app.config_path, "w", encoding="utf-8") as f:
+        json.dump({"name": "Kitchen"}, f)
+    assert srv.json("GET", "/local/status")[1]["pc_name"] == "Kitchen"
+    assert srv.json("GET", "/api/v1/info")[1]["name"] == "Kitchen"

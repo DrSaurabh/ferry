@@ -124,3 +124,18 @@ def test_apply_settings():
     for bad in ({"port": 80}, {"port": "abc"}, {"start_with_windows": 1}, {"log_detail": "x"}, {"updates": {"check": "y"}}):
         with pytest.raises(ValueError):
             config.apply_settings(cfg, bad)
+
+
+def test_name(tmp_path):
+    """2.3 (B2): cleaned; empty or missing = the computer's name; a wrong type becomes one plain line."""
+    p = str(tmp_path / "c.json")
+    for raw, want, n in (("  Study \u202e PC ", "Study PC", 0), ("", None, 0), (None, None, 0), ("x" * 50, "x" * 40, 0),
+                         (5, None, 1), (["a"], None, 1)):
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump({"name": raw}, f)
+        cfg, problems = config.load_config(p)
+        assert (cfg["name"], len(problems)) == (want, n), raw
+    assert config.apply_settings(config.defaults(), {"name": " Küche\n"})[0]["name"] == "Küche"
+    assert config.apply_settings(config.defaults(), {"name": "\u200b"})[1] == []
+    with pytest.raises(ValueError):
+        config.apply_settings(config.defaults(), {"name": None})

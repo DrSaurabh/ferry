@@ -212,3 +212,14 @@ def test_the_reply_fits_into_512_bytes(name):
     assert len(raw) <= 512 and json.loads(raw.decode("utf-8"))["name"] == name
     if name[0] != '"':
         assert name.encode("utf-8") in raw
+
+
+def test_a_real_ferry_starts_with_the_name_of_its_settings(tmp_path):
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "ferry-config.json").write_text('{"name": "Study \\ud83d\\udcfa"}', encoding="utf-8")
+    p = FerryProcess(tmp_path, "--discovery-port=0", "--port=0")
+    try:
+        assert info(p.port)["name"] == json.loads(discover(p.discovery).decode("utf-8"))["name"] == "Study 📺"
+        assert names.id_ok(info(p.port).get("id")) or names.machine_value() is None
+    finally:
+        p.close()

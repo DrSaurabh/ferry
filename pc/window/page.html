@@ -71,6 +71,8 @@
     <h1>Settings</h1>
     <div class="card row" id="row_start"><div><h2>Start with Windows</h2><p class="muted">Ferry starts quietly in the tray when you sign in.</p></div>
       <label class="switch"><input type="checkbox" id="set_start_with_windows"><span>On</span></label></div>
+    <div class="card row"><div><h2>This PC's name</h2><p class="muted">Your phones, TVs and other PCs show this name. Leave it empty to use the computer's own name.</p></div>
+      <div class="btns"><input id="set_name" type="text" maxlength="40" aria-label="This PC's name"><button id="btn_save_name" class="primary">Save</button></div></div>
     <div class="card row"><div><h2>Port</h2><p class="muted">Normally 8765. Change it only if another program uses it.</p></div>
       <div class="btns"><input id="set_port" type="number" min="1024" max="65535"><button id="btn_save_port" class="primary">Save</button></div></div>
     <div id="port_pending" class="banner" hidden><span>Ferry uses the new port after a restart.</span>

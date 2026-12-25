@@ -3966,9 +3966,15 @@ def sync_runkey(app: AppContext, is_win: bool = IS_WIN, reg=None) -> Optional[st
     return result
 
 
+def use_name(app: AppContext) -> None:
+    """2.3 (B2): the name of the settings counts at once in info, discovery and the window."""
+    app.pc_name = app.config.get("name") or names.default_name()
+
+
 def save_settings(app: AppContext, new: dict, changed: List[str]) -> None:
     config.save_config(app.config_path, new)
     app.config = dict(new, _file="ok")
+    use_name(app)
     app.config_mtime = config.file_mtime(app.config_path)
     if "start_with_windows" in changed:
         sync_runkey(app)
@@ -4007,6 +4013,7 @@ def reread_config(app: AppContext) -> bool:
     app.config_mtime = m
     conf, problems = config.load_config(app.config_path, fsguard.dest_rule)
     app.config, app.config_problems = conf, problems
+    use_name(app)
     for line in problems:
         app.reqlog_event(line)
     for which in ("inbox", "outbox"):
@@ -4312,6 +4319,7 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
     cfg.port = server.server_port                # --port 0: the real port everywhere [PB15]
     app.primary_url = page_url(primary, cfg.port)
     app.config, app.config_problems = conf, conf_problems
+    use_name(app)
     app.config_path, app.config_mtime = conf_path, config.file_mtime(conf_path)
     app.windowless = windowless and not harness
     app.restart_requested = False

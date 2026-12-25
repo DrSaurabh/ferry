@@ -18,6 +18,7 @@ from typing import Callable, Dict, List, Optional
 
 import fsapi
 import fsguard
+import names
 
 WINDOW_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "window")
 TOKEN_HEADER = "X-Ferry-Local"
@@ -136,7 +137,9 @@ class LocalWindow:
             "address": app.primary_url, "tv_address": tv_address(app.primary, cfg.port), "qr_svg": self.qr(app.primary_url),
             "net": net, "devices": devices[:20], "recent": app.recent.list(), "active": app.tracker.active,
             "folders": {"inbox": cfg.inbox, "outbox": cfg.outbox},
-            "settings": {"start_with_windows": bool(conf.get("start_with_windows", True)),
+            "default_name": names.default_name(),
+            "settings": {"name": conf.get("name") or "",              # 2.3 (B2): "" = the computer's name
+                         "start_with_windows": bool(conf.get("start_with_windows", True)),
                          "port": conf.get("port", cfg.port), "log_detail": conf.get("log_detail", "detailed"),
                          "updates": dict({"check": True, "auto_install": False}, **(conf.get("updates") or {}))},
             "problems": list(getattr(app, "config_problems", [])),
