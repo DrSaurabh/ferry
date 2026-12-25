@@ -14,14 +14,18 @@ T = {"folder": b + r"\Folder", "file": b + r"\Folder\a.txt", "unicode": b + "\\Ð
      "mapped": r"Z:\Folder\a.txt", "subst": r"S:\a.txt", "env": r"%USERPROFILE%\Documents", "envwin": r"%windir%\notepad.exe", "documents": os.path.expanduser(r"~\Documents"), "desktop": os.path.expanduser(r"~\Desktop"),
      "junction": b + r"\junction\a.txt", "symlink": b + r"\symlink", "control": "::{26EE0668-A00A-44D7-9371-BEB064C98683}", "thispc": "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}", "store": r"shell:AppsFolder\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", "chain": L + r"\folder.lnk"}
 json.dump({"dir": L, "links": T}, open("spec.json", "w", encoding="utf-8"))
-open("mk.ps1", "w", encoding="utf-8-sig").write(r"""
+
+open("mk.ps1", "w", encoding="utf-8-sig").write(r"""param($n)
 $j=Get-Content -Raw -Encoding UTF8 spec.json|ConvertFrom-Json; $s=New-Object -ComObject WScript.Shell
-foreach($p in $j.links.PSObject.Properties){ try{ $l=$s.CreateShortcut((Join-Path $j.dir ($p.Name+'.lnk'))); $l.TargetPath=$p.Value; $l.Save() }catch{ "FAIL "+$p.Name+" "+$_.Exception.Message } }
-$sh=New-Object -ComObject Shell.Application
-foreach($q in @(@('kf_docs','shell:Personal'),@('kf_downloads','shell:Downloads'),@('cpl','shell:ControlPanelFolder'),@('bin','shell:RecycleBinFolder'))){ try{ $sh.NameSpace($q[1]).Self.InvokeVerb('link'); 'linked '+$q[0] }catch{ 'FAIL '+$q[0]+' '+$_.Exception.Message } }
-Start-Sleep 3
-""")
-print(subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "mk.ps1"], capture_output=True, text=True, timeout=120).stdout)
+$l=$s.CreateShortcut((Join-Path $j.dir ($n+'.lnk'))); $l.TargetPath=$j.links.$n; $l.Save()""")
+open("kf.ps1", "w").write(r"""param($n)
+$sh=New-Object -ComObject Shell.Application; $f=$sh.NameSpace($n); 'ns '+$f.Self.Path; $f.Self.InvokeVerb('link'); Start-Sleep 3""")
+def go(f, n):
+    t = time.time()
+    try: r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", f, n], capture_output=True, text=True, timeout=25); print("made", n, "%.1fs" % (time.time() - t), (r.stdout + r.stderr).strip()[:200], flush=True)
+    except subprocess.TimeoutExpired: print("TIMEOUT making", n, flush=True)
+for n in T: go("mk.ps1", n)
+for n in ("shell:Personal", "shell:Downloads", "shell:ControlPanelFolder"): go("kf.ps1", n)
 os.remove(b + r"\gone.txt")
 from ctypes import wintypes as w
 import uuid

@@ -17,12 +17,3 @@ jobs:
         timeout-minutes: 5
         working-directory: f0b-probe
         run: python links.py
-      - name: drive
-        if: always()
-        timeout-minutes: 8
-        shell: bash
-        run: |
-          cd f0b-probe
-          python -c "import sys;sys.path.insert(0,'../pc/tools');sys.path.insert(0,'../pc');import package,io,zipfile;zipfile.ZipFile(io.BytesIO(package.get_embeddable('../c'))).extractall('../rt')"
-          rm -f ../rt/python314._pth; printf 'python314.zip\r\n.\r\n' > ../rt/python314._pth
-          python drive.py ../rt ../pc
