@@ -31,7 +31,7 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 5 No partial files | pending rows, `.part` files, cleaned at start | `ReceiverContractTest`: cut; process ended between reserving and renaming | 46 |  |
 | 5 No partial files | pending rows, `.part` files, cleaned at start | connection cut mid-file on the TV | 53 |  |
 | 5 No partial files | pending rows, `.part` files, cleaned at start | `test_drive.py`: drive pulled out leaves no half file under a real name | 43 |  |
-| 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | `fs-contract.json`: no route that deletes, renames or writes, on the PC (`test_fs_contract.py`) | 36 |  |
+| 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | `fs-contract.json`: no route that deletes, renames or writes, on the PC (`test_fs_contract.py`) | 36 | pc 51830450217 |
 | 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | `FsContractTest`: the same list against `FsRoutes` | 44 |  |
 | 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | source test: only `DeleteOriginals.kt` may name `createTrashRequest` | 52 |  |
 | 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | `DownloadsSourceReadOnlyTest` | 48 |  |
@@ -45,12 +45,12 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 9 Nothing received is run or installed | no open or install action for received files; TV: Ferry only | `ReceiveNoticeTest`: an APK and an EXE have no open button | 47 |  |
 | 9 Nothing received is run or installed | no open or install action for received files; TV: Ferry only | `TvShareTest`: an EXE and a foreign APK stay files | 53 |  |
 | 9 Nothing received is run or installed | no open or install action for received files; TV: Ferry only | `test_local_peer.py`: an APK and an EXE saved to the PC are only files | 41 |  |
-| 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `fs-contract.json`: `..`, absolute paths, separators, hidden names on the PC (`test_fs_contract.py`) | 36 |  |
+| 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `fs-contract.json`: `..`, absolute paths, separators, hidden names on the PC (`test_fs_contract.py`) | 36 | pc 51830450217 |
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `test_lnk.py`, `test_shortcut.py`: 18,000 damaged files, blocked and hidden targets | 42 |  |
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `FsContractTest` and the fuzz list against `FsRoutes` | 44 |  |
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `PhoneSourcesTest`: trashed, pending, foreign ids → 404 | 46 |  |
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `PhoneSourcesTest` for Downloads: `..`, links, hidden names | 48 |  |
-| 11 Browsing is read-only | as 6 and 10 | `test_fs_contract.py`: a listed and read tree is byte for byte the same afterwards | 36 |  |
+| 11 Browsing is read-only | as 6 and 10 | `test_fs_contract.py`: a listed and read tree is byte for byte the same afterwards | 36 | pc 51830450217 |
 | 11 Browsing is read-only | as 6 and 10 | `PhoneShareTest`: the host lists and fetches; the photos are unchanged | 47 |  |
 | 11 Browsing is read-only | as 6 and 10 | `TvShareTest`: only the copied files are listed, nothing changes | 53 |  |
 | 12 Bad requests are refused, never crash | stream limits, 411, 413, 503, 507 | `StreamRouteTest`: 411, limits per address and in all, stall | 44 |  |
