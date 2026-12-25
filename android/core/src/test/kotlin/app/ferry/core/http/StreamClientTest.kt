@@ -158,7 +158,11 @@ class StreamClientTest {
             val (s, c) = server { _, _, body, res ->
                 val b = ByteArray(64 * 1024)
                 var got = 0L
-                while (got < readFirst) got += body.read(b)
+                while (got < readFirst) {
+                    val n = body.read(b)
+                    if (n < 0) break
+                    got += n
+                }
                 res.json(code, """{"result":"error","reason":"r$code","message":"m$code"}""")
             }
             for (size in listOf(100_000L, 5L shl 20, 60L shl 20)) refused(c, size, code)
