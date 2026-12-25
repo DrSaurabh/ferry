@@ -10,3 +10,5 @@ android/gradlew text eol=lf
 *.png binary
 *.mp4 binary
 *.pdf binary
+# Test data is read byte for byte the same everywhere (some of it is binary)
+testdata/** -text

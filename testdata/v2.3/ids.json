@@ -1,0 +1,16 @@
+{
+  "about": "Device ids (design 1.1): exactly 16 of 0-9 a-f. Read by the Kotlin tests of DeviceId and by test_device_id.py. The whole string must match: beware of $ before a line end.",
+  "ok": ["0123456789abcdef", "0000000000000000", "ffffffffffffffff"],
+  "bad": ["", " ", "0123456789abcde", "0123456789abcdef0", "0123456789ABCDEF", "0123456789abcdeg", " 0123456789abcdef", "0123456789abcdef ", "0123456789abcdef\n", "0x23456789abcdef", "01234567-9abcdef", "٠123456789abcdef", "０123456789abcdef", "a3f9", "0123456789abcde\u0000", null],
+  "to_about": "Header X-Ferry-To at a receiver whose id is `own` (null: it has none yet). refused = 409 wrong_device, before the body is read.",
+  "to": [
+    {"own": "0123456789abcdef", "header": null, "refused": false},
+    {"own": "0123456789abcdef", "header": "", "refused": false},
+    {"own": "0123456789abcdef", "header": "0123456789abcdef", "refused": false},
+    {"own": "0123456789abcdef", "header": "fedcba9876543210", "refused": true},
+    {"own": "0123456789abcdef", "header": "0123456789ABCDEF", "refused": true},
+    {"own": "0123456789abcdef", "header": "garbage", "refused": true},
+    {"own": null, "header": "fedcba9876543210", "refused": true},
+    {"own": null, "header": "", "refused": false}
+  ]
+}
