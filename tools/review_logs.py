@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ferry log review (2.1 and 2.2 logs; requirement L6, design §7.4 + M18, plan CP124). Python stdlib only.
 
-    python tools/review_logs.py LOGS [LOGS ...] [--catalogue docs/v2.2-log-events.md] [--context 30] [--out FILE]
+    python tools/review_logs.py LOGS [LOGS ...] [--catalogue docs/v2.3-log-events.md] [--context 30] [--out FILE]
 
 LOGS = the zip made in the Ferry window (Logs > Zip logs to send for help; 2.1: the Z key; ``ferry-logs-*.zip``), a PC ``logs`` folder, any folder above them (CI keeps
 one per PC), or single files. Read:
@@ -15,7 +15,7 @@ one per PC), or single files. Read:
 Each device's lines are moved onto the PC's clock with its ``clock peer=pc offset_ms=`` lines (M18), all lines are
 merged by time and the report lists: a per-day summary (sends, files, GB, speed, casts, controller use, backgrounding
 during a send/cast — H98), the distress signals **G1–G17** with ±30 s of context (rules and the intent → outcome
-table are read from ``docs/v2.2-log-events.md`` (2.2, CP213), never copied here), and "Facts to check" (PO8).
+table are read from ``docs/v2.3-log-events.md`` (2.3, CP307), never copied here), and "Facts to check" (PO8).
 """
 import argparse
 import io
@@ -27,7 +27,7 @@ from collections import Counter, OrderedDict, defaultdict
 from datetime import datetime, timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_CATALOGUE = os.path.join(ROOT, "docs", "v2.2-log-events.md")   # 2.2 (CP213)
+DEFAULT_CATALOGUE = os.path.join(ROOT, "docs", "v2.3-log-events.md")   # 2.3 (CP307)
 
 TIME_FMT = "%Y-%m-%d %H:%M:%S.%f"
 DEVICE_LINE = re.compile(
@@ -1209,7 +1209,7 @@ def review(paths, catalogue=DEFAULT_CATALOGUE, context_s=30):
 def main(argv=None):
     p = argparse.ArgumentParser(description="Review Ferry logs (L6): summary, signals G1–G17, facts to check")
     p.add_argument("paths", nargs="+", help="logs zip(s), logs folder(s) or log files")
-    p.add_argument("--catalogue", default=DEFAULT_CATALOGUE, help="docs/v2.2-log-events.md")
+    p.add_argument("--catalogue", default=DEFAULT_CATALOGUE, help="docs/v2.3-log-events.md")
     p.add_argument("--context", type=int, default=30, help="seconds of context around each signal (default 30)")
     p.add_argument("--out", help="also write the report to this file")
     a = p.parse_args(argv)

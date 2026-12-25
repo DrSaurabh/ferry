@@ -2,7 +2,7 @@ name: pc
 on:
   push:
     branches-ignore: [dist]
-    paths: ["pc/**", "tools/**", "docs/v2.1-log-events.md", "docs/v2.2-log-events.md", ".github/workflows/pc.yml"]
+    paths: ["pc/**", "tools/**", "docs/v2.1-log-events.md", "docs/v2.2-log-events.md", "docs/v2.3-log-events.md", "testdata/**", ".github/workflows/pc.yml"]
   workflow_dispatch:
 jobs:
   test:

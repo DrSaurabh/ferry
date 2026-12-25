@@ -1,5 +1,5 @@
 """tools/review_logs.py (L6, design §7.4 + M18, plan Ph19): one synthetic case per G-rule that fires and one that
-must not; clock shift; catalogue read from docs/v2.2-log-events.md; PC readable/batch lines; facts list; G6 on a kill
+must not; clock shift; catalogue read from docs/v2.3-log-events.md; PC readable/batch lines; facts list; G6 on a kill
 mid-send but not on app.bg during a send [PO18]; the real CI phone/TV logs (run 166) run without error [PO4]."""
 import os
 import subprocess
@@ -73,7 +73,7 @@ def pc_row(secs, text, method="EVENT"):
 
 def test_catalogue_is_read_from_the_docs_file():
     cat = rl.Catalogue(rl.DEFAULT_CATALOGUE)
-    assert rl.DEFAULT_CATALOGUE.endswith(os.path.join("docs", "v2.2-log-events.md"))     # 2.2 (CP213)
+    assert rl.DEFAULT_CATALOGUE.endswith(os.path.join("docs", "v2.3-log-events.md"))     # 2.3 (CP307)
     assert "send.start" in cat.events and "wrong" in cat.events and "refused" in cat.events
     ids = [o.id for o in cat.outcomes]
     assert ids[:3] == ["O1", "O2", "O3"]
