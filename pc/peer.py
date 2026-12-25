@@ -11,9 +11,9 @@ from __future__ import annotations
 
 import collections
 import concurrent.futures
-import contextlib
 import hashlib
 import http.client
+import io
 import json
 import re
 import secrets
@@ -230,31 +230,85 @@ class Peers:
 
 
 # ----------------------------------------------------------------------------------------- one device
+class _Wire:
+    """The socket under http.client. Every wait ends when `stopped()` says so, after `silence` seconds without a byte, or
+    at `end` however slowly the bytes come. (Shutting a socket from another thread wakes a waiting one on Linux only.)"""
+
+    def __init__(self, sock, stopped: Callable[[], bool]):
+        sock.setblocking(False)
+        self.s, self.stopped, self.silence, self.end = sock, stopped, CONNECT_S, None
+        self.files, self.closed = 0, False
+
+    def _wait(self, write: bool) -> None:
+        quiet = time.monotonic() + self.silence
+        while True:
+            if self.stopped():
+                raise ConnectionAbortedError("stopped")
+            if any(select.select([] if write else [self.s], [self.s] if write else [], [], 0.1)):
+                return
+            now = time.monotonic()
+            if now > quiet or (self.end is not None and now > self.end):
+                raise socket.timeout("timed out")
+
+    def something_there(self) -> bool:
+        return bool(select.select([self.s], [], [], 0)[0])
+
+    def recv_into(self, b) -> int:
+        while True:
+            self._wait(False)
+            if self.end is not None and time.monotonic() > self.end:
+                raise socket.timeout("timed out")
+            try:
+                return self.s.recv_into(b)
+            except (BlockingIOError, InterruptedError):
+                pass
+
+    def sendall(self, data) -> None:
+        view = memoryview(data)
+        while view:
+            self._wait(True)
+            try:
+                view = view[self.s.send(view[:CHUNK]):]
+            except (BlockingIOError, InterruptedError):
+                pass
+
+    def makefile(self, *_a, **_k):
+        self.files += 1
+        return io.BufferedReader(_WireFile(self), 64 << 10)
+
+    def close(self) -> None:                                # http.client closes it while the answer is still being read
+        self.closed = True
+        if self.files <= 0:
+            self.s.close()
+
+
+class _WireFile(io.RawIOBase):
+    def __init__(self, wire: _Wire):
+        super().__init__()
+        self.wire = wire
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, b) -> int:
+        return self.wire.recv_into(b)
+
+    def close(self) -> None:
+        if not self.closed:
+            super().close()
+            self.wire.files -= 1
+            if self.wire.closed:
+                self.wire.close()
+
+
 class PeerClient:
-    """Talks to one device, used by one thread at a time; only `stop` may come from another one."""
+    """Talks to one device, used by one thread at a time. `cancelled` of `send` and `fetch` ends every wait within a moment."""
 
     def __init__(self, peer: Peer, own: dict, is_home: Callable[[str], bool],
                  find: Optional[Callable[[str], Optional[Peer]]] = None):
         self.peer, self.own, self.is_home, self.find = peer, own, is_home, find
         self._checked: Optional[float] = None
-        self._stopped = False
-        self._sock = None
-        self._lock = threading.Lock()
-
-    def stop(self) -> None:
-        """Ends whatever is running, at once and for good."""
-        with self._lock:
-            self._stopped = True
-            sock = self._sock
-        self._shut(sock)
-
-    @staticmethod
-    def _shut(sock) -> None:
-        try:
-            if sock is not None:
-                sock.shutdown(socket.SHUT_RDWR)
-        except OSError:
-            pass
+        self._cancelled: Callable[[], bool] = lambda: False
 
     # -- one request ---------------------------------------------------------------------------------------
     def _headers(self) -> Dict[str, str]:
@@ -275,48 +329,32 @@ class PeerClient:
         text = urlencode(pairs, quote_via=quote, safe="", errors="surrogatepass")
         return "/api/v1/" + path + ("?" + text if text else "")
 
-    def _connect(self) -> http.client.HTTPConnection:
+    def _connect(self, silence: float, end: Optional[float] = None) -> http.client.HTTPConnection:
         if not self.is_home(self.peer.host):
             raise PeerError("refused", "not_home_network")
-        conn = http.client.HTTPConnection(self.peer.host, self.peer.port, timeout=CONNECT_S)
-        try:
-            conn.connect()                                  # an address in numbers: no name lookup, and never a proxy
-        except OSError as e:
-            conn.close()
-            raise self._lost(e)
-        with self._lock:
-            self._sock, stopped = conn.sock, self._stopped
-        if stopped:
-            conn.close()
+        if self._cancelled():
             raise PeerError("cancelled")
+        try:                                                # an address in numbers: no name lookup, and never a proxy
+            sock = socket.create_connection((self.peer.host, self.peer.port), CONNECT_S)
+        except OSError as e:
+            raise self._lost(e)
+        try:
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except OSError:
+            pass
+        conn = http.client.HTTPConnection(self.peer.host, self.peer.port)
+        conn.sock = _Wire(sock, self._cancelled)
+        conn.sock.silence, conn.sock.end = silence, end
         return conn
 
     def _lost(self, e: Exception) -> PeerError:
-        if self._stopped:
+        if self._cancelled():
             return PeerError("cancelled")
+        if isinstance(e, socket.timeout):
+            return PeerError("gone", "timeout")
         if isinstance(e, http.client.HTTPException) and not isinstance(e, (OSError, http.client.IncompleteRead)):
             return PeerError("bad_reply", type(e).__name__)
         return PeerError("gone", type(e).__name__)
-
-    @contextlib.contextmanager
-    def _limit(self, sock, seconds: float):
-        """`seconds` for everything inside, however slowly the bytes come."""
-        late = []
-
-        def end():
-            late.append(True)
-            self._shut(sock)
-        t = threading.Timer(seconds, end)
-        t.daemon = True
-        t.start()
-        try:
-            yield
-        except PeerError as e:
-            if late and e.reason in ("gone", "bad_reply"):
-                raise PeerError("gone", "timeout") from e
-            raise
-        finally:
-            t.cancel()
 
     def _answer(self, resp) -> bytes:
         body = resp.read(MAX_JSON + 1)
@@ -327,16 +365,14 @@ class PeerClient:
         return body
 
     def _get(self, path: str, loc, q, seconds: float) -> dict:
-        conn = self._connect()
+        conn = self._connect(seconds, time.monotonic() + seconds)      # `seconds` for all of it
         try:
-            conn.sock.settimeout(seconds)
-            with self._limit(conn.sock, seconds):
-                try:
-                    conn.request("GET", self._path(path, loc, q), headers=self._headers())
-                    with conn.getresponse() as resp:
-                        body, status = self._answer(resp), resp.status
-                except (OSError, http.client.HTTPException) as e:
-                    raise self._lost(e)
+            try:
+                conn.request("GET", self._path(path, loc, q), headers=self._headers())
+                with conn.getresponse() as resp:
+                    body, status = self._answer(resp), resp.status
+            except (OSError, http.client.HTTPException) as e:
+                raise self._lost(e)
             if status != 200:
                 raise _error(status, body)
             try:
@@ -376,9 +412,8 @@ class PeerClient:
     def open(self, path: str, loc, rng: Optional[str] = None, **q) -> http.client.HTTPResponse:
         """The open answer (200, or 206 for `rng`, a Range header); the caller reads and closes it."""
         self.ready()
-        conn = self._connect()
+        conn = self._connect(STALL_S)
         try:
-            conn.sock.settimeout(STALL_S)
             headers = self._headers()
             if rng:
                 headers["Range"] = rng
@@ -415,9 +450,10 @@ class PeerClient:
     def again(self, once: Callable[[], dict], cancelled: Callable[[], bool], may_repeat: Callable[[], bool]) -> dict:
         """`once` for one file: 3 new tries when the device is away or busy, one when the file arrived damaged."""
         away = damaged = 0
+        self._cancelled = cancelled
         while True:
             try:
-                if cancelled() or self._stopped:
+                if self._cancelled():
                     raise PeerError("cancelled")
                 self.ready()
                 return once()
@@ -433,16 +469,16 @@ class PeerClient:
                 away += 1
                 if away > NEW_TRIES or not may_repeat() or (e.reason == "wrong_device" and self.find is None):
                     raise
-                self._pause(BUSY_S if e.reason == "busy" else PAUSES_S[min(away, len(PAUSES_S)) - 1], cancelled)
+                self._pause(BUSY_S if e.reason == "busy" else PAUSES_S[min(away, len(PAUSES_S)) - 1])
                 if e.reason != "busy" and self.find is not None:
                     there = self.find(self.peer.id)          # by id only: never another device instead
                     if there is not None and there.id == self.peer.id:
                         self.peer = there
 
-    def _pause(self, seconds: float, cancelled) -> None:
+    def _pause(self, seconds: float) -> None:
         end = time.monotonic() + seconds
         while time.monotonic() < end:
-            if cancelled() or self._stopped:
+            if self._cancelled():
                 raise PeerError("cancelled")
             time.sleep(min(0.1, max(0.0, end - time.monotonic())))
 
@@ -452,7 +488,6 @@ class PeerClient:
         """One file: `body` is read to `size` bytes. {"result": saved|renamed|skipped, "saved_as", …} or PeerError.
         New tries need a body that can go back (`seek`), unless nothing of it was read yet. `on_bytes`: bytes sent in the
         running try. `loc`: a folder, on PCs only."""
-        cancelled = cancelled or (lambda: False)
         try:
             start = body.tell() if body.seekable() else None
         except (AttributeError, OSError, ValueError):
@@ -463,23 +498,20 @@ class PeerClient:
             if used:
                 body.seek(start)
                 used.clear()
-            return self._send_once(body, used, size, name, mtime_ms, batch, loc, on_bytes, cancelled)
-        return self.again(once, cancelled, lambda: start is not None or not used)
+            return self._send_once(body, used, size, name, mtime_ms, batch, loc, on_bytes)
+        return self.again(once, cancelled or (lambda: False), lambda: start is not None or not used)
 
-    def _send_once(self, body, used, size, name, mtime_ms, batch, loc, on_bytes, cancelled) -> dict:
+    def _send_once(self, body, used, size, name, mtime_ms, batch, loc, on_bytes) -> dict:
         q = [("name", name), ("size", str(size))] + ([("mtime", str(int(mtime_ms)))] if mtime_ms is not None else [])
         headers = dict(self._headers(), **{"X-Ferry-Sha256": "trailer", "X-Ferry-Batch": batch,
                                            "Content-Type": "application/octet-stream", "Content-Length": str(size + 64)})
-        conn = self._connect()
+        conn = self._connect(STALL_S)
         try:
-            conn.sock.settimeout(STALL_S)
             sha, sent, early = hashlib.sha256(), 0, None
             try:
                 conn.request("POST", self._path("upload", loc, q), headers=headers)
                 while sent < size:
-                    if cancelled():
-                        raise PeerError("cancelled")
-                    if select.select([conn.sock], [], [], 0)[0]:     # an answer before the end is a refusal
+                    if conn.sock.something_there():                  # an answer before the end is a refusal
                         early = True
                         break
                     if not used:
@@ -498,29 +530,18 @@ class PeerClient:
                 if not early:
                     conn.sock.sendall(sha.hexdigest().encode("ascii"))
             except OSError as e:                                     # refused and closed: its reason may still be there
-                if self._stopped:
-                    raise PeerError("cancelled")
                 early = e
-            return self._sent_answer(conn, early, 5.0 if early else hash_wait(size), cancelled)
+            return self._sent_answer(conn, early, 5.0 if early else hash_wait(size))
         finally:
             conn.close()
 
-    def _sent_answer(self, conn, early, seconds: float, cancelled) -> dict:
-        end = time.monotonic() + seconds
+    def _sent_answer(self, conn, early, seconds: float) -> dict:
+        conn.sock.silence, conn.sock.end = seconds, time.monotonic() + seconds
         try:
-            while not select.select([conn.sock], [], [], 0.1)[0]:
-                if cancelled():
-                    raise PeerError("cancelled")
-                if time.monotonic() > end:
-                    raise PeerError("gone", "timeout")
-            with self._limit(conn.sock, JSON_S):
-                try:
-                    with conn.getresponse() as resp:
-                        body, status = self._answer(resp), resp.status
-                except (OSError, http.client.HTTPException) as e:
-                    raise self._lost(early if isinstance(early, OSError) else e)
-        except (OSError, ValueError) as e:
-            raise self._lost(e if isinstance(e, OSError) else OSError())
+            with conn.getresponse() as resp:
+                body, status = self._answer(resp), resp.status
+        except (OSError, http.client.HTTPException) as e:
+            raise self._lost(early if isinstance(early, OSError) else e)
         if status != 200:
             raise _error(status, body)
         try:
@@ -536,12 +557,10 @@ class PeerClient:
 class _Download:
     """What Inbox.receive reads: a lost connection is an OSError, Cancel a PeerError."""
 
-    def __init__(self, resp, on_bytes, cancelled, lost):
-        self.resp, self.on_bytes, self.cancelled, self.lost, self.n = resp, on_bytes, cancelled, lost, 0
+    def __init__(self, resp, on_bytes, lost):
+        self.resp, self.on_bytes, self.lost, self.n = resp, on_bytes, lost, 0
 
     def read(self, n: int) -> bytes:
-        if self.cancelled():
-            raise PeerError("cancelled")
         try:
             b = self.resp.read(min(n, CHUNK))
         except (OSError, http.client.HTTPException) as e:
@@ -573,7 +592,7 @@ def fetch(client: PeerClient, item: dict, receive: Callable, on_bytes: Callable[
                 if h.get("size") != length:
                     raise PeerError("hash_mismatch", "size")
                 return h["sha256"]
-            return receive(_Download(resp, on_bytes, cancelled, client._lost), length, item["name"], item.get("mtime_ms"),
+            return receive(_Download(resp, on_bytes, client._lost), length, item["name"], item.get("mtime_ms"),
                            expected)
     return client.again(once, cancelled, lambda: True)
 
@@ -648,7 +667,6 @@ class PeerJobs:
             job = self._jobs.get(device_id)
         if job is not None and job["state"] == "running":
             job["_stop"] = True
-            job["_client"].stop()
 
     def status(self) -> List[dict]:
         with self._lock:

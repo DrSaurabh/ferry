@@ -113,7 +113,7 @@ ERROR_LOG_NAME = "ferry-error.log"
 SELFTEST_NAME = "ferry-selftest.txt"
 # 2.2 (CP242, M222, PS208): --selftest imports every standard-library module the PC program imports
 # (test_selftest_imports.py keeps this list equal to the real imports) plus the compiled ones it relies on.
-SELFTEST_MODULES = ["__future__", "argparse", "base64", "collections", "collections.abc", "concurrent.futures", "contextlib", "copy", "ctypes", "dataclasses",
+SELFTEST_MODULES = ["__future__", "argparse", "base64", "collections", "collections.abc", "concurrent.futures", "copy", "ctypes", "dataclasses",
                     "email.utils", "errno", "hashlib", "hmac", "http.client", "http.server", "importlib", "io", "ipaddress",
                     "itertools", "json", "mimetypes", "msvcrt", "os", "platform", "queue", "re", "secrets", "select",
                     "shutil", "socket", "socketserver", "ssl", "stat", "struct", "subprocess", "sys", "tempfile",
