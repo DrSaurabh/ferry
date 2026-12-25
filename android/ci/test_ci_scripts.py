@@ -651,6 +651,48 @@ def test_only_update_never_counts_on_main():
         assert "NOT A FULL SUITE" in f.read()
 
 
+def _peer_steps(tmp_path, steps):
+    """2.3 Ph39: runs PC-P's host steps of run_instrumented.sh; the "device" behind `adb forward` is PC-P itself."""
+    import socket
+    import subprocess
+    src = open(os.path.join(HERE, "run_instrumented.sh"), encoding="utf-8").read()
+
+    def part(a, b):
+        return src[src.index(a):src.index(b)]
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    (tmp_path / "out").mkdir(parents=True)
+    script = "\n".join(['ROOT="%s"; CI=$ROOT/android/ci; TMP="%s"; OUT="%s"; PY="%s"; FAILED=0; PIDS=()' % (
+        os.path.abspath(os.path.join(HERE, "..", "..")), tmp_path / "tmp", tmp_path / "out", sys.executable),
+        "PEER_PORT=%d; PEER_FORWARD=%d; PEER_WAIT=5" % (port, port), 'log() { echo "$*"; }; adb() { :; }; adbs() { :; }',
+        part("pc_test_id() {", "start_pc() {"), part("declare -A PC_PID", "# An --app-dir with"),
+        part("stop_pc() {", "# Same port and folders"), part("PEER_PORT=${PEER_PORT", "# The emulator's Wi-Fi network"),
+        steps, 'echo "FAILED=$FAILED"; stop_pc P'])
+    r = subprocess.run(["bash", "-uo", "pipefail", "-c", script], capture_output=True, text=True, timeout=120)
+    return r.stdout + r.stderr
+
+
+def test_peer_steps(tmp_path):
+    out = _peer_steps(tmp_path / "a", "peer_start && peer_check; peer_browse; peer_done; peer_send 3; peer_done; check_peer_got 3")
+    assert "FAILED=0" in out and "peer_done: peer_ci send type=phone files=3 results=saved,saved,saved ok" in out, out
+    assert "peer_done: peer_ci browse type=phone folders=6 files=11 " in out and "check_peer_got 3: OK" in out, out
+
+
+def test_peer_steps_notice_trouble(tmp_path):
+    out = _peer_steps(tmp_path / "b", "peer_start; peer_close_after 1; peer_send 2; peer_done; echo \"then=$FAILED\"; FAILED=0; "
+                                      "check_peer_got 1; echo \"kept=$FAILED\"; check_peer_got 1; echo \"none=$FAILED\"; FAILED=0; peer_done")
+    assert "then=1" in out and "closed" in out and "kept=0" in out and "none=1" in out and "FAILED=1" in out, out
+
+
+def test_the_peer_runs_in_every_suite():
+    src = open(os.path.join(HERE, "run_instrumented.sh"), encoding="utf-8").read()
+    main = src.split("# ---------- main ----------", 1)[1]
+    assert main.count("peer_start && peer_check; } || exit 1") == 1 and '-e peerP "10.0.2.2:$PEER_PORT"' in main
+    ports = re.findall(r"\bstart_pc(?:_tv)? (?:\w+ )?(\d{5})\b", src)
+    assert "PEER_PORT:-18775" in src and ports and "18775" not in ports
+
+
 def _ui(*nodes):
     out = ['<?xml version="1.0" encoding="UTF-8"?><hierarchy rotation="0">']
     for i, (text, pkg, res, cls) in enumerate(nodes):
@@ -760,5 +802,5 @@ def test_every_pc_of_a_suite_has_an_id_of_its_own():
     with open(os.path.join(HERE, "run_instrumented.sh"), encoding="utf-8") as f:
         sh = f.read()
     starts = [b for b in sh.split('(cd "$d/pc" && ')[1:]]
-    assert len(starts) == 2 and all(b.startswith("FERRY_CI=1 exec") for b in starts)
-    assert sh.count('--test-id "$(pc_test_id "$name")"') == 2
+    assert len(starts) == 3 and all(b.startswith("FERRY_CI=1 exec") for b in starts)      # the third: PC-P (Ph39)
+    assert sh.count('--test-id "$(pc_test_id "$name")"') == 2 and sh.count('--test-id "$(pc_test_id P)"') == 1

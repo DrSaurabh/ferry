@@ -56,6 +56,7 @@ import homenet  # noqa: E402
 import local_api  # noqa: E402
 import names  # noqa: E402
 import paths  # noqa: E402
+import peer  # noqa: E402
 import thumbs  # noqa: E402
 import updater  # noqa: E402
 
@@ -112,7 +113,7 @@ ERROR_LOG_NAME = "ferry-error.log"
 SELFTEST_NAME = "ferry-selftest.txt"
 # 2.2 (CP242, M222, PS208): --selftest imports every standard-library module the PC program imports
 # (test_selftest_imports.py keeps this list equal to the real imports) plus the compiled ones it relies on.
-SELFTEST_MODULES = ["__future__", "argparse", "base64", "collections", "collections.abc", "copy", "ctypes", "dataclasses",
+SELFTEST_MODULES = ["__future__", "argparse", "base64", "collections", "collections.abc", "concurrent.futures", "contextlib", "copy", "ctypes", "dataclasses",
                     "email.utils", "errno", "hashlib", "hmac", "http.client", "http.server", "importlib", "io", "ipaddress",
                     "itertools", "json", "mimetypes", "msvcrt", "os", "platform", "queue", "re", "secrets", "select",
                     "shutil", "socket", "socketserver", "ssl", "stat", "struct", "subprocess", "sys", "tempfile",
@@ -1111,9 +1112,12 @@ class Inbox:
             return True
 
     # -- receive -----------------------------------------------------------------------------
-    def receive(self, rfile, length: int, raw_name: str, mtime_ms: Optional[int], trailer: bool = False) -> dict:
+    def receive(self, rfile, length: int, raw_name: str, mtime_ms: Optional[int], trailer: bool = False,
+                expected: Optional[Callable[[], str]] = None) -> dict:
         """Save ``length`` body bytes. ``trailer`` (2.2, S2/M209): the body is the file followed by its 64-hex
-        SHA-256; the hash decides BEFORE the duplicate check and before anything is placed or renamed."""
+        SHA-256; the hash decides BEFORE the duplicate check and before anything is placed or renamed. ``expected``
+        (2.3, a file fetched from another device): called when all bytes are there, gives that hash; what it raises ends
+        the call with nothing kept."""
         name = sanitize_name(raw_name, self.path, self.is_win)
         tail = b""
         if trailer:
@@ -1161,6 +1165,8 @@ class Inbox:
                     tail += b
                 if tail.decode("ascii", "replace").lower() != h.hexdigest() or self._take_flip():
                     raise HashMismatch()
+            if expected is not None and expected() != h.hexdigest():
+                raise HashMismatch()
             try:
                 os.fsync(f.fileno())                 # on disk before we report "saved"
             except OSError as e:
@@ -2569,7 +2575,7 @@ class DiscoveryResponder:
             return None
         info = self.reply_info()
         reply = {"app": "ferry", "protocol": PROTOCOL, "nonce": nonce, "name": info.get("name"),
-                 "device_type": "pc", "port": info.get("port"), "version": VERSION}
+                 "device_type": info.get("type", "pc"), "port": info.get("port"), "version": VERSION}
         if info.get("id"):                                   # 2.3 (H248); raw UTF-8 keeps every name under 512 bytes
             reply["id"] = info["id"]
         return json.dumps(reply, ensure_ascii=False).encode("utf-8", "replace")
@@ -2971,6 +2977,8 @@ class FerryHandler(BaseHTTPRequestHandler):
             chunked = self.headers.get("Transfer-Encoding") and self.headers.get("Content-Length") is None   # a 411
             self.rfile = body = _BodyReader(self.rfile, DRAIN_LIMIT if chunked else self.content_length() or 0)
         try:
+            if self.app.plays is not None:                              # 2.3 CI only (CP313): the peer that plays a phone
+                return self.app.plays.handle(self, method, path)
             if path == "/local" or path.startswith("/local/"):          # 2.2 the Ferry window (design §9.2)
                 local = getattr(self.app, "local", None)
                 return local.handle(self, method, path) if local is not None else self.not_found()
@@ -3934,12 +3942,31 @@ def dest_inbox(app: "AppContext", real: str) -> "Inbox":
         return ib
 
 
+def receive_from_peer(app: AppContext, rfile, length: int, name: str, mtime_ms: Optional[int],
+                      expected: Callable[[], str]) -> dict:
+    """2.3 (design 5.1): a file that peer.py fetches goes the way of every arriving file; errors as PeerError."""
+    inbox = app.inbox
+    free = inbox.free_bytes()
+    if free is not None and free < length + DISK_MARGIN:
+        raise peer.PeerError("disk_full")
+    try:
+        return inbox.receive(rfile, length, name, mtime_ms, expected=expected)
+    except HashMismatch:
+        raise peer.PeerError("hash_mismatch")
+    except UploadAborted:
+        raise peer.PeerError("gone", "cut")
+    except DiskFull:
+        raise peer.PeerError("disk_full")
+    except WriteError as e:
+        raise peer.PeerError("not_saved", text=str(e))
+
+
 def make_app(cfg: Config, console: Console, primary: Optional[str], is_win: bool = IS_WIN,
              app_dir: Optional[str] = None, free_override: Optional[int] = None,
              reqlog: Optional[RequestLog] = None, logs_dir: Optional[str] = None,
              state: Optional[State] = None, guide_path: Optional[str] = None,
              homenets: Optional["homenet.HomeNets"] = None, data_dir: Optional[str] = None,
-             fs_test_root: Optional[str] = None, device_id: Optional[str] = None) -> AppContext:
+             fs_test_root: Optional[str] = None, device_id: Optional[str] = None, test_peers=()) -> AppContext:
     pc_name = names.default_name()
     app = AppContext(cfg=cfg, console=console, primary=primary, primary_url=page_url(primary, cfg.port),
                      pc_name=pc_name, device_id=device_id, reqlog=reqlog, state=state, guide_path=guide_path or os.path.join(HERE, GUIDE_NAME),
@@ -3965,6 +3992,9 @@ def make_app(cfg: Config, console: Console, primary: Optional[str], is_win: bool
     app.outbox = Outbox(cfg.outbox, console.log, is_win,
                         url_base=lambda: app.primary_url or "http://<PC address>:%d" % cfg.port)
     app.tracker = TransferTracker(console.note, is_win)
+    app.peers = peer.Peers(lambda: {"id": app.device_id, "name": app.pc_name}, app.homenets, test_peers)   # 2.3 Ph39
+    app.peer_jobs = peer.PeerJobs(app.peers.client, lambda *a: receive_from_peer(app, *a), app.tracker, event_line)
+    app.plays = None                                                # 2.3 CI only: tools/phone_peer.py
     app.bundle = AppBundle(app_dir or APP_DIR)
     app.devlogs = DeviceLogStore(logs_dir or os.path.join(DATA_DIR, LOGS_DIR_NAME), is_win, note=console.note)
     app.logs_dir = logs_dir or os.path.join(DATA_DIR, LOGS_DIR_NAME)
@@ -4264,6 +4294,14 @@ def _discovery_port(v: str):
     return n
 
 
+def _test_peers(v: str) -> List[Tuple[str, int]]:
+    out = []
+    for one in filter(None, v.split(",")):
+        host, _, port = one.rpartition(":")
+        out.append((str(ipaddress.IPv4Address(host)), int(port)))
+    return out
+
+
 def parse_args(argv=None):
     p = argparse.ArgumentParser(
         prog="ferry", description="Ferry - move files between your phone / Fire TV and this PC over Wi-Fi.",
@@ -4285,16 +4323,29 @@ def parse_args(argv=None):
     p.add_argument("--test-adapters", choices=["none"], default=None, help=argparse.SUPPRESS)
     p.add_argument("--test-flip-hash", type=int, choices=[1, 2], default=None, help=argparse.SUPPRESS)
     p.add_argument("--test-id", default=None, help=argparse.SUPPRESS)           # 2.3 (CP321): several Ferrys on one host
+    p.add_argument("--test-peers", type=_test_peers, default=None, help=argparse.SUPPRESS)   # 2.3 Ph39 (CP320)
+    p.add_argument("--device-type", choices=["phone"], default=None, help=argparse.SUPPRESS)  # 2.3 Ph39 (CP313) ...
+    p.add_argument("--test-close-after", type=int, default=None, help=argparse.SUPPRESS)      # ... and how it misbehaves
+    p.add_argument("--test-busy", type=int, default=None, help=argparse.SUPPRESS)
+    p.add_argument("--test-slow-hash", type=float, default=None, help=argparse.SUPPRESS)
+    p.add_argument("--test-note", default=None, help=argparse.SUPPRESS)
     p.add_argument("--fs-test-root", default=None, help=argparse.SUPPRESS)      # Ph25b (CP217): explorer drive "T"
     a = p.parse_args(argv)
     if a.port is not None and not (0 <= a.port <= 65535):
         p.error("port must be 1-65535")
-    used = [f for f, v in (("--test-adapters", a.test_adapters), ("--test-flip-hash", a.test_flip_hash),
-                           ("--fs-test-root", a.fs_test_root), ("--test-id", a.test_id)) if v is not None]
+    phone = [("--test-close-after", a.test_close_after), ("--test-busy", a.test_busy),
+             ("--test-slow-hash", a.test_slow_hash), ("--test-note", a.test_note)]
+    used = [f for f, v in [("--test-adapters", a.test_adapters), ("--test-flip-hash", a.test_flip_hash),
+                           ("--fs-test-root", a.fs_test_root), ("--test-id", a.test_id), ("--test-peers", a.test_peers),
+                           ("--device-type", a.device_type)] + phone if v is not None]
     if used and not ci_flags_allowed():
         p.error("%s is a test switch for Ferry's own checks only" % ", ".join(used))
     if a.test_id is not None and not names.id_ok(a.test_id):
         p.error("--test-id is 16 characters of 0-9 a-f")
+    if a.device_type is None and any(v is not None for _f, v in phone):
+        p.error("%s need --device-type phone" % ", ".join(f for f, v in phone if v is not None))
+    if a.device_type is not None and not (a.fs_test_root and a.test_id):
+        p.error("--device-type phone needs --fs-test-root and --test-id")
     return a
 
 
@@ -4366,7 +4417,8 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
         app = make_app(cfg, console, primary, app_dir=args.app_dir, free_override=args.test_free_bytes,
                        reqlog=reqlog, logs_dir=logs_dir, state=state, homenets=homenets, data_dir=DATA_DIR,
                        fs_test_root=os.path.abspath(args.fs_test_root) if args.fs_test_root else None,
-                       device_id=args.test_id or names.this_device_id(state, reqlog.event))   # 2.3 (H248, CP321)
+                       device_id=args.test_id or names.this_device_id(state, reqlog.event),   # 2.3 (H248, CP321)
+                       test_peers=args.test_peers or ())
         app.inbox.flip_hash = args.test_flip_hash or 0      # CI only (CP223)
         app.inbox.flip_down = args.test_flip_hash or 0      # CI only (Ph27a): the next n fs/hash answers too
         try:
@@ -4393,6 +4445,13 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
     app.primary_url = page_url(primary, cfg.port)
     app.config, app.config_problems = conf, conf_problems
     use_name(app)
+    if args.device_type == "phone":              # CI only (CP313); the file isn't in the zip
+        sys.path.insert(1, os.path.join(HERE, "tools"))
+        import importlib
+        phone_peer = importlib.import_module("phone_peer")
+        app.plays = phone_peer.PhonePeer(sys.modules[__name__], app, os.path.abspath(args.fs_test_root),
+                                         args.test_close_after, args.test_busy or 0, args.test_slow_hash or 0, args.test_note)
+        app.pc_name = app.config.get("name") or phone_peer.NAME
     app.config_path, app.config_mtime = conf_path, config.file_mtime(conf_path)
     app.windowless = windowless and not harness
     app.restart_requested = False
@@ -4445,7 +4504,8 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
     discovery = None
     if args.discovery_port is not None:
         discovery = DiscoveryResponder(args.discovery_port, lambda: {"name": app.pc_name, "port": cfg.port,
-                                                                       "id": app.device_id},
+                                                                       "id": app.device_id,
+                                                                       "type": args.device_type or "pc"},
                                        console, reqlog,
                                        address_hint=lambda: "%s:%d" % (primary or "the PC's address", cfg.port),
                                        is_home=app.homenets.is_home,

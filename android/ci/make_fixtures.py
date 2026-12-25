@@ -340,6 +340,12 @@ if __name__ == "__main__":
         update_tree(sys.argv[2])
     elif len(sys.argv) == 3 and sys.argv[1] == "fs-tree":
         fs_tree(sys.argv[2])
+    elif len(sys.argv) == 3 and sys.argv[1] == "phone-tree":     # 2.3 Ph39: the files of PC-P, the peer that plays a phone
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "pc"))
+        sys.path.insert(1, os.path.join(sys.path[0], "tools"))
+        import phone_peer
+        with open(os.path.join(OUT, "film-one.mp4"), "rb") as f:
+            phone_peer.phone_tree(sys.argv[2], lambda n: fs_photo(3000 + n), f.read())
     elif "--frame-counter" in sys.argv:  # Ph29a: only the new clip (the others stay byte-identical)
         frame_counter_mp4(os.path.join(OUT, "frame-counter.mp4"))
     elif "--films" in sys.argv:

@@ -114,6 +114,69 @@ start_pc_tv() {
   APPDIR=$TMP/T-app start_pc T "$port" "$@"
 }
 
+# ---------- 2.3 Ph39 (CP313, plan §4.3): PC-P, the peer that plays a phone ----------
+# The emulator reaches it at 10.0.2.2:18775 (args peerP and peerId); its files: make_fixtures.py phone-tree.
+# Steps for suite files:
+#   peer_start [flags]     start it, or start it again with these flags (--test-busy=2, --test-slow-hash=3, --test-note=partial …)
+#   peer_close_after N     start it again; it "closes Ferry" after N uploads
+#   peer_browse            in the background, as soon as the device answers: the PC's client lists the device under test and
+#                          fetches every file, with checksums
+#   peer_send N            the same, sends N made-up files to it
+#   peer_done              (host step after the class) waits for the one started last; an error fails the suite
+#   check_peer_got N       PC-P has received N files, no half ones; empties its inbox
+PEER_PORT=${PEER_PORT:-18775}
+PEER_FORWARD=${PEER_FORWARD:-18966}      # adb forward to the device's own server, 8766
+PEER_JOB=""
+peer_start() {
+  local d=$TMP/P
+  if [ ! -d "$d/pc" ]; then
+    mkdir -p "$d/inbox" "$d/outbox" "$d/data" && cp -r "$ROOT/pc" "$d/pc" && rm -rf "$d/pc/tests"
+    "$PY" "$CI/make_fixtures.py" phone-tree "$d/tree" || return 1
+  fi
+  if [ -n "${PC_PID[P]:-}" ]; then stop_pc P; wait "${PC_PID[P]}" 2>/dev/null; fi
+  (cd "$d/pc" && FERRY_CI=1 exec "$PY" -u ferry.py --no-open --port "$PEER_PORT" --discovery-port off --device-type phone \
+      --test-id "$(pc_test_id P)" --fs-test-root "$d/tree" --inbox "$d/inbox" --outbox "$d/outbox" --data-dir "$d/data" \
+      "$@") >> "$OUT/console-P.txt" 2>&1 &
+  PIDS+=($!)
+  PC_PID[P]=$!
+  PC_PORT[P]=$PEER_PORT
+  wait_pc_ready P "$PEER_PORT" && log "peer_start $*"
+}
+peer_close_after() { peer_start "--test-close-after=$1" || FAILED=1; }
+peer_ci() { timeout 600 "$PY" "$ROOT/pc/tools/peer_ci.py" "$@"; }
+# At the start of every suite: the client and PC-P understand each other on this host; the emulator's way is only logged.
+peer_check() {
+  local out to=127.0.0.1:$PEER_PORT
+  if out=$(peer_ci browse "$to" --min 11 2>&1 && peer_ci send 2 "$to" 2>&1); then log "peer_check: $(echo "$out" | tr '\n' ';')"
+  else log "peer_check FAILED: $out"; return 1; fi
+  check_peer_got 2
+  log "peer_check from the emulator: $(adbs "printf 'GET /api/v1/info HTTP/1.0\r\n\r\n' | nc -w 3 10.0.2.2 $PEER_PORT" 2>&1 | grep -o '"device_type": *"[a-z]*"' || echo "no answer (or no nc)")"
+}
+peer_run() {
+  adb forward "tcp:$PEER_FORWARD" tcp:8766 > /dev/null 2>&1
+  peer_ci "$@" "127.0.0.1:$PEER_FORWARD" --wait "${PEER_WAIT:-180}" > "$OUT/peer-job.txt" 2>&1 &
+  PEER_JOB=$!
+  log "peer $*: started"
+}
+peer_browse() { peer_run browse; }
+peer_send() { peer_run send "$1"; }
+peer_done() {
+  local rc=0
+  [ -n "$PEER_JOB" ] && wait "$PEER_JOB" || rc=$?
+  PEER_JOB=""
+  adb forward --remove "tcp:$PEER_FORWARD" > /dev/null 2>&1
+  if [ "$rc" = 0 ]; then log "peer_done: $(tail -1 "$OUT/peer-job.txt")"
+  else log "peer_done FAILED ($rc): $(tail -3 "$OUT/peer-job.txt" | tr '\n' ' ')"; FAILED=1; fi
+}
+check_peer_got() {
+  local n half
+  n=$(ls "$TMP/P/inbox" | wc -l)
+  half=$(ls -A "$TMP/P/inbox" | grep -c '^\.ferry-')
+  if [ "$n" = "$1" ] && [ "$half" = 0 ]; then log "check_peer_got $1: OK"
+  else log "check_peer_got $1 FAILED: $n files, $half half ones"; FAILED=1; fi
+  rm -rf "$TMP/P/inbox"/* 2>/dev/null
+}
+
 # The emulator's Wi-Fi network must have a route before the app can reach 10.0.2.2 on it (Ph6: once, on a cold-boot
 # retry, every class failed with "PC not found" and ENETUNREACH). Waits up to 45 s for a wlan0 route; if there is
 # none, Wi-Fi is switched off and on once and waited for again. Only logs; the classes judge.
@@ -500,6 +563,8 @@ case $suite in
   *)  { start_pc A 18765 "$CI/fixtures/report.pdf" && start_pc_tv 18769 && start_pc_fs; } || exit 1 ;;   # PC-T: TV layout on API 25 (O6); tv28 the same PCs; Ph30: PC-F (EpubReaderTest)
 esac
 
+{ peer_start && peer_check; } || exit 1        # Ph39: PC-P runs in every suite
+
 GPS_NAME=IMG_20250101_120000.jpg
 SHARE_GPS_NAME=IMG_20250102_130000.jpg
 SHARE_ORIG_NAME=IMG_20250103_140000.jpg
@@ -508,7 +573,7 @@ GPS_SHA=$(sha256sum "$CI/fixtures/gps.jpg" | cut -d' ' -f1)
 # Where the app keeps screenshots/probe files [CP16]: the shell can't read Android/data on API 30 TV (Ph0b).
 # tv28 (Ph21d, CP208): API 28 still lets the shell read Android/data, like API 25.
 case $suite in tv) STORE=internal ;; *) STORE=external ;; esac
-INST_ARGS=(-e pcA 10.0.2.2:18765 -e pcB 10.0.2.2:18766 -e pcU 10.0.2.2:18767 -e pcE 10.0.2.2:18768 -e pcD 10.0.2.2:18770 -e pcF 10.0.2.2:18771 -e pcI1 10.0.2.2:18772 -e pcI2 10.0.2.2:18773 -e suite "$suite" -e store "$STORE" -e gpsName "$GPS_NAME" -e shareGpsName "$SHARE_GPS_NAME" -e shareOrigName "$SHARE_ORIG_NAME" -e shareFileName "$SHARE_FILE_NAME" -e gpsSha "$GPS_SHA" -e bigName BIG_300MB.jpg -e screenOffName SCREENOFF_280MB.jpg)
+INST_ARGS=(-e pcA 10.0.2.2:18765 -e pcB 10.0.2.2:18766 -e pcU 10.0.2.2:18767 -e pcE 10.0.2.2:18768 -e pcD 10.0.2.2:18770 -e pcF 10.0.2.2:18771 -e pcI1 10.0.2.2:18772 -e pcI2 10.0.2.2:18773 -e peerP "10.0.2.2:$PEER_PORT" -e peerId "$(pc_test_id P)" -e suite "$suite" -e store "$STORE" -e gpsName "$GPS_NAME" -e shareGpsName "$SHARE_GPS_NAME" -e shareOrigName "$SHARE_ORIG_NAME" -e shareFileName "$SHARE_FILE_NAME" -e gpsSha "$GPS_SHA" -e bigName BIG_300MB.jpg -e screenOffName SCREENOFF_280MB.jpg)
 # API 25 image: its only network is reported as cellular, so the app uses the debug NET=any override [PR2].
 if [ "$suite" = api25 ]; then INST_ARGS+=(-e app.ferry.debug.NET any); fi
 
