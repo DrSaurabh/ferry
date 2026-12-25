@@ -41,6 +41,34 @@ class ClientAgainstFerryPyTest {
         assertTrue(info.capabilities.contains("check_batch"))
     }
 
+    /** 2.3 Ph45 (rule 0, CP322): the real PC refuses what is meant for another one, before a byte is kept. */
+    @Test
+    fun aFileForAnotherPcIsRefused(): Unit = runBlocking {
+        val pc = pc()
+        val bytes = Random(45).nextBytes(3 * 1024 * 1024)
+        val item = itemOf(bytes, "a.jpg")
+        val wrong = FerryClient(FerryHttp.newClient(null, "JVM test"), pc.base, to = "ffffffffffffffff")
+        assertEquals("every instance has its own id (CP321)", pc.testId, wrong.info().id)
+        for (what in listOf("upload", "check-batch")) try {
+            if (what == "upload") wrong.upload(item, app.ferry.core.BytesSource(bytes).open()) {}
+            else wrong.checkBatch(listOf(app.ferry.core.model.CheckFile("a.jpg", 5)))
+            org.junit.Assert.fail("$what was taken")
+        } catch (e: app.ferry.core.net.FerryException.WrongDevice) {
+            // expected
+        }
+        assertEquals(emptyList<String>(), inboxFiles(pc))
+        val right = FerryClient(FerryHttp.newClient(null, "JVM test"), pc.base, to = pc.testId)
+        right.info()
+        val reply = right.upload(item, app.ferry.core.BytesSource(bytes).open()) {}
+        assertEquals("saved", reply.result)
+        // where it lies is what the delete check asks for, read fresh
+        val loc = reply.loc!!
+        assertEquals("a.jpg", loc.parts.last())
+        assertEquals(sha256(bytes), right.fsHash(loc, app.ferry.core.net.HashWait.ms(bytes.size.toLong()), fresh = true)!!.sha256)
+        val there = right.checkBatch(listOf(app.ferry.core.model.CheckFile("a.jpg", bytes.size.toLong(), item.mtimeMs))).results.single()
+        if (there.duplicate != null) assertEquals(loc, there.loc)
+    }
+
     @Test
     fun uploadIsByteIdentical(): Unit = runBlocking {
         val pc = pc()

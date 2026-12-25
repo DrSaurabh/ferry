@@ -70,6 +70,28 @@ class DiscoveryCodecTest {
         assertNull(DiscoveryCodec.parseRequest(req, req.size))
     }
 
+    /** 2.3 (design §1.2): with an id a reply still fits, also with the longest names in scripts that need three or four bytes. */
+    @Test
+    fun aReplyWithAnIdFitsInEveryScript() {
+        val hindi = "कार्यालय".repeat(10)
+        for ((raw, units) in listOf(hindi to 40, "📺".repeat(30) to 40, "\"".repeat(60) to 40, hindi.take(10) + "📱".repeat(20) to 40)) {
+            val b = DiscoveryCodec.reply(DiscoveryReply(nonce = "0123456789abcdef0123456789abcdef", name = raw, deviceType = "phone", port = 65535,
+                version = "2.3.0-dev.12345", id = "0123456789abcdef"))
+            assertTrue("${b.size} bytes for $raw", b.size <= DiscoveryCodec.MAX_BYTES)
+            val p = DiscoveryCodec.parseReply(b, b.size, "0123456789abcdef0123456789abcdef", from)!!
+            assertTrue("${p.name.length} units", p.name.length in units - 1..units)
+            assertEquals("0123456789abcdef", p.id)
+        }
+    }
+
+    @Test
+    fun whatIsNoIdIsNone() {
+        for (id in listOf("\"ABCDEF0123456789\"", "\"123\"", "\"\"", "null")) {
+            val b = """{"app":"ferry","protocol":2,"nonce":"0123abcd","name":"X","device_type":"pc","port":8765,"version":"2","id":$id}""".toByteArray()
+            assertNull(id, DiscoveryCodec.parseReply(b, b.size, "0123abcd", from)!!.id)
+        }
+    }
+
     @Test
     fun nonJsonAndWrongShapesAreNull() {
         for (t in listOf("hello", "", "[1,2]", "{\"app\":\"ferry\"", "\u0000\u0001", "{\"app\":\"other\",\"q\":\"discover\",\"nonce\":\"0123abcd\"}",
