@@ -116,7 +116,7 @@ def test_fs_tree_fixture(tmp_path):
     assert len(photos) == 600
     with open(os.path.join(root, "Photos", "Holiday 600", "IMG_0600.jpg"), "rb") as f:
         assert fsapi.jpeg_size(fsapi.exif_thumbnail(f.read())) == (160, 120)
-    for rel in ("Videos/clip.mp4", "Documents/report.pdf", "Books/Sample book.epub", "Apps/Test.apk",
+    for rel in ("Videos/clip.mp4", "Photos/Films/Film one.mp4", "Photos/Films/Film two.mp4", "Documents/report.pdf", "Books/Sample book.epub", "Apps/Test.apk",
                 ".hidden-file.txt", "Shortcut to notes.lnk", ".config/settings.txt", "Send here"):
         assert os.path.exists(os.path.join(root, *rel.split("/"))), rel
     g = fsguard.FsGuard(fsguard.RootsTable(lambda: fsguard.build_roots(str(tmp_path), str(tmp_path), is_win=False,
