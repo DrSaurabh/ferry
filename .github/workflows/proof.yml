@@ -32,7 +32,6 @@ jobs:
           - { part: dens, api: 28, target: google_apis, arch: x86, profile: pixel_6 }
           - { part: dens, api: 30, target: google_apis, arch: x86, profile: pixel_6 }
           - { part: dens, api: 34, target: google_apis, arch: x86_64, profile: pixel_6 }
-          - { part: dens, api: 36, target: google_apis, arch: x86_64, profile: pixel_6 }
     name: ${{ matrix.part }} ${{ matrix.api }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40

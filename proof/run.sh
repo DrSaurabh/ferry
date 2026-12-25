@@ -4,15 +4,15 @@ part=$1 api=$2; P=app.ferry.proof; F=android/ci/fixtures
 s() { timeout 60 adb shell "$@" | tr -d '\r'; }
 run() { echo "== $*"; timeout "$1" adb shell am instrument -w "${@:2}" $P.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tail -25; }
 dump() { echo "=== PROOF lines"; timeout 60 adb logcat -d -v raw -s PROOF:I | tr -d '\r' | grep '^P[0-9]'
-  mkdir -p shots; timeout 90 adb pull /sdcard/Android/data/$P/files/shots shots 2>&1 | tail -1
+  mkdir -p shots/in; for n in $(s run-as $P ls files/shots 2>/dev/null); do timeout 20 adb exec-out run-as $P cat files/shots/$n > shots/in/$n; done; timeout 90 adb pull /sdcard/Android/data/$P/files/shots shots 2>&1 | tail -1
   for f in $(find shots -name '*.png' | head -40); do echo "FERRY_PNG_BEGIN $(basename "$f")"; base64 -w 0 "$f"; echo; echo FERRY_PNG_END; done; }
 trap dump EXIT
-adb logcat -G 16M; adb logcat -c
+timeout 20 adb shell settings put global hide_error_dialogs 1; adb logcat -G 16M; adb logcat -c
 s settings put global policy_control immersive.full=*; s settings put secure immersive_mode_confirmations confirmed
 adb install -r apks/app-debug.apk; adb install -r apks/app-debug-androidTest.apk
 if [ "$part" = dens ]; then
-  run 400 -e class $P.PagingTest#t10_end -e layout phone
-  for d in 394 403 408 420 500 612; do s wm density $d; sleep 4; run 120 -e class $P.PagingTest#t7_density -e layout dens; done; exit 0
+  run 400 -e class $P.PagingTest#t11_last -e layout phone
+  [ "$api" = 34 ] && for d in 394 408 420 500 612; do s wm density $d; sleep 4; run 120 -e class $P.PagingTest#t7_density -e layout dens; done; exit 0
 fi
 if [ "$part" != files ]; then
   s wm size; s wm density; run 900 -e class $P.PagingTest -e layout $part; exit 0

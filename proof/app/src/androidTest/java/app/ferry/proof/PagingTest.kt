@@ -40,7 +40,7 @@ class PagingTest {
     private val asked = CopyOnWriteArrayList<String>()
     private var density = 1f
     private var cssW = 0; private var vw = 0; private var vh = 0
-    private val shotDir get() = File(ins.targetContext.getExternalFilesDir(null), "shots").apply { mkdirs() }
+    private val shotDir get() = File(ins.targetContext.filesDir, "shots").apply { mkdirs() }
 
     private fun out(s: String) = proof("P1|$api|$layout|$s")
     private fun <T> main(f: () -> T): T { var r: T? = null; var e: Throwable? = null
@@ -337,5 +337,18 @@ class PagingTest {
             out("end|$c zoom $z|pages $n|$l|contentHeight $ch view $vh|$v")
         }
         extraCss = ""
+    }
+
+    /** WebView 83: the last page of a very long chapter came out blank. Is it lost, late, or cured by an extra column? */
+    @Test fun t11_last() {
+        setUp(); val mark = "p:last-child{border-left:4px solid #FF00FF!important}"
+        for (extra in listOf("", "body::after{content:'';display:block;break-before:column;-webkit-column-break-before:always;height:1px}")) for (z in listOf(100, 120, 130, 140, 200)) {
+            extraCss = mark + extra; main { w.settings.textZoom = z }; val st = load("plain.html").third; val n = pagesOf(st.last); val step = stepOf(st.last, n)
+            fun go(p: Int, ms: Long): String { main { w.scrollTo((p * step).roundToInt(), 0) }; Thread.sleep(ms); val s = shot(); if (z == 200) save(s, "last-${extra.isNotEmpty()}-$z-${n - p}"); return "ink ${hasInk(s)} last paragraph ${s.px.any { magenta(it) }}" }
+            out("last|extra column ${extra.isNotEmpty()}|zoom $z|pages $n|third last: ${go(n - 3, 800)}|second last: ${go(n - 2, 800)}|last: ${go(n - 1, 800)}|after 5 s: ${go(n - 1, 5000)}|away and back: ${go(0, 500).take(0)}${go(n - 1, 1500)}")
+        }
+        extraCss = ""
+        if (api == 28) { main { w.settings.textZoom = 100 }; val st = load("big.html", 60000).third; val n = pagesOf(st.last); val step = stepOf(st.last, n); val ch = main { (w.contentHeight * w.scale).toInt() }
+            for (p in listOf(n - 2, n - 1)) for (y in listOf(0, vh * 92 / 100, 5 * vh, ch / 2)) { main { w.scrollTo((p * step).roundToInt(), y) }; Thread.sleep(6000); val s = shot(); save(s, "limit-$p-$y"); out("limit|page $p of $n|y $y -> ${main { w.scrollY }} of $ch|ink ${hasInk(s)}") } }
     }
 }
