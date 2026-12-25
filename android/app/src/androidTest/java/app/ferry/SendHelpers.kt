@@ -153,6 +153,15 @@ object SendHelpers {
         throw AssertionError("'$text' kept going stale")
     }
 
+    /** 2.3 Ph46: on a small screen (API 25 image, 320×640) a row of a list may be below the edge: swipe up to it. */
+    fun scrollToText(text: String) {
+        repeat(4) {
+            if (hasFresh(By.text(text))) return
+            device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 2, 20)
+            device.waitForIdle()
+        }
+    }
+
     /**
      * Ph27a (B280): a node with exactly [text], or null after [timeoutMs]. On API 34 UiAutomation's node cache can keep
      * a Compose node's old text after only that text changed (BackEverywhereTest:101 — the album chip still read

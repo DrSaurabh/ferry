@@ -108,6 +108,8 @@ class SaveToPhoneTest {
             // ---- A video from the preview overlay's action → Movies/Ferry.
             sc.onActivity { a -> a.nav!!.popTo(Screen.PcFolder(t)) }
             PhoneNav.waitScreen(sc, Screen.PcFolder(t))
+            SendHelpers.waitText("Documents", 15_000)
+            SendHelpers.scrollToText("Videos")
             SendHelpers.tap("Videos")
             PhoneNav.waitScreen(sc, Screen.PcFolder(t.child("Videos")))
             SendHelpers.waitUntil("Videos listed", 15_000) { PcProbe.loc == t.child("Videos") }
