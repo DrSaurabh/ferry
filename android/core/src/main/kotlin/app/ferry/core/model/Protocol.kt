@@ -1,5 +1,6 @@
 package app.ferry.core.model
 
+import app.ferry.core.fs.FsLoc
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -19,6 +20,8 @@ data class PcInfo(
     @SerialName("app_version_code") val appVersionCode: Long? = null,
     /** 2.1 (M18): the PC's clock, for `clock peer=pc offset_ms=`; null from a 2.0 PC. */
     @SerialName("time_ms") val timeMs: Long? = null,
+    /** 2.3 (design §1.1): 16 hex; null from a 2.2 device. */
+    val id: String? = null,
 )
 
 /** 2.1 `POST /api/v1/logs` reply (plan §2.3). */
@@ -42,7 +45,11 @@ data class CheckFile(
 data class CheckBatchRequest(val files: List<CheckFile>)
 
 @Serializable
-data class CheckResult(val duplicate: String? = null)
+data class CheckResult(
+    val duplicate: String? = null,
+    /** 2.3: where that file lies; null from a 2.2 PC. */
+    val loc: FsLoc? = null,
+)
 
 @Serializable
 data class CheckBatchReply(
@@ -62,6 +69,10 @@ data class UploadReply(
     val verified: Boolean? = null,
     /** 2.2 (B12): what the saved file holds, `yes|no|zeroed|unknown` (the PC's own EXIF check); null from a 2.1 PC. */
     val gps: String? = null,
+    /** 2.3 (PC, also for `skipped`): where the file lies now; the delete check needs it (design §7). */
+    val loc: FsLoc? = null,
+    /** 2.3 (phone, TV): false = the file arrived without its date (H240). */
+    @SerialName("date_kept") val dateKept: Boolean? = null,
 )
 
 /** 2.2 PC capability strings (plan §2.4). */
@@ -69,6 +80,11 @@ object PcCaps {
     const val SHA256_TRAILER = "sha256_trailer"
     const val FS = "fs"
     const val DEST = "dest"
+    /** 2.3: takes files (every PC does, a 2.2 one doesn't say so). */
+    const val UPLOAD = "upload"
+    /** 2.3 (PC): `loc` in the answers of `upload` and `check-batch`. */
+    const val LOC = "loc"
+    const val SHORTCUTS = "shortcuts"
 
     /** The PC serves the explorer API (2.2, X1); a 2.1 PC does not (M223: the PC tab says so). */
     fun fs(info: PcInfo): Boolean = FS in info.capabilities

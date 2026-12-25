@@ -534,7 +534,7 @@ class MiniHttpServer(
         }
 
         override fun file(req: HttpRequest, src: RangeSource, name: String, mime: String, extra: List<Pair<String, String>>) {
-            begin()
+            check(!sent) { "response already sent" }
             val size = src.length
             val etag = "\"${src.etag}\""
             val ifRange = req.headers["if-range"]?.trim()
@@ -545,6 +545,7 @@ class MiniHttpServer(
             }
             val common = listOf("Accept-Ranges" to "bytes", "ETag" to etag)
             if (r is RangeParser.R.Invalid) {
+                begin()
                 out.write(head(416, null, 0, common + ("Content-Range" to "bytes */$size")))
                 out.flush()
                 return
@@ -564,12 +565,15 @@ class MiniHttpServer(
                 length = size
                 200
             }
-            out.write(head(code, mime, length, hdrs))
             if (req.method == "HEAD") {
+                begin()
+                out.write(head(code, mime, length, hdrs))
                 out.flush()
                 return
             }
             src.openAt(start).use { input ->
+                begin()
+                out.write(head(code, mime, length, hdrs))
                 val buf = ByteArray(64 * 1024)
                 var left = length
                 while (left > 0) {

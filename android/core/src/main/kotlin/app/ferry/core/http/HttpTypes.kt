@@ -1,5 +1,7 @@
 package app.ferry.core.http
 
+import app.ferry.core.Limits23
+
 /**
  * Types of [MiniHttpServer] (plan §3.2, design §7).
  *
@@ -35,7 +37,8 @@ interface HttpResponder {
 
     /**
      * GET/HEAD, 200/206/416, Accept-Ranges, ETag, If-Range. [extra] headers go on the 200/206 answer
-     * (Ph32: copy responses carry `X-Ferry-Sha256`).
+     * (Ph32: copy responses carry `X-Ferry-Sha256`). 2.3: [src] is opened before anything is sent; if that throws,
+     * the request can still be answered otherwise.
      */
     fun file(req: HttpRequest, src: RangeSource, name: String, mime: String, extra: List<Pair<String, String>> = emptyList())
 
@@ -60,7 +63,11 @@ fun interface StreamHandler {
 }
 
 /** 2.3: bodies being received at once by all stream routes of one server (above: 503 `busy`); [stallMs] without a byte = cut. */
-data class StreamLimits(val perAddress: Int = 2, val total: Int = 4, val stallMs: Int = 60_000)
+data class StreamLimits(
+    val perAddress: Int = Limits23.UPLOADS_PER_ADDRESS,
+    val total: Int = Limits23.UPLOADS_TOTAL,
+    val stallMs: Int = Limits23.UPLOAD_STALL_MS,
+)
 
 /** In-memory [RangeSource] (tests, small payloads). */
 class BytesRangeSource(private val bytes: ByteArray, override val etag: String = "${bytes.size}") : RangeSource {

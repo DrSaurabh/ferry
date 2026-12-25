@@ -29,6 +29,8 @@ data class DiscoveryReply(
     @SerialName("device_type") val deviceType: String = "",
     val port: Int = 0,
     val version: String = "",
+    /** 2.3 (design §1.2): 16 hex; left out when there is none. */
+    val id: String? = null,
 )
 
 /** A device that answered a discovery broadcast; [host] is the datagram's source address. */
@@ -39,4 +41,6 @@ data class Peer(
     val port: Int,
     val version: String,
     val protocol: Int,
+    /** 2.3; null = a 2.2 device, known by its name. */
+    val id: String? = null,
 )

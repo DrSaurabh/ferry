@@ -14,6 +14,9 @@ data class FsLoc(val root: String, val parts: List<String> = emptyList()) {
     fun parent(): FsLoc? = if (parts.isEmpty()) null else FsLoc(root, parts.dropLast(1))
 }
 
+/** 2.3: the only way down from a listed entry: its key if it has one, never the name shown. */
+fun FsLoc.child(e: FsEntry): FsLoc = child(e.key ?: e.name)
+
 /** One `fs/list` entry; [kind] = folder|photo|video|pdf|text|book|apk|other (design §8.4). */
 @Serializable
 data class FsEntry(
@@ -23,6 +26,8 @@ data class FsEntry(
     @SerialName("mtime_ms") val mtimeMs: Long = 0,
     val thumb: Boolean = false,
     @SerialName("online_only") val onlineOnly: Boolean = false,
+    /** 2.3 (design §2.2): what goes back in the place instead of [name] when names aren't unique (albums, photos). */
+    val key: String? = null,
 ) {
     val isFolder: Boolean get() = kind == FsKind.FOLDER
     val isMedia: Boolean get() = kind == FsKind.PHOTO || kind == FsKind.VIDEO
@@ -52,7 +57,11 @@ data class FsRoot(
 }
 
 @Serializable
-data class FsRoots(val roots: List<FsRoot> = emptyList())
+data class FsRoots(
+    val roots: List<FsRoot> = emptyList(),
+    /** 2.3 (design §2.2): no_access | partial | own_files_only | no_location; unknown ones are ignored. */
+    val note: String? = null,
+)
 
 /** `fs/list` answer: [path] = display names from the root's label ("C:", "Photos", …), one page of [entries]. */
 @Serializable
@@ -60,6 +69,8 @@ data class FsListing(
     val path: List<String> = emptyList(),
     val entries: List<FsEntry> = emptyList(),
     val total: Int = 0,
+    /** 2.3: as in [FsRoots]. */
+    val note: String? = null,
 )
 
 /** One `fs/search` result: [parts] = from the root down to the item itself (its name is the last part). */
