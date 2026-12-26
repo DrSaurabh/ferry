@@ -704,6 +704,13 @@ def test_peer_steps_notice_trouble(tmp_path):
     assert "then=1" in out and "closed" in out and "kept=0" in out and "none=1" in out and "FAILED=1" in out, out
 
 
+def test_peer_closes_and_opens_again(tmp_path):
+    """2.3 Ph50: the second send comes while it is closed and is refused; opened again it takes the rest, nothing twice."""
+    out = _peer_steps(tmp_path / "c", "peer_start; peer_close_then_open 1 9; peer_send 2; peer_done; echo \"closed=$FAILED\"; FAILED=0; "
+                                      "sleep 9; peer_send 2; peer_done; peer_opened; check_peer_got 2; peer_start; echo \"again=$FAILED\"")
+    assert "closed=1" in out and "peer_opened: OK" in out and "check_peer_got 2: OK" in out and "again=0" in out and "FAILED=0" in out, out
+
+
 def test_the_peer_runs_in_every_suite():
     src = open(os.path.join(HERE, "run_instrumented.sh"), encoding="utf-8").read()
     main = src.split("# ---------- main ----------", 1)[1]

@@ -141,4 +141,20 @@ class CastFileServerTest {
         }
         get(s.urlFor(0, "127.0.0.1")) { r -> assertEquals(null, r.header(CastFile.HASH_HEADER)) }
     }
+
+    /** 2.3 Ph50: of many files to copy each is hashed when its turn comes, once. */
+    @Test
+    fun aFileIsHashedOnceAndOnlyWhenItIsNeeded() {
+        val hex = "cd".repeat(32)
+        var n = 0
+        val f = CastFile("a.jpg", "image/jpeg", BytesRangeSource(photo, "h1"), hash = { n++; hex })
+        val s = CastFileServer(listOf(items[0], f), 0, token)
+        servers += s
+        s.start()
+        get(s.urlFor(0, "127.0.0.1")) { r -> assertEquals(null, r.header(CastFile.HASH_HEADER)) }
+        assertEquals(0, n)
+        assertEquals(hex, f.checked)
+        repeat(2) { get(s.urlFor(1, "127.0.0.1")) { r -> assertEquals(hex, r.header(CastFile.HASH_HEADER)) } }
+        assertEquals(1, n)
+    }
 }

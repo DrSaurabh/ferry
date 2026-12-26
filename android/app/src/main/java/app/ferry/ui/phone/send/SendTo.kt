@@ -3,6 +3,7 @@ package app.ferry.ui.phone.send
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ferry.AppGraph
+import app.ferry.BuildConfig
 import app.ferry.core.device.Device
 import app.ferry.core.device.DeviceKey
 import app.ferry.core.device.Devices
@@ -48,10 +49,17 @@ class SendToViewModel : ViewModel() {
         val d = _device.value
         val pc = _switching.value
         return when {
-            d != null -> SendTo(UploadTarget.of(d.key, d.type), d.takeIf { it.byCopy })
+            d != null -> of(d)
             pc != null -> SendTo(UploadTarget.of(pc, Device.PC))
             else -> null
         }
+    }
+
+    /** For [d], a phone or TV. CI only: the wait for one that is gone can be made shorter (`app.ferry.debug.WAIT_LIMIT_MS`). */
+    fun of(d: Device): SendTo {
+        val t = UploadTarget.of(d.key, d.type)
+        val limit = AppGraph.debugWaitLimitMs.takeIf { BuildConfig.DEBUG && it > 0 }
+        return SendTo(if (limit == null) t else t.copy(waitLimitMs = limit), d.takeIf { it.byCopy })
     }
 
     fun choose(d: Device) {

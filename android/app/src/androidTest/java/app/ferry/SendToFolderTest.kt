@@ -14,6 +14,7 @@ import app.ferry.net.ConnectionState
 import app.ferry.probe.Probe
 import app.ferry.probe.Shots
 import app.ferry.ui.phone.send.DestProbe
+import app.ferry.ui.phone.send.SendToProbe
 import app.ferry.ui.phone.send.SendTarget
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -74,7 +75,9 @@ class SendToFolderTest {
             Shots.take("send-dest-chip")
 
             // ---- The chooser: roots, then T: › Send here; Back = up one folder (M233).
-            SendHelpers.tapUntil("dest chip", By.text(chip), UiSelector().text(chip)) { DestProbe.chooserOpen }
+            // 2.3 Ph50: the chip opens "Send to"; the folders are behind the line under the PC in use
+            SendHelpers.tapUntil("dest chip", By.text(chip), UiSelector().text(chip)) { SendToProbe.open }
+            tapText(ctx.getString(R.string.send_to_folder)) { DestProbe.chooserOpen }
             SendHelpers.waitText("Test disk (T:)", 15_000)
             tapText("Test disk (T:)") { DestProbe.chooserAt == FsLoc("T") }
             SendHelpers.waitText("Send here", 15_000)

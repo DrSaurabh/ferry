@@ -62,7 +62,6 @@ import app.ferry.media.SendRequest
 import app.ferry.core.FerryJson
 import app.ferry.core.device.Device
 import app.ferry.core.fs.SendDest
-import app.ferry.core.upload.UploadTarget
 import app.ferry.net.ConnectionState
 import app.ferry.ui.common.FerryButton
 import app.ferry.ui.common.FerryTonalButton
@@ -75,7 +74,6 @@ import app.ferry.ui.common.MissingPermissionBanner
 import app.ferry.ui.common.PartialAccessBanner
 import app.ferry.ui.common.PhoneTopBar
 import app.ferry.ui.common.SendFlow
-import app.ferry.ui.common.SendTo
 import app.ferry.ui.common.logDialog
 import app.ferry.ui.common.onClickLogged
 import app.ferry.ui.common.rememberMediaGate
@@ -129,10 +127,8 @@ fun SendScreen(
     DisposableEffect(Unit) {
         onDispose {
             onLayer(false)
-            if (nav.stack.none { it is Screen.Picker }) {
-                vm.reset()
-                to?.picking = false
-            }
+            if (nav.stack.none { it is Screen.Picker }) vm.reset()
+            to?.picking = vm.selection.value.isNotEmpty() // picks survive another tab
         }
     }
     LaunchedEffect(selecting) { to?.picking = selecting }
@@ -149,11 +145,11 @@ fun SendScreen(
     val gate = rememberMediaGate(onReady = { vm.onResume() })
     // Send started: the picks are done (design §3.2); at the Send tab's root the grid stays under Transfer.
     val flow = rememberSendFlow(
-        onStarted = { vm.sent(); nav.pop(); nav.push(Screen.Transfer) },
+        onStarted = { vm.sent(); to?.picking = false; nav.pop(); nav.push(Screen.Transfer) },
         // 2.2 (X3, Ph27b): the Send tab sends to the chosen PC folder; the cast pickers never send.
         dest = if (mode == PickerMode.Send) ({ to?.settled(); SendTarget.resolve(AppGraph.connection.state.value) }) else null,
         to = { to?.target() },
-        onCopy = { tv, p -> vm.sent(); onCopy(tv, p) },
+        onCopy = { tv, p -> vm.sent(); to?.picking = false; onCopy(tv, p) },
     )
     val conn by AppGraph.connection.state.collectAsState()
     val pcName = (conn as? ConnectionState.Connected)?.name
@@ -461,7 +457,7 @@ private fun rememberOtherFiles(to: SendToViewModel?, onCopy: (Device, Prepared) 
     ) { uris ->
         AppGraph.log("send", "documents chosen: ${uris.size}")
         val device = tapped.takeIf { it.isNotEmpty() }?.let { runCatching { FerryJson.decodeFromString(Device.serializer(), it) }.getOrNull() }
-        if (uris.isNotEmpty()) flow.send(SendRequest.Uris(uris, "documents"), device?.let { d -> SendTo(UploadTarget.of(d.key, d.type), d.takeIf { it.byCopy }) })
+        if (uris.isNotEmpty()) flow.send(SendRequest.Uris(uris, "documents"), device?.let { to?.of(it) })
     }
     return flow to {
         tapped = to?.device?.value?.let { FerryJson.encodeToString(Device.serializer(), it) } ?: ""

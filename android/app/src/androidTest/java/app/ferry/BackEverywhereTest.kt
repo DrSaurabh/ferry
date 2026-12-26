@@ -85,6 +85,17 @@ class BackEverywhereTest {
                 Probe.record("back_ok", "system downloads_step → pc → send")
             }
 
+            // ---- 2.3 Ph50: the sheet "Send to": Back closes it and changes nothing.
+            val chip = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(ctx.getString(R.string.dest_chip, "")) + ".* ▾")
+            SendHelpers.tapUntil("To: … ▾", By.text(chip), UiSelector().textMatches(chip.pattern())) { app.ferry.ui.phone.send.SendToProbe.open }
+            SendHelpers.waitText(ctx.getString(R.string.send_to_title))
+            val before = AppGraph.prefs.chosenId
+            d.pressBack()
+            SendHelpers.waitUntil("Back closed Send to", 10_000) { !app.ferry.ui.phone.send.SendToProbe.open }
+            PhoneNav.waitSend(sc, "still on the Send tab")
+            assertEquals("nothing chosen", before, AppGraph.prefs.chosenId)
+            Probe.record("back_ok", "system send_to → send")
+
             // ---- The picker (the Send tab's root). 2.2 (Ph24a, M233; adapted): Back in selection mode clears the
             // picks with Undo, then an album → All photos, then Ferry is left. Albums come from the chip (design §3.1).
             val picker = Screen.Picker(PickerMode.Send)
