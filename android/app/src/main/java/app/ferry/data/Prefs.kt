@@ -3,6 +3,7 @@ package app.ferry.data
 import android.content.Context
 import app.ferry.core.HostPort
 import app.ferry.core.device.DeviceId
+import app.ferry.core.device.DeviceKey
 import app.ferry.core.discovery.PcStore
 
 /**
@@ -18,11 +19,26 @@ class Prefs(ctx: Context) : PcStore {
 
     override var manual: HostPort?
         get() = host(K_MANUAL)
-        set(v) = putHost(K_MANUAL, v)
+        set(v) {
+            // 2.3 (design §1.4): another address typed = another choice, whoever answers there
+            if (v != null && v != manual) sp.edit().remove(K_CHOSEN).remove(K_CHOSEN_ID).apply()
+            putHost(K_MANUAL, v)
+        }
 
     override var chosenName: String?
         get() = sp.getString(K_CHOSEN, null)
         set(v) = sp.edit().putString(K_CHOSEN, v).apply()
+
+    /** 2.3 (design §1.4): the id of that PC; without a name: of the PC used last (`PcLocator` keeps both). */
+    override var chosenId: String?
+        get() = sp.getString(K_CHOSEN_ID, null)?.takeIf(DeviceId::ok)
+        set(v) = sp.edit().putString(K_CHOSEN_ID, v).apply()
+
+    /** The person picked [pc] at [at]: from now on this one is looked for; a typed address is dropped. */
+    fun choosePc(pc: DeviceKey, at: HostPort) =
+        sp.edit().putString(K_CHOSEN, pc.name).putString(K_CHOSEN_ID, pc.id).putString(K_LAST, "${at.host}:${at.port}").remove(K_MANUAL).apply()
+
+    override val lastName: String? get() = lastPcName
 
     /** 2.2 (Ph23, B19/M232): the name of the PC found last, for "Looking for <PC>…" and the `not_found` line. */
     var lastPcName: String?
@@ -39,7 +55,12 @@ class Prefs(ctx: Context) : PcStore {
         get() = sp.getString(K_FS_LAST, null)
         set(v) = sp.edit().putString(K_FS_LAST, v).apply()
 
-    /** 2.2 Send tab (X3, Ph27b): last destination per PC name, JSON map (`SendDest.remember`); null = inbox everywhere. */
+    /** 2.3: whose folder [fsLastFolder] is, JSON `DeviceKey`; null = kept by 2.2, of the PC there. */
+    var fsLastDevice: String?
+        get() = sp.getString(K_FS_LAST_DEVICE, null)
+        set(v) = sp.edit().putString(K_FS_LAST_DEVICE, v).apply()
+
+    /** 2.2 Send tab (X3, Ph27b): last destination per PC, JSON map by its id, in 2.2 by its name (`SendDest`); null = inbox everywhere. */
     var sendDest: String?
         get() = sp.getString(K_SEND_DEST, null)
         set(v) = sp.edit().putString(K_SEND_DEST, v).apply()
@@ -78,6 +99,16 @@ class Prefs(ctx: Context) : PcStore {
     var lastTvName: String?
         get() = sp.getString(K_LAST_TV_NAME, null)
         set(v) = sp.edit().putString(K_LAST_TV_NAME, v).apply()
+
+    /** 2.3: its id, if it has told one. */
+    val lastTvId: String?
+        get() = sp.getString(K_LAST_TV_ID, null)?.takeIf(DeviceId::ok)
+
+    /** The TV used last. [id] null = not known here; it stays if it is still the same TV at the same address. */
+    fun rememberTv(at: HostPort, name: String, id: String?) {
+        val keep = id ?: lastTvId.takeIf { at == lastTv && name == lastTvName }
+        sp.edit().putString(K_LAST_TV, "${at.host}:${at.port}").putString(K_LAST_TV_NAME, name).putString(K_LAST_TV_ID, keep).apply()
+    }
 
     var slideshowSeconds: Int
         get() = sp.getInt(K_SLIDESHOW, 5)
@@ -170,6 +201,9 @@ class Prefs(ctx: Context) : PcStore {
         const val K_LAST = "last_pc"
         const val K_MANUAL = "manual_pc"
         const val K_CHOSEN = "chosen_pc_name"
+        const val K_CHOSEN_ID = "chosen_pc_id" // 2.3 (Ph49b)
+        const val K_LAST_TV_ID = "last_tv_id" // 2.3 (Ph49b)
+        const val K_FS_LAST_DEVICE = "fs_last_device" // 2.3 (Ph49b)
         const val K_LAST_TV = "last_tv"
         const val K_LAST_TV_NAME = "last_tv_name"
         const val K_SLIDESHOW = "slideshow_seconds"

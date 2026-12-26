@@ -141,12 +141,13 @@ fun SendScreen(
     )
     val conn by AppGraph.connection.state.collectAsState()
     val pcName = (conn as? ConnectionState.Connected)?.name
-    var chosenDest by remember(pcName) { mutableStateOf(SendTarget.chosen(pcName)) }
+    val pc = (conn as? ConnectionState.Connected)?.key
+    var chosenDest by remember(pc?.key) { mutableStateOf(SendTarget.chosen(pc)) }
     var chooserOpen by remember { mutableStateOf(false) }
     // Design §3.4: a remembered folder that is gone → the chip shows the inbox and a one-line note.
-    var destGone by remember(pcName) { mutableStateOf(false) }
-    LaunchedEffect(pcName) {
-        if (mode == PickerMode.Send && pcName != null) {
+    var destGone by remember(pc?.key) { mutableStateOf(false) }
+    LaunchedEffect(pc?.key) {
+        if (mode == PickerMode.Send && pc != null) {
             SendTarget.checked(conn) { destGone = true }?.let { chosenDest = it }
         }
     }
@@ -283,10 +284,10 @@ fun SendScreen(
             })
         }
         val chooserApi = SendTarget.api(conn)
-        if (chooserOpen && chooserApi != null && pcName != null) {
+        if (chooserOpen && chooserApi != null && pc != null && pcName != null) {
             val firstMs = sel.firstOrNull()?.let { id -> lib.byId[id]?.dateModifiedS?.times(1000) }
             FolderChooser(
-                api = chooserApi, pcName = pcName, start = chosenDest,
+                api = chooserApi, pc = pc, pcName = pcName, start = chosenDest,
                 prefill = SendDest.newFolderName(firstMs, System.currentTimeMillis()),
                 onChosen = { chosenDest = it; chooserOpen = false; destGone = false },
                 onClose = { chooserOpen = false },

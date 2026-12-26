@@ -1,5 +1,6 @@
 package app.ferry.ui.phone
 
+import app.ferry.core.device.DeviceKey
 import app.ferry.ui.common.PhoneTopBar
 import app.ferry.ui.common.onClickLogged
 import android.content.ActivityNotFoundException
@@ -92,14 +93,17 @@ class OutboxViewModel : ViewModel() {
 
 /** Starting and cancelling downloads: work runs in `TransferService` (survives the screen off, design §4.5). */
 object FromPcActions {
-    fun download(ctx: Context, files: List<OutFile>) {
-        if (files.isEmpty()) return
+    /** [from] = whose list the files stand in (2.3, rule 0). */
+    fun download(ctx: Context, files: List<OutFile>, from: DeviceKey?) {
+        if (files.isEmpty() || from == null) return
+        val device = FerryJson.encodeToString(DeviceKey.serializer(), from)
         AppGraph.log("download", "download tapped: ${files.joinToString { it.name }}")
         val json = FerryJson.encodeToString(ListSerializer(OutFile.serializer()), files)
         app.ferry.ui.common.withSavePermission(ctx) {
             ContextCompat.startForegroundService(
                 ctx,
-                Intent(ctx, TransferService::class.java).setAction(TransferService.ACTION_DOWNLOAD).putExtra(TransferService.EXTRA_FILES, json),
+                Intent(ctx, TransferService::class.java).setAction(TransferService.ACTION_DOWNLOAD).putExtra(TransferService.EXTRA_FILES, json)
+                    .putExtra(TransferService.EXTRA_DEVICE, device),
             )
         }
     }
@@ -189,9 +193,10 @@ fun FromPcScreen(nav: Navigator, vm: OutboxViewModel = viewModel()) {
             }
         }
     }
-    val files = if (connected != null) outbox?.files.orEmpty() else emptyList()
+    val shown = outbox?.takeIf { it.from == connected?.key } // the last list may be another PC's
+    val files = if (connected != null) shown?.files.orEmpty() else emptyList()
     val start = { list: List<OutFile> ->
-        FromPcActions.download(ctx, list)
+        FromPcActions.download(ctx, list, shown?.from)
     }
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp).testTag("from-pc"),
@@ -219,8 +224,8 @@ fun FromPcScreen(nav: Navigator, vm: OutboxViewModel = viewModel()) {
         } else {
             Text(stringResource(R.string.from_pc_where, connected.name), style = MaterialTheme.typography.bodyMedium)
         }
-        if (waiting) Text(stringResource(R.string.waiting_for_pc, connected?.name ?: stringResource(R.string.your_pc)))
-        if (connected != null && outbox != null && files.isEmpty()) {
+        if (waiting) Text(stringResource(R.string.waiting_for_pc, AppGraph.downloads.device?.name?.ifBlank { null } ?: stringResource(R.string.your_pc)))
+        if (connected != null && shown != null && files.isEmpty()) {
             Text(stringResource(R.string.from_pc_empty), style = MaterialTheme.typography.bodyLarge)
         }
         if (files.size > 1) {

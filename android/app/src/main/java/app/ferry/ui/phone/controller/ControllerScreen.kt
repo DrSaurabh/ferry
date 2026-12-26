@@ -773,8 +773,9 @@ private fun TvChooserChip(castVm: CastViewModel, tv: TvChoice?) {
         modifier = Modifier.testTag("tv-chooser-chip"),
     )
     if (open) {
+        val labels = app.ferry.core.discovery.ChooserDefault.labels(others, { it.name }, { it.hp.host })
         app.ferry.ui.phone.ChooserOverlay(
-            "tv_chooser", stringResource(R.string.choose_tv_title), others.map { it.name }, current = tv?.name,
+            "tv_chooser", stringResource(R.string.choose_tv_title), labels, current = labels.getOrNull(others.indexOfFirst { it.hp == tv?.hp }),
             onPick = { i -> castVm.choose(others[i]) }, onClose = { open = false },
         )
     }

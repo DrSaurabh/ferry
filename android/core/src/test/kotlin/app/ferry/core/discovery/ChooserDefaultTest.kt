@@ -32,4 +32,11 @@ class ChooserDefaultTest {
         assertNull(ChooserDefault.pick(emptyList<Dev>(), "Living room TV", k))
         assertFalse(ChooserDefault.showsChooser(emptyList<Dev>()))
     }
+
+    /** 2.3 (design §1.1): equal names are allowed; the end of the address is shown only then. */
+    @Test
+    fun equalNamesGetTheEndOfTheAddress() {
+        val found = listOf("Home PC" to "192.168.1.5", "Office" to "192.168.1.6", "Home PC" to "192.168.1.77")
+        assertEquals(listOf("Home PC · .5", "Office", "Home PC · .77"), ChooserDefault.labels(found, { it.first }, { it.second }))
+    }
 }

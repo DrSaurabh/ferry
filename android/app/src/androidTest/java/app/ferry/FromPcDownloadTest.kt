@@ -106,7 +106,7 @@ class FromPcDownloadTest {
                     androidx.test.uiautomator.UiSelector().text("Ferry outbox")) { PhoneNav.screen(sc) == app.ferry.ui.nav.Screen.PcFolder(outbox) }
                 SendHelpers.waitText("report.pdf", 30_000)
                 val loc = outbox.child("report.pdf")
-                val id = app.ferry.service.Downloads.fsId(loc)
+                val id = app.ferry.service.Downloads.fsId(pc.key, loc)
                 val direct = Probe.http.newCall(Request.Builder().url(pc.api.absoluteUrl(pc.api.fsFileUrl(loc))).build()).execute().use {
                     check(it.code == 200) { "direct GET → ${it.code}" }
                     it.body!!.bytes()

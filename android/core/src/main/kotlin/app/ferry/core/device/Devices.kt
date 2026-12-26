@@ -102,8 +102,8 @@ class Devices(
         return if (found.map { it.key.id }.distinct().size == 1) found[0] else null
     }
 
-    /** `info` with a client for nobody, then the client for exactly the device that answered. */
-    private suspend fun bind(k: DeviceKey, at: HostPort): BoundApi? {
+    /** The device of [k] if it is the one that answers at [at], else null. `info` with a client for nobody, then the client for exactly it. */
+    suspend fun bind(k: DeviceKey, at: HostPort): BoundApi? {
         val api = open(at, null)
         val info = try {
             api.info()
@@ -179,10 +179,12 @@ object Choices {
      * The folders to send to per PC: 2.2 kept them by the PC's name. The first time a PC with this name and an id answers,
      * the entry moves to the id, at the same place in the order; what is already there under the id wins.
      */
-    fun migrateDest(map: Map<String, FsLoc>, d: Device): Map<String, FsLoc> {
-        val id = d.key.id ?: return map
-        if (d.type != Device.PC) return map
-        val old = map.keys.firstOrNull { !DeviceId.ok(it) && d.key.copy(id = null).fits(null, it) } ?: return map
+    fun migrateDest(map: Map<String, FsLoc>, d: Device): Map<String, FsLoc> = if (d.type != Device.PC) map else migrateDest(map, d.key)
+
+    /** The same for a PC. */
+    fun migrateDest(map: Map<String, FsLoc>, pc: DeviceKey): Map<String, FsLoc> {
+        val id = pc.id ?: return map
+        val old = map.keys.firstOrNull { !DeviceId.ok(it) && pc.copy(id = null).fits(null, it) } ?: return map
         val out = LinkedHashMap<String, FsLoc>()
         for ((k, v) in map) if (k != old) out[k] = v else if (id !in map) out[id] = v
         return out

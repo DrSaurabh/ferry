@@ -4,8 +4,8 @@ import app.ferry.core.cast.ReceivedFiles
 import app.ferry.core.HostPort
 import app.ferry.core.device.Device
 import app.ferry.core.device.DeviceKey
-import app.ferry.core.device.DeviceName
 import app.ferry.core.device.Devices
+import app.ferry.core.fs.SendDest
 import app.ferry.core.model.Peer
 import app.ferry.core.net.FerryApi
 import app.ferry.core.net.FerryClient
@@ -118,13 +118,13 @@ object AppGraph {
         val c = connection.state.value as? ConnectionState.Connected
         val last = lastPc
         val typed = prefs.manual
-        val chosen = prefs.chosenName
+        val chosen = DeviceKey(prefs.chosenId, prefs.chosenName ?: prefs.lastPcName ?: "")
         val key = when {
-            c != null -> DeviceKey.of(c.info.id, c.info.name)
-            last != null && (typed == null || typed == last.second) &&
-                (chosen == null || last.first.name == DeviceName.clean(chosen)) -> last.first
-            typed != null -> DeviceKey(null, "")
-            else -> DeviceKey(null, chosen ?: prefs.lastPcName ?: "")
+            c != null -> c.key
+            last != null && (typed == null || typed == last.second) && (if (chosen.id != null) chosen.id == last.first.id
+                else prefs.chosenName == null || chosen.fits(null, last.first.name)) -> last.first
+            typed != null && chosen.id == null -> DeviceKey(null, "")
+            else -> chosen
         }
         return UploadTarget.of(key, Device.PC)
     }
@@ -132,18 +132,18 @@ object AppGraph {
     private fun Connected.isFor(k: DeviceKey) = k.unknown || Devices.fits(k, info.id, info.name, info.deviceType)
 
     /** Where the device of a run is, if it happens to be the PC in use; the engine still asks who answers there. */
-    private fun apiFor(t: UploadTarget): FerryApi? = (connection.state.value as? Connected)?.takeIf { it.isFor(t.key) }?.api
+    private fun apiFor(k: DeviceKey): FerryApi? = (connection.state.value as? Connected)?.takeIf { it.isFor(k) }?.api
 
     /**
-     * The device of a waiting send, and no other. If it may be the PC in use: 2.2's way first (that also updates what the screens
+     * The device of a waiting send or download, and no other. If it may be the PC in use: 2.2's way first (that also updates what the screens
      * show). Else, or if another PC was found, by its key.
      */
-    private suspend fun findAgain(t: UploadTarget, quiet: Boolean = false): FerryApi? {
-        if ((connection.state.value as? Connected)?.isFor(t.key) != false) {
+    private suspend fun findAgain(k: DeviceKey, quiet: Boolean = false): FerryApi? {
+        if ((connection.state.value as? Connected)?.isFor(k) != false) {
             val a = connection.relocate(quiet)
-            if (a != null && (connection.state.value as? Connected)?.isFor(t.key) != false) return a
+            if (a != null && (connection.state.value as? Connected)?.isFor(k) != false) return a
         }
-        return if (t.key.unknown) null else devices.find(t.key)?.api
+        return if (k.unknown) null else devices.find(k)?.api
     }
 
     /** What the background check learns about the PC of one waiting queue; [name] = as it is called now. */
@@ -151,7 +151,7 @@ object AppGraph {
 
     suspend fun lookFor(q: SendQueue): Look {
         val key = QueueFiles.device(q)
-        val found = findAgain(UploadTarget.of(key, Device.PC), quiet = true) != null
+        val found = findAgain(key, quiet = true) != null
         val now = (connection.state.value as? Connected)?.takeIf { found && it.isFor(key) }?.name
         return Look(found, now ?: key.name.ifBlank { app.getString(R.string.your_pc) }, !found && connection.state.value == ConnectionState.NoWifi)
     }
@@ -294,7 +294,9 @@ object AppGraph {
             },
             onConnected = { info ->
                 if (info.name.isNotBlank() && prefs.lastPcName != info.name) prefs.lastPcName = info.name
-                (connection.state.value as? Connected)?.let { lastPc = DeviceKey.of(info.id, info.name) to it.api.base }
+                val pc = DeviceKey.of(info.id, info.name)
+                SendDest.moved(prefs.sendDest, pc)?.let { prefs.sendDest = it } // 2.2 kept it by the PC's name (design §1.4)
+                (connection.state.value as? Connected)?.let { lastPc = pc to it.api.base }
                 info.timeMs?.let(::pcTime)
                 shipper.afterPcCall()
             },
@@ -325,8 +327,8 @@ object AppGraph {
             RunItem(UploadItem(p.id, items.sourceFor(p), p.name, p.size, p.mtimeMs, p.original, skipPrecheck = p.unreadable, meta = p.meta, ref = p.ref, dest = p.dest), QueueItems.of(p))
         }
         transfers = SendRuns(
-            api = ::apiFor,
-            rediscover = { findAgain(it) },
+            api = { apiFor(it.key) },
+            rediscover = { findAgain(it.key) },
             queues = sendQueues,
             newKeeper = { store, pc -> QueueKeeper(store, { PendingCopier(AndroidCopyFs(app), { log("queue", it) }) }, pc, System::currentTimeMillis, { log("queue", it) }) },
             prepare = runItem,
@@ -344,8 +346,8 @@ object AppGraph {
             },
         )
         downloads = Downloads(
-            api = { connection.api() },
-            waitForPc = { connection.relocate() },
+            api = ::apiFor,
+            find = { findAgain(it) },
             sinkFor = { f -> (if (isTv) DownloadSinks.forApk(app) else DownloadSinks.forPhone(app))(f) }, // TV: APKs only [PB18]
             log = { log("download", it) },
             fsSinkFor = { f -> DownloadSinks.forPhoneFs(app)(f) }, // 2.2 Save to phone (phone only: the TV has no explorer saves)
@@ -384,9 +386,9 @@ object AppGraph {
 
     /** Lists the PC's outbox into [outbox]; false if there is no PC or the request failed. */
     suspend fun refreshOutbox(): Boolean {
-        val a = connection.api() ?: return false
+        val c = connection.state.value as? Connected ?: return false
         return try {
-            outbox.value = a.outbox()
+            outbox.value = c.api.outbox().copy(from = c.key)
             shipper.afterPcCall()
             true
         } catch (e: CancellationException) {

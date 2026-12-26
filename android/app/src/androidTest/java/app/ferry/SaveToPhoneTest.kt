@@ -61,8 +61,10 @@ class SaveToPhoneTest {
         }
     }
 
+    private val pc get() = (AppGraph.connection.state.value as ConnectionState.Connected).key
+
     private fun done(loc: FsLoc): DownloadStatus.Done {
-        val id = Downloads.fsId(loc)
+        val id = Downloads.fsId(pc, loc)
         SendHelpers.waitUntil("saved ${loc.name}", 60_000) {
             val s = AppGraph.downloads.state.value[id]
             check(s !is DownloadStatus.Failed) { "save of ${loc.name} failed: $s" }
@@ -174,7 +176,7 @@ class SaveToPhoneTest {
             SendHelpers.tap(name)
             SendHelpers.waitUntil("sheet", 10_000) { PcProbe.sheetFor == name }
             SendHelpers.tap(ctx.getString(R.string.pc_save))
-            val id = Downloads.fsId(inbox.child(name))
+            val id = Downloads.fsId(pc, inbox.child(name))
             SendHelpers.waitUntil("refused as not intact", 90_000) {
                 AppGraph.downloads.state.value[id] == DownloadStatus.Failed(app.ferry.core.download.DownloadFail.NOT_INTACT)
             }

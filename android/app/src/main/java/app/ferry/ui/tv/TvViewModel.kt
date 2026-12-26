@@ -60,7 +60,7 @@ class TvViewModel : ViewModel() {
 
     suspend fun refreshOutbox(c: ConnectionState.Connected) {
         try {
-            val list = c.api.outbox()
+            val list = c.api.outbox().copy(from = c.key)
             if (list != _outbox.value) _outbox.value = list // unchanged list → no recomposition
             AppGraph.outbox.value = list
             AppGraph.shipper.afterPcCall() // A7 (CO11, L3): a TV left on for hours ships at most every 10 min

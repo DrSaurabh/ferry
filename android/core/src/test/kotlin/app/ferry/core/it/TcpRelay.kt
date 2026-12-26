@@ -16,7 +16,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  * - [Mode.BLACKHOLE]: a silent stall like a real Wi-Fi drop: nothing is forwarded any more on open connections,
  *   new ones are accepted and never answered; no RST. A stalled connection stays dead after the switch back.
  */
-class TcpRelay(private val target: HostPort) : Closeable {
+class TcpRelay(@Volatile var target: HostPort) : Closeable {
     enum class Mode { PASS, RESET, BLACKHOLE }
 
     private class Conn(val client: Socket, val upstream: Socket) {

@@ -122,6 +122,8 @@ data class OutboxList(
     val files: List<OutFile> = emptyList(),
     @SerialName("total_size") val totalSize: Long = 0,
     @SerialName("folders_ignored") val foldersIgnored: Int = 0,
+    /** 2.3 (rule 0): whose list this is; set by the app, never sent. */
+    @kotlinx.serialization.Transient val from: app.ferry.core.device.DeviceKey? = null,
 )
 
 /** `GET /api/v1/app` (the APK bundled with the PC program, C3). */

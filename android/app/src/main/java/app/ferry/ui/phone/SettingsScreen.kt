@@ -1,5 +1,6 @@
 package app.ferry.ui.phone
 
+import app.ferry.core.device.DeviceKey
 import app.ferry.ui.common.PhoneTopBar
 import android.content.ClipData
 import android.content.Context
@@ -114,11 +115,9 @@ class SettingsViewModel : ViewModel() {
         }
     }
 
-    /** The user picked one of several PCs: remembered by name and address. */
+    /** The user picked one of several PCs: remembered by id, name and address. */
     fun choose(p: Peer) {
-        prefs.chosenName = p.name
-        prefs.lastKnown = HostPort(p.host, p.port)
-        prefs.manual = null
+        prefs.choosePc(DeviceKey.of(p.id, p.name), HostPort(p.host, p.port))
         address = ""
         AppGraph.log("settings", "chose ${p.name} at ${p.host}:${p.port}")
         AppGraph.connection.refresh()

@@ -2,10 +2,12 @@ package app.ferry.service
 
 import app.ferry.AppGraph
 import app.ferry.core.SystemClock
+import app.ferry.core.device.DeviceKey
 import app.ferry.core.download.DownloadQueue
 import app.ferry.core.download.DownloadSink
 import app.ferry.core.download.DownloadStatus
 import app.ferry.core.fs.FsLoc
+import app.ferry.core.fs.FsSaveItem
 import app.ferry.core.model.OutFile
 import app.ferry.core.net.FerryApi
 import kotlinx.coroutines.CoroutineScope
@@ -18,22 +20,26 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * The process-wide outbox download queue (`AppGraph.downloads`, design §4.5, plan §4.4), driven by `TransferService`
  * (`ACTION_DOWNLOAD`), shown by the From PC screen. One file at a time; the queue's rules are `:core`'s
- * [DownloadQueue] (exact length, fresh entry after a drop, no resume [H20]).
+ * [DownloadQueue] (exact length, fresh entry after a drop, no resume [H20]). 2.3 (rule 0): each one belongs to the device
+ * that was shown when it was tapped.
  */
 class Downloads(
-    api: () -> FerryApi?,
-    waitForPc: suspend () -> FerryApi?,
+    api: (DeviceKey) -> FerryApi?,
+    find: suspend (DeviceKey) -> FerryApi?,
     private val sinkFor: (OutFile) -> DownloadSink,
     log: (String) -> Unit,
     /** 2.2 Save to phone (design §4.2): the gallery for photos/videos, Downloads otherwise. */
     private val fsSinkFor: (OutFile) -> DownloadSink = sinkFor,
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val queue = DownloadQueue(scope, api, waitForPc, SystemClock, log = log, event = { name, kv -> AppGraph.event(name, *kv) })
+    private val queue = DownloadQueue(scope, api, find, SystemClock, log = log, event = { name, kv -> AppGraph.event(name, *kv) })
 
     /** Status per outbox id (the last download of that id). */
     val state: StateFlow<Map<Int, DownloadStatus>> = queue.state
     val waitingForPc: StateFlow<Boolean> = queue.waitingForPc
+
+    /** Whose file is being loaded or waited for now ("Waiting for <its name>…"). */
+    val device: DeviceKey? get() = queue.device
 
     /** The files of the downloads started in this process, by id (names and sizes for the notification). */
     private val files = ConcurrentHashMap<Int, OutFile>()
@@ -41,10 +47,10 @@ class Downloads(
     /** Queued or running downloads (checked without suspending; `enqueue` publishes Queued at once). */
     val busy: Boolean get() = state.value.values.any { it is DownloadStatus.Queued || it is DownloadStatus.Running || it is DownloadStatus.Checking }
 
-    fun enqueue(list: List<OutFile>) {
+    fun enqueue(list: List<OutFile>, from: DeviceKey) {
         for (f in list) {
             files[f.id] = f
-            queue.enqueue(f, sinkFor)
+            queue.enqueue(f, DownloadQueue.Source.Outbox(from), sinkFor)
         }
     }
 
@@ -52,12 +58,12 @@ class Downloads(
      * 2.2 Save to phone from the PC explorer (Ph27a, design §4.2): each file is hashed while written and checked
      * with `fs/hash` before it is kept (S2). Ids come from [fsId].
      */
-    fun enqueueFs(list: List<Pair<OutFile, FsLoc>>) {
-        for ((f, loc) in list) {
+    fun enqueueFs(list: List<FsSaveItem>) {
+        for ((f, device, loc) in list) {
             files[f.id] = f
             locs[f.id] = loc
             reported.remove(f.id)
-            queue.enqueue(f, DownloadQueue.Source.Fs(loc), fsSinkFor)
+            queue.enqueue(f, DownloadQueue.Source.Fs(device, loc), fsSinkFor)
         }
     }
 
@@ -93,10 +99,10 @@ class Downloads(
 
     companion object {
         /**
-         * A Save-to-phone download's id: stable per PC location (the same file keeps its row) and positive (a
+         * A Save-to-phone download's id: stable per device and place there (the same file keeps its row) and positive (a
          * negative id means "cancel all" to `TransferService`), above the outbox's small ids.
          */
-        fun fsId(loc: FsLoc): Int = (loc.hashCode() and 0x3fffffff) or 0x40000000
+        fun fsId(device: DeviceKey, loc: FsLoc): Int = ((31 * device.key.hashCode() + loc.hashCode()) and 0x3fffffff) or 0x40000000
     }
 
     fun cancel(id: Int) = queue.cancel(id)

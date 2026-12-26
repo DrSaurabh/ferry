@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
 import androidx.core.content.ContextCompat
+import app.ferry.core.device.DeviceKey
 import app.ferry.AppGraph
 import app.ferry.R
 import app.ferry.core.FerryJson
@@ -45,13 +46,24 @@ object PcExplorer {
     /** The connected PC when it serves the explorer (a 2.1 PC has no `fs` capability, M223). */
     fun api(conn: ConnectionState): FerryApi? = (conn as? ConnectionState.Connected)?.takeIf { PcCaps.fs(it.info) }?.api
 
+    /** 2.3 (rule 0): whose files the screens show; every save is for exactly this device. */
+    fun device(conn: ConnectionState): DeviceKey? = (conn as? ConnectionState.Connected)?.key
+
     var sort: FsSort
         get() = if (AppGraph.prefs.fsSort == FsSort.Date.query) FsSort.Date else FsSort.Name
         set(v) { AppGraph.prefs.fsSort = v.query }
 
-    var lastFolder: FsLoc?
-        get() = AppGraph.prefs.fsLastFolder?.let { runCatching { FerryJson.decodeFromString(FsLoc.serializer(), it) }.getOrNull() }
-        set(v) { AppGraph.prefs.fsLastFolder = v?.let { FerryJson.encodeToString(FsLoc.serializer(), it) } }
+    /** The folder opened last, if it is one of [pc]; one kept by 2.2 says of no PC and is taken for this one's. */
+    fun lastFolder(pc: DeviceKey?): FsLoc? {
+        val of = AppGraph.prefs.fsLastDevice?.let { runCatching { FerryJson.decodeFromString(DeviceKey.serializer(), it) }.getOrNull() }
+        if (of != null && (pc == null || !of.fits(pc.id, pc.name))) return null
+        return AppGraph.prefs.fsLastFolder?.let { runCatching { FerryJson.decodeFromString(FsLoc.serializer(), it) }.getOrNull() }
+    }
+
+    fun rememberFolder(pc: DeviceKey, loc: FsLoc) {
+        AppGraph.prefs.fsLastDevice = FerryJson.encodeToString(DeviceKey.serializer(), pc)
+        AppGraph.prefs.fsLastFolder = FerryJson.encodeToString(FsLoc.serializer(), loc)
+    }
 
     /** One page of [loc]; `fs.list` with the outcome. */
     suspend fun list(api: FerryApi, loc: FsLoc, sort: FsSort, offset: Int): FsListing {
@@ -74,13 +86,13 @@ object PcExplorer {
     fun opened(loc: FsLoc, kind: String) =
         AppGraph.event("fs.open", "root" to loc.root, "depth" to loc.parts.size, "kind" to kind, "result" to "ok")
 
-    /** The download row of a PC file (its id is stable per location, [Downloads.fsId]). */
-    fun outFile(api: FerryApi, loc: FsLoc, e: FsEntry) =
-        OutFile(Downloads.fsId(loc), e.name, e.size, e.mtimeMs, e.kind, api.fsFileUrl(loc))
+    /** The download row of a file of [device] (its id is stable per place there, [Downloads.fsId]). */
+    fun outFile(api: FerryApi, device: DeviceKey, loc: FsLoc, e: FsEntry) =
+        OutFile(Downloads.fsId(device, loc), e.name, e.size, e.mtimeMs, e.kind, api.fsFileUrl(loc))
 
-    /** Save to phone (design §4.2): files only (a folder is never saved), each verified before it is kept. */
-    fun save(ctx: Context, api: FerryApi, items: List<Pair<FsLoc, FsEntry>>) {
-        val list = items.filter { !it.second.isFolder }.map { (loc, e) -> FsSaveItem(outFile(api, loc, e), loc) }
+    /** Save to phone (design §4.2): files only (a folder is never saved), each verified before it is kept; from [device] or not at all. */
+    fun save(ctx: Context, api: FerryApi, device: DeviceKey, items: List<Pair<FsLoc, FsEntry>>) {
+        val list = items.filter { !it.second.isFolder }.map { (loc, e) -> FsSaveItem(outFile(api, device, loc, e), device, loc) }
         if (list.isEmpty()) return
         AppGraph.log("download", "save to phone: ${list.size} file(s)")
         val json = FerryJson.encodeToString(ListSerializer(FsSaveItem.serializer()), list)

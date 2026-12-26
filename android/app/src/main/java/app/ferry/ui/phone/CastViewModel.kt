@@ -9,6 +9,8 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.ferry.core.device.DeviceKey
+import app.ferry.core.device.DeviceId
 import app.ferry.AppGraph
 import app.ferry.R
 import app.ferry.cast.CastPhase
@@ -54,8 +56,8 @@ sealed class TvPending {
     class Cast(override val name: String, val mode: PickerMode, val picks: List<MediaPick>) : TvPending()
 }
 
-/** A TV to cast to: its receiver's address and name. */
-data class TvChoice(val hp: HostPort, val name: String)
+/** A TV to cast to: its receiver's address and name; 2.3: its id, if it has told one. */
+data class TvChoice(val hp: HostPort, val name: String, val id: String? = null)
 
 /**
  * Play on TV and the Remote (plan §4.3, design §4.1.5, §6): finds the TV (the **remembered last TV first**, used at
@@ -116,14 +118,16 @@ class CastViewModel : ViewModel() {
                 )
                 while (true) {
                     val last = AppGraph.prefs.lastTv
-                    if (last != null && answers(last)) {
-                        chosen.value = TvChoice(last, AppGraph.prefs.lastTvName ?: last.host)
+                    val id = AppGraph.prefs.lastTvId
+                    // 2.3 (design §1.4): by its id, if it is known; another TV may have the address by now
+                    if (last != null && (if (id == null) answers(last) else AppGraph.devices.bind(DeviceKey(id, ""), last) != null)) {
+                        chosen.value = TvChoice(last, AppGraph.prefs.lastTvName ?: last.host, id)
                         AppGraph.log("cast", "remembered TV $last answers")
                         scanOthers() // M3: are there more TVs? (the TV chip offers the chooser then)
                         return@launch
                     }
                     if (last != null) AppGraph.log("cast", "remembered TV $last does not answer: broadcast")
-                    val tvs = AppGraph.connection.discoverTvs().map { TvChoice(HostPort(it.host, it.port), it.name) }.distinctBy { it.hp }
+                    val tvs = AppGraph.connection.discoverTvs().map { TvChoice(HostPort(it.host, it.port), it.name, it.id?.takeIf(DeviceId::ok)) }.distinctBy { it.hp }
                     AppGraph.log("cast", "TVs found: ${tvs.map { "${it.name} at ${it.hp}" }}")
                     if (tvs.isNotEmpty() || unreachable.probe(false) == app.ferry.core.net.Reach.NotFound) {
                         if (tvs.isEmpty()) {
@@ -135,7 +139,8 @@ class CastViewModel : ViewModel() {
                         others.value = tvs
                         // M3 (Ph32): one TV → it; several → the remembered default if it is among them, else the
                         // person picks (NoTvCard's list).
-                        app.ferry.core.discovery.ChooserDefault.pick(tvs, AppGraph.prefs.lastTvName) { it.name }?.let { chosen.value = it }
+                        (tvs.singleOrNull() ?: tvs.filter { if (id != null) it.id == id else it.name == AppGraph.prefs.lastTvName }.singleOrNull())
+                            ?.let { chosen.value = it }
                         return@launch
                     }
                     delay(1_000)
@@ -156,7 +161,7 @@ class CastViewModel : ViewModel() {
         if (findJob?.isActive == true) return
         findJob = viewModelScope.launch {
             val t0 = System.currentTimeMillis()
-            val tvs = AppGraph.connection.discoverTvs().map { TvChoice(HostPort(it.host, it.port), it.name) }.distinctBy { it.hp }
+            val tvs = AppGraph.connection.discoverTvs().map { TvChoice(HostPort(it.host, it.port), it.name, it.id?.takeIf(DeviceId::ok)) }.distinctBy { it.hp }
             if (retry <= 1 || tvs.isNotEmpty()) {
                 AppGraph.detailed("disc", "target" to "tv", "result" to if (tvs.isEmpty()) "not_found" else "found",
                     "ms" to System.currentTimeMillis() - t0, "retry" to retry)
@@ -200,8 +205,7 @@ class CastViewModel : ViewModel() {
         findJob = viewModelScope.launch {
             try {
                 if (answers(hp)) {
-                    AppGraph.prefs.lastTv = hp
-                    AppGraph.prefs.lastTvName = hp.host
+                    AppGraph.prefs.rememberTv(hp, hp.host, null)
                     chosen.value = TvChoice(hp, hp.host)
                     addressEditing = false
                     AppGraph.log("cast", "typed TV address $hp answers: remembered")
@@ -224,13 +228,10 @@ class CastViewModel : ViewModel() {
         false
     }
 
-    /** M3 (Ph32): the chosen TV is the default from now on (global, by name and address; rule 12). */
+    /** M3 (Ph32): the chosen TV is the default from now on (global, by id, name and address; rule 12). */
     fun choose(t: TvChoice) {
         chosen.value = t
-        if (AppGraph.prefs.lastTv != t.hp || AppGraph.prefs.lastTvName != t.name) {
-            AppGraph.prefs.lastTv = t.hp
-            AppGraph.prefs.lastTvName = app.ferry.core.discovery.ChooserDefault.choose(t) { it.name }
-        }
+        AppGraph.prefs.rememberTv(t.hp, t.name, t.id)
     }
 
     /** M3 (Ph32): every TV that answered the last broadcast (the TV chip opens the chooser when more than one). */
@@ -243,7 +244,10 @@ class CastViewModel : ViewModel() {
         if (othersAt != 0L && now - othersAt < 60_000) return
         othersAt = now
         viewModelScope.launch {
-            others.value = AppGraph.connection.discoverTvs().map { TvChoice(HostPort(it.host, it.port), it.name) }.distinctBy { it.hp }
+            others.value = AppGraph.connection.discoverTvs().map { TvChoice(HostPort(it.host, it.port), it.name, it.id?.takeIf(DeviceId::ok)) }.distinctBy { it.hp }
+            // the TV remembered by name and address tells its id here (design §1.4)
+            val told = others.value.firstOrNull { it.hp == AppGraph.prefs.lastTv && it.id != null }
+            if (told != null && AppGraph.prefs.lastTvId == null) AppGraph.prefs.rememberTv(told.hp, told.name, told.id)
         }
     }
 
@@ -300,7 +304,7 @@ class CastViewModel : ViewModel() {
             }
             val kind = if (mode == PickerMode.CastVideo) CastRequest.VIDEO else CastRequest.PHOTOS
             val interval = AppGraph.prefs.slideshowSeconds.coerceIn(1, 60) * 1000L
-            begin(ctx, CastPlan(tv.hp, tv.name, kind, files, interval), onStarted)
+            begin(ctx, CastPlan(tv.hp, tv.name, kind, files, interval, tv.id), onStarted)
         }
     }
 
@@ -320,7 +324,7 @@ class CastViewModel : ViewModel() {
                 Toast.makeText(app, R.string.cast_nothing, Toast.LENGTH_LONG).show()
                 return@launch
             }
-            begin(ctx, CastPlan(tv.hp, tv.name, CastRequest.DOCUMENT, listOf(f), 5_000) /* the TV wants interval_ms > 0 on every cast */, onStarted)
+            begin(ctx, CastPlan(tv.hp, tv.name, CastRequest.DOCUMENT, listOf(f), 5_000, tv.id) /* the TV wants interval_ms > 0 on every cast */, onStarted)
         }
     }
 
@@ -343,7 +347,7 @@ class CastViewModel : ViewModel() {
                 Toast.makeText(app, R.string.copy_too_big, Toast.LENGTH_LONG).show()
                 return@launch
             }
-            begin(ctx, CastPlan(tv.hp, tv.name, CastRequest.COPY, listOf(f), 5_000)) { }
+            begin(ctx, CastPlan(tv.hp, tv.name, CastRequest.COPY, listOf(f), 5_000, tv.id)) { }
         }
     }
 
@@ -370,7 +374,7 @@ class CastViewModel : ViewModel() {
             } finally {
                 preparing.value = false
             }
-            if (f != null) begin(ctx, CastPlan(tv.hp, tv.name, app.ferry.core.model.CopyInfo.INSTALL, listOf(f), 5_000)) { }
+            if (f != null) begin(ctx, CastPlan(tv.hp, tv.name, app.ferry.core.model.CopyInfo.INSTALL, listOf(f), 5_000, tv.id)) { }
         }
         return true
     }

@@ -76,7 +76,8 @@ fun PcRootScreen(nav: Navigator) {
             null
         }
     }
-    val last = remember { PcExplorer.lastFolder }
+    val device = PcExplorer.device(conn)
+    val last = remember(device) { PcExplorer.lastFolder(device) }
     // Every download of this run (Save to phone and the 2.1 outbox list), newest id first.
     val saves = downloads.keys.filter { AppGraph.downloads.file(it) != null }.sortedDescending()
     Column(

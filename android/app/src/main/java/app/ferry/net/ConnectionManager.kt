@@ -31,6 +31,8 @@ sealed interface ConnectionState {
     object Looking : ConnectionState
     data class Connected(val api: FerryApi, val info: PcInfo) : ConnectionState {
         val name: String get() = info.name.ifBlank { api.base.toString() }
+        /** 2.3: which PC this is, for everything that is remembered or started for it. */
+        val key: DeviceKey get() = DeviceKey.of(info.id, info.name)
     }
     data class NotFound(val candidates: List<Peer>) : ConnectionState
     object NoWifi : ConnectionState

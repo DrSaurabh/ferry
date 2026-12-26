@@ -1,6 +1,7 @@
 package app.ferry.core.it
 
 import app.ferry.core.SystemClock
+import app.ferry.core.device.DeviceKey
 import app.ferry.core.download.DownloadQueue
 import app.ferry.core.download.DownloadStatus
 import app.ferry.core.download.FileSink
@@ -83,6 +84,8 @@ class DownloadAgainstFerryPyTest {
         })
     }
 
+    private fun from(pc: FerryPcProcess) = DownloadQueue.Source.Outbox(DeviceKey(pc.testId, ""))
+
     private fun awaitEnd(q: DownloadQueue, id: Int, seconds: Long = 60): DownloadStatus? = runBlocking {
         withTimeout(seconds * 1000) {
             q.state.first { val s = it[id]; s is DownloadStatus.Done || s is DownloadStatus.Failed || s is DownloadStatus.Cancelled }[id]
@@ -120,7 +123,7 @@ class DownloadAgainstFerryPyTest {
         val log = Collections.synchronizedList(mutableListOf<String>())
         val q = queue(api, log)
         val viaQueue = File(dir, "queue/$name")
-        q.enqueue(f) { FileSink(viaQueue) }
+        q.enqueue(f, from(pc)) { FileSink(viaQueue) }
         assertEquals(DownloadStatus.Done(name, viaQueue.path), awaitEnd(q, f.id))
         assertArrayEquals(bytes, viaQueue.readBytes())
         assertEquals(emptyList<String>(), parts())
@@ -217,7 +220,7 @@ class DownloadAgainstFerryPyTest {
         val atGate = CountDownLatch(1)
         val release = CountDownLatch(1)
         val sinks = Collections.synchronizedList(mutableListOf<GateSink>())
-        q.enqueue(f) { GateSink(target, if (sinks.isEmpty()) 1L shl 20 else null, atGate, release).also { sinks += it } }
+        q.enqueue(f, from(pc)) { GateSink(target, if (sinks.isEmpty()) 1L shl 20 else null, atGate, release).also { sinks += it } }
 
         assertTrue("first attempt never reached 1 MB", atGate.await(20, TimeUnit.SECONDS))
         relay.mode = TcpRelay.Mode.BLACKHOLE // no RST, no FIN, nothing forwarded any more
@@ -236,6 +239,47 @@ class DownloadAgainstFerryPyTest {
         assertTrue(sinks[0].written in 1 until bytes.size)
         assertTrue(sinks[1].committed)
         assertArrayEquals(bytes, target.readBytes()) // restarted from zero
+        assertEquals(emptyList<String>(), parts())
+    }
+
+    /**
+     * 2.3 Ph49b (rule 0, clause 2): the download breaks off, and another PC is at the address then, with a file of the same
+     * place, name and size (both real ferry.py, both with their own id). Nothing comes from it; it goes on when the first is back.
+     */
+    @Test
+    fun aBrokenOffDownloadNeverGoesOnFromAnotherPc() {
+        val a = FerryPcProcess.start().also { pcs += it }
+        val b = FerryPcProcess.start().also { pcs += it }
+        val mine = Random(61).nextBytes(24 shl 20)
+        val theirs = Random(62).nextBytes(24 shl 20)
+        val f = offer(a, client(a), "film.mp4", mine)
+        val same = offer(b, client(b), "film.mp4", theirs)
+        assertEquals("the other PC would answer the same request", f.url to f.size, same.url to same.size)
+        val relay = TcpRelay(a.base).also { relays += it }
+        val log = Collections.synchronizedList(mutableListOf<String>())
+        val q = queue(FerryClient(FerryHttp.newClient(null, "JVM download test"), relay.base), log)
+        val target = File(dir, "two/film.mp4")
+        val atGate = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val sinks = Collections.synchronizedList(mutableListOf<GateSink>())
+        q.enqueue(f, from(a)) { GateSink(target, if (sinks.isEmpty()) 1L shl 20 else null, atGate, release).also { sinks += it } }
+        assertTrue("first attempt never reached 1 MB", atGate.await(20, TimeUnit.SECONDS))
+        relay.target = b.base
+        relay.mode = TcpRelay.Mode.RESET
+        relay.mode = TcpRelay.Mode.PASS
+        release.countDown()
+        runBlocking { withTimeout(60_000) { q.waitingForPc.first { it } } }
+        Thread.sleep(8_000)
+        assertTrue("still waiting", q.waitingForPc.value)
+        assertTrue("$log", log.any { it.contains("another device answers") })
+        assertEquals("nothing was asked of the other PC", 1, sinks.size)
+        assertFalse(target.exists())
+        assertTrue(b.awaitLogUpTo().none { it.contains("film.mp4") })
+        relay.target = a.base
+        relay.mode = TcpRelay.Mode.RESET
+        relay.mode = TcpRelay.Mode.PASS
+        assertEquals(DownloadStatus.Done("film.mp4", target.path), awaitEnd(q, f.id))
+        assertArrayEquals(mine, target.readBytes())
         assertEquals(emptyList<String>(), parts())
     }
 }
