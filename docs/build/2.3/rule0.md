@@ -10,7 +10,7 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `FsServerTest`: no trailer → 400; wrong trailer → 422 and `abort` | 44 | android 51843146598 |
 | 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `test_peer.py`: a wrong `fs/hash` keeps nothing | 39 | pc 51860726555 |
 | 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `ReceiverContractTest`: flipped byte (API 25, 29, 34, 36) | 46 | android 51867719877 |
-| 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `IntegrityTest` phone→phone: flipped byte | 47 |  |
+| 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `IntegrityTest` phone→phone: flipped byte | 47 | android 51896725111 |
 | 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `IntegrityTest` phone→TV: flipped byte | 53 |  |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `test_wrong_device.py`: another id → 409 before the body | 38 | pc 51853984951 |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `test_peer.py`: wrong id at the old address gets nothing | 39 | pc 51860726555 |
@@ -22,7 +22,7 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `SendToDeviceTest`: the phone-peer as target; the share sheet still sends to the chosen PC | 50 |  |
 | 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | `test_peer.py`: name and date of a window send | 39 | pc 51860726555 |
 | 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | date tests of the receiver on API 25, 29, 34, 36 | 46 | android 51867719877 |
-| 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | `IntegrityTest`: photo with location, phone→phone, byte for byte | 47 |  |
+| 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | `IntegrityTest`: photo with location, phone→phone, byte for byte | 47 | android 51896725111 |
 | 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | date test of the TV receiver on API 28, 30 | 53 |  |
 | 4 Same name → new name, never replaced, never mixed | unique temp file, one lock, reserved free name (D§3.2) | `FsServerTest`: 20 uploads at once, nothing mixed | 44 | android 51843146598 |
 | 4 Same name → new name, never replaced, never mixed | unique temp file, one lock, reserved free name (D§3.2) | `ReceiverContractTest`: same name with other content; 20 at once; 40 of one name | 46 | android 51867719877 |
@@ -41,9 +41,9 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 7 The phone deletes only its own, verified, by Android's question | D§7: both files read now, looked at again before each question | `DeleteOriginalsTest`: 1, 1000, 1500, Deny, Undo; photo or PC file changed in between | 52 |  |
 | 7 The phone deletes only its own, verified, by Android's question | D§7: both files read now, looked at again before each question | `NoDeleteButtonTest` on API 25; none after a send to a phone or without `loc` | 52 |  |
 | 8 Only the home network | same rules in every new server and client | `test_peer.py`: foreign address and redirect refused | 39 | pc 51860726555 |
-| 8 Only the home network | same rules in every new server and client | `RefusedPeerTest` for the phone's server | 47 |  |
+| 8 Only the home network | same rules in every new server and client | `RefusedPeerTest` for the phone's server | 47 | android 51896725111 |
 | 8 Only the home network | same rules in every new server and client | `RefusedPeerTest` for the TV's new routes | 53 |  |
-| 9 Nothing received is run or installed | no open or install action for received files; TV: Ferry only | `ReceiveNoticeTest`: an APK and an EXE have no open button | 47 |  |
+| 9 Nothing received is run or installed | no open or install action for received files; TV: Ferry only | `ReceiveNoticeTest`: an APK and an EXE have no open button | 47 | android 51896725111 |
 | 9 Nothing received is run or installed | no open or install action for received files; TV: Ferry only | `TvShareTest`: an EXE and a foreign APK stay files | 53 |  |
 | 9 Nothing received is run or installed | no open or install action for received files; TV: Ferry only | `test_local_peer.py`: an APK and an EXE saved to the PC are only files | 41 |  |
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `fs-contract.json`: `..`, absolute paths, separators, hidden names on the PC (`test_fs_contract.py`) | 36 | pc 51830450217 |
@@ -52,7 +52,7 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `PhoneSourcesTest`: trashed, pending, foreign ids → 404 | 46 | android 51867719877 |
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `PhoneSourcesTest` for Downloads: `..`, links, hidden names | 48 |  |
 | 11 Browsing is read-only | as 6 and 10 | `test_fs_contract.py`: a listed and read tree is byte for byte the same afterwards | 36 | pc 51830450217 |
-| 11 Browsing is read-only | as 6 and 10 | `PhoneShareTest`: the host lists and fetches; the photos are unchanged | 47 |  |
+| 11 Browsing is read-only | as 6 and 10 | `PhoneShareTest`: the host lists and fetches; the photos are unchanged | 47 | android 51896725111 |
 | 11 Browsing is read-only | as 6 and 10 | `TvShareTest`: only the copied files are listed, nothing changes | 53 |  |
 | 12 Bad requests are refused, never crash | stream limits, 411, 413, 503, 507 | `StreamRouteTest`: 411, limits per address and in all, stall | 44 | android 51843146598 |
 | 12 Bad requests are refused, never crash | stream limits, 411, 413, 503, 507 | `FsFuzzTest`: fuzz list of 2.2 against `FsRoutes` | 44 | android 51843146598 |
