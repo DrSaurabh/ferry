@@ -17,7 +17,7 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `FsServerTest`: wrong `X-Ferry-To` → 409 before a byte is read | 44 | android 51843146598 |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `EngineAgainstFsServerTest`: another device at the old address gets nothing | 45 | android 51861326839 |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `SendStaysWithItsPcTest` (emulator): the PC is changed while sending; each PC has only its own files | 45 | android 51861326839 |
-| 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `SendRunsTest`: two targets by content, queues, Retry after the default changed | 49a |  |
+| 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `SendRunsTest`: two targets by content, queues, Retry after the default changed | 49a | android 51914152971 |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `ChoicesTest` + a broken-off download never goes on from another device | 49b |  |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `SendToDeviceTest`: the phone-peer as target; the share sheet still sends to the chosen PC | 50 |  |
 | 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | `test_peer.py`: name and date of a window send | 39 | pc 51860726555 |

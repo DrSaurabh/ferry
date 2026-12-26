@@ -1,4 +1,4 @@
-Status: open
+Status: done
 
 # Ph49a · One send = one device: runs and queues
 
@@ -18,11 +18,12 @@ Started 2026-12-26 05:42 UTC, hard stop 07:20 UTC. Branch `ph49a` (from `main` 7
 - **Red 1, `update_from_22`:** my own check before the update expected "Waiting for <PC-N>…"; 2.2.371 said "Waiting for your PC… Ferry carries on by itself." All other checks were OK. The check now takes that sentence with any name. **The repair has not run on an emulator yet.**
 - **Red 2, `SendToFolderTest.chooseNewFolderSendAndRefusedScript`:** "Send here row" not found in 10 s, before anything was sent. The screenshot shows both "Send here" (row and button), the same class is green on API 36 in this run: it looks like the stale node cache of B244/B280, not like this phase. Not proven. If it comes again it is real.
 
-## What is left, in this order
-1. **The `[emu]` run on the merged tree was started with the commit "ph49a: older sends below the files": read its result** (`gh api "repos/DrSaurabh/ferry/actions/runs?branch=ph49a"`). `emulator-phone` takes 34 min per attempt. It must be green, with `update_from_22 (phone): PASS`.
-2. Two-target tests twice in a row (checkpoint): `SendRunsTest` is green in 51907007598 (21 cases) and 51907595199 (23 cases); `SendStaysWithItsPcTest` once (51907595199), **the second time is still to come**.
-3. Done by the coordinator (26 Dec 07:20 UTC): the older send's card now stands below the file rows. Look at `transfer-older-card` in the next screenshots.
-4. Run id into the 49a line of `rule0.md`, "Status: done" here, then `main`: main run 51910295831 (Ph42) must be green first.
+## Finished by the coordinator (26 Dec 08:25 UTC)
+- Full `[emu]` run on the merged tree, android 51914152971 (4675166): every job green on the first attempt, `update_from_22 (phone): PASS`, `SendToFolderTest` green (red 2 above did not come back).
+- Two-target tests green twice: `SendRunsTest` 51907595199 and 51914152971; `SendStaysWithItsPcTest` 51907595199 and 51914152971.
+- `transfer-older-card` looked at: the older send's card stands below the file rows.
+- `main` before the hand-in: android 51910295831 and pc 51910295921 green.
+- What is left: nothing.
 
 ## Adapted tests
 | Test | Change | Why |
