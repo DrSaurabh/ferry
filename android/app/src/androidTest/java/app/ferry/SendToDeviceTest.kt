@@ -22,6 +22,7 @@ import app.ferry.core.upload.StopReason
 import app.ferry.net.ConnectionState
 import app.ferry.probe.Probe
 import app.ferry.probe.Shots
+import app.ferry.share.ShareReceiverActivity
 import app.ferry.ui.phone.send.SendToProbe
 import app.ferry.ui.phone.send.SendToViewModel
 import kotlinx.coroutines.runBlocking
