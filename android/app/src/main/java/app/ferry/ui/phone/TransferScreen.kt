@@ -145,8 +145,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.TransferBody(run: Lon
     for (r in runs) if (r.state == RunState.InLine || r.state == RunState.Parked) NextLine(r) { onCancel(r.id) }
     HorizontalDivider()
     LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(runs.filter { it.state == RunState.Finished && it.id != run }.sortedByDescending { it.ended }, key = { "run-${it.id}" }) { r -> FinishedCard(r, words) }
         items(st.items, key = { it.id }) { row -> RowLine(run, row, words, st, finished = !running) }
+        // Older sends stand below the files of this one: above them they looked like the heading of these files.
+        items(runs.filter { it.state == RunState.Finished && it.id != run }.sortedByDescending { it.ended }, key = { "run-${it.id}" }) { r -> FinishedCard(r, words) }
     }
 }
 
