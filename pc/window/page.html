@@ -133,6 +133,15 @@
       <label class="switch"><input type="checkbox" id="set_updates_auto"><span>On</span></label></div>
     <div class="card row"><div><h2>Detailed log</h2><p class="muted">Helps to find problems. Off: Ferry leaves out routine lines (looking into folders, small pictures). Transfers and problems are always written down.</p></div>
       <label class="switch"><input type="checkbox" id="set_log_detail"><span>On</span></label></div>
+    <div class="card" id="row_drive" hidden>
+      <div class="row"><div><h2>Put Ferry on a pen drive</h2><p class="muted">To install Ferry on other PCs and phones without the internet. Ferry changes nothing else on the drive.</p></div>
+        <div class="btns"><button id="btn_drive" class="primary">Choose a drive</button></div></div>
+      <ul id="drive_list" class="list" hidden></ul>
+      <div id="drive_run" hidden><p id="drive_what"></p><progress id="drive_bar" class="dev_bar" max="100" value="0" aria-label="Progress"></progress>
+        <p class="muted">Leave the drive in until it's done.</p></div>
+      <p id="drive_msg" role="status" hidden></p>
+      <p class="muted">A Fire TV can't use the drive: install Ferry there with Downloader, as shown under Add a device. New Fire TV sticks with Vega OS can't run Ferry.</p>
+    </div>
     <div id="settings_msg" class="banner" hidden></div>
   </section>
 
@@ -160,7 +169,7 @@
     <div class="card"><h2>3 · Add your phone</h2>
       <div id="setup_qr" class="qr"></div><p id="setup_address" class="path"></p>
       <p>Windows will ask about Python — tick <b>Private networks</b> and click <b>Allow access</b>.</p></div>
-    <p class="muted">Ferry is installed. You can delete the folder you unzipped.</p>
+    <p class="muted">Ferry is installed. You can delete the folder you unzipped, or take out the drive it came from.</p>
     <div class="btns"><button id="btn_setup_done" class="primary">Done</button></div>
     <div id="setup_msg" class="banner" hidden></div>
   </section>

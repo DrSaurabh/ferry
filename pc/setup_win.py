@@ -9,12 +9,16 @@ Safety (VISION rule 0): until current.json is replaced, the installed Ferry stay
 is copied under a temporary name first; a newer zip first asks the running Ferry to quit (/local/quit, no token,
 CP230) and only kills it when its process image is this install's runtime\\pythonw.exe. An older or equal zip
 changes nothing (M248a). Every function takes its Windows pieces as arguments so pytest can pass fakes.
+
+2.3 Ph43 (design 11.1): `Install Ferry on this PC.bat` on a pen drive made by drive.py calls it with --drive. The files
+are then in <drive>\\Ferry, and ferry-drive.json there says which app-<ver> is whole; the rest is the same step.
 """
 from __future__ import annotations
 
 import http.client
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -29,6 +33,11 @@ LNK_SCRIPT = ("$s=New-Object -ComObject WScript.Shell; "
               "$l.Arguments=$env:FERRY_LNK_ARGS; $l.WorkingDirectory=$env:FERRY_LNK_DIR; $l.Description='Ferry'; "
               "$l.Save()}")
 MSG_FOREIGN = "Quit Ferry from its tray icon, then run Ferry.bat again."
+BAT, DRIVE_BAT = "Ferry.bat", "Install Ferry on this PC.bat"
+MSG_DONE = "Ferry is set up. You can delete the folder you unzipped."
+MSG_DONE_DRIVE = "Ferry is set up on this PC. You can take the drive out after Windows says it's safe."
+MSG_DRIVE = ("Ferry isn't complete on this drive.\n"
+             "On a PC with Ferry: open Settings, Put Ferry on a pen drive, and click Copy again.")
 MSG_TEMP = ("Ferry can't be set up from this folder (it is a temporary folder or inside the zip).\n"
             "Right-click the zip, choose Extract All, then double-click Ferry.bat in the extracted folder.")
 
@@ -86,6 +95,15 @@ def installed_app(dest: str) -> Optional[str]:
     cur = read_json(os.path.join(dest, "current.json")) or {}
     app = cur.get("app")
     if isinstance(app, str) and os.path.isfile(os.path.join(dest, app, "ferry.py")):
+        return app
+    return None
+
+
+def drive_app(root: str) -> Optional[str]:
+    """2.3 Ph43: the version on a pen drive, as drive.py's ferry-drive.json names it (written last, when it is whole)."""
+    app = (read_json(os.path.join(root, "ferry-drive.json")) or {}).get("app")
+    if isinstance(app, str) and re.match(r"^app-[0-9A-Za-z][0-9A-Za-z.\-]*$", app) \
+            and os.path.isfile(os.path.join(root, app, "ferry.py")):
         return app
     return None
 
@@ -281,7 +299,7 @@ def older_than_22(ver: Optional[str]) -> bool:
 
 
 def wait_old_ferry(data: str, info=get_info_version, say: Callable[[str], None] = print, sleep=time.sleep,
-                   now=time.time, wait_s: float = OLD_WAIT_S) -> bool:
+                   now=time.time, wait_s: float = OLD_WAIT_S, bat: str = BAT) -> bool:
     """M207(5): a 2.1 Ferry holds the port -> ask the person to close its window and wait (no port fight).
     True = the port is free of a 2.1 Ferry (at once or after waiting); False = still running after wait_s."""
     old = info()
@@ -295,7 +313,7 @@ def wait_old_ferry(data: str, info=get_info_version, say: Callable[[str], None] 
             log_row(data, "pc.setup step=old_running result=closed found=%s" % old)
             return True
     log_row(data, "pc.setup step=old_running result=failed found=%s" % old)
-    say("The older Ferry is still running. Close its black window, then double-click Ferry.bat again.")
+    say("The older Ferry is still running. Close its black window, then double-click %s again." % bat)
     return False
 
 
@@ -316,11 +334,12 @@ def _subdirs(folder: str) -> List[str]:
         return []
 
 
-def find_old_ferry(src_root: str, user_dirs: List[str]) -> List[str]:
+def find_old_ferry(src_root: str, user_dirs: List[str], beside: bool = True) -> List[str]:
     """M207(6): 2.1 folders next to the unzipped 2.2 folder, and Ferry* folders (one level) in Documents, Desktop,
-    Downloads. Read only. Returns every one found (the window asks only when exactly one is found)."""
+    Downloads. Read only. Returns every one found (the window asks only when exactly one is found).
+    ``beside`` False: a pen drive, where an old Ferry is likely another PC's."""
     cands = []
-    for parent in (os.path.dirname(src_root), os.path.dirname(os.path.dirname(src_root))):
+    for parent in (os.path.dirname(src_root), os.path.dirname(os.path.dirname(src_root))) if beside else ():
         for d in _subdirs(parent):
             cands += [d, os.path.join(d, "Ferry")]
     for base in user_dirs:
@@ -378,7 +397,7 @@ def make_shortcuts(dest: str, run=subprocess.run) -> str:
 def install(src_root: str, app: str, local_appdata: str, is_win: bool, say: Callable[[str], None] = print,
             stop: Callable[[str], str] = None, shortcuts: Callable[[str], str] = make_shortcuts,
             start: Callable[[str], int] = None, old_ok: Callable[[str], bool] = lambda data: True,
-            user_dirs: Optional[List[str]] = None) -> int:
+            user_dirs: Optional[List[str]] = None, from_drive: bool = False) -> int:
     """Install or update from the unzipped folder src_root (which holds runtime\\, launcher.pyw and app). 0 = Ferry
     is installed and was started; 1 = nothing was changed (a message says why)."""
     dest = os.path.join(local_appdata, "Ferry")
@@ -395,7 +414,7 @@ def install(src_root: str, app: str, local_appdata: str, is_win: bool, say: Call
     if have:
         how = (stop or (lambda d: "not_running"))(dest)
         if how == "foreign":
-            say(MSG_FOREIGN)
+            say(MSG_FOREIGN.replace(BAT, DRIVE_BAT) if from_drive else MSG_FOREIGN)
             log_row(data, "pc.setup step=manual_update result=failed reason=still_running")
             return 1
     say("Setting up Ferry %s in %s ..." % (ver, dest))
@@ -417,7 +436,7 @@ def install(src_root: str, app: str, local_appdata: str, is_win: bool, say: Call
     log_row(data, "pc.setup step=%s result=ok app=%s" % (step, app))
     if step == "install" and user_dirs is not None:     # M207(6): the window asks Copy/Skip from this list
         try:
-            found = find_old_ferry(src_root, user_dirs)
+            found = find_old_ferry(src_root, user_dirs, beside=not from_drive)
             write_json(os.path.join(data, FOUND_NAME), {"found": found})
             log_row(data, "pc.setup step=migrate result=found count=%d" % len(found))
         except OSError:
@@ -425,7 +444,7 @@ def install(src_root: str, app: str, local_appdata: str, is_win: bool, say: Call
     if is_win:
         r = shortcuts(dest)
         log_row(data, "pc.setup step=shortcuts result=%s" % r)
-    say("Ferry is set up. You can delete the folder you unzipped.")
+    say(MSG_DONE_DRIVE if from_drive else MSG_DONE)
     return start(dest) if start else 0
 
 
@@ -440,6 +459,7 @@ def start_launcher(dest: str, run=subprocess.run) -> int:
 
 def main(argv: Optional[List[str]] = None, env=None) -> int:
     env = os.environ if env is None else env
+    from_drive = "--drive" in (argv or [])
     try:
         sys.stdout.reconfigure(errors="replace")      # a path with characters the console code page lacks
     except (AttributeError, ValueError):
@@ -447,6 +467,11 @@ def main(argv: Optional[List[str]] = None, env=None) -> int:
     here = os.path.dirname(os.path.abspath(__file__))
     src_root, app = os.path.dirname(here), os.path.basename(here)
     is_win = os.name == "nt"
+    if from_drive:
+        app = drive_app(src_root)
+        if app is None:
+            print(MSG_DRIVE)
+            return 1
     if is_temp_or_zip(src_root, env):
         print(MSG_TEMP)
         return 1
@@ -458,7 +483,8 @@ def main(argv: Optional[List[str]] = None, env=None) -> int:
         return start_launcher(src_root)          # run from the install itself: just start it
     stop = (lambda d: stop_running(d, win_alive, win_image, win_kill)) if is_win else None
     home = env.get("USERPROFILE") or os.path.expanduser("~")
-    return install(src_root, app, la, is_win, stop=stop, start=start_launcher, old_ok=wait_old_ferry,
+    return install(src_root, app, la, is_win, stop=stop, start=start_launcher, from_drive=from_drive,
+                   old_ok=(lambda data: wait_old_ferry(data, bat=DRIVE_BAT)) if from_drive else wait_old_ferry,
                    user_dirs=[os.path.join(home, n) for n in ("Documents", "Desktop", "Downloads")])
 
 

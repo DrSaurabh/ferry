@@ -25,11 +25,11 @@ WINDOW_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "window")
 TOKEN_HEADER = "X-Ferry-Local"
 STATIC = {"/local/app.js": ("app.js", "text/javascript; charset=utf-8"),
           "/local/style.css": ("style.css", "text/css; charset=utf-8")}
-GET_ROUTES = {"/local/", "/local/status", "/local/folders"} | set(STATIC) | local_peer.GET_ROUTES
+GET_ROUTES = {"/local/", "/local/status", "/local/folders", "/local/drive/list"} | set(STATIC) | local_peer.GET_ROUTES
 POST_NO_TOKEN = {"/local/open", "/local/quit"}            # M202/M248: loopback + Host + Origin rules only
 POST_TOKEN = {"/local/settings", "/local/folder", "/local/zip-logs", "/local/open-folder", "/local/check-network",
               "/local/restart", "/local/setup-done", "/local/old-ferry",
-              "/local/check-updates", "/local/install-update"} | local_peer.POST_ROUTES     # Ph31 (design §9.3); 2.3 Ph40
+              "/local/check-updates", "/local/install-update", "/local/drive/copy"} | local_peer.POST_ROUTES     # Ph31 (design §9.3); 2.3 Ph40
 BODY_MAX = 4096
 RECENT_MAX = 20
 NO_HOME_NET_TEXT = ("Ferry can't tell which network is your home Wi-Fi. Connect the PC to your home Wi-Fi or cable "
@@ -144,6 +144,7 @@ class LocalWindow:
                          "start_with_windows": bool(conf.get("start_with_windows", True)),
                          "port": conf.get("port", cfg.port), "log_detail": conf.get("log_detail", "detailed"),
                          "updates": dict({"check": True, "auto_install": False}, **(conf.get("updates") or {}))},
+            "drive": app.drive.status(),                              # 2.3 Ph43
             "problems": list(getattr(app, "config_problems", [])),
         }
         out.update(extra)
@@ -172,6 +173,8 @@ class LocalWindow:
                 return self.static(h, *STATIC[path])
             if path == "/local/status":
                 return h.send_json(200, self.status())
+            if path == "/local/drive/list":                                   # 2.3 Ph43 (D§11.1)
+                return h.send_json(200, {"drives": self.app.drive.list()})
             return self.folders(h)
         if method != "POST" or path not in POST_TOKEN | POST_NO_TOKEN:
             if path in GET_ROUTES:
@@ -184,7 +187,7 @@ class LocalWindow:
             return
         if path in local_peer.POST_ROUTES:
             return self.peer.handle(h, path, body)
-        return getattr(self, "post_" + path[len("/local/"):].replace("-", "_"))(h, body)
+        return getattr(self, "post_" + path[len("/local/"):].replace("-", "_").replace("/", "_"))(h, body)
 
     def read_body(self, h, most: int = BODY_MAX) -> Optional[dict]:
         n = h.content_length()
@@ -381,6 +384,13 @@ class LocalWindow:
         """Ph31: the banner's Install; download, verify and swap run on their own thread (the window polls)."""
         self.app.reqlog_event("window action=install_update")
         h.send_json(200, {"result": "ok", "update": self.hooks["install_update"]()})
+
+    def post_drive_copy(self, h, body) -> None:
+        """2.3 Ph43 (D§11.1): Ferry onto the chosen pen drive; the copy runs on its own thread, status shows it."""
+        why = self.app.drive.start(body.get("drive"))
+        if why:
+            return h.send_json(409, {"result": "error", "message": why})
+        h.send_json(200, {"ok": True})
 
     def post_check_network(self, h, body) -> None:
         self.hooks["check_network"]()

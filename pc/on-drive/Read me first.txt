@@ -1,0 +1,24 @@
+FERRY ON A PEN DRIVE
+Ferry moves photos, videos and files between phones, Fire TVs and PCs on your home
+Wi-Fi. With this drive you can install it without the internet.
+
+ON A PC (Windows 10 or 11, 64-bit)
+1. Double-click "Install Ferry on this PC.bat". If Windows asks, click Run.
+2. Ferry copies itself to this PC, adds a Ferry shortcut and opens its window.
+   When Windows asks about "Python": tick Private networks and click Allow access.
+3. Take the drive out after Windows says it's safe. The PC no longer needs it.
+Is Ferry on the PC already? Then an older one is updated and keeps its settings.
+
+ON AN ANDROID PHONE
+- With a USB adapter: plug the drive into the phone, open the Files app and tap
+  "Ferry for phone.apk". Allow the Files app to install apps if the phone asks.
+- Without one: on a PC with Ferry open Add a device and scan the QR code.
+
+ON A FIRE TV
+A pen drive in the Fire TV stick doesn't work. Install Ferry with the Downloader app:
+type the short address that Ferry shows on a PC under Add a device.
+New Fire TV sticks with Vega OS can't run Ferry.
+
+A NEWER FERRY ON THIS DRIVE
+On a PC with Ferry: Settings > Put Ferry on a pen drive > Copy. Ferry changes only its
+own files on the drive.
