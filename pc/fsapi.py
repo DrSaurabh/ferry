@@ -1,5 +1,5 @@
 """Ferry 2.2 PC explorer endpoints (design §8.3-§8.4; requirements X1-X3, X5, S3): fs/roots, fs/list, fs/file,
-fs/hash, fs/thumb (EXIF thumbnails, then the Windows thumbnail worker in thumbs.py, Ph33, M205), fs/search and
+fs/hash, fs/shortcut (2.3), fs/thumb (EXIF thumbnails, then the Windows thumbnail worker in thumbs.py, Ph33, M205), fs/search and
 POST fs/mkdir. Every path comes from fsguard.FsGuard;
 files are opened read-only and only streamed, never executed or shell-opened. The one writer here is `mkdir`
 (os.mkdir of one new folder inside a checked destination); nothing renames or deletes (test_fs_readonly_grep.py)."""
@@ -105,6 +105,20 @@ def file(handler, guess_type) -> None:
     f = os.fdopen(fd, "rb")
     handler.send_file(real, name, guess_type(name), st.st_size, st.st_mtime_ns, name, fsguard.MSG_NOT_FOUND,
                       ("fs", real), f=f, foreign=True)
+
+
+def shortcut(handler) -> None:
+    """2.3 (design 6): where a shortcut leads. The request names the shortcut by its own place; nobody can hand over
+    a target, and the log gets the result only."""
+    note = handler.app.reqlog_event
+    try:
+        root, parts = location(handler)
+        target = handler.app.fsguard.follow(root, parts)
+    except FsError as e:
+        note("shortcut result=%s" % e.reason)
+        return send_error(handler, e)
+    note("shortcut result=ok")
+    handler.send_json(200, {"target": target})
 
 
 _hash_lock = threading.Lock()

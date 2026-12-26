@@ -2,6 +2,7 @@
 must not; clock shift; catalogue read from docs/v2.3-log-events.md; PC readable/batch lines; facts list; G6 on a kill
 mid-send but not on app.bg during a send [PO18]; the real CI phone/TV logs (run 166) run without error [PO4]."""
 import os
+import re
 import subprocess
 import sys
 import zipfile
@@ -936,6 +937,13 @@ def test_ph47_receiving_and_closed(tmp_path):
     text, sigs = run(tmp_path, {"vivo (a3f9)": d}, [])
     assert [s.rule for s in sigs] == ["G12"] and "a file from a pc didn't arrive" in sigs[0].what and "cut" in sigs[0].what
     assert "a device went away, or Ferry was closed, in the middle" in text and "files received from other devices" in text
+
+
+def test_ph42_shortcuts_the_pc_cannot_read(tmp_path):
+    """2.3 Ph42: `unreadable` and `windows_item` are counted in the summary; a refused shortcut is no failure."""
+    rows = [pc_row(i, "shortcut result=" + r) for i, r in enumerate(["ok", "unreadable", "program", "windows_item", "closed"])]
+    text, sigs = run(tmp_path, {}, rows)
+    assert sigs == [] and re.search(r"PC: shortcuts Ferry can't read\D*2\b", text), text
 
 
 def test_book_rows_and_g15(tmp_path):

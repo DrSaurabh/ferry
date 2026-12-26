@@ -94,7 +94,7 @@
     {"what": "a phone or TV has no outbox", "method": "GET", "path": "/api/v1/outbox", "query": [["root", "{root}"], ["p", "notes.txt"]], "expect": [{"for": ["device"], "status": 404}]},
     {"what": "a phone or TV has no logs", "method": "POST", "path": "/api/v1/logs", "query": [["root", "{root}"], ["p", "notes.txt"]], "body": {"text": "{}"}, "expect": [{"for": ["device"], "status": 404}]},
     {"what": "a phone or TV has no PC program", "method": "GET", "path": "/api/v1/pc-bundle", "query": [["root", "{root}"], ["p", "notes.txt"]], "expect": [{"for": ["device"], "status": 404}]},
-    {"what": "a phone or TV has no shortcut", "method": "GET", "path": "/api/v1/fs/shortcut", "query": [["root", "{root}"], ["p", "notes.txt"]], "expect": [{"for": ["device"], "status": 404}]}
+    {"what": "a phone or TV has no shortcut; on the PC this file isn't one", "method": "GET", "path": "/api/v1/fs/shortcut", "query": [["root", "{root}"], ["p", "notes.txt"]], "expect": [{"for": ["device"], "status": 404}, {"for": ["pc"], "since": "42", "status": 404, "reason": "not_found"}]}
   ],
   "upload": [
     {"what": "a new file", "method": "POST", "path": "/api/v1/upload", "query": [["name", "contract.txt"], ["size", "{size}"], ["mtime", "1700000000000"]], "body": {"text": "one", "trailer": "good"}, "expect": [{"for": ["pc", "device"], "status": 200, "json": {"result": "saved", "saved_as": "contract.txt"}}, {"for": ["pc"], "status": 200, "json": {"verified": true}}, {"for": ["pc"], "status": 200, "since": "38", "json_has": ["loc"]}, {"for": ["device"], "status": 200, "json_has": ["date_kept"]}]},

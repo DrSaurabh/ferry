@@ -17,6 +17,8 @@ import time
 from collections import OrderedDict
 from typing import Callable, Dict, List, NamedTuple, Optional
 
+import lnk
+
 IS_WIN = os.name == "nt"
 
 MAX_PARTS = 64                 # guard.LIMITS["max_parts"] (design §7.5)
@@ -61,28 +63,52 @@ NEVER_NAMES = {"desktop.ini", "autorun.inf"}                                # M2
 REFUSED_FOLDER_NAMES = {"startup", "windowspowershell", "powershell"}       # M206(c)
 
 PHOTO_EXT = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif", ".dng", ".bmp"}
+SHORTCUT_EXT = {".lnk", ".url"}                       # 2.3 (design 6): kind "shortcut", followed by FsGuard.follow
 VIDEO_EXT = {".mp4", ".m4v", ".webm", ".mkv", ".mov", ".avi", ".3gp", ".ts", ".wmv", ".flv"}
 
 
 class FsError(Exception):
     """404 not_found | 404 no_such_root | 400 bad_name | 400 path_too_long | 403 no_access | 409 bad_destination |
-    409 bad_name (M206 write rules)."""
+    409 bad_name (M206 write rules) | 409 with a reason of SHORTCUT_MESSAGES (2.3: a shortcut isn't followed)."""
 
     MESSAGES = {"not_found": MSG_NOT_FOUND, "bad_name": MSG_BAD_NAME, "path_too_long": MSG_TOO_LONG,
                 "no_such_root": MSG_NO_ROOT, "no_access": MSG_NO_ACCESS, "bad_destination": MSG_BAD_DEST}
 
-    def __init__(self, status: int, reason: str, message: Optional[str] = None):
+    def __init__(self, status: int, reason: str, message: Optional[str] = None, extra: Optional[dict] = None):
         super().__init__(reason)
+        self.extra = extra or {}
         self.status = status
         self.reason = reason
         self.message = message or self.MESSAGES.get(reason, reason)
 
     def to_json(self) -> dict:
-        return {"result": "error", "reason": self.reason, "message": self.message}
+        return {"result": "error", "reason": self.reason, "message": self.message, **self.extra}
 
 
 def not_found() -> FsError:
     return FsError(404, "not_found")
+
+
+# 2.3 (design 6): why a shortcut isn't followed. The app has the same sentences.
+MSG_SHORTCUT = "Ferry can't follow this shortcut."
+SHORTCUT_MESSAGES = {
+    "program": "This shortcut starts a program. Ferry never opens programs.",
+    "network": "This shortcut points to another computer. Ferry only opens what is on this PC.",
+    "no_drive": "This shortcut points to drive %s:, which isn't connected now.",
+    "missing": "What this shortcut points to isn't there any more.",
+    "closed": "This shortcut points to a place Ferry keeps closed.",
+    "web": "This is a link to a web page. Ferry doesn't open web pages.",
+    "chain": MSG_SHORTCUT, "windows_item": MSG_SHORTCUT, "unreadable": MSG_SHORTCUT}
+
+
+def not_followed(reason: str, drive: str = "") -> FsError:
+    msg = SHORTCUT_MESSAGES[reason]
+    return FsError(409, reason, msg % drive, {"drive": drive}) if drive else FsError(409, reason, msg)
+
+
+def code_page(b: bytes) -> str:
+    """Bytes in this PC's code page, strictly (UnicodeDecodeError is a ValueError)."""
+    return b.decode("mbcs" if IS_WIN else "cp1252", "strict")
 
 
 class Root(NamedTuple):
@@ -99,6 +125,8 @@ def entry_kind(name: str) -> str:
         return "photo"
     if ext in VIDEO_EXT:
         return "video"
+    if ext in SHORTCUT_EXT:
+        return "shortcut"
     return {".pdf": "pdf", ".txt": "text", ".epub": "book", ".apk": "apk"}.get(ext, "other")
 
 
@@ -525,6 +553,76 @@ class FsGuard:
 
     def resolve(self, root: str, parts) -> str:
         return self.resolve_entry(root, parts)[2]
+
+    # -- shortcuts (2.3, design 6) ------------------------------------------------------------------------------
+    def follow(self, root: str, parts) -> dict:
+        """Where the shortcut file at root/parts leads: {"root","parts","kind","name"}, or FsError. The answer opens
+        nothing: the app asks for it with the normal calls, and every rule is checked again there."""
+        _r, entry, real = self.resolve_entry(root, parts)
+        if entry is None or entry.is_dir or entry_kind(entry.name) != "shortcut":
+            raise not_found()
+        if entry.name.lower().endswith(".url"):
+            raise not_followed("web")                                    # never read
+        if entry.size > lnk.MAX_BYTES:
+            raise not_followed("unreadable")
+        try:
+            with open(real, "rb") as f:
+                data = f.read(lnk.MAX_BYTES + 1)
+        except OSError:
+            raise not_followed("unreadable")
+        try:
+            text = lnk.target(data, os.environ, code_page)
+        except lnk.LnkError as e:
+            raise not_followed(e.reason)
+        return self._follow_text(text)
+
+    def _follow_text(self, text: str) -> dict:
+        """The steps of design 6 in their order. Until the drive was found in the table of places, ``text`` is only
+        text: no file or network call may see it."""
+        if text.startswith("\\\\") and text[2:3] not in ("?", "."):
+            raise not_followed("network")
+        if not re.match(r"[A-Za-z]:\\", text):
+            raise not_followed("unreadable")
+        letter, rest = text[0].upper(), text[3:]
+        try:
+            wanted = self.check_parts(rest[:-1].split("\\") if rest.endswith("\\") else rest.split("\\") if rest else [])
+        except FsError:                                                  # "..", ":", "/", an empty part, too long …
+            raise not_followed("unreadable")
+        ext = "." + wanted[-1].lower().rpartition(".")[2] if wanted else ""
+        if ext in PROGRAM_EXT:                                           # .lnk and .url are in it, too
+            raise not_followed({".lnk": "chain", ".url": "web"}.get(ext, "program"))
+        try:
+            r = self.roots.get(letter)
+        except FsError:
+            raise not_followed("no_drive", letter)
+        path, found, entry = r.path, [], None
+        for part in wanted:
+            if entry is not None and not entry.is_dir:
+                raise not_followed("missing")
+            try:
+                entries = self._listing(path, want=part)
+            except FsError as e:
+                if not found and e.status == 404:                        # pulled out since the table was made
+                    raise not_followed("no_drive", letter)
+                raise not_followed("missing" if e.status == 404 else "closed")
+            entry = entries.get(part)
+            if entry is None:                    # Windows ignores case; lower() on both sides keeps the ending's meaning
+                same = [e for e in entries.values() if e.name.lower() == part.lower()]
+                if len(same) > 1:
+                    raise not_followed("unreadable")
+                entry = same[0] if same else None
+            if entry is None:
+                raise not_followed("missing")
+            if not entry.allowed:
+                raise not_followed("closed")
+            found.append(entry.name)
+            path = entry.path
+        try:
+            _r, entry, _real_path = self.resolve_entry(r.id, found)
+        except FsError:
+            raise not_followed("closed")
+        return {"root": r.id, "parts": found, "kind": "folder" if entry is None or entry.is_dir else entry_kind(entry.name),
+                "name": entry.name if entry is not None else letter + ":"}
 
     def loc(self, root: str, parts, folder: str, name: str) -> Optional[dict]:
         """2.3 (plan 2.1): {"root","parts"} of the file ``name`` in ``folder``, which root/parts led to; None when

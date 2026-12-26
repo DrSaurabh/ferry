@@ -20,7 +20,7 @@ def test_page_and_info(srv):
     assert st == 200 and j["app"] == "ferry" and j["protocol"] == 2
     assert j["capabilities"] == ["receive", "outbox", "check_batch", "app_update", "discovery", "logs",
                                  "sha256_trailer", "fs", "dest",       # 2.2 (S2, X1, X3)
-                                 "upload", "loc"]                       # 2.3 (Ph38)
+                                 "upload", "loc", "shortcuts"]          # 2.3 (Ph38, Ph42)
     assert j["app_version_code"] is None and j["version"] == "2.3.0"
     assert abs(j["time_ms"] - time.time() * 1000) < 60_000       # 2.1 clock offset (M18)
     assert j["inbox_label"] == "Downloads/Phone"
