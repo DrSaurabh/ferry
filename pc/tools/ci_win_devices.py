@@ -23,7 +23,7 @@ import desktop  # noqa: E402
 
 IDS = ("c2000000000040aa", "c2000000000040bb")
 BIG = 300 << 20
-BIG_MEMORY = 60 << 20                    # the Ferry in between may grow by this much at most
+BIG_MEMORY = 40 << 20                    # the Ferry in between may grow by this much at most (seen: 0.1 MB)
 
 
 def fail(text):
