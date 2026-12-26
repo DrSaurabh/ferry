@@ -81,11 +81,11 @@ private fun CastDoc(show: CastSinkImpl.Show) {
     val item = show.req.items.first()
     if (Screen.TvDoc.isBook(item.name)) { // Ph30 (design §5.5): an EPUB from the phone opens in the book reader
         val book = remember(show.id) { Screen.TvBook(item.name, item.url, cast = true) }
-        app.ferry.ui.tv.book.TvBookScreen(book) { CastSinkImpl.stop("Back on the TV") }
+        app.ferry.ui.reader.tv.TvBookScreen(book) { CastSinkImpl.stop("Back on the TV") }
         return
     }
     val screen = remember(show.id) { Screen.TvDoc(item.name, item.url, Screen.TvDoc.kindOf(item.name)) }
-    app.ferry.ui.tv.doc.TvDocScreen(screen, cast = true) { CastSinkImpl.stop("Back on the TV") }
+    app.ferry.ui.reader.tv.TvDocScreen(screen, cast = true) { CastSinkImpl.stop("Back on the TV") }
 }
 
 @Composable

@@ -13,11 +13,11 @@ import app.ferry.probe.Probe
 import app.ferry.probe.Shots
 import app.ferry.ui.nav.Screen
 import app.ferry.ui.tv.TvStates
-import app.ferry.ui.tv.book.BookLoader
-import app.ferry.ui.tv.book.BookProbe
-import app.ferry.ui.tv.book.BookSession
-import app.ferry.ui.tv.book.OpfParser
-import app.ferry.ui.tv.book.TvBookState
+import app.ferry.ui.reader.BookLoader
+import app.ferry.ui.reader.BookProbe
+import app.ferry.ui.reader.BookSession
+import app.ferry.ui.reader.OpfParser
+import app.ferry.ui.reader.tv.TvBookState
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

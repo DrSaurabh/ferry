@@ -1,4 +1,4 @@
-package app.ferry.ui.tv.book
+package app.ferry.ui.reader.tv
 
 import android.annotation.SuppressLint
 import android.view.KeyEvent
@@ -52,6 +52,10 @@ import app.ferry.data.BookStore
 import app.ferry.player.ResumeRule
 import app.ferry.ui.common.TapLog
 import app.ferry.ui.nav.Screen
+import app.ferry.ui.reader.BookLoader
+import app.ferry.ui.reader.BookSession
+import app.ferry.ui.reader.BookUi
+import app.ferry.ui.reader.PageRefused
 import app.ferry.ui.theme.FerryTokens
 import app.ferry.ui.tv.ControlBus
 import app.ferry.ui.tv.TvKeys

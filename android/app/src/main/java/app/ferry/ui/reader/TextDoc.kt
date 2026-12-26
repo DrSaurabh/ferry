@@ -1,4 +1,4 @@
-package app.ferry.ui.tv.doc
+package app.ferry.ui.reader
 
 import java.io.File
 import java.nio.ByteBuffer

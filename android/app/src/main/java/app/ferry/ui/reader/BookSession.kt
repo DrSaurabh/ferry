@@ -1,4 +1,4 @@
-package app.ferry.ui.tv.book
+package app.ferry.ui.reader
 
 import android.os.Build
 import android.webkit.WebResourceResponse

@@ -10,7 +10,7 @@ import app.ferry.ui.nav.Screen
 import app.ferry.ui.tv.TvMenu
 import app.ferry.ui.tv.TvStates
 import app.ferry.ui.tv.TvZoomEvidence
-import app.ferry.ui.tv.doc.TvDocState
+import app.ferry.ui.reader.tv.TvDocState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

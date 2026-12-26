@@ -13,9 +13,9 @@ import app.ferry.probe.Shots
 import app.ferry.ui.nav.Screen
 import app.ferry.ui.tv.TvPlayerState
 import app.ferry.ui.tv.TvViewerState
-import app.ferry.ui.tv.book.BookProbe
-import app.ferry.ui.tv.book.TvBookState
-import app.ferry.ui.tv.doc.TvDocState
+import app.ferry.ui.reader.BookProbe
+import app.ferry.ui.reader.tv.TvBookState
+import app.ferry.ui.reader.tv.TvDocState
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

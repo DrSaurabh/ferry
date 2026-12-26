@@ -83,7 +83,7 @@ object EpubFixtures {
     /** Writes [bytes] as the TV's cached book `cacheDir/books/<sha256>.epub` (as a verified download leaves it); the key. */
     fun install(bytes: ByteArray): String {
         val sha = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-        app.ferry.ui.tv.book.BookLoader.cached(AppGraph.app.cacheDir, sha).writeBytes(bytes)
+        app.ferry.ui.reader.BookLoader.cached(AppGraph.app.cacheDir, sha).writeBytes(bytes)
         return sha
     }
 

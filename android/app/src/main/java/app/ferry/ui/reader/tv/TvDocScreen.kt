@@ -1,4 +1,4 @@
-package app.ferry.ui.tv.doc
+package app.ferry.ui.reader.tv
 
 import android.graphics.Bitmap
 import android.view.KeyEvent
@@ -43,6 +43,10 @@ import app.ferry.core.model.ControlRequest
 import app.ferry.core.model.PageInfo
 import app.ferry.core.model.TvStateV2
 import app.ferry.ui.nav.Screen
+import app.ferry.ui.reader.OpenPdf
+import app.ferry.ui.reader.PdfPageRenderer
+import app.ferry.ui.reader.PdfViewportMath
+import app.ferry.ui.reader.TextDoc
 import app.ferry.ui.tv.ControlBus
 import app.ferry.ui.tv.TvKeys
 import app.ferry.ui.tv.TvMenu
@@ -61,7 +65,7 @@ import okhttp3.Request
 import app.ferry.core.cast.CastFile
 import app.ferry.core.download.HashingStream
 import app.ferry.core.download.Verdict
-import app.ferry.ui.tv.book.BookLoader
+import app.ferry.ui.reader.BookLoader
 import java.io.File
 import java.io.IOException
 import app.ferry.ui.theme.FerryTokens

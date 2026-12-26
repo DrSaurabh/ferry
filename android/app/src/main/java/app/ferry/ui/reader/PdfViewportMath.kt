@@ -1,4 +1,4 @@
-package app.ferry.ui.tv.doc
+package app.ferry.ui.reader
 
 /**
  * Ph17b (design M3): where one PDF page goes in the one viewport bitmap. The page (in PDF points) is drawn "fit" at

@@ -56,7 +56,7 @@ class TvBackLevelsTest {
             t.press("down") { it?.row == "apps" }
             t.press("down") { it?.row == "documents" }
             t.ok("document") { it is Screen.TvDoc }
-            SendHelpers.waitUntil("text shown", 15_000) { app.ferry.ui.tv.doc.TvDocState.lines > 0 }
+            SendHelpers.waitUntil("text shown", 15_000) { app.ferry.ui.reader.tv.TvDocState.lines > 0 }
             t.key(KeyEvent.KEYCODE_MENU)
             SendHelpers.waitUntil("menu open on the document", 5_000) { TvMenu.open.value != null }
             TvHelpers.pressRemote("back")

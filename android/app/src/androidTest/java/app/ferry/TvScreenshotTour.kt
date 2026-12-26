@@ -129,7 +129,7 @@ class TvScreenshotTour {
             // no later step depends on the home's focus after it.
             val bookKey = EpubFixtures.install(EpubFixtures.readingBook())
             t.push(Screen.TvBook("Reading book.epub", "http://10.0.2.2:9/never-fetched.epub", key = bookKey))
-            SendHelpers.waitUntil("book shown", 20_000) { app.ferry.ui.tv.book.TvBookState.ready }
+            SendHelpers.waitUntil("book shown", 20_000) { app.ferry.ui.reader.tv.TvBookState.ready }
             SendHelpers.settle()
             Shots.take("tour-book")
             t.main { TvMenu.dispatch(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MENU)) } // as the Menu key, no key loss

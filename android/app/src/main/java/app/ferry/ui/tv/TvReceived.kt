@@ -33,7 +33,7 @@ import app.ferry.ui.common.InstallFlow
 import app.ferry.ui.common.rememberInstallFlow
 import app.ferry.ui.nav.Navigator
 import app.ferry.ui.nav.Screen
-import app.ferry.ui.tv.book.BookLoader
+import app.ferry.ui.reader.BookLoader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

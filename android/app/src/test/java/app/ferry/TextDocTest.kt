@@ -1,6 +1,6 @@
 package app.ferry
 
-import app.ferry.ui.tv.doc.TextDoc
+import app.ferry.ui.reader.TextDoc
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

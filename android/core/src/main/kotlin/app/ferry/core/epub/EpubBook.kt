@@ -16,7 +16,7 @@ data class ManifestItem(val href: String, val mediaType: String)
 data class OpfDoc(val title: String?, val manifest: Map<String, ManifestItem>, val spine: List<String>)
 
 /**
- * The XML parts of opening a book, done on the TV with the platform `XmlPullParser` (`ui/tv/book/OpfParser.kt`,
+ * The XML parts of opening a book, done on the TV with the platform `XmlPullParser` (`ui/reader/OpfParser.kt`,
  * namespace-aware, DOCTYPE never processed). Each gets text with any DOCTYPE already removed ([XmlText]); null = not
  * parseable.
  */

@@ -1,4 +1,4 @@
-package app.ferry.ui.tv.book
+package app.ferry.ui.reader
 
 import android.util.Xml
 import app.ferry.core.epub.EpubXml

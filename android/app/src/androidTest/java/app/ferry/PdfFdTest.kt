@@ -4,8 +4,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.ferry.net.ConnectionState
 import app.ferry.probe.Probe
 import app.ferry.ui.nav.Screen
-import app.ferry.ui.tv.doc.OpenPdf
-import app.ferry.ui.tv.doc.TvDocState
+import app.ferry.ui.reader.OpenPdf
+import app.ferry.ui.reader.tv.TvDocState
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

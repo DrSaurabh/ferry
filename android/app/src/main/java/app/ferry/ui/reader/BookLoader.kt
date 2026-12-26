@@ -1,4 +1,4 @@
-package app.ferry.ui.tv.book
+package app.ferry.ui.reader
 
 import app.ferry.AppGraph
 import app.ferry.R

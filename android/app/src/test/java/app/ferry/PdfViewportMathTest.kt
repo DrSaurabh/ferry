@@ -1,6 +1,6 @@
 package app.ferry
 
-import app.ferry.ui.tv.doc.PdfViewportMath
+import app.ferry.ui.reader.PdfViewportMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
