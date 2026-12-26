@@ -12,7 +12,7 @@
 name: android
 on:
   push:
-    branches-ignore: [dist]
+    branches-ignore: [dist, ph49b-wincheck]
     paths: ["android/**", "pc/**", "tools/**", "docs/v2.1-log-events.md", "docs/v2.2-log-events.md", "docs/v2.3-log-events.md", "testdata/**", "docs/guide/**", "LICENSE", ".github/workflows/android.yml"]
   workflow_dispatch:
     inputs:

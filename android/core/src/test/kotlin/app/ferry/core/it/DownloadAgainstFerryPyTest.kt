@@ -222,7 +222,8 @@ class DownloadAgainstFerryPyTest {
         val sinks = Collections.synchronizedList(mutableListOf<GateSink>())
         q.enqueue(f, from(pc)) { GateSink(target, if (sinks.isEmpty()) 1L shl 20 else null, atGate, release).also { sinks += it } }
 
-        assertTrue("first attempt never reached 1 MB", atGate.await(20, TimeUnit.SECONDS))
+        if (!atGate.await(10, TimeUnit.SECONDS)) { println("FERRY_NOTE DIAG stall accepted=${relay.accepted} sinks=${sinks.map { it.written }} $log"); app.ferry.core.Diag.dump("stall") }
+        assertTrue("first attempt never reached 1 MB", atGate.await(10, TimeUnit.SECONDS))
         relay.mode = TcpRelay.Mode.BLACKHOLE // no RST, no FIN, nothing forwarded any more
         release.countDown()
         val t0 = System.currentTimeMillis()

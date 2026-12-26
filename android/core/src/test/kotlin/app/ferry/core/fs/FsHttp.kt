@@ -14,7 +14,11 @@ object FsHttp {
 
     /** null = closed without an answer. [raw] is sent as it is; then our half is closed when [end] is set. */
     fun raw(port: Int, raw: ByteArray, end: Boolean = false): Reply? = Socket().use { s ->
-        s.connect(InetSocketAddress("127.0.0.1", port), 5_000)
+        val t0 = System.nanoTime()
+        try { s.connect(InetSocketAddress("127.0.0.1", port), 5_000) } catch (e: IOException) {
+            println("FERRY_NOTE DIAG connect to $port failed after ${(System.nanoTime() - t0) / 1_000_000} ms: $e")
+            app.ferry.core.Diag.dump("connect"); throw e
+        }
         s.soTimeout = 20_000
         try {
             s.getOutputStream().apply { write(raw); flush() }
