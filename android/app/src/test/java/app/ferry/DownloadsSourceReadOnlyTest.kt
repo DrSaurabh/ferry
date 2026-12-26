@@ -30,7 +30,7 @@ class DownloadsSourceReadOnlyTest {
             // Ferry's models
             "FsEntry", "FsListing", "FsFile", "FsRefused", "FsRoot", "kind", "FsSource", "RangeSource",
             // collections and text
-            "listOf", "emptyList", "map", "filter", "sortedWith", "drop", "take", "startsWith", "lowercase", "compareBy", "thenByDescending", "then", "use", "also",
+            "listOf", "emptyList", "map", "filter", "sortedWith", "drop", "take", "startsWith", "lowercase", "compareBy", "Comparator", "thenByDescending", "then", "use", "also",
         ))
         assertEquals(emptyList<String>(), writers(c))
     }
