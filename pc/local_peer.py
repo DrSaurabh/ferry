@@ -7,6 +7,7 @@ comes in: nothing is stored here. Python standard library only.
 from __future__ import annotations
 
 import collections
+import http.client
 import re
 import threading
 import time
@@ -17,13 +18,23 @@ import names
 import peer
 
 PREFIX = "/local/peer/"
-GET_ROUTES = {PREFIX + "devices"}
-POST_ROUTES = {PREFIX + "send", PREFIX + "cancel"}            # all of them need the token (local_api.POST_TOKEN)
+GET_ROUTES = {PREFIX + n for n in ("devices", "roots", "list", "thumb", "file")}
+POST_ROUTES = {PREFIX + n for n in ("send", "cancel", "save")}          # all of them need the token (local_api.POST_TOKEN)
 SEND = PREFIX + "send"                                        # the only POST whose body isn't a small JSON
 LOOK_EVERY_S = 10.0                                           # design 1.2: while the page is on screen
 STALE_S = 30.0                                                # an older list isn't shown any more
 NAME_MAX = 1000
+SAVE = PREFIX + "save"
+SAVE_BODY_MAX = 2 << 20                                       # 2000 ticked files with long names
+LIST_LIMIT = 500                                              # as in fs/list of every device
+THUMB_MAX = 1 << 20
+CHUNK = 256 << 10
+THUMB_TYPES = ("image/jpeg", "image/png", "image/webp")
+# the only types a page may show; everything else of another device is an attachment without a type (design 5.3)
+SHOWN = ("image/jpeg", "image/png", "image/gif", "image/webp", "video/mp4", "video/webm")
+GUARDED = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox"}
 RX_BATCH = re.compile(r"[0-9A-Za-z]{1,16};[0-9]{1,7};[0-9]{1,7}")
+BUSY_HERE = "Ferry is already sending to this device, or saving from it."
 # the other files of this send would fail the same way
 STOP = ("gone", "busy", "closed", "wrong_device", "disk_full", "no_access", "cancelled")
 
@@ -49,11 +60,33 @@ def message(e: peer.PeerError, name: str, type_: str) -> str:
         return "Cancelled."
     if r == "refused" and (e.status == 413 or e.detail == "too_big"):
         return "This file is too big for %s." % name
-    if r == "refused" and e.detail == "bad_destination" and e.text:
+    if r == "refused" and e.detail in ("bad_destination", "bad_name") and e.text:
         return e.text
     if r == "refused":
         return "%s didn't take it." % name
     return "%s gave an answer that Ferry doesn't understand. Is Ferry up to date on both?" % name
+
+
+def look_message(e: peer.PeerError, name: str, type_: str) -> str:
+    """The same for looking inside."""
+    if e.reason == "no_access":
+        return "%s doesn't allow Ferry to open this." % name
+    if e.status == 404:
+        return "This isn't there any more."
+    return message(e, name, type_)
+
+
+def save_message(reason: str, name: str) -> str:
+    """Why a file of `PeerJobs` was not saved."""
+    return {"disk_full": "This PC is full.", "not_saved": "This PC couldn't save the file.",
+            "hash_mismatch": "It couldn't be checked, so it wasn't saved.", "refused": "This isn't there any more.",
+            "no_access": "%s doesn't allow Ferry to open this." % name}.get(
+                reason, message(peer.PeerError(reason), name, "") if reason in peer.AWAY + ("bad_reply",) else "Something went wrong.")
+
+
+def folder_label(label: str) -> str:
+    """"Downloads/Phone" -> "Downloads \u203a Phone"; a folder the person chose is a whole path and stays one."""
+    return label if re.match(r"([A-Za-z]:)?[\\/]", label) else re.sub(r"[\\/]", " \u203a ", label)
 
 
 class _Body:
@@ -74,6 +107,7 @@ class LocalPeer:
         self.app, self.size_speed = app, size_speed
         self._lock = threading.Lock()
         self._sends: Dict[str, dict] = {}                     # device id -> its last send (one file)
+        self._checked: Dict[tuple, float] = {}                # (id, host, port) -> when `info` there gave this id
         self._names: Dict[str, tuple] = {}                    # (name, type) as shown, for one that is gone meanwhile
         self._searching = False
         self._looked: Optional[float] = None
@@ -97,15 +131,24 @@ class LocalPeer:
         found = [p for p in self.app.peers.listed() if self._offers(p)] if looked else []
         self._names.update((p.id, (p.name, p.type)) for p in found)
         h.send_json(200, {"looked": looked, "devices": [
-            {"id": p.id, "name": label, "type": p.type, "upload": self._takes(p)}
-            for p, label in zip(found, self._labels(found))], "jobs": jobs})
+            {"id": p.id, "name": label, "type": p.type, "upload": self._takes(p), "fs": "fs" in p.capabilities}
+            for p, label in zip(found, self._labels(found))], "jobs": jobs, "saves": self._saves()})
+
+    def _saves(self) -> Dict[str, dict]:
+        """The last save of every device (PeerJobs), with the sentences for the person."""
+        out = {}
+        for j in self.app.peer_jobs.status():
+            name = self._names.get(j["device"], ("The device", "?"))[0]
+            out[j["device"]] = dict(j, failed=[dict(f, message=save_message(f["reason"], name)) for f in j["failed"]],
+                                    folder=folder_label(self.app.cfg.inbox_label))
+        return out
 
     @staticmethod
     def _takes(p: peer.Peer) -> bool:
         return p.type == "pc" or "upload" in p.capabilities   # design 2.1: a PC always takes files
 
     def _offers(self, p: peer.Peer) -> bool:
-        return self._takes(p)
+        return self._takes(p) or "fs" in p.capabilities
 
     @staticmethod
     def _labels(found: List[peer.Peer]) -> List[str]:
@@ -132,6 +175,120 @@ class LocalPeer:
         finally:
             with self._lock:
                 self._searching, self._looked = False, time.monotonic()
+
+    # -- looking inside -------------------------------------------------------------------------------------------
+    def _open(self, h, q, use) -> None:
+        """`use(client, loc)` with the device that the page names; its errors go to the page as a sentence."""
+        device_id = (q.get("device") or [""])[-1]
+        who = self._names.get(device_id, ("The device", "?"))
+        try:
+            there = self.app.peers.get(device_id) if names.id_ok(device_id) else None
+            if there is None:                                 # only a device of the last search
+                raise peer.PeerError("gone", "not_found")
+            who, key = (there.name, there.type), (there.id, there.host, there.port)
+            client = self.app.peers.client(there)
+            client._checked = self._checked.get(key)          # 50 small pictures don't need 50 times `info` (B462: 10 s)
+            root = (q.get("root") or [""])[-1]
+            loc = {"root": root, "parts": q.get("p", [])} if root else None
+            try:
+                use(client, loc)
+            finally:
+                if client._checked is not None:
+                    self._checked[key] = client._checked
+                else:
+                    self._checked.pop(key, None)
+        except peer.PeerError as e:
+            h._outcome = "peer look %s" % e.reason
+            status = 404 if e.status == 404 else 409
+            h.send_json(status, {"result": "error", "reason": "not_found" if status == 404 else e.reason,
+                                 "message": look_message(e, *who)})
+
+    def roots(self, h, q) -> None:
+        self._open(h, q, lambda client, _loc: h.send_json(200, client.get_json("fs/roots", None)))
+
+    def list(self, h, q) -> None:
+        sort = "date" if q.get("sort") == ["date"] else "name"
+        offset = (q.get("offset") or ["0"])[-1]
+        if not re.fullmatch(r"[0-9]{1,9}", offset) or not q.get("root"):
+            return self._bad(h)
+        self._open(h, q, lambda client, loc: h.send_json(200, client.get_json("fs/list", loc, sort=sort, offset=offset,
+                                                                             limit=LIST_LIMIT)))
+
+    def thumb(self, h, q) -> None:
+        def use(client, loc):
+            with client.open("fs/thumb", loc, size=128) as resp:
+                kind, data = (resp.getheader("Content-Type") or "").split(";")[0].strip().lower(), self._read(resp, THUMB_MAX + 1)
+            if kind not in THUMB_TYPES or len(data) > THUMB_MAX:
+                raise peer.PeerError("bad_reply", "thumb")
+            h.send_bytes(200, data, kind, dict(GUARDED, **{"Cache-Control": "private, max-age=300"}))
+        self._open(h, q, use)
+
+    @staticmethod
+    def _read(resp, n: int) -> bytes:
+        try:
+            return resp.read(n)
+        except (OSError, http.client.HTTPException):
+            raise peer.PeerError("gone", "cut")
+
+    def file(self, h, q) -> None:
+        """A picture or film for the window, passed on as it comes. The type that the device names decides, never the
+        content: with `nosniff` the browser keeps to it."""
+        rng = h.headers.get("Range")
+        rng = rng if rng and re.fullmatch(r"bytes=[0-9]*-[0-9]*", rng) else None
+
+        def use(client, loc):
+            with client.open("fs/file", loc, rng) as resp:
+                kind, length = (resp.getheader("Content-Type") or "").split(";")[0].strip().lower(), resp.length
+                shown = kind in SHOWN
+                h.send_response(resp.status)
+                h.send_header("Content-Type", kind if shown else "application/octet-stream")
+                h.send_header("Content-Disposition", "inline" if shown else "attachment")
+                for k, v in GUARDED.items():
+                    h.send_header(k, v)
+                h.send_header("Cache-Control", "no-store")
+                h.send_header("Accept-Ranges", "bytes")
+                if length is not None:
+                    h.send_header("Content-Length", str(length))
+                span = resp.getheader("Content-Range") or ""
+                if resp.status == 206 and re.fullmatch(r"bytes [0-9]+-[0-9]+/([0-9]+|\*)", span):
+                    h.send_header("Content-Range", span)
+                h.end_headers()
+                if h._head:
+                    return
+                self.app.tracker.begin()                      # no sleep while a film is running
+                try:
+                    while True:
+                        b = resp.read(CHUNK)
+                        if not b:
+                            break
+                        h.wfile.write(b)
+                        h._nbytes += len(b)
+                    if resp.length:
+                        raise ConnectionError("cut")
+                except (OSError, http.client.HTTPException) as e:      # the device or the page went away: the head is out
+                    h._error = "connection lost: %s" % type(e).__name__
+                    h.abort_connection()
+                finally:
+                    self.app.tracker.end()
+        self._open(h, q, use)
+
+    # -- saving here ------------------------------------------------------------------------------------------------
+    def save(self, h, _q, body: dict) -> None:
+        device_id = body.get("device")
+        there = self.app.peers.get(device_id) if names.id_ok(device_id) else None
+        if there is None:
+            return h.send_json(409, {"result": "error", "reason": "gone", "message": message(
+                peer.PeerError("gone"), *self._names.get(device_id if names.id_ok(device_id) else "", ("The device", "?")))})
+        try:
+            with self._lock:
+                if self._busy(device_id):
+                    raise peer.PeerError("busy", "job")
+                job = self.app.peer_jobs.save(there, body.get("items"))
+        except peer.PeerError as e:
+            if e.reason != "busy":
+                return self._bad(h)
+            return h.send_json(409, {"result": "error", "reason": "busy", "message": BUSY_HERE})
+        h.send_json(200, {"job": job})
 
     # -- sending ------------------------------------------------------------------------------------------------
     @staticmethod
@@ -162,7 +319,7 @@ class LocalPeer:
         with self._lock:
             if self._busy(device_id):
                 return h.send_json(409, {"result": "error", "reason": "busy", "stop": True, "retry": False,
-                                         "message": "Ferry is already sending to this device, or saving from it."})
+                                         "message": BUSY_HERE})
             self._sends[device_id] = job
         self.app.last_request = time.time()                   # no update by itself in the moment between two files
         self.app.tracker.begin()
@@ -173,10 +330,13 @@ class LocalPeer:
                 if there is None:
                     raise peer.PeerError("gone", "not_found")
                 who = (there.name, there.type)
+                loc = {"root": one("root"), "parts": q.get("p", [])} if one("root") else None
+                if loc and there.type != "pc":                # CP312: no folders to choose on a phone or TV
+                    raise peer.PeerError("refused", "folder")
 
                 def on_bytes(n: int) -> None:
                     job["bytes"] = n
-                res = self.app.peers.client(there).send(body, size, name, int(mtime) if mtime else None, batch,
+                res = self.app.peers.client(there).send(body, size, name, int(mtime) if mtime else None, batch, loc,
                                                         on_bytes=on_bytes, cancelled=lambda: job["_stop"])
                 out = {"result": res["result"], "saved_as": str(res.get("saved_as") or "")[:NAME_MAX]}
                 job["state"] = "done"
@@ -198,7 +358,7 @@ class LocalPeer:
         """peer.py tries again by itself as long as nothing of the file was read; after that only the page can."""
         limit = peer.NEW_TRIES if e.reason in peer.AWAY else 1 if e.reason == "hash_mismatch" else 0
         retry = read > 0 and try_ < limit
-        return {"result": "error", "reason": e.reason, "retry": retry, "stop": not retry and e.reason in STOP,
+        return {"result": "error", "reason": e.reason, "retry": retry, "stop": not retry and (e.reason in STOP or e.detail in ("bad_destination", "folder")),
                 "message": message(e, *who)}
 
     def _note(self, h, out: dict, device: tuple, name: str, size: int, seconds: float) -> None:

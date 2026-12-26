@@ -307,36 +307,41 @@
 
   function newCard(d) {
     var el = $("t_device").content.firstElementChild.cloneNode(true);
-    var c = { id: d.id, el: el, run: null, left: null };
+    var c = { id: d.id, el: el, run: null, left: null, save: null, asked: null };   // asked: the items of the save that this page began
     c.q = function (name) { return el.querySelector(".dev_" + name); };
     c.q("icon").appendChild($("t_icon_" + d.type).content.cloneNode(true));
     c.q("send").addEventListener("click", function () { c.q("pick").value = ""; c.q("pick").click(); });   // "": the same file again
-    c.q("pick").addEventListener("change", function () { send(c, Array.prototype.slice.call(c.q("pick").files), false); });
+    c.q("pick").addEventListener("change", function () { send(c, Array.prototype.slice.call(c.q("pick").files), false, null); });
     c.q("cancel").addEventListener("click", function () { cancelRun(c); });
-    c.q("again").addEventListener("click", function () { send(c, c.left, false); });
+    c.q("again").addEventListener("click", function () { if (c.left.items) saveItems(c, c.left.items); else send(c, c.left.files, false, c.left.at); });
+    c.q("look").addEventListener("click", function () { lookInside(c); });
+    c.q("folder").addEventListener("click", function () { openFolder("inbox"); });
     c.q("ok").addEventListener("click", function () { result(c, null); c.q("send").focus(); pollDevices(); });
     el.addEventListener("dragover", function (e) {
       if (!hasFiles(e)) return;
-      e.dataTransfer.dropEffect = c.run ? "none" : "copy";
-      el.classList.toggle("drop", !c.run);
+      var ok = canDrop(c);
+      e.dataTransfer.dropEffect = ok ? "copy" : "none";
+      el.classList.toggle("drop", ok);
     });
     el.addEventListener("dragleave", function (e) { if (!el.contains(e.relatedTarget)) el.classList.remove("drop"); });
     el.addEventListener("drop", function (e) {
       el.classList.remove("drop");
-      if (!hasFiles(e) || c.run) return;
+      if (!hasFiles(e) || !canDrop(c)) return;
       var got = [], folder = false;                       // read before the handler returns: the list is empty afterwards
       Array.prototype.forEach.call(e.dataTransfer.items, function (it) {
         if (it.kind !== "file") return;
         var entry = it.webkitGetAsEntry && it.webkitGetAsEntry(), f = it.getAsFile();
         if (entry && entry.isDirectory) folder = true; else if (f) got.push(f);
       });
-      send(c, got, folder);
+      send(c, got, folder, null);
     });
     cards[d.id] = c;
     $("dev_cards").appendChild(el);                       // a new one comes last and moves no focus
     return c;
   }
 
+  // not while it looks inside: a drop there would go to the Ferry inbox and not into the folder on screen
+  function canDrop(c) { return c.canSend && !c.run && !c.save && !inside; }
   function hasFiles(e) { return !!e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, "Files") >= 0; }
   // a file dropped beside a card would open in the window instead of Ferry
   window.addEventListener("dragover", function (e) { e.preventDefault(); if (!e.target.closest || !e.target.closest(".dev")) e.dataTransfer.dropEffect = "none"; });
@@ -353,14 +358,17 @@
       c.q("type").textContent = TYPE[d.type];
       c.el.setAttribute("aria-label", d.name);
       c.canSend = d.upload;
-      buttons(c);
+      c.canLook = d.fs;
+      c.type = d.type;
     });
     Object.keys(cards).forEach(function (id) {
       var c = cards[id], job = j.jobs[id];
       if (c.run && job) c.run.news(job);
+      saveNews(c, j.saves[id]);
+      buttons(c);
       if (j.looked && !there[id]) c.q("type").textContent = "Not found at the moment";
       // whoever is gone goes; a send or its result stays to be read
-      if (j.looked && !there[id] && !c.run && !c.left && c.q("result").hidden) { c.el.remove(); delete cards[id]; }
+      if (j.looked && !there[id] && !c.run && !c.save && c.q("result").hidden && !(inside && inside.c === c)) { c.el.remove(); delete cards[id]; }
     });
     text("dev_empty", j.looked ? "No other device found. Is Ferry open on it, and is it on the same Wi-Fi?" : "Looking for other devices\u2026");
     show("dev_empty", !Object.keys(cards).length);
@@ -368,36 +376,45 @@
 
   function pollDevices() {
     var look = document.visibilityState === "visible" && !$("sec_devices").hidden;
-    if (asking || !(look || sending())) return;
+    if (asking || !(look || sending() || saving())) return;
     asking = true;
     get("/local/peer/devices" + (look ? "?look=1" : "")).then(renderDevices).catch(function () { }).then(function () { asking = false; });
   }
-  setInterval(function () { tick++; if (sending() || tick % 2 === 0) pollDevices(); }, 1000);
+  setInterval(function () { tick++; if (sending() || saving() || tick % 2 === 0) pollDevices(); }, 1000);
   document.addEventListener("visibilitychange", pollDevices);
 
   function buttons(c) {
-    c.q("send").hidden = !!c.run || !c.canSend;
-    c.q("cancel").hidden = !c.run;
-    c.q("run").hidden = !c.run;
+    var busy = !!c.run || !!c.save, here = !!inside && inside.c === c;
+    c.q("send").hidden = busy || !c.canSend || here;
+    c.q("cancel").hidden = !busy;
+    c.q("look").hidden = here || !c.canLook;
+    c.q("run").hidden = !busy;
+    c.q("keep").hidden = !c.run;                          // a save goes on without the window
+    c.el.hidden = !!inside && !here;
+    if (here) bar();
     show("tray_line", !sending());                        // closing the window would stop this send
   }
 
   function showRun(c) {
     var r = c.run, f = r.files[r.i], done = r.total ? (r.before + Math.min(r.bytes, f.size)) / r.total : r.i / r.files.length;
-    c.q("what").textContent = "Sending " + f.name;
-    c.q("count").textContent = "\u00b7 " + (r.i + 1) + " of " + r.files.length;
-    c.q("what").title = f.name;
-    var pct = Math.min(99, Math.floor(done * 100));       // 100 only when the other device has checked it
+    progress(c, "Sending ", f.name, r.i + 1, r.files.length, done);
+  }
+  function progress(c, verb, name, i, n, done) {
+    c.q("what").textContent = verb + name;
+    c.q("count").textContent = "\u00b7 " + i + " of " + n;
+    c.q("what").title = name;
+    var pct = Math.min(99, Math.floor(done * 100));       // 100 only when it was checked
     c.q("bar").value = pct;
     c.q("pct").textContent = pct + " %";
   }
 
-  function send(c, list, folder) {
-    if (c.run) return;
+  // `at`: a folder of another PC ({root, parts}), or null = its Ferry inbox
+  function send(c, list, folder, at) {
+    if (c.run || c.save) return;
     if (!list.length) { if (folder) result(c, "Choose the files inside the folder instead."); return; }
-    var focus = document.activeElement === c.q("send") || document.activeElement === c.q("again");
+    var focus = document.activeElement === c.q("send") || document.activeElement === c.q("again") || document.activeElement === $("in_send");
     var id = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(6)), function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
-    var r = c.run = { id: id, files: list, i: 0, before: 0, bytes: 0, sent: 0, there: 0, failed: [], folder: folder, cancelled: false,
+    var r = c.run = { id: id, files: list, i: 0, before: 0, bytes: 0, sent: 0, there: 0, failed: [], folder: folder, at: at, cancelled: false,
                       total: list.reduce(function (n, f) { return n + f.size; }, 0), news: function () { }, abort: function () { } };
     result(c, null);
     if (!c.el.isConnected) { cards[c.id] = c; $("dev_cards").appendChild(c.el); show("dev_empty", false); }   // it was gone while he chose
@@ -441,7 +458,7 @@
       showRun(c);
     };
     return fetch("/local/peer/send?device=" + c.id + "&name=" + encodeURIComponent(name) + "&mtime=" + Math.round(f.lastModified) +
-        "&batch=" + encodeURIComponent(batch) + "&try=" + tryNo, {
+        "&batch=" + encodeURIComponent(batch) + "&try=" + tryNo + (r.at ? where(r.at.root, r.at.parts) : ""), {
       method: "POST", cache: "no-store", body: f, signal: ctl.signal,
       headers: { "Content-Type": "application/octet-stream", "X-Ferry-Local": TOKEN }
     }).then(function (a) { return a.json(); }).then(function (a) {
@@ -458,9 +475,10 @@
 
   function cancelRun(c) {
     var r = c.run;
-    if (!r) return;
-    r.cancelled = true;
+    if (!r && !c.save) return;
     c.q("cancel").disabled = true;
+    if (!r) { post("/local/peer/cancel", { device: c.id }).catch(function () { }).then(pollDevices); return; }
+    r.cancelled = true;
     post("/local/peer/cancel", { device: c.id }).catch(function () { }).then(function () { r.abort(); });
   }
 
@@ -473,18 +491,21 @@
     if (r.there) parts.push(r.there === 1 ? "1 file was already there" : r.there + " files were already there");
     if (r.failed.length) parts.push(files(r.failed.length) + " not sent");
     if (r.folder) parts.push("Choose the files inside the folder instead.");
-    result(c, parts.join(" \u00b7 "), r.failed);
+    var left = { files: r.failed.map(function (x) { return x.file; }), at: r.at };
+    result(c, parts.join(" \u00b7 "), r.failed.map(function (x) { return { name: x.file.name, why: x.why }; }), left);
     buttons(c);
     if (focus) c.q(r.failed.length ? "again" : "ok").focus();
+    if (r.at && inside && inside.c === c && r.sent) load(false);      // the new files are in the folder on screen
   }
 
-  // `failed`: [{file, why}], shown under each reason
-  function result(c, sum, failed) {
+  // `failed`: [{name, why}], shown under each reason; `left`: what Try again takes
+  function result(c, sum, failed, left) {
     var box = c.q("failed"), by = {}, order = [];
     failed = failed || [];
-    c.left = failed.length ? failed.map(function (x) { return x.file; }) : null;
+    c.left = failed.length && left ? left : null;
+    c.q("folder").hidden = true;
     box.textContent = "";
-    failed.forEach(function (x) { if (!by[x.why]) { by[x.why] = []; order.push(x.why); } by[x.why].push(x.file.name); });
+    failed.forEach(function (x) { if (!by[x.why]) { by[x.why] = []; order.push(x.why); } by[x.why].push(x.name); });
     order.forEach(function (why) {
       var p = document.createElement("p"), ul = document.createElement("ul");
       p.className = "err";
@@ -499,8 +520,222 @@
     });
     c.q("result").hidden = sum == null;                   // shown first: a status is read out when its text changes
     c.q("sum").textContent = sum == null ? "" : sum;
-    c.q("again").hidden = !failed.length;
+    c.q("again").hidden = !c.left;
   }
+
+  // ---------------------------------------------------------------- look inside (2.3 Ph41)
+  // `inside`: {c, root, parts, sort, entries, total, picks, req}; root null = its places. A part of a place on the device is
+  // an entry's `key` when it has one (photos: names aren't unique there); names are only shown and used for saving.
+  var inside = null;
+  var NOTES = {
+    no_access: "That phone doesn't allow Ferry to show its photos.",
+    partial: "This phone shows only the photos chosen in Android's settings.",
+    own_files_only: "Only Ferry's own files, photos and videos are shown here. For the rest, turn on Downloads for other devices in Ferry's settings on that phone.",
+    no_location: "That phone doesn't let Ferry read where a photo was taken. Photos saved from it come without their place."
+  };
+  var PICTURE = /\.(jpe?g|png|gif|webp)$/i, FILM = /\.(mp4|m4v|webm)$/i;
+
+  function saving() { return Object.keys(cards).some(function (id) { return cards[id].save; }); }
+  function where(root, parts) {
+    return "&root=" + encodeURIComponent(root) + parts.map(function (p) { return "&p=" + encodeURIComponent(p); }).join("");
+  }
+  function part(e) { return e.key != null ? e.key : e.name; }
+  function size(n) {
+    var u = ["B", "KB", "MB", "GB"], i = 0;
+    while (n >= 1000 && i < 3) { n /= 1000; i++; }
+    return (i ? n.toFixed(1) : n) + " " + u[i];
+  }
+
+  function lookInside(c) {
+    inside = { c: c, root: null, parts: [], sort: "name", entries: [], total: 0, picks: {}, req: 0 };
+    show("inside", true); show("dev_hint", false);
+    Object.keys(cards).forEach(function (id) { buttons(cards[id]); });
+    load(false);
+    $("in_back").focus();
+  }
+  function leaveInside() {
+    var c = inside.c;
+    inside = null;
+    show("inside", false); show("dev_hint", true);
+    $("in_list").textContent = "";
+    Object.keys(cards).forEach(function (id) { buttons(cards[id]); });
+    c.q("look").focus();
+    pollDevices();
+  }
+  function open(root, parts) { inside.root = root; inside.parts = parts; inside.picks = {}; load(false); $("in_path").focus(); }
+  function path(names) {
+    var p = $("in_path");
+    p.textContent = "";
+    names.forEach(function (n) { var b = document.createElement("bdi"); b.textContent = n; p.appendChild(b); });
+  }
+
+  // `more`: the next page of the same folder; otherwise from its start, and what is ticked stays ticked
+  function load(more) {
+    var v = inside, req = ++v.req, from = more ? v.entries.length : 0, device = "?device=" + v.c.id;
+    if (!more) { v.entries = []; v.total = 0; $("in_list").textContent = ""; path([v.c.name]); }
+    show("in_note", false); show("in_retry", false); show("in_more", false);
+    say("Looking\u2026");
+    bar();
+    get(v.root === null ? "/local/peer/roots" + device
+      : "/local/peer/list" + device + where(v.root, v.parts) + "&sort=" + v.sort + "&offset=" + from).then(function (j) {
+      if (inside !== v || v.req !== req) return;                // he is somewhere else by now
+      if (!Array.isArray(v.root === null ? j.roots : j.entries)) { say(j.message || "Something went wrong."); show("in_retry", true); return; }
+      say("");
+      text("in_note", NOTES[j.note]); show("in_note", !!NOTES[j.note]);
+      if (v.root === null) {
+        j.roots.forEach(function (r) { $("in_list").appendChild(folderRow(r.label, function () { open(r.id, []); })); });
+      } else {
+        path([v.c.name].concat(j.path || []));
+        j.entries.forEach(function (e) { v.entries.push(e); $("in_list").appendChild(e.kind === "folder"
+          ? folderRow(e.name, function () { open(v.root, v.parts.concat([part(e)])); }) : fileRow(v, e)); });
+        v.total = j.total || 0;
+        show("in_more", v.entries.length < v.total && j.entries.length > 0);
+      }
+      if (!$("in_list").children.length) say("Nothing here");
+      bar();
+    }).catch(function () { if (inside === v && v.req === req) { say("Ferry isn't running."); show("in_retry", true); } });
+  }
+  function say(t) { text("in_msg", t); show("in_msg", !!t); }
+
+  function row(icon, name, detail, act) {
+    var b = document.createElement("button"), pic = document.createElement("span"), n = document.createElement("bdi"), s = document.createElement("small");
+    b.className = "in_row"; pic.className = "pic";
+    pic.appendChild($("t_icon_" + icon).content.cloneNode(true));
+    n.textContent = name; s.textContent = detail;
+    b.appendChild(pic); b.appendChild(n); b.appendChild(s);
+    b.addEventListener("click", act);
+    return b;
+  }
+  function folderRow(name, act) { var li = document.createElement("li"); li.appendChild(row("folder", name, "", act)); return li; }
+  function fileRow(v, e) {
+    var li = document.createElement("li"), box = document.createElement("input"), k = part(e), at = where(v.root, v.parts.concat([k]));
+    var day = e.mtime_ms ? new Date(e.mtime_ms).toLocaleDateString() + " \u00b7 " : "";
+    box.type = "checkbox"; box.checked = !!v.picks["k" + k];
+    box.setAttribute("aria-label", "Tick " + e.name);
+    box.addEventListener("change", function () { if (box.checked) v.picks["k" + k] = e; else delete v.picks["k" + k]; bar(); });
+    var b = row("file", e.name, day + size(e.size || 0), function () { view(v, e, at); });
+    if (e.thumb) {
+      var img = document.createElement("img");
+      img.loading = "lazy"; img.alt = "";
+      img.addEventListener("load", function () { img.previousSibling.remove(); });
+      img.addEventListener("error", function () { img.remove(); });      // the drawing under it stays
+      img.src = "/local/peer/thumb?device=" + v.c.id + at;
+      b.firstChild.appendChild(img);
+    }
+    li.appendChild(box); li.appendChild(b);
+    return li;
+  }
+
+  function bar() {
+    var v = inside, n = Object.keys(v.picks).length, busy = !!v.c.run || !!v.c.save;
+    var some = v.entries.some(function (e) { return e.kind !== "folder"; });
+    show("in_sort", v.root !== null);
+    $("in_name").setAttribute("aria-pressed", String(v.sort === "name"));
+    $("in_date").setAttribute("aria-pressed", String(v.sort === "date"));
+    show("in_send", v.c.type === "pc" && v.c.canSend);
+    show("in_save", some); show("in_all", some); show("in_none", n > 0);
+    show("in_bar", v.root !== null && (some || v.c.type === "pc"));
+    $("in_save").disabled = !n || busy;
+    $("in_send").disabled = busy;
+    text("in_count", n ? files(n) + " ticked" : "");
+  }
+  function tickAll(all) {
+    var v = inside;
+    v.picks = {};
+    if (all) v.entries.forEach(function (e) { if (e.kind !== "folder") v.picks["k" + part(e)] = e; });
+    Array.prototype.forEach.call(document.querySelectorAll("#in_list input"), function (b) { b.checked = all; });
+    bar();
+  }
+
+  $("in_back").addEventListener("click", function () {
+    var v = inside;
+    if (v.root === null) return leaveInside();
+    if (v.parts.length) open(v.root, v.parts.slice(0, -1)); else open(null, []);
+    $("in_back").focus();
+  });
+  $("in_retry").addEventListener("click", function () { load(false); });
+  $("in_more").addEventListener("click", function () { load(true); });
+  $("in_name").addEventListener("click", function () { inside.sort = "name"; load(false); });
+  $("in_date").addEventListener("click", function () { inside.sort = "date"; load(false); });
+  $("in_all").addEventListener("click", function () { tickAll(true); });
+  $("in_none").addEventListener("click", function () { tickAll(false); $("in_all").focus(); });
+  $("in_send").addEventListener("click", function () {
+    var c = inside.c, at = { root: inside.root, parts: inside.parts.slice() }, p = $("in_pick");      // the folder on screen now
+    p.value = "";
+    p.onchange = function () { send(c, Array.prototype.slice.call(p.files), false, at); };
+    p.click();
+  });
+  $("in_save").addEventListener("click", function () {
+    var v = inside;
+    saveItems(v.c, Object.keys(v.picks).map(function (k) {
+      var e = v.picks[k];
+      return { root: v.root, parts: v.parts.concat([part(e)]), name: e.name, size: e.size, mtime_ms: e.mtime_ms };
+    }));
+  });
+
+  // Ferry fetches them by itself, also when the window is closed; the page only watches.
+  function saveItems(c, items) {
+    if (c.run || c.save) return;
+    var focus = document.activeElement === $("in_save") || document.activeElement === c.q("again");
+    result(c, null);
+    c.save = { job: null }; c.asked = items;
+    progress(c, "Saving ", items[0].name, 1, items.length, 0);
+    buttons(c);
+    c.el.scrollIntoView({ block: "nearest" });
+    if (focus) c.q("cancel").focus();
+    function no(why) { c.save = null; result(c, "Nothing was saved. " + why); buttons(c); }
+    post("/local/peer/save", { device: c.id, items: items }).then(function (j) {
+      if (!j.job) return no(j.message || "Something went wrong.");
+      c.save.job = j.job;
+      if (inside && inside.c === c) tickAll(false);
+      pollDevices();
+    }).catch(function () { no("Ferry isn't running."); });
+  }
+
+  function saveNews(c, job) {
+    if (!job) return;
+    if (job.state === "running") {
+      if (!c.save) { c.save = { job: job.job }; c.asked = null; }        // begun before this page was opened
+      if (c.save.job !== job.job) return;
+      progress(c, "Saving ", job.name, Math.min(job.n, job.done + job.failed.length + 1), job.n, job.total ? job.bytes / job.total : 0);
+      return;
+    }
+    if (!c.save || c.save.job !== job.job) return;                        // an old one
+    var focus = document.activeElement === c.q("cancel") || document.activeElement === document.body, asked = c.asked, parts = [];
+    c.save = c.asked = null;
+    c.q("cancel").disabled = false;
+    if (job.state === "cancelled") parts.push("Cancelled. " + job.done + " of " + files(job.n) + " saved to " + job.folder);
+    else if (job.done) parts.push((job.done === 1 ? "1 file" : job.done + " files") + " saved to " + job.folder);
+    if (job.failed.length) parts.push(files(job.failed.length) + " not saved");
+    var items = asked ? job.failed.map(function (f) { return asked[f.i]; }).filter(Boolean) : [];
+    result(c, parts.join(" \u00b7 "), job.failed.map(function (f) { return { name: f.name, why: f.message }; }), items.length ? { items: items } : null);
+    c.q("folder").hidden = !job.done;
+    buttons(c);
+    if (focus) c.q(c.left ? "again" : "ok").focus();
+  }
+
+  // a picture or film, shown; anything else only says how to get it
+  function view(v, e, at) {
+    var picture = PICTURE.test(e.name), box = $("v_box"), m;
+    if (!picture && !FILM.test(e.name)) { text("in_count", "Tick it and choose Save to this PC."); return; }
+    text("v_name", e.name);
+    m = document.createElement(picture ? "img" : "video");
+    if (picture) m.alt = e.name; else { m.controls = true; m.autoplay = true; }
+    m.addEventListener("error", function () {
+      if (!m.isConnected) return;
+      box.textContent = "It can't be shown here. Tick it and choose Save to this PC.";
+    });
+    m.src = "/local/peer/file?device=" + v.c.id + at;
+    box.textContent = "";
+    box.appendChild(m);
+    $("viewer").showModal();
+  }
+  $("v_close").addEventListener("click", function () { $("viewer").close(); });
+  $("viewer").addEventListener("close", function () {
+    var m = $("v_box").firstChild;
+    if (m && m.tagName === "VIDEO") { m.pause(); m.removeAttribute("src"); m.load(); }      // ends the transfer
+    $("v_box").textContent = "";
+  });
 
   startPolling();
 })();

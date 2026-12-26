@@ -1,9 +1,10 @@
-"""2.3 Ph40 (design 5.2, 5.3; plan 2.5; rule 0 clauses 2, 3, 13): other devices in the Ferry window, /local/peer/*."""
+"""2.3 Ph40, Ph41 (design 5.2, 5.3; plan 2.5; rule 0 clauses 2, 3, 13): other devices in the Ferry window, /local/peer/*."""
 import http.client
 import json
 import os
 import re
 import socket
+import sys
 import time
 from urllib.parse import urlencode
 
@@ -13,7 +14,12 @@ import ferry
 import local_api
 import local_peer
 import peer
-from helpers import ROOT, Srv, await_log
+from exif_maker import jpeg_with_thumb
+from fs_tree import guard_for
+from helpers import ROOT, Srv, await_log, start_ferry_process
+
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import phone_peer  # noqa: E402
 
 A, B = "aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb"
 MTIME = 1600000000000
@@ -119,8 +125,8 @@ def test_devices_by_id_once_and_without_this_pc(pair):
     one, _two = pair
     one.app.peers.test_peers += (("127.0.0.1", one.port),) + one.app.peers.test_peers
     j = devices(one, look=False)
-    assert j == {"looked": False, "devices": [], "jobs": {}}                # nobody looks at the list: no search
-    assert found(one) == [{"id": B, "name": "Study", "type": "pc", "upload": True}]
+    assert j == {"looked": False, "devices": [], "jobs": {}, "saves": {}}                # nobody looks at the list: no search
+    assert found(one) == [{"id": B, "name": "Study", "type": "pc", "upload": True, "fs": True}]
 
 
 def test_an_old_list_is_not_shown(pair):
@@ -319,3 +325,232 @@ def test_devices_page_texts():
     for t in ("No other device found. Is Ferry open on it, and is it on the same Wi-Fi?", "Choose the files inside the folder instead.",
               " sent and checked", "Try again", "beforeunload"):
         assert t in js or t in html, t
+
+
+# ------------------------------------------------------------------------------------------------- Ph41: looking inside
+ODD = "a&b=c #1 100%+\u6d77 \u0928\u092e\u0938\u094d\u0924\u0947.jpg"
+PAGE = b"<script>alert(1)</script>"
+
+
+@pytest.fixture
+def inside(pair, tmp_path):
+    """The other PC has a drive T."""
+    one, two = pair
+    root = tmp_path / "root"
+    (root / "Docs" / "Deep").mkdir(parents=True)
+    for name, data in ((ODD, jpeg_with_thumb()), ("page.html", PAGE), ("drawing.svg", b"<svg onload='alert(1)'/>"),
+                       ("setup.exe", b"MZ not a program"), ("game.apk", b"PK\x03\x04 not an app"), ("film.mp4", bytes(range(256)) * 4000)):
+        (root / "Docs" / name).write_bytes(data)
+        os.utime(str(root / "Docs" / name), (1600000000, 1600000000))
+    g = guard_for(tmp_path, root)
+    g.system_drive = g.home = g.profiles_dir = None
+    two.app.fsguard = g
+    found(one)
+    return one, two
+
+
+def look(srv, what, *p, root="T", headers=None, **q):
+    pairs = [("device", q.pop("device", B))] + ([("root", root)] if root else []) + [("p", x) for x in p] + sorted(q.items())
+    return srv.req("GET", "/local/peer/%s?%s" % (what, urlencode(pairs)), headers=headers)
+
+
+def saved(srv, items, **more):
+    st, j = srv.json("POST", "/local/peer/save", json.dumps(dict({"device": B, "items": items}, **more)).encode(), tok(srv))
+    if st != 200:
+        return st, j
+    end = time.time() + 15
+    while time.time() < end:
+        s = devices(srv, look=False)["saves"][B]
+        if s["job"] == j["job"] and s["state"] != "running":
+            return st, s
+        time.sleep(0.03)
+    raise AssertionError(s)
+
+
+def item(*parts, name=None, root="T"):
+    return {"root": root, "parts": list(parts), "name": name or parts[-1], "size": 10, "mtime_ms": MTIME}
+
+
+def test_places_folders_and_small_pictures(inside):
+    one, _two = inside
+    r, d = look(one, "roots", root=None)
+    assert r.status == 200 and "T" in [x["id"] for x in json.loads(d.decode())["roots"]]
+    r, d = look(one, "list", "Docs")
+    j = json.loads(d.decode())
+    assert r.status == 200 and j["path"][-1] == "Docs" and j["total"] == 7 and ODD in [e["name"] for e in j["entries"]]
+    assert json.loads(look(one, "list", "Docs", offset="6")[1].decode())["entries"].__len__() == 1
+    r, d = look(one, "thumb", "Docs", ODD)
+    assert r.status == 200 and d[:2] == b"\xff\xd8" and r.getheader("Content-Type") == "image/jpeg"
+    assert r.getheader("X-Content-Type-Options") == "nosniff"
+    r, d = look(one, "thumb", "Docs", "page.html")
+    assert r.status == 404 and json.loads(d.decode())["message"] == "This isn't there any more."
+    lines = await_log(one)
+    assert not [ln for ln in lines if "Docs" in ln or "page.html" in ln or B in ln]      # nothing of the other device
+
+
+def test_only_a_listed_device_and_home_addresses(inside):
+    one, two = inside
+    for dev in ("c" * 16, "127.0.0.1", ""):
+        r, d = look(one, "list", "Docs", device=dev)
+        assert r.status == 409 and json.loads(d.decode())["reason"] == "gone"
+    assert one.req("GET", "/local/peer/list?device=" + B)[0].status == 400
+    assert look(one, "list", "Docs", offset="-1")[0].status == 400
+    two.app.device_id = "d" * 16                                    # another device at the address now
+    one.app.local.peer._checked.clear()
+    r, d = look(one, "list", "Docs")
+    assert r.status == 409 and json.loads(d.decode())["reason"] == "wrong_device"
+    assert saved(one, [item("Docs", "film.mp4")])[1]["done"] == 0
+
+
+def test_html_and_svg_stay_attachments(inside):
+    """Rule 0, clause 13: a page of another device never runs in the window."""
+    one, _two = inside
+    for name in ("page.html", "drawing.svg", "setup.exe", "game.apk"):
+        r, _d = look(one, "file", "Docs", name, inline="1")
+        assert r.status == 200 and r.getheader("Content-Type") == "application/octet-stream"
+        assert r.getheader("Content-Disposition") == "attachment"
+        assert r.getheader("X-Content-Type-Options") == "nosniff" and r.getheader("Content-Security-Policy") == "sandbox"
+    r, d = look(one, "file", "Docs", ODD)
+    assert r.getheader("Content-Type") == "image/jpeg" and r.getheader("Content-Disposition") == "inline"
+    assert r.getheader("X-Content-Type-Options") == "nosniff" and r.getheader("Content-Security-Policy") == "sandbox"
+    assert d == jpeg_with_thumb()
+
+
+@pytest.mark.parametrize("theirs", ["text/html", "image/svg+xml", "application/xhtml+xml", "text/html; image/png", "", "IMAGE/PNG, text/html"])
+def test_type_the_device_names_is_not_believed(inside, monkeypatch, theirs):
+    one, _two = inside
+    monkeypatch.setattr(ferry, "guess_type", lambda name: theirs)
+    r, _d = look(one, "file", "Docs", ODD)
+    assert r.getheader("Content-Type") == "application/octet-stream" and r.getheader("Content-Disposition") == "attachment"
+
+
+def test_film_with_ranges(inside):
+    one, _two = inside
+    whole = bytes(range(256)) * 4000
+    r, d = look(one, "file", "Docs", "film.mp4", headers={"Range": "bytes=1000-1999"})
+    assert r.status == 206 and d == whole[1000:2000] and r.getheader("Content-Range") == "bytes 1000-1999/%d" % len(whole)
+    assert r.getheader("Content-Type") == "video/mp4" and r.getheader("Accept-Ranges") == "bytes"
+    r, d = look(one, "file", "Docs", "film.mp4", headers={"Range": "bytes=0-1,5-6"})
+    assert r.status == 200 and d == whole
+    assert one.app.tracker.active == 0
+
+
+# ------------------------------------------------------------------------------------------------- Ph41: saving
+def test_save_program_files_are_only_files(inside):
+    """Rule 0, clause 9: they lie in the inbox under their names, nothing opens them."""
+    one, _two = inside
+    names_ = [ODD, "setup.exe", "game.apk"]
+    st, s = saved(one, [item("Docs", n) for n in names_])
+    assert st == 200 and s["state"] == "done" and s["done"] == 3 and s["failed"] == [] and s["folder"] == "Downloads \u203a Phone"
+    assert sorted(os.listdir(str(one.inbox))) == sorted(names_)
+    assert (one.inbox / "setup.exe").read_bytes() == b"MZ not a program"
+    assert int(os.path.getmtime(str(one.inbox / "game.apk")) * 1000) == MTIME
+    assert one.req("GET", "/local/peer/file?device=%s" % B)[0].status in (404, 409)
+    assert any("peer event=save result=ok type=pc n=3" in ln for ln in await_log(one))
+
+
+def test_save_with_a_wrong_hash_keeps_nothing(inside, monkeypatch):
+    one, _two = inside
+    monkeypatch.setattr(peer.PeerClient, "file_hash", lambda self, loc, size: {"sha256": "0" * 64, "size": size})
+    _st, s = saved(one, [item("Docs", "film.mp4")])
+    assert s["state"] == "failed" and s["failed"][0]["message"] == "It couldn't be checked, so it wasn't saved."
+    assert os.listdir(str(one.inbox)) == []
+
+
+def test_name_of_the_entry_and_never_its_key_or_a_path(inside):
+    one, _two = inside
+    _st, s = saved(one, [item("Docs", "setup.exe", name="..\\..\\evil/../x<y>.txt"), item("Docs", "gone.txt")])
+    assert s["done"] == 1 and s["failed"][0]["message"] == "This isn't there any more." and s["failed"][0]["i"] == 1
+    assert os.listdir(str(one.inbox)) == ["x_y_.txt"]
+
+
+def test_save_bad_requests_and_many_files(inside):
+    one, _two = inside
+    for items in (None, [], "x", [{"root": "T"}], [item("Docs", "a")] * 2001):
+        assert saved(one, items)[0] == 400
+    r, _ = one.req("POST", "/local/peer/save", b"x" * (local_peer.SAVE_BODY_MAX + 1), tok(one))
+    assert r.status == 413
+    many = [item("Docs", "%04d %s.txt" % (i, "\u0928" * 80)) for i in range(2000)]
+    assert len(json.dumps(many, ensure_ascii=False).encode("utf-8")) < local_peer.SAVE_BODY_MAX
+    assert saved(one, [item("Docs", "film.mp4")], device="c" * 16)[1]["reason"] == "gone"
+
+
+def test_one_transfer_per_device_and_cancel_a_save(inside, monkeypatch):
+    one, _two = inside
+    real = peer.PeerClient.file_hash
+
+    def slow(self, loc, size):
+        for _ in range(100):
+            if self._cancelled():
+                raise peer.PeerError("cancelled")
+            time.sleep(0.05)
+        return real(self, loc, size)
+    monkeypatch.setattr(peer.PeerClient, "file_hash", slow)
+    body = json.dumps({"device": B, "items": [item("Docs", "film.mp4")]}).encode()
+    assert one.json("POST", "/local/peer/save", body, tok(one))[0] == 200
+    assert one.json("POST", "/local/peer/save", body, tok(one))[1]["reason"] == "busy"
+    assert send(one)[1]["reason"] == "busy"
+    assert one.json("POST", "/local/peer/cancel", json.dumps({"device": B}).encode(), tok(one))[0] == 200
+    end = time.time() + 5
+    while devices(one, look=False)["saves"][B]["state"] == "running" and time.time() < end:
+        time.sleep(0.02)
+    assert devices(one, look=False)["saves"][B]["state"] == "cancelled" and os.listdir(str(one.inbox)) == []
+
+
+@pytest.mark.parametrize("label,shown", [("Downloads/Phone", "Downloads \u203a Phone"), ("Downloads\\Phone", "Downloads \u203a Phone"),
+                                         ("D:\\Family\\In", "D:\\Family\\In"), ("/home/me/in", "/home/me/in")])
+def test_real_folder_in_the_message(label, shown):
+    assert local_peer.folder_label(label) == shown
+
+
+# ------------------------------------------------------------------------------------------------- Ph41: Send files here
+def test_send_into_a_folder_of_the_other_pc(inside, tmp_path):
+    one, two = inside
+    st, j = one.json("POST", url(name="new.txt", root="T") + "&p=Docs&p=Deep", b"hello", tok(one))
+    assert (st, j["result"]) == (200, "saved") and (tmp_path / "root" / "Docs" / "Deep" / "new.txt").read_bytes() == b"hello"
+    assert os.listdir(str(two.inbox)) == []
+    st, j = one.json("POST", url(name="new.txt", root="T") + "&p=nowhere", b"hello", tok(one))
+    assert st == 409 and j["stop"] is True and j["reason"] == "refused"
+    assert j["message"] == ferry.fsguard.MSG_BAD_DEST or "folder" in j["message"]             # the other PC's own words
+
+
+def test_a_phone_has_no_folders_to_choose(inside, monkeypatch):
+    one, two = inside
+    there = one.app.peers.get(B)._replace(type="phone", capabilities=("upload", "fs"))
+    monkeypatch.setattr(one.app.peers, "get", lambda _id: there)
+    st, j = one.json("POST", url(root="T") + "&p=Docs", b"hello", tok(one))
+    assert st == 409 and j["stop"] is True and os.listdir(str(two.inbox)) == []
+
+
+def test_keys_of_a_phone(tmp_path, monkeypatch):
+    """PC-P: photos have keys, two have the same name; the page sends the key back and saves under the name."""
+    monkeypatch.setenv("FERRY_CI", "1")
+    (tmp_path / "me").mkdir()
+    (tmp_path / "phone").mkdir()
+    me = Srv(tmp_path / "me")
+    me.app.device_id = A
+    p = start_ferry_process(tmp_path / "phone", "--port=0", "--discovery-port=off", "--test-id", B, "--device-type", "phone",
+                            "--fs-test-root", phone_peer.phone_tree(tmp_path / "tree"), "--test-note", "partial")
+    try:
+        me.app.peers.test_peers = (("127.0.0.1", p.port),)
+        d = found(me)[0]
+        assert d["type"] == "phone" and d["fs"] is True and d["upload"] is True
+        j = json.loads(look(me, "list", "all", root="photos")[1].decode())
+        assert j["note"] == "partial" and all(e["key"] != e["name"] for e in j["entries"])
+        twins = [e for e in j["entries"] if e["name"] == "IMG_0001.jpg"]
+        assert len(twins) == 2
+        _st, s = saved(me, [{"root": "photos", "parts": ["all", e["key"]], "name": e["name"], "size": e["size"],
+                             "mtime_ms": e["mtime_ms"]} for e in twins])
+        assert s["done"] == 2 and sorted(os.listdir(str(me.inbox))) == ["IMG_0001 (1).jpg", "IMG_0001.jpg"]
+    finally:
+        p.close()
+        me.close()
+
+
+def test_inside_page_texts():
+    html, js = window("page.html"), window("app.js")
+    for t in ("Look inside", "Save to this PC", "Send files here"):
+        assert ">%s<" % t in html, t
+    assert "Tick it and choose Save to this PC." in js and "e.key != null ? e.key : e.name" in js
+    for note in ("no_access", "partial", "own_files_only", "no_location"):
+        assert "    %s: \"" % note in js

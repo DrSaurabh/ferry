@@ -42,27 +42,43 @@
 
   <section id="sec_devices" hidden>
     <h1>Devices</h1>
-    <p class="sub">Send files to another device. Files can also be dropped on a card.</p>
+    <p class="sub">Send files to another device, or look inside it. Files can also be dropped on a card.</p>
     <div id="dev_cards"></div>
     <p id="dev_empty" class="card" role="status">Looking for other devices…</p>
-    <p class="muted">Phones show up while Ferry is open on their screen.<br>To let a phone fetch something later, put it into Ferry outbox.</p>
+    <div id="inside" class="card" hidden>
+      <div class="in_head">
+        <button id="in_back" class="round" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
+        <p id="in_path" tabindex="-1"></p>
+        <div id="in_sort" class="btns" role="group" aria-label="Sort by"><button id="in_name" aria-pressed="true">Name</button><button id="in_date" aria-pressed="false">Date</button></div>
+      </div>
+      <p id="in_note" class="muted" hidden></p>
+      <p id="in_msg" role="status" hidden></p>
+      <ul id="in_list"></ul>
+      <div class="btns"><button id="in_retry" hidden>Look again</button><button id="in_more" hidden>Show more</button></div>
+      <div id="in_bar" class="btns" hidden><button id="in_save" class="primary" disabled>Save to this PC</button><button id="in_all">Tick all</button><button id="in_none" hidden>Untick all</button><button id="in_send">Send files here</button>
+        <span id="in_count" class="muted" role="status"></span><input id="in_pick" type="file" multiple hidden></div>
+    </div>
+    <dialog id="viewer" aria-labelledby="v_name"><div class="v_head"><p id="v_name"></p><button id="v_close">Close</button></div><div id="v_box"></div></dialog>
+    <template id="t_icon_folder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8z"/></svg></template>
+    <template id="t_icon_file"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.5V9h5.5z"/></svg></template>
+    <p class="muted" id="dev_hint">Phones show up while Ferry is open on their screen.<br>To let a phone fetch something later, put it into Ferry outbox.</p>
     <template id="t_device">
       <div class="card dev" role="group">
         <div class="dev_head">
           <span class="dev_icon"></span>
           <div class="dev_who"><h2 class="dev_name"></h2><p class="muted dev_type"></p></div>
-          <div class="btns"><button class="dev_send primary">Send files</button><button class="dev_cancel" hidden>Cancel</button></div>
+          <div class="btns"><button class="dev_send primary">Send files</button><button class="dev_cancel" hidden>Cancel</button><button class="dev_look">Look inside</button></div>
           <input class="dev_pick" type="file" multiple hidden>
         </div>
         <div class="dev_run" hidden>
           <p class="dev_line"><span class="dev_what"></span><small class="dev_count"></small><small class="dev_pct"></small></p>
           <progress class="dev_bar" max="100" value="0" aria-label="Progress"></progress>
-          <p class="muted">Keep this window open until it's done.</p>
+          <p class="muted dev_keep">Keep this window open until it's done.</p>
         </div>
         <div class="dev_result" hidden>
           <p class="dev_sum" role="status"></p>
           <div class="dev_failed"></div>
-          <div class="btns"><button class="dev_again primary">Try again</button><button class="dev_ok">OK</button></div>
+          <div class="btns"><button class="dev_again primary">Try again</button><button class="dev_folder" hidden>Open folder</button><button class="dev_ok">OK</button></div>
         </div>
       </div>
     </template>

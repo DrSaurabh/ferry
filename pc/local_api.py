@@ -179,18 +179,18 @@ class LocalWindow:
             return h.not_found()
         if path == local_peer.SEND:                    # 2.3 (D§5.3): every rule above held, so its body may be a file
             return self.peer.handle(h, path, None)
-        body = self.read_body(h)
+        body = self.read_body(h, local_peer.SAVE_BODY_MAX if path == local_peer.SAVE else BODY_MAX)
         if body is None:
             return
         if path in local_peer.POST_ROUTES:
             return self.peer.handle(h, path, body)
         return getattr(self, "post_" + path[len("/local/"):].replace("-", "_"))(h, body)
 
-    def read_body(self, h) -> Optional[dict]:
+    def read_body(self, h, most: int = BODY_MAX) -> Optional[dict]:
         n = h.content_length()
         if n is None or n == 0:
             return {}
-        if n > BODY_MAX:
+        if n > most:
             h.too_large(n)
             return None
         raw = h.rfile.read(n)

@@ -65,3 +65,31 @@ input[type=text]{width:190px}
 .dev_failed p{margin:6px 0 2px}
 .dev_failed ul{margin:0 0 8px;padding:0 0 0 20px;color:var(--onv);max-height:180px;overflow:auto;overflow-wrap:anywhere}
 .dev_failed li{unicode-bidi:isolate}
+/* Look inside (Ph41) */
+.in_head{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.in_head .btns{flex:none}
+#in_path{flex:1;min-width:0;margin:0;font-weight:600;overflow-wrap:anywhere;outline:none}
+#in_path bdi:not(:last-child)::after{content:" \203a  ";color:var(--onv);font-weight:400}
+.round{width:40px;height:40px;padding:0;flex:none;display:flex;align-items:center;justify-content:center}
+.round svg{width:22px;height:22px;fill:var(--on)}
+#in_sort button{padding:5px 14px}
+#in_sort button[aria-pressed=true]{background:var(--pcont);color:var(--onpcont);border-color:var(--pcont)}
+#in_list{list-style:none;margin:0;padding:0}
+#in_list li{display:flex;align-items:center;gap:10px;border-top:1px solid var(--container)}
+#in_list input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--primary)}
+.in_row{flex:1;min-width:0;display:flex;align-items:center;gap:12px;background:none;border:0;border-radius:8px;padding:7px 6px;text-align:left}
+.in_row:hover{background:var(--container)}
+.in_row .pic{position:relative;flex:none;width:44px;height:44px;border-radius:6px;background:var(--high);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.in_row .pic svg{width:24px;height:24px;fill:var(--onv)}
+.in_row .pic img{position:absolute;width:100%;height:100%;object-fit:cover}
+.in_row bdi{flex:1;min-width:0;overflow-wrap:anywhere}
+.in_row small{flex:none;color:var(--onv);text-align:right}
+#in_bar{position:sticky;bottom:-24px;background:var(--surface);padding:12px 0;border-top:1px solid var(--divider)}
+#in_count{margin:0}
+#viewer{width:92vw;height:92vh;max-width:none;max-height:none;padding:12px 16px 16px;border:1px solid var(--divider);border-radius:14px;background:var(--bg);color:var(--on)}
+#viewer[open]{display:flex;flex-direction:column}
+#viewer::backdrop{background:rgba(0,0,0,.6)}
+.v_head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.v_head p{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:isolate}
+#v_box{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+#v_box img,#v_box video{max-width:100%;max-height:100%}
