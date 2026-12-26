@@ -494,7 +494,7 @@ YML = os.path.join(HERE, "..", "..", ".github", "workflows", "android.yml")
 SUITES = os.path.join(HERE, "suites")
 # Every emulator job must gate the verified zip (package-win gates dist, test_package_win_gates_dist); the M211 fallback (CP248) removes
 # emulator-tv28 from this list in the same commit that removes the job.
-EXPECTED_GATE_JOBS = {"emulator-phone", "emulator-tv", "emulator-api25", "emulator-tv28"}
+EXPECTED_GATE_JOBS = {"emulator-phone", "emulator-phone2", "emulator-tv", "emulator-api25", "emulator-tv28"}
 # Ph37 (CP315, CP316): green for the delivery, but they gate no push.
 EXPECTED_OTHER_JOBS = {"emulator-phone36", "emulator-api29"}
 
@@ -585,12 +585,26 @@ def test_jobs_that_gate_no_push():
 
 
 def test_suites_of_phone36_and_api29():
-    phone = {r[0].strip() for r in _suite("phone.txt")}
+    phone = {r[0].strip() for n in ("phone.txt", "phone2.txt") for r in _suite(n)}
     p36, a29 = ([r[0].strip().rsplit(".", 1)[1] for r in _suite(n)] for n in ("phone36.txt", "api29.txt"))
     assert {"app.ferry." + c for c in p36 + a29} <= phone
     assert {"PhoneLaunchTest", "TabsBackTest", "PartialAccessBannerTest", "PickerAcrossAlbumsTest", "SaveToPhoneTest",
             "BackEverywhereTest"} <= set(p36) and len(p36) >= 10 and p36[-1] == "SetupFlowTest"
     assert {"PhoneLaunchTest", "SaveToPhoneTest"} <= set(a29)
+
+
+def test_the_two_halves_of_the_phone_suite():
+    """CP323 (Ph48): together they are the phone suite: no class twice, none lost in between, and one tag starts both."""
+    one, two = ([r[0].strip().rsplit(".", 1)[1] for r in _suite(n)] for n in ("phone.txt", "phone2.txt"))
+    assert len(one + two) == len(set(one + two))
+    assert {"PhoneShareTest", "ReceiveNoticeTest", "DevicesPeersTest", "SendStaysWithItsPcTest", "SaveStaysWithItsPcTest", "IntegrityTest",
+            "ReceiverContractTest", "PhoneSourcesTest", "DownloadsAccessTest", "PreviewResumeTest"} <= set(two)
+    assert len(one) >= 49, len(one)
+    text = _yml()
+    for job, suite in (("emulator-phone", "phone"), ("emulator-phone2", "phone2")):
+        b = _job_block(text, job)
+        assert "api-level: 34\n" in b and "github.ref == 'refs/heads/main'" in b and "'[emu]'" in b and "'[emu:phone]'" in b, job
+        assert b.count("run_instrumented.sh %s " % suite) == 2, job
 
 
 def test_tv28_job_shape():

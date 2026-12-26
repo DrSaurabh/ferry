@@ -1,0 +1,21 @@
+# Phone suite, second half (API 34; Ph48, CP323): this phone and other devices, two targets. Class | host steps before | host check after.
+# The same PCs and steps as in phone.txt; the emulator is a fresh one, so the first line brings the permissions and photos.
+# 2.3 Ph45 (CP320, CP321, rule 0): devices by the debug extra PEERS (PC-B, PC-F), each with its own id, found by id only.
+app.ferry.DevicesPeersTest | grant READ_MEDIA_IMAGES; grant READ_MEDIA_VIDEO; grant ACCESS_MEDIA_LOCATION; push_media gps.jpg /sdcard/DCIM/Camera/IMG_20250101_120000.jpg; scan_media /sdcard/DCIM/Camera/IMG_20250101_120000.jpg; push_pick_photos |
+# 2.3 Ph47 (B3 to B5): the PC's real client looks through the photos and sends three files.
+app.ferry.PhoneShareTest | peer_browse | peer_done
+app.ferry.ReceiveNoticeTest | peer_send 3 | peer_done
+# 2.3 Ph46 (rule 0): what others send lands in the public folders, nothing replaced, mixed or half; the photos as others see them.
+app.ferry.ReceiverContractTest | |
+app.ferry.PhoneSourcesTest | download_docs |
+# 2.3 Ph48 (B4, design §3.4): the question of an updated phone, Downloads refused and allowed as others see them, taken back.
+app.ferry.DownloadsAccessTest | all_files default | all_files_withdrawn
+# Ph21c (S2, PO214): PC-I1 flips one hash trailer (sent again, saved), PC-I2 two (row "Couldn't send intact", nothing kept).
+# 2.3 Ph47: and from phone to phone, damaged on the way, with location, and to PC-P (two files).
+app.ferry.IntegrityTest | | check_inbox_empty I2; check_peer_got 2
+# 2.3 Ph45, Ph49a (rule 0): the PC is changed while sending; each PC has only its own files.
+app.ferry.SendStaysWithItsPcTest | |
+# 2.3 Ph49b (rule 0): a broken-off Save to phone goes on from its own PC only, whoever answers at its address.
+app.ferry.SaveStaysWithItsPcTest | |
+# 2.3 RF2 (A2, H220): a PC video continues where it stopped, "Continued from" + Start over, two videos kept apart (PC-F).
+app.ferry.PreviewResumeTest | |

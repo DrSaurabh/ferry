@@ -1,4 +1,5 @@
-# Phone suite (API 34). One line per test class, run in this order (plan CP6, §4.14):
+# Phone suite (API 34). One line per test class, run in this order (plan CP6, §4.14). Ph48 (CP323): the classes about other
+# devices are in phone2.txt, a job of its own; new ones of that kind go there. A class is in one of the two only.
 #   Class | host steps before it | host check after it
 # Ph4:
 app.ferry.PhoneLaunchTest | |
@@ -21,9 +22,6 @@ app.ferry.ShareOriginalTest | push_media gps.jpg /sdcard/DCIM/Camera/$SHARE_ORIG
 app.ferry.ShareGpsTest | push_media gps.jpg /sdcard/DCIM/Camera/$SHARE_FILE_NAME; scan_media /sdcard/DCIM/Camera/$SHARE_FILE_NAME; grant ACCESS_MEDIA_LOCATION | check_share_gps
 # Ph6: the picker across two albums [P3].
 app.ferry.PickerAcrossAlbumsTest | push_pick_photos | check_picker
-# 2.3 Ph47 (B3 to B5): the PC's real client looks through the photos (before the big files below exist) and sends three files.
-app.ferry.PhoneShareTest | peer_browse | peer_done
-app.ferry.ReceiveNoticeTest | peer_send 3 | peer_done
 # Ph11b: a send ships the app's log to PC-A (L3, CP137).
 app.ferry.LogShippingTest | | check_device_log A send.start,send.done
 # Ph5b: Share → Ferry from the helper app (another UID, grant only) and the screen-off upload.
@@ -36,11 +34,6 @@ app.ferry.WaitForPcPartA | stop_pc A; clear_inbox A; idle_whitelist on | kill_ap
 app.ferry.WaitForPcPartB | | start_pc_again A
 app.ferry.WaitForPcNoExemptA | stop_pc A; clear_inbox A; idle_whitelist off | kill_app; start_pc_again A; run_resume_job; check_tap_notification
 app.ferry.WaitForPcNoExemptB | | check_waiting_sent A
-# 2.3 Ph45 (CP320, CP321, rule 0): devices by the debug extra PEERS (PC-B, PC-F), each with its own id, found by id only.
-app.ferry.DevicesPeersTest | |
-app.ferry.SendStaysWithItsPcTest | |
-# 2.3 Ph49b (rule 0): a broken-off Save to phone goes on from its own PC only, whoever answers at its address.
-app.ferry.SaveStaysWithItsPcTest | |
 # Ph7: From PC downloads [P7] (empty Download/Ferry first) and the app update through PC-U [C3].
 app.ferry.FromPcDownloadTest | clear_downloads |
 app.ferry.UpdateBannerTest | |
@@ -58,10 +51,7 @@ app.ferry.ControllerLayoutTest | |
 app.ferry.RefusedPeerTest | |
 app.ferry.RealClientsTest | |
 app.ferry.OwnAddressTest | |
-# Ph21c (S2, PO214): PC-I1 flips one hash trailer (sent again, saved), PC-I2 two (row "Couldn't send intact", nothing
-# kept); (S4, M214) the APK check on real archives.
-# 2.3 Ph47: and from phone to phone, damaged on the way, with location, and to PC-P (two files).
-app.ferry.IntegrityTest | | check_inbox_empty I2; check_peer_got 2
+# Ph21c (S4, M214): the APK check on real archives.
 app.ferry.ApkSignatureTest | |
 # Ph13: Back is the same everywhere (B1, U1, L4) and leaving the picker with picks asks (H59); PICK_ photos from above.
 # Ph14 (U3, L4, P11): Done title/button, the send notification's text and "Feedback"; preview (P12).
@@ -85,13 +75,6 @@ app.ferry.PreviewOverlayTest | push_cast_media |
 # 2.2 Ph27a (X1, X2, X5, M236b/g, M238): the PC tab's explorer and Save to phone against PC-F (test drive "T").
 app.ferry.PcExplorerTest | |
 app.ferry.SaveToPhoneTest | |
-# 2.3 Ph46 (rule 0): what others send lands in the public folders, nothing replaced, mixed or half; the photos as others see them.
-app.ferry.ReceiverContractTest | |
-app.ferry.PhoneSourcesTest | grant ACCESS_MEDIA_LOCATION; download_docs |
-# 2.3 Ph48 (B4, design §3.4): the question of an updated phone, Downloads refused and allowed as others see them, taken back.
-app.ferry.DownloadsAccessTest | all_files default | all_files_withdrawn
-# 2.3 RF2 (A2, H220): a PC video continues where it stopped, "Continued from" + Start over, two videos kept apart (PC-F).
-app.ferry.PreviewResumeTest | |
 # 2.2 Ph35 (X2, M236b): "Play on TV" / "Show on TV" from the PC tab (PC-F) to the loopback TV, and the Send
 # tab's picks (B262); no TV yet = it waits.
 app.ferry.PlayOnTvTest | push_cast_media |

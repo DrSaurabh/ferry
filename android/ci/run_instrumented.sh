@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Host side of an emulator suite (plan CP6, §5.2). Runs inside reactivecircus/android-emulator-runner.
-#   run_instrumented.sh <phone|tv|api25|tv28|phone36|api29> [attempt]
+#   run_instrumented.sh <phone|phone2|tv|api25|tv28|phone36|api29> [attempt]
 # Starts ferry.py 2.0 from a temp copy of pc/ (--no-open --port --discovery-port off --inbox --outbox
 # --data-dir) and waits for its FERRY_READY line (Ph1); installs the debug + androidTest APKs (no -g); runs the classes of
 # suites/<suite>.txt in order; pulls screenshots, probe results, logcat. Exit 1 if anything failed.
@@ -10,7 +10,7 @@
 #      Ferry.apk for the update step, default ./release-apk/Ferry.apk).
 set -uo pipefail
 
-suite=${1:?usage: run_instrumented.sh <phone|tv|api25|tv28|phone36|api29> [attempt]}
+suite=${1:?usage: run_instrumented.sh <phone|phone2|tv|api25|tv28|phone36|api29> [attempt]}
 attempt=${2:-1}
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 CI=$ROOT/android/ci
@@ -583,7 +583,7 @@ case $suite in
         start_pc D 18770 "$CI/fixtures/portrait.mp4" "$CI/fixtures/report.pdf" "$CI/fixtures/three-pages.pdf" \
           "$CI/fixtures/notes-long.txt" "$CI/fixtures/broken.pdf" "$CI/fixtures/frame-counter.mp4"; } || exit 1 ;;   # PC-D (Ph17a/b, CP135; Ph29a frame-counter.mp4): the new TV fixtures
 
-  phone|phone36|api29) { start_pc A 18765 &&
+  phone|phone2|phone36|api29) { start_pc A 18765 &&
            start_pc B 18766 "$CI/fixtures/report.pdf" "$CI/fixtures/small.mp4" "$CI/fixtures/photo1.jpg" &&
            start_pc_update && start_pc_fs &&
            FLIP=1 start_pc I1 18772 && FLIP=2 start_pc I2 18773; } || exit 1 ;;   # Ph21c: PC-I1/PC-I2 flip 1/2 trailers
@@ -625,7 +625,7 @@ if [ "$suite" = phone ]; then
   adb install -r "$APKS/sharehelper-debug.apk" || exit 1
 fi
 if [ "$SDK" -ge 33 ]; then grant POST_NOTIFICATIONS; fi
-case $suite in phone|phone36|api29) wait_wifi_route ;; esac
+case $suite in phone|phone2|phone36|api29) wait_wifi_route ;; esac
 # Ph7 B67: no ANR/crash dialogs of other apps (System UI on a cold boot) on top of the screen under test.
 adbs settings put global hide_error_dialogs 1 > /dev/null 2>&1
 log "hide_error_dialogs=$(adbs settings get global hide_error_dialogs)"
