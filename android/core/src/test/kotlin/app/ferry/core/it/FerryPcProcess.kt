@@ -120,6 +120,20 @@ class FerryPcProcess private constructor(
             return ok
         }
 
+        /** 2.3 Ph47: a script of `pc/` run to its end (skipped without Python, as [start]): exit code and what it printed. */
+        fun runScript(script: String, vararg args: String): Pair<Int, String> {
+            if (!pythonAvailable()) {
+                if (requirePython) fail("'$python' not found, but ferry.requirePython=true (CI)")
+                Assume.assumeTrue("'$python' not found: integration test skipped", false)
+            }
+            val pb = ProcessBuilder(listOf(python, "-u", File(pcDir, script).absolutePath) + args).redirectErrorStream(true)
+            pb.environment()["PYTHONIOENCODING"] = "utf-8"
+            val p = pb.start()
+            val out = p.inputStream.readBytes().toString(Charsets.UTF_8)
+            check(p.waitFor(60, TimeUnit.SECONDS)) { "still running: $out" }
+            return p.exitValue() to out
+        }
+
         /** [flipHash] = CI-only `--test-flip-hash=<n>` (Ph21c, CP223; FERRY_CI=1 is set for it). Not kept on restart. */
         /** [fsTestRoot] = CI-only `--fs-test-root` (Ph25b, CP237): the explorer's drive "T" (FERRY_CI=1 is set for it). */
         fun start(freeBytes: Long? = null, discovery: Boolean = false, appDir: File? = null, flipHash: Int? = null,

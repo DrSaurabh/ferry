@@ -9,4 +9,21 @@
     <string name="row_not_sent_device">Not sent: %1$s didn\'t answer</string>
     <string name="row_failed_no_access">That phone doesn\'t allow Ferry to save files.</string>
     <string name="row_failed_too_big">Too big for the TV. It takes files of up to 2 GB.</string>
+
+    <!-- Ph47: other devices look at this phone and send to it (design 3); %1$s = the sending device -->
+    <string name="share_note">While Ferry is open, anyone on the same Wi-Fi with Ferry can look at this phone\'s photos and videos and send files to it. They can\'t change anything.</string>
+    <string name="share_serving">Another device is loading files from this phone</string>
+    <string name="receiving">Receiving from %1$s…</string>
+    <string name="receiving_n">Receiving from %1$s… %2$d of %3$d</string>
+    <plurals name="received_files">
+        <item quantity="one">%1$d file from %2$s</item>
+        <item quantity="other">%1$d files from %2$s</item>
+    </plurals>
+    <string name="received_unknown">another device</string>
+    <string name="received_show">Show</string>
+    <string name="received_title">Received</string>
+    <string name="received_empty">Files that other devices send to this phone are listed here.</string>
+    <!-- size, sender, folder -->
+    <string name="received_row">%1$s · from %2$s · in %3$s</string>
+    <string name="received_gone">Not in this place any more</string>
 </resources>

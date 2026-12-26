@@ -25,6 +25,7 @@ import app.ferry.log.LogShipper
 import app.ferry.log.SendEvents
 import app.ferry.data.Prefs
 import app.ferry.data.BookStore
+import app.ferry.data.ReceivedStore
 import app.ferry.data.ResumeStore
 import app.ferry.data.StaleFiles
 import app.ferry.media.MediaRepo
@@ -43,6 +44,7 @@ import app.ferry.queue.QueueKeeper
 import app.ferry.queue.PendingCopier
 import app.ferry.queue.AndroidCopyFs
 import app.ferry.queue.QueueItems
+import app.ferry.share.PhoneShareServer
 import app.ferry.core.queue.QueuePc
 import app.ferry.service.Notifications
 import app.ferry.core.model.OutboxList
@@ -150,6 +152,14 @@ object AppGraph {
 
     /** Outbox downloads (Ph7), driven by TransferService (`ACTION_DOWNLOAD`). */
     lateinit var downloads: Downloads
+        private set
+
+    /** 2.3 (Ph47): other devices look at this phone and send to it while Ferry is open. */
+    lateinit var share: PhoneShareServer
+        private set
+
+    /** 2.3 (Ph47): the list Received. */
+    lateinit var received: ReceivedStore
         private set
 
     /** Phone → TV casting (Ph9): the session, driven by CastService. */
@@ -317,6 +327,8 @@ object AppGraph {
             log = { log("download", it) },
             fsSinkFor = { f -> DownloadSinks.forPhoneFs(app)(f) }, // 2.2 Save to phone (phone only: the TV has no explorer saves)
         )
+        received = ReceivedStore(File(app.filesDir, ReceivedStore.FILE)) { log("share", it) }
+        share = PhoneShareServer(app)
         casting = Casting { log("cast", it) }
         updater = AppUpdater(scope, File(app.filesDir, "update"), { connection.api() }, { connection.relocate() },
             check = { ApkCheck.check(app, it) }) { log("update", it) }

@@ -1,6 +1,7 @@
 package app.ferry.share
 
 import android.content.Context
+import app.ferry.AppGraph
 import app.ferry.core.fs.FsRefused
 import app.ferry.core.fs.Incoming
 import app.ferry.core.fs.IncomingFile
@@ -17,7 +18,11 @@ import java.io.OutputStream
  * else to `Download/Ferry`. The same way as Save to phone ([DownloadSinks.sink]); only here a file that is there already with
  * the same content is not kept twice. An arrived APK or program is a file like any other: nothing is opened or installed.
  */
-class PublicReceiver(ctx: Context) : UploadReceiver {
+class PublicReceiver(
+    ctx: Context,
+    /** After a file got its place, on the server's thread; the last one gives its address in the gallery, which may take a moment. */
+    private val onPlaced: (IncomingFile, Placed, DownloadSinks.Place, () -> String) -> Unit = { _, _, _, _ -> },
+) : UploadReceiver {
     private val ctx = ctx.applicationContext
 
     override fun check(m: IncomingFile): FsRefused? {
@@ -32,10 +37,11 @@ class PublicReceiver(ctx: Context) : UploadReceiver {
 
     override fun begin(m: IncomingFile): Incoming {
         DownloadSinks.awaitCleanup() // what arrives now must not be taken for a leftover
-        return Arriving(DownloadSinks.sink(ctx, m.name, DownloadSinks.Place.forName(m.name), m.mtimeMs))
+        val place = DownloadSinks.Place.forName(m.name)
+        return Arriving(m, place, DownloadSinks.sink(ctx, m.name, place, m.mtimeMs))
     }
 
-    private class Arriving(private val sink: PlacingSink) : Incoming {
+    private inner class Arriving(private val m: IncomingFile, private val place: DownloadSinks.Place, private val sink: PlacingSink) : Incoming {
         private val out: OutputStream = try {
             sink.open()
         } catch (e: Exception) {
@@ -47,7 +53,13 @@ class PublicReceiver(ctx: Context) : UploadReceiver {
 
         override fun commit(sha256: String): Placed {
             out.close() // written through to the storage first
-            return sink.place(sha256)
+            val placed = sink.place(sha256)
+            try {
+                onPlaced(m, placed, place, sink::openUri)
+            } catch (e: Exception) { // the file is safe; only the list doesn't know it
+                AppGraph.log("share", "not listed: ${e.javaClass.simpleName}")
+            }
+            return placed
         }
 
         override fun abort() {

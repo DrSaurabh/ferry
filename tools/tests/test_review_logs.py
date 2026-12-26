@@ -927,6 +927,17 @@ def test_ph45_device_gone_and_wrong_device(tmp_path):
     assert "another device at an address (nothing sent to it)" in text
 
 
+def test_ph47_receiving_and_closed(tmp_path):
+    """2.3 Ph47: `recv event=failed` is G12; arrived files and a Ferry closed in the middle are counted in the summary."""
+    d = (Dev().at(1, "peer.serve event=open").at(2, "recv event=start from=pc n=3").at(3, "recv event=failed from=pc reason=cut")
+         .at(9, "recv event=done from=pc n=2 ms=7000 date_kept=yes").at(20, "peer.serve event=closed why=left in_use=no")
+         .at(30, "peer.serve event=open").at(40, "peer.serve event=closed why=screen_off in_use=yes")
+         .at(50, "peer.serve event=finish n=1"))
+    text, sigs = run(tmp_path, {"vivo (a3f9)": d}, [])
+    assert [s.rule for s in sigs] == ["G12"] and "a file from a pc didn't arrive" in sigs[0].what and "cut" in sigs[0].what
+    assert "a device went away, or Ferry was closed, in the middle" in text and "files received from other devices" in text
+
+
 def test_book_rows_and_g15(tmp_path):
     """Ph30 (M218(5), M241): `tap id=book_open` needs `book event=open result=` within 10 s (O14 → G15); an open
     with another result than ok is G15; a page that couldn't be shown is G12; the facts count opens and pages."""

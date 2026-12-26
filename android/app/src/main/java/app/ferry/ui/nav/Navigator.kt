@@ -15,6 +15,8 @@ sealed interface Screen {
     object SetupDevice : Screen
     object Transfer : Screen
     object FromPc : Screen
+    /** 2.3 (Ph47, design §3.2): what other devices sent to this phone. */
+    object Received : Screen
     /** 2.2 PC tab (Ph27a, design §4.1): quick links + drives + the last folder + "Saved to phone". */
     object PcRoot : Screen
     /** 2.2 PC tab: one PC folder; the tab's stack is the folder path (Back = up one folder). */
@@ -74,6 +76,7 @@ val Screen.logName: String
         Screen.SetupDevice -> "setup_device"
         Screen.Transfer -> "transfer"
         Screen.FromPc -> "from_pc"
+        Screen.Received -> "received"
         Screen.PcRoot -> "pc"
         is Screen.PcFolder -> "pc_folder"
         is Screen.Picker -> "picker_" + mode.name.lowercase(java.util.Locale.US)

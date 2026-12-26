@@ -288,6 +288,8 @@ private fun LoggingSettings() {
         }),
         modifier = Modifier.fillMaxWidth().testTag("device-name-field").onFocusChanged { if (!it.isFocused) saveName() },
     )
+    // 2.3 (design §3.1): no switch, one line. Ph48 adds Downloads to it.
+    Text(stringResource(R.string.share_note), Modifier.testTag("share-note"), style = MaterialTheme.typography.bodyMedium)
     // 2.2 (M3, design §3.4): the per-phone folder in the Ferry inbox (named after the name above).
     var perPhone by remember { mutableStateOf(prefs.perPhoneFolder) }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {

@@ -81,6 +81,12 @@ interface ShareEvents {
 
     /** Requests running now without `info`; calls come in order. */
     fun serving(n: Int)
+
+    /** Ph47: a file of [size] bytes, or a part of it, goes out to [ip] now. */
+    fun sends(ip: String, size: Long) {}
+
+    /** Ph47: a request that [ShareGate.allow] let in is through, whatever became of it. */
+    fun ended(req: HttpRequest, what: Work) {}
 }
 
 /**
@@ -127,16 +133,15 @@ class FsRoutes(
         if (req.path != path) return error(res, 404, "not_found")
         if (!gate.allow(req, what)) return error(res, 503, "closed")
         val counted = what != Work.Info
-        if (counted) {
-            on.used(req.remoteIp)
-            count(1)
-        }
+        if (counted) count(1)
         try {
+            if (counted) on.used(req.remoteIp)
             block()
         } catch (e: FsRefused) {
             error(res, e.status, e.reason, e.message ?: e.reason)
         } finally {
             if (counted) count(-1)
+            on.ended(req, what)
         }
     }
 
@@ -166,6 +171,7 @@ class FsRoutes(
     private fun file(req: HttpRequest, res: HttpResponder) {
         val (source, parts) = place(req)
         val f = reading { source.open(parts) }
+        on.sends(req.remoteIp, f.size)
         res.file(req, Opened(f.source), f.name, FileNames.mime(f.name), FILE_HEADERS)
     }
 
@@ -244,7 +250,7 @@ class FsRoutes(
         if (req.queryAll.any { it.first == "root" || it.first == "p" }) throw FsRefused(409, "bad_destination")
         val m = IncomingFile(
             FileNames.clean(req.query.getValue("name")), size, req.query["mtime"]?.toLongOrNull(),
-            req.headers[BATCH]?.takeIf { RX_BATCH.matches(it) }, DeviceName.clean(req.headers[DEVICE]?.let(::unquote)),
+            batch(req), DeviceName.clean(req.headers[DEVICE]?.let(::unquote)),
             req.headers[DEVICE_TYPE]?.takeIf { it in TYPES }.orEmpty(),
         )
         var got = 0L
@@ -351,6 +357,9 @@ class FsRoutes(
         /** Clause 13 of rule 0, as on the PC: a web page among the files can't act as a page of this device. */
         private val FILE_HEADERS = listOf("X-Content-Type-Options" to "nosniff", "Content-Security-Policy" to "sandbox")
         private val THUMB_HEADERS = listOf("Cache-Control" to "max-age=300")
+
+        /** `id;number;count` of an upload; null when there is none (or something else). */
+        fun batch(req: HttpRequest): String? = req.headers[BATCH]?.takeIf { RX_BATCH.matches(it) }
 
         private fun notFound() = FsRefused(404, "not_found")
 

@@ -18,6 +18,10 @@ object Limits23 {
     /** The phone's server after Ferry has left the screen: so long it still answers, then so long after the last request. */
     const val CLOSING_MS = 10_000L
     const val CLOSING_LAST_MS = 60_000L
+    /** So long after another device's last request the phone's screen stays on (H242). */
+    const val SCREEN_ON_MS = 120_000L
+    /** From this size on a file that goes out runs in the service. */
+    const val SERVICE_FROM_BYTES = 1_048_576L
 
     /** A chosen phone or TV is forgotten when Ferry was away for longer (H223). */
     const val CHOSEN_AWAY_MS = 30 * 60_000L

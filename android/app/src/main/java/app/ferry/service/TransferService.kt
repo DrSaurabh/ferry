@@ -36,6 +36,7 @@ import java.io.File
  * - Ph7: also runs the outbox downloads ([Downloads], `ACTION_DOWNLOAD` with the files as JSON,
  *   `ACTION_CANCEL_DOWNLOADS`); the service is busy while either queue has work. The Results notification is about
  *   uploads only, and only when uploads ran in this service's lifetime.
+ * - 2.3 Ph47: stays while another device sends to this phone or loads bigger files from it (`ACTION_SHARE`, `PhoneShareServer`).
  */
 class TransferService : Service() {
     private val decision = StopDecision()
@@ -49,12 +50,15 @@ class TransferService : Service() {
     @Volatile private var uploadsSeen = false
     private val t get() = AppGraph.transfers
     private val d get() = AppGraph.downloads
-    private val busy get() = t.busy || d.busy
+    private val share get() = AppGraph.share
+    /** 2.3: also while files come in or go out to another device. */
+    private val busy get() = t.busy || d.busy || share.busy
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
+        alive = true
         locks = TransferLocks(this, "transfer")
         AppGraph.event("svc.start", "name" to "transfer")
         ticker = t.scope.launch { tick() }
@@ -67,7 +71,7 @@ class TransferService : Service() {
             return START_NOT_STICKY
         }
         decision.started(startId) { handle(intent) }
-        if (TransferLockRule.wantLocks(t.busy, t.state.value?.phase, d.busy)) locks.acquire(t.scope)
+        if (share.busy || TransferLockRule.wantLocks(t.busy, t.state.value?.phase, d.busy)) locks.acquire(t.scope)
         main.post { maybeStop() }
         return START_NOT_STICKY
     }
@@ -124,6 +128,7 @@ class TransferService : Service() {
                 val id = i.getIntExtra(EXTRA_FILE_ID, -1)
                 if (id >= 0) d.cancel(id) else d.cancelAll()
             }
+            ACTION_SHARE -> Unit // 2.3: PhoneShareServer does the work; here it only stays alive
             else -> AppGraph.log("transfer", "ignored ${i.action}")
         }
     }
@@ -160,9 +165,9 @@ class TransferService : Service() {
             if (busy) {
                 // A7 (CO7): no wake/Wi-Fi lock while the send only waits for the PC.
                 if (!d.waitingForPc.value) downloadWait = 0L else if (downloadWait == 0L) downloadWait = System.currentTimeMillis()
-                if (TransferLockRule.wantLocks(uploading, s?.phase, d.busy, TransferLockRule.longWait(downloadWait, System.currentTimeMillis()))) locks.acquire(t.scope) else locks.release()
+                if (share.busy || TransferLockRule.wantLocks(uploading, s?.phase, d.busy, TransferLockRule.longWait(downloadWait, System.currentTimeMillis()))) locks.acquire(t.scope) else locks.release()
                 // Uploads first; while only downloads run, the notification shows them (Ph7).
-                val shownNow: Any? = if (uploading) s else d.state.value
+                val shownNow: Any? = if (uploading) s else if (d.busy) d.state.value else share.notices.value
                 if (shownNow !== shown && !stopping) {
                     Notifications.notifyProgress(this, currentNotification())
                     shown = shownNow
@@ -218,6 +223,7 @@ class TransferService : Service() {
     private fun waitLimitMs(): Long = AppGraph.debugWaitLimitMs.takeIf { BuildConfig.DEBUG && it > 0 } ?: WAIT_LIMIT_MS
 
     override fun onDestroy() {
+        alive = false
         ticker?.cancel()
         if (t.busy) { // stopped by the user ("Active apps") or the system: Cancel, not a crash [A6]
             AppGraph.event("svc.stop", "name" to "transfer", "reason" to "destroyed_busy")
@@ -239,9 +245,15 @@ class TransferService : Service() {
     /** Upload progress while uploads run, else the download progress (Ph7). */
     private fun currentNotification() =
         if (!t.busy && d.busy) Notifications.downloadProgress(this, d.state.value, d.waitingForPc.value)
+        else if (!t.busy && share.busy) Notifications.sharing(this, share.notices.value.lastOrNull { it.receiving })
         else Notifications.progress(this, t.state.value)
 
     companion object {
+        /** 2.3: between `onCreate` and `onDestroy`. */
+        @Volatile var alive = false
+            private set
+        /** 2.3 Ph47: files come in from another device or go out to it. */
+        const val ACTION_SHARE = "app.ferry.action.SHARE"
         const val ACTION_DOWNLOAD = "app.ferry.action.DOWNLOAD"
         const val ACTION_SAVE_FS = "app.ferry.action.SAVE_FS"
         const val ACTION_CANCEL_DOWNLOADS = "app.ferry.action.CANCEL_DOWNLOADS"

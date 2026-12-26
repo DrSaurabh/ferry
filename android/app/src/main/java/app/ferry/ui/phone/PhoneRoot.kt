@@ -68,7 +68,9 @@ fun PhoneRoot(tabs: TabNavigator, onLeave: () -> Unit) {
     Surface(Modifier.fillMaxSize().testTag("phone-root"), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
             // With the bar shown, the bar takes the system navigation inset; the screens' safeDrawing padding skips it.
-            val content = if (tabs.barVisible) Modifier.consumeWindowInsets(NavigationBarDefaults.windowInsets) else Modifier
+            val notices by AppGraph.share.notices.collectAsState()
+            val receiveBar = notices.isNotEmpty() && tabs.layer != tab && nav.current != Screen.Welcome
+            val content = if (tabs.barVisible || receiveBar) Modifier.consumeWindowInsets(NavigationBarDefaults.windowInsets) else Modifier
             Box(Modifier.weight(1f).fillMaxWidth().then(content)) {
                 val s = nav.current
                 // One saved-state slot per tab and stack depth (a screen keeps its scroll when it is shown again).
@@ -81,6 +83,7 @@ fun PhoneRoot(tabs: TabNavigator, onLeave: () -> Unit) {
                 app.ferry.ui.phone.controller.ReplaceDialog(castVm) // B7 (CO204)
                 if (AppGraph.castReceiverOn) LoopbackTv()
             }
+            if (receiveBar) ReceiveBar(notices, atBottom = !tabs.barVisible, onShow = { nav.show(Screen.Received) })
             if (tabs.barVisible) BottomBar(tabs)
         }
     }
@@ -97,12 +100,16 @@ private fun toTv(tabs: TabNavigator, castVm: CastViewModel, p: TvPending) {
 @Composable
 private fun TabScreen(tabs: TabNavigator, nav: Navigator, s: Screen, castVm: CastViewModel, ctx: android.content.Context) {
     when (s) {
-        Screen.Welcome -> WelcomeScreen(onDone = { tabs.welcomeDone() })
+        Screen.Welcome -> WelcomeScreen(onDone = {
+            tabs.welcomeDone()
+            (ctx as? app.ferry.MainActivity)?.startSharing()
+        })
         Screen.Settings -> SettingsScreen(nav)
         Screen.About -> AboutScreen(nav)
         Screen.SetupDevice -> app.ferry.ui.phone.more.SetupDeviceScreen(nav)
         Screen.Transfer -> TransferScreen(nav)
         Screen.FromPc -> FromPcScreen(nav)
+        Screen.Received -> ReceivedScreen(nav, onLayer = { open -> tabs.setLayer(tabs.tabOfNav(nav), open) })
         Screen.PcRoot -> app.ferry.ui.phone.pc.PcRootScreen(nav)
         is Screen.PcFolder -> app.ferry.ui.phone.pc.PcFolderScreen(nav, s.loc, onLayer = { open -> tabs.setLayer(tabs.tabOfNav(nav), open) },
             onTv = { p -> toTv(tabs, castVm, TvPending.Open(p)) })

@@ -767,6 +767,11 @@ def rule_device_22(devices):
             if ln.event == "device" and ln.f.get("event") == "gone" and ln.f.get("in_use") == "yes":
                 sigs.append(Signal("G12", ln, "a %s stopped answering while %s was using it" % (ln.f.get("type") or "device", dev.name)))
                 continue
+            # 2.3 Ph47: a file from another device that didn't arrive.
+            if ln.event == "recv" and ln.f.get("event") == "failed":
+                sigs.append(Signal("G12", ln, "a file from a %s didn't arrive on %s (%s)" % (
+                    ln.f.get("from") or "device", dev.name, ln.f.get("reason") or "?")))
+                continue
             if ln.event == "update.apk" and ln.f.get("signature") == "mismatch":
                 sigs.append(Signal("G17", ln, "an app file that isn't Ferry was offered as an update on %s%s"
                                    % (dev.name, " (version %s)" % ln.f["version"] if ln.f.get("version") else "")))
@@ -939,6 +944,10 @@ def summary(devices, pc_lines):
                 c["Feedback markers"] += 1
             elif ev == "device" and ln.f.get("event") == "wrong_device":
                 c["another device at an address (nothing sent to it)"] += 1    # 2.3 Ph45, rule 0
+            elif ln.f.get("in_use") == "yes" and (ev, ln.f.get("event")) in (("device", "gone"), ("peer.serve", "closed")):
+                c["a device went away, or Ferry was closed, in the middle"] += 1      # 2.3 Ph47
+            elif ev == "recv" and ln.f.get("event") == "done":
+                c["files received from other devices"] += int(ln.f.get("n") or 0) if (ln.f.get("n") or "").isdigit() else 0
             elif ev == "share.resolve" and ln.f.get("gps") == "removed":
                 # 2.2 (B11/B12, design §11): a shared photo whose location was removed before Ferry saw it
                 c["shared photos without location (B11)"] += 1

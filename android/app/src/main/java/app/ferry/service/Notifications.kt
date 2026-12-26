@@ -18,6 +18,8 @@ import app.ferry.core.model.ControlRequest
 import app.ferry.core.download.DownloadStatus
 import app.ferry.core.upload.EngineState
 import app.ferry.net.ConnectionState
+import app.ferry.share.ReceiveNotices
+import app.ferry.ui.phone.ReceiveText
 import app.ferry.core.upload.Phase
 import app.ferry.core.upload.Summary
 import app.ferry.ui.common.TransferMath
@@ -37,6 +39,47 @@ object Notifications {
     const val ID_TAP_TO_SEND = 105
     /** 2.2 Ph29c (M201): the TV standby listener's foreground notification (minimum importance). */
     const val ID_STANDBY = 106
+
+    /** 2.3 Ph47: "12 files from Mia's phone", one per sender (the tag). */
+    const val ID_RECEIVED = 107
+
+    /** 2.3 Ph47: the service's notification while another device sends to this phone ([n]) or loads from it (null). */
+    fun sharing(ctx: Context, n: ReceiveNotices.Notice?): Notification = NotificationCompat.Builder(ctx, FerryApp.CH_TRANSFERS)
+        .setSmallIcon(R.drawable.ic_stat_ferry)
+        .setOngoing(true)
+        .setOnlyAlertOnce(true)
+        .setSilent(true)
+        .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+        .setContentTitle(if (n == null) ctx.getString(R.string.share_serving) else ReceiveText.of(ctx.resources, n))
+        .setContentIntent(openScreen(ctx, if (n == null) MainActivity.OPEN_FERRY else MainActivity.OPEN_RECEIVED, if (n == null) 14 else 15))
+        .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+        .build()
+
+    /** 2.3 (design 3.2): Ferry isn't on the screen and files have arrived. Only Show: nothing here opens or installs a file. */
+    fun postReceived(ctx: Context, n: ReceiveNotices.Notice) {
+        val show = openScreen(ctx, MainActivity.OPEN_RECEIVED, 15)
+        val b = NotificationCompat.Builder(ctx, FerryApp.CH_RESULTS)
+            .setSmallIcon(R.drawable.ic_stat_ferry)
+            .setContentTitle(ReceiveText.of(ctx.resources, n))
+            .setAutoCancel(true)
+            .setContentIntent(show)
+            .addAction(0, ctx.getString(R.string.received_show), show)
+        try {
+            NotificationManagerCompat.from(ctx).notify(n.from, ID_RECEIVED, b.build())
+            AppGraph.event("notif", "name" to "received", "posted" to 1)
+        } catch (e: SecurityException) { // not allowed: the bar says it when Ferry opens
+            AppGraph.log("share", "notification not shown: $e")
+        }
+    }
+
+    fun cancelReceived(ctx: Context) {
+        try {
+            val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
+            for (s in nm.activeNotifications) if (s.id == ID_RECEIVED) nm.cancel(s.tag, s.id)
+        } catch (e: RuntimeException) {
+            AppGraph.log("share", "notification not taken away: $e")
+        }
+    }
 
     fun progress(ctx: Context, s: EngineState?): Notification {
         val w = TransferWords(ctx.resources)

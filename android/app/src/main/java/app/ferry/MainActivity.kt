@@ -1,6 +1,8 @@
 package app.ferry
 
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -12,6 +14,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import app.ferry.core.HostPort
+import app.ferry.media.DownloadSinks
 import app.ferry.media.SendCoordinator
 import app.ferry.net.ConnectionManager
 import kotlinx.coroutines.delay
@@ -19,6 +22,7 @@ import kotlinx.coroutines.launch
 import app.ferry.service.Notifications
 import app.ferry.service.TransferService
 import androidx.core.content.ContextCompat
+import app.ferry.ui.common.PermissionPlanner
 import app.ferry.ui.common.TapLog
 import app.ferry.ui.nav.Navigator
 import app.ferry.ui.nav.Screen
@@ -84,6 +88,7 @@ class MainActivity : ComponentActivity() {
         // Receiving casts (design §5.5): TV mode; on a phone only with the debug extra (emulator loopback test, B27).
         val receiver = tv || (BuildConfig.DEBUG && intent?.getBooleanExtra(DeviceMode.EXTRA_CAST_RECEIVER, false) == true)
         AppGraph.castReceiverOn = receiver
+        if (receiver && !tv) AppGraph.share.giveWay() // CP311: 8766 is the receiver's
         if (receiver) lifecycle.addObserver(CastReceiverHost(this))
         if (savedInstanceState == null) openFrom(intent)
         // "PC not found" looks again by itself while Ferry is on screen (audit O16): phone 10 s for a minute, then
@@ -195,6 +200,7 @@ class MainActivity : ComponentActivity() {
             }
             // 2.2 (N1): the PC tab / the TV tab (2.0 name `remote` kept: the cast notification opens the controller [PS17]).
             OPEN_FROM_PC -> tabs?.select(app.ferry.ui.nav.Tab.Pc, from = "open")
+            OPEN_RECEIVED -> if (AppGraph.prefs.welcomeDone) nav?.show(Screen.Received)
             OPEN_REMOTE -> tabs?.select(app.ferry.ui.nav.Tab.Tv, from = "open")
         }
     }
@@ -255,6 +261,19 @@ class MainActivity : ComponentActivity() {
         AppGraph.connection.start()
         if (AppGraph.castReceiverOn) TvRemoteBridge.attach(this) // the phone's keys reach this activity (Ph16)
         if (!AppGraph.isTv) app.ferry.queue.ResumeScheduler.rearmOnOpen(this) // C12/D2
+        startSharing()
+    }
+
+    /** 2.3 (design §3.1): other devices can reach this phone from now on; not before the first setup is through. */
+    fun startSharing() {
+        if (AppGraph.isTv || !AppGraph.prefs.welcomeDone) return
+        AppGraph.share.open(this)
+        // Android 7.1 to 9, updated from 2.2: Ferry may read photos, so Android gives the right to save them without a question.
+        if (Build.VERSION.SDK_INT < 29 && !writeAsked && !DownloadSinks.mayWrite(this) &&
+            checkSelfPermission(PermissionPlanner.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) {
+            writeAsked = true
+            requestPermissions(arrayOf(PermissionPlanner.WRITE_EXTERNAL_STORAGE), REQUEST_WRITE)
+        }
     }
 
     /** TV: window focus changes are logged (Ph16, B170: keys that never reached the window in CI). */
@@ -266,6 +285,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         TvRemoteBridge.detach(this)
+        if (!AppGraph.isTv) AppGraph.share.closing()
         super.onStop()
     }
 
@@ -278,6 +298,10 @@ class MainActivity : ComponentActivity() {
         /** Whether Ferry's window has input focus as its own view tree sees it (tests' key-loss diagnostics). */
         @Volatile var windowFocused = false
             private set
+
+        /** 2.3: asked once per process at most ([startSharing]). */
+        private var writeAsked = false
+        private const val REQUEST_WRITE = 47
 
         const val EXTRA_OPEN = "open"
         /** With `open = transfer`: the Results notification's Retry was tapped. */
@@ -301,5 +325,8 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_PEERS = "app.ferry.debug.PEERS"
         const val OPEN_FROM_PC = "fromPc"
         const val OPEN_REMOTE = "remote"
+        /** 2.3 (Ph47): the list Received; and Ferry as it is (the notification while another device loads files). */
+        const val OPEN_RECEIVED = "received"
+        const val OPEN_FERRY = "ferry"
     }
 }

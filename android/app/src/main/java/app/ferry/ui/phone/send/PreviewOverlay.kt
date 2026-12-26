@@ -396,7 +396,8 @@ fun PreviewOverlay(
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
             if (note != null) Text(note, Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.6f)).padding(bottom = 8.dp).testTag("preview-note"),
                 style = MaterialTheme.typography.bodyMedium, color = Color.White)
-            if (item != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // 2.3 Ph47: no [actionTap] = nothing to do here but look (Received)
+            if (item != null && actionTap.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FerryButton(onClickLogged(actionTap) { onAction(item) }, Modifier.weight(1f).heightIn(min = 56.dp).testTag("preview-action")) {
                     Text(actionLabel(sel.size), style = MaterialTheme.typography.titleMedium)
                 }
