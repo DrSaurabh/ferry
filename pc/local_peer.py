@@ -1,7 +1,7 @@
 """Ferry 2.3: the routes /local/peer/* of the Ferry window (design 5.2, 5.3; plan 2.5): other devices in the window.
 
 local_api.py lets a request in here only after its own rules (loopback, Host, Origin, token on every POST). The page names
-a device by its id only; peer.py checks that this very device answers. A file to send goes from the page to the device as it
+a device by its id only; peer.py checks that this very device answers. What is saved here goes through PeerJobs. A file to send goes from the page to the device as it
 comes in: nothing is stored here. Python standard library only.
 """
 from __future__ import annotations

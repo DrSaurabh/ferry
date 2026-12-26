@@ -45,7 +45,7 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 8 Only the home network | same rules in every new server and client | `RefusedPeerTest` for the TV's new routes | 53 |  |
 | 9 Nothing received is run or installed | no open or install action for received files; TV: Ferry only | `ReceiveNoticeTest`: an APK and an EXE have no open button | 47 |  |
 | 9 Nothing received is run or installed | no open or install action for received files; TV: Ferry only | `TvShareTest`: an EXE and a foreign APK stay files | 53 |  |
-| 9 Nothing received is run or installed | no open or install action for received files; TV: Ferry only | `test_local_peer.py`: an APK and an EXE saved to the PC are only files | 41 |  |
+| 9 Nothing received is run or installed | no open or install action for received files; TV: Ferry only | `test_local_peer.py`: an APK and an EXE saved to the PC are only files | 41 | pc 51892838601 |
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `fs-contract.json`: `..`, absolute paths, separators, hidden names on the PC (`test_fs_contract.py`) | 36 | pc 51830450217 |
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `test_lnk.py`, `test_shortcut.py`: 18,000 damaged files, blocked and hidden targets | 42 |  |
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `FsContractTest` and `FsFuzzTest` against `FsRoutes` | 44 | android 51843146598 |
@@ -59,4 +59,4 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 12 Bad requests are refused, never crash | stream limits, 411, 413, 503, 507 | `TvShareTest`: full → 507, above 2 GB → 413 | 53 |  |
 | 13 Pages from other devices can't act in the window | D§5.3 headers and inline list | `test_inline_headers.py`: `nosniff` and `sandbox` on `fs/file` and outbox | 38 | pc 51853984951 |
 | 13 Pages from other devices can't act in the window | D§5.3 headers and inline list | `test_local_peer.py`: hostile device name is only text | 40 | pc 51891687669 |
-| 13 Pages from other devices can't act in the window | D§5.3 headers and inline list | `test_local_peer.py`: `.html` and `.svg` from a peer stay attachments | 41 |  |
+| 13 Pages from other devices can't act in the window | D§5.3 headers and inline list | `test_local_peer.py`: `.html` and `.svg` from a peer stay attachments | 41 | pc 51892838601 |
