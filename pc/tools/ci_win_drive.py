@@ -30,7 +30,7 @@ import setup_win  # noqa: E402
 BAT = drive.TOP[-1]
 SIZE_MB = 600
 COPY = ("import sys, time; sys.path.insert(0, sys.argv[1]); import drive\n"
-        "def say(done, total):\n    print(done, total, flush=True); time.sleep(float(sys.argv[5]))\n"
+        "def say(done, total):\n    print(done, total, flush=True); time.sleep(0.5 if done >= float(sys.argv[5]) * total else 0)\n"
         "try:\n    r = drive.copy_to(sys.argv[2], sys.argv[1], sys.argv[3], sys.argv[4], say)\n"
         "    print('OK %d files, %d bytes' % (r['files'], r['bytes']))\n"
         "except drive.DriveError as e:\n    print('STOPPED', e.reason, repr(e.__context__)); sys.exit(3)\n")
@@ -101,10 +101,11 @@ def only_whole(disk, want, mine, complete=False):
     return len(got)
 
 
-def copy(src, app, disk, pause=0.0):
+def copy(src, app, disk, slow_from=9):
+    """`slow_from`: from this share of the bytes on, half a second after every block (time to pull the disk)."""
     a = os.path.join(src, app)
     return subprocess.Popen([os.path.join(src, "runtime", "python.exe"), "-I", "-B", "-c", COPY, a, disk.root,
-                             os.path.join(src, "runtime"), os.path.join(a, "app", "Ferry.apk"), str(pause)],
+                             os.path.join(src, "runtime"), os.path.join(a, "app", "Ferry.apk"), str(slow_from)],
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, stdin=subprocess.DEVNULL)
 
 
@@ -242,7 +243,7 @@ def pulled_out(src, app, disk, want, mine, share):
             os.remove(disk.root + n)
         elif n == "Ferry":
             shutil.rmtree(disk.root + n)
-    p = copy(src, app, disk, pause=0.08)
+    p = copy(src, app, disk, slow_from=share)
     for line in p.stdout:
         done, _, total = line.strip().partition(" ")
         if not done.isdigit():
@@ -304,7 +305,7 @@ def check(work, root, app, print_png):
         install(work, app, disk)
         disk.plug()
         os.remove(disk.root + "Ferry\\data\\ferry-config.json")
-        for share in (0.1, 0.5, 0.9):
+        for share in (0.1, 0.5, 0.8):
             pulled_out(src, app, disk, want, mine, share)
     finally:
         try:
