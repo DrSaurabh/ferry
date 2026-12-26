@@ -225,12 +225,18 @@ class PhoneSourcesTest {
         SendHelpers.waitUntil("a folder", 30_000) { runCatching { inDownloads("ferry-ci") }.isSuccess }
         // the shell makes what an app may not: a hidden file and, where the storage allows it, a link out of the folder
         SendHelpers.shell("cp /sdcard/Download/ferry-ci/other.jpg /sdcard/Download/ferry-ci/.hidden.jpg")
-        val link = SendHelpers.shell("ln -s /sdcard/DCIM /sdcard/Download/ferry-ci/way-out")
+        // it leads to a photo outside; `.nomedia` there: Android 7's scanner follows links, and its rows for the photos behind
+        // this one would stay in the gallery when the link is gone (run 51954830464)
+        SendHelpers.shell("mkdir -p /sdcard/ferry-outside")
+        SendHelpers.shell("touch /sdcard/ferry-outside/.nomedia")
+        SendHelpers.shell("cp /sdcard/Download/ferry-ci/other.jpg /sdcard/ferry-outside/secret.jpg")
+        val link = SendHelpers.shell("ln -s /sdcard/ferry-outside /sdcard/Download/ferry-ci/way-out")
         Probe.record("downloads_link", link.trim().ifEmpty { "made" })
         try {
             assertTrue(inDownloads("ferry-ci").none { it.name.startsWith(".") || it.name == "way-out" })
             nowhere("ferry-ci", ".hidden.jpg")
-            nowhere("ferry-ci", "way-out", "Camera")
+            nowhere("ferry-ci", "way-out")
+            nowhere("ferry-ci", "way-out", "secret.jpg")
             for (up in listOf("..", ".", "", "../DCIM", "ferry-ci/other.jpg", "/sdcard/DCIM")) nowhere(up)
             nowhere("..", "DCIM")
             nowhere("ferry-ci", "..", "ferry-ci", "other.jpg")
@@ -246,6 +252,7 @@ class PhoneSourcesTest {
             }
         } finally {
             SendHelpers.shell("rm -f /sdcard/Download/ferry-ci/.hidden.jpg /sdcard/Download/ferry-ci/way-out")
+            SendHelpers.shell("rm -rf /sdcard/ferry-outside")
         }
     }
 }
