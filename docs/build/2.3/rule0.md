@@ -18,7 +18,7 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `EngineAgainstFsServerTest`: another device at the old address gets nothing | 45 | android 51861326839 |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `SendStaysWithItsPcTest` (emulator): the PC is changed while sending; each PC has only its own files | 45 | android 51861326839 |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `SendRunsTest`: two targets by content, queues, Retry after the default changed | 49a | android 51914152971 |
-| 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `ChoicesTest` + a broken-off download never goes on from another device | 49b |  |
+| 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `ChoicesTest` + a broken-off download never goes on from another device | 49b | android 51923679750 |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `SendToDeviceTest`: the phone-peer as target; the share sheet still sends to the chosen PC | 50 |  |
 | 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | `test_peer.py`: name and date of a window send | 39 | pc 51860726555 |
 | 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | date tests of the receiver on API 25, 29, 34, 36 | 46 | android 51867719877 |
@@ -31,7 +31,7 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 5 No partial files | pending rows, `.part` files, cleaned at start | `StreamRouteTest`: cut at 1 GB → `abort`; `FsServerTest`: cut at any point, a failing receiver | 44 | android 51843146598 |
 | 5 No partial files | pending rows, `.part` files, cleaned at start | `ReceiverContractTest`: cut; process ended between reserving and renaming | 46 | android 51867719877 |
 | 5 No partial files | pending rows, `.part` files, cleaned at start | connection cut mid-file on the TV | 53 |  |
-| 5 No partial files | pending rows, `.part` files, cleaned at start | `test_drive.py`: drive pulled out leaves no half file under a real name | 43 |  |
+| 5 No partial files | pending rows, `.part` files, cleaned at start | `test_drive.py`: drive pulled out leaves no half file under a real name | 43 | pc 51924716044 |
 | 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | `fs-contract.json`: no route that deletes, renames or writes, on the PC (`test_fs_contract.py`) | 36 | pc 51830450217 |
 | 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | `FsContractTest`: the same list against `FsRoutes` | 44 | android 51843146598 |
 | 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | source test: only `DeleteOriginals.kt` may name `createTrashRequest` | 52 |  |

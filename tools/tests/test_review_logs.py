@@ -1056,6 +1056,13 @@ def test_peer_jobs_of_the_pc(tmp_path):
     assert len(got) == 2 and "saving from a phone" in got[0] and "hash_mismatch" in got[0] and "sending to a tv" in got[1]
 
 
+def test_ph43_a_pen_drive_that_did_not_work(tmp_path):
+    """2.3 Ph43: `drive result=failed` is a G12 failure."""
+    rows = [pc_row(1, "drive event=copy result=ok"), pc_row(2, "drive event=copy result=failed reason=foreign")]
+    _, sigs = run(tmp_path, {}, rows)
+    assert [s.rule for s in sigs] == ["G12"] and "pen drive (foreign)" in sigs[0].what
+
+
 def test_every_signal_of_part_3_fires(tmp_path):
     cat = rl.Catalogue(rl.DEFAULT_CATALOGUE)
     assert set(SIGNAL_CASES) == set(cat.signals)

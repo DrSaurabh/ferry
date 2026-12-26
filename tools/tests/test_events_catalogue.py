@@ -61,7 +61,6 @@ EVENTS_23 = {"device": "both", "send.line": "phone", "peer.serve": "both", "recv
 # PC events of 2.3 that no code writes yet (CP307): event, or "event field=value" for a part of it -> the phases that
 # write it. The last of them takes the entry out; a single phase does so as soon as it writes it.
 PENDING_PC = {
-    "drive": "43",
     "drive event=portable": "60",
 }
 

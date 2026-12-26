@@ -26,6 +26,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import ci_win_devices  # noqa: E402  (2.3 Ph40)
+import ci_win_drive  # noqa: E402  (2.3 Ph43)
 import package  # noqa: E402  (EMBED_VERSION)
 
 # Selftest lines that depend on the runner, not on the zip: no console window, the runner's network profile.
@@ -348,6 +349,7 @@ def main(argv=None):
         fail("Ferry did not stop within 10 s of /local/quit")
     used_none_state(work)
     ci_win_devices.check(work, print_png)            # 2.3 Ph40
+    ci_win_drive.check(work, root, app, print_png)   # 2.3 Ph43
     print("ci_win_check: ALL OK")
     return 0
 

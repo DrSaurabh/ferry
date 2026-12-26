@@ -59,6 +59,7 @@ import paths  # noqa: E402
 import peer  # noqa: E402
 import thumbs  # noqa: E402
 import updater  # noqa: E402
+import drive  # noqa: E402  (2.3 Ph43)
 
 try:  # bundled QR generator (optional)
     import qrcodegen  # type: ignore
@@ -4022,6 +4023,7 @@ def make_app(cfg: Config, console: Console, primary: Optional[str], is_win: bool
     app.config["_file"] = "missing"
     app.config_mtime = None
     app.windowless = False
+    app.drive = drive.DriveJob(HERE, lambda: app.bundle.status()[0] == "ok", event_line)      # 2.3 Ph43 (D§11.1)
     app.local = local_api.LocalWindow(app, {
         "open_window": lambda: "none", "quit": lambda: None, "restart": lambda: None,
         "can_restart": lambda: app.windowless,
@@ -4042,7 +4044,7 @@ def make_app(cfg: Config, console: Console, primary: Optional[str], is_win: bool
     })
     app.last_request = time.time()
     app.updater = updater.Updater(VERSION, None, data_dir or DATA_DIR, event_line, quit=lambda: None,
-                                  busy=lambda: app.tracker.active > 0, last_request=lambda: app.last_request)
+                                  busy=lambda: app.tracker.active > 0 or app.drive.busy(), last_request=lambda: app.last_request)
     return app
 
 
@@ -4335,6 +4337,7 @@ def parse_args(argv=None):
     p.add_argument("--test-busy", type=int, default=None, help=argparse.SUPPRESS)
     p.add_argument("--test-slow-hash", type=float, default=None, help=argparse.SUPPRESS)
     p.add_argument("--test-note", default=None, help=argparse.SUPPRESS)
+    p.add_argument("--test-drive", default=None, help=argparse.SUPPRESS)        # 2.3 Ph43: this folder is a pen drive
     p.add_argument("--fs-test-root", default=None, help=argparse.SUPPRESS)      # Ph25b (CP217): explorer drive "T"
     a = p.parse_args(argv)
     if a.port is not None and not (0 <= a.port <= 65535):
@@ -4343,7 +4346,7 @@ def parse_args(argv=None):
              ("--test-slow-hash", a.test_slow_hash), ("--test-note", a.test_note)]
     used = [f for f, v in [("--test-adapters", a.test_adapters), ("--test-flip-hash", a.test_flip_hash),
                            ("--fs-test-root", a.fs_test_root), ("--test-id", a.test_id), ("--test-peers", a.test_peers),
-                           ("--device-type", a.device_type)] + phone if v is not None]
+                           ("--test-drive", a.test_drive), ("--device-type", a.device_type)] + phone if v is not None]
     if used and not ci_flags_allowed():
         p.error("%s is a test switch for Ferry's own checks only" % ", ".join(used))
     if a.test_id is not None and not names.id_ok(a.test_id):
@@ -4458,6 +4461,9 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
         app.plays = phone_peer.PhonePeer(sys.modules[__name__], app, os.path.abspath(args.fs_test_root),
                                          args.test_close_after, args.test_busy or 0, args.test_slow_hash or 0, args.test_note)
         app.pc_name = app.config.get("name") or phone_peer.NAME
+    if args.test_drive:                          # CI only: Windows calls its virtual disks "fixed"
+        app.drive.find = lambda: drive.drives() + [{"id": "T", "name": "FERRY TEST (T:)", "path": args.test_drive,
+                                                    "free": shutil.disk_usage(args.test_drive).free}]
     app.config_path, app.config_mtime = conf_path, config.file_mtime(conf_path)
     app.windowless = windowless and not harness
     app.restart_requested = False
@@ -4648,7 +4654,7 @@ def start_tray(app: AppContext, open_window: Callable, quit_ferry: Callable, req
         icon = tray.Tray(tray.Api.windows(),
                          {"open": open_window, "open_inbox": lambda: open_folder(app.cfg.inbox), "quit": quit_ferry,
                           "check_updates": lambda: (start_update(app, "check"), open_window())},
-                         busy=lambda: app.tracker.active > 0, log=reqlog.event)
+                         busy=lambda: app.tracker.active > 0 or app.drive.busy(), log=reqlog.event)
 
         def tip(n: int) -> None:
             icon.set_tip(tray.TIP_READY if n == 0 else "Ferry \u2014 %d transfer%s running" % (n, "" if n == 1 else "s"))

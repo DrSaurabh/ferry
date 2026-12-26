@@ -219,6 +219,27 @@ def start_ferry(work, name, port, id_, *extra):
     return p, inbox, os.path.join(data, "logs", "ferry-log.txt")
 
 
+def open_page(edge, url, profile, started):
+    """The window as Ferry opens it, with a debugging port; its process goes onto `started`."""
+    started.append(subprocess.Popen(desktop.edge_args(edge, url) + [
+        "--remote-debugging-port=0", "--user-data-dir=" + profile, "--no-first-run"], close_fds=True))
+    active = os.path.join(profile, "DevToolsActivePort")
+
+    def debug_port():
+        with open(active) as f:
+            return f.readline().strip()
+    port = wait(debug_port, 60, "Edge's debugging port")
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+    def page():
+        with opener.open("http://127.0.0.1:%s/json/list" % port, timeout=10) as r:
+            return next((t for t in json.loads(r.read().decode()) if t["type"] == "page" and t["url"] == url), None)
+    ws = WS(wait(page, 40, "the window")["webSocketDebuggerUrl"])
+    wait(lambda: ws.js("document.readyState") == "complete", 20, "page ready")
+    time.sleep(1)
+    return ws
+
+
 CARD = "document.querySelector('.dev')"
 
 
@@ -239,23 +260,7 @@ def check(work, print_png=None):
         started.append(b)
         a, a_in, a_log = start_ferry(work, "Front PC", 8801, IDS[0], "--test-peers", "127.0.0.1:8802")
         started.append(a)
-        url, profile = "http://127.0.0.1:8801/local/", os.path.join(work, "profile")
-        started.append(subprocess.Popen(desktop.edge_args(edge, url) + [
-            "--remote-debugging-port=0", "--user-data-dir=" + profile, "--no-first-run"], close_fds=True))
-        active = os.path.join(profile, "DevToolsActivePort")
-
-        def debug_port():
-            with open(active) as f:
-                return f.readline().strip()
-        port = wait(debug_port, 60, "Edge's debugging port")
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-
-        def page():
-            with opener.open("http://127.0.0.1:%s/json/list" % port, timeout=10) as r:
-                return next((t for t in json.loads(r.read().decode()) if t["type"] == "page" and t["url"] == url), None)
-        ws = WS(wait(page, 40, "the window")["webSocketDebuggerUrl"])
-        wait(lambda: ws.js("document.readyState") == "complete", 20, "page ready")
-        time.sleep(1)
+        ws = open_page(edge, "http://127.0.0.1:8801/local/", os.path.join(work, "profile"), started)
         ws.js("document.getElementById('nav_devices').click()")
         wait(lambda: ws.js("!!%s" % CARD), 30, "a card for the second Ferry")
         if ws.js("%s.querySelector('.dev_name').textContent" % CARD) != "Study PC":
