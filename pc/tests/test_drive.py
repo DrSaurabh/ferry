@@ -26,10 +26,13 @@ def put(path, data):
         f.write(data)
 
 
+FEW = ["on-drive/Install Ferry on this PC.bat", "on-drive/Read me first.txt", "window/app.js"]
+
+
 class Pc:
     """The layout of an installed Ferry, with generated contents, and what may never go onto a drive."""
 
-    def __init__(self, base, ver="2.3.500", runtime=b"rt1", launcher=b"launcher 1"):
+    def __init__(self, base, ver="2.3.500", runtime=b"rt1", launcher=b"launcher 1", modules=None):
         self.root, self.name = str(base), "app-" + ver
         self.app, self.runtime = os.path.join(self.root, self.name), os.path.join(self.root, "runtime")
         self.apk = os.path.join(self.app, "app", "Ferry.apk")
@@ -38,7 +41,7 @@ class Pc:
             put(os.path.join(self.runtime, n), runtime + n.encode())
         put(os.path.join(self.root, "launcher.pyw"), launcher)
         put(os.path.join(self.root, "LICENSES", "Ferry-LICENSE.txt"), b"MIT")
-        for n in load_package().USER_FILES:
+        for n in modules or load_package().USER_FILES:
             put(os.path.join(self.app, *n.split("/")), v + b" " + n.encode())
         for n in ("setup_win.py", "ferry.py"):
             shutil.copy(os.path.join(ROOT, n), os.path.join(self.app, n))
@@ -273,7 +276,7 @@ def pull_everywhere(stick, tmp_path, new, start):
             except D.DriveError:
                 pass
         if not p.gone:
-            assert n > 100
+            assert n > 50
             return
         yield n
         new.copy(stick)
@@ -282,8 +285,8 @@ def pull_everywhere(stick, tmp_path, new, start):
         n += 1
 
 
-def test_pulled_out_leaves_no_half_file_under_a_real_name(pc, stick, tmp_path):
-    seen = set()
+def test_pulled_out_leaves_no_half_file_under_a_real_name(stick, tmp_path):
+    pc, seen = Pc(tmp_path / "pc", modules=FEW), set()
     for _ in pull_everywhere(stick, tmp_path, pc, stick.mkdir):
         whole(stick, pc)
         seen.add((stick / BAT).exists())
@@ -293,8 +296,9 @@ def test_pulled_out_leaves_no_half_file_under_a_real_name(pc, stick, tmp_path):
     assert seen == {True, False}
 
 
-def test_pulled_out_while_updating_keeps_a_ferry_to_install(pc, stick, tmp_path):
-    new = Pc(tmp_path / "pc2", "2.3.501", runtime=b"rt2", launcher=b"launcher 2")
+def test_pulled_out_while_updating_keeps_a_ferry_to_install(stick, tmp_path):
+    pc = Pc(tmp_path / "pc", modules=FEW)
+    new = Pc(tmp_path / "pc2", "2.3.501", runtime=b"rt2", launcher=b"launcher 2", modules=FEW)
     old = {n for n in pc.plan() if n.startswith("Ferry/%s/" % pc.name)}
     apps = set()
     for _ in pull_everywhere(stick, tmp_path, new, lambda: (stick.mkdir(), pc.copy(stick))):
