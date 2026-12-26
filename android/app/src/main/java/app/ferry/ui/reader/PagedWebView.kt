@@ -5,7 +5,7 @@ import android.content.Context
 import android.webkit.WebSettings
 import android.webkit.WebView
 
-/** 2.3 Ph55 (D§8.2): the locked WebView that is exactly the text area; opens the protected scroll range. */
+/** 2.3 Ph55 (D§8.2, B620): the locked WebView that is exactly the text area; opens the protected scroll range. */
 @SuppressLint("ViewConstructor")
 class PagedWebView(c: Context) : WebView(c) {
     val rangeX: Int get() = computeHorizontalScrollRange()
