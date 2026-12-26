@@ -163,7 +163,8 @@ DEVICE_HEADER = "X-Ferry-Device"
 DEVICE_NAME_MAX = 60
 # H203: with "Log detail" = Normal, these reading requests are not logged when they succeed (failures always are).
 ROUTINE_PATHS = {"/api/v1/info", "/api/v1/fs/roots", "/api/v1/fs/list", "/api/v1/fs/thumb", "/local/", "/local/status",
-                 "/local/folders", "/local/app.js", "/local/style.css", "/favicon.svg"}
+                 "/local/folders", "/local/app.js", "/local/style.css", "/favicon.svg",
+                 "/local/peer/roots", "/local/peer/list", "/local/peer/thumb"}
 POLL_PATHS = {"/api/v1/outbox", "/api/v1/info", "/local/peer/devices"}
 # 2.1 (Ph12)
 ABOUT_LINE = "Ferry %s \u00b7 \u00a9 2026 Saurabh Sawhney \u00b7 MIT Licence \u00b7 Built with Claude (Anthropic)" % VERSION

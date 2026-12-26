@@ -237,7 +237,7 @@ def check(work, print_png=None):
     try:
         b, b_in, _log = start_ferry(work, "Study PC", 8802, IDS[1])
         started.append(b)
-        a, _a_in, a_log = start_ferry(work, "Front PC", 8801, IDS[0], "--test-peers", "127.0.0.1:8802")
+        a, a_in, a_log = start_ferry(work, "Front PC", 8801, IDS[0], "--test-peers", "127.0.0.1:8802")
         started.append(a)
         url, profile = "http://127.0.0.1:8801/local/", os.path.join(work, "profile")
         started.append(subprocess.Popen(desktop.edge_args(edge, url) + [
@@ -303,10 +303,30 @@ def check(work, print_png=None):
             time.monotonic() - t0, grown / (1 << 20)), flush=True)
         if grown > BIG_MEMORY:
             fail("the file was held in memory")
+        # Ph41: look inside the other PC, into its inbox, and save the file that was dropped before
+        click = "document.querySelectorAll('%s').forEach(b => { if (b.innerText.includes('%s')) b.click(); })"
+        ws.js(click % (".dev_look", "Look inside"))
+        wait(lambda: "Ferry inbox" in ws.js("document.getElementById('in_list').innerText"), 30, "the places of the other PC")
+        ws.js(click % ("#in_list button", "Ferry inbox"))
+        name = os.path.basename(two)
+        wait(lambda: name in ws.js("document.getElementById('in_list').innerText"), 30, "the other PC's inbox")
+        ws.js("document.querySelector('#in_list input[aria-label=\"Tick %s\"]').click()" % name)
+        if print_png:
+            with open(png, "wb") as f:
+                f.write(base64.b64decode(ws.call("Page.captureScreenshot")["data"]))
+            print_png("pc-window/look-inside.png", png)
+        ws.js("document.getElementById('in_save').click()")
+        got = wait(lambda: ws.js("(()=>{const r=%s.querySelector('.dev_result'); return r.hidden ? '' : r.innerText})()" % CARD),
+                   60, "a result of Save to this PC")
+        print("ci_win_devices: Save to this PC: %r" % got, flush=True)
+        back = os.path.join(a_in, name)
+        if "1 file saved to" not in got or a_in not in got or sha(back) != sha(two) \
+                or abs(os.path.getmtime(back) - os.path.getmtime(two)) > 0.01:
+            fail("Save to this PC")
         time.sleep(1)
         with open(a_log, encoding="utf-8") as f:
             log = f.read()
-        if log.count("peer event=send result=ok type=pc n=1") != 3 or IDS[1] in log:
+        if log.count("peer event=send result=ok type=pc n=1") != 3 or log.count("peer event=save result=ok type=pc n=1") != 1 or IDS[1] in log:
             print(log[-4000:])
             fail("the log of the sending Ferry")
         print("ci_win_devices: ALL OK", flush=True)
