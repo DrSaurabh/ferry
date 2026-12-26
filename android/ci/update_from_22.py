@@ -62,6 +62,7 @@ T_SAVE = "Save"
 T_DRIVE = "Test disk (T:)"
 T_SEND_HERE = "Send here"
 T_SAVE_TO_PHONE = "Save to phone"
+T_CARRIES_ON = "Ferry carries on by itself."  # after "Waiting for <PC>… "; 2.2 says "your PC" when it has lost it already
 T_SAVED_AS = "Saved on the phone as "
 T_TV_CONTINUE = "Continue"
 T_TV_PHONES = "From phones"
@@ -596,7 +597,7 @@ def send_to_a_pc_that_is_off(a):
     if not ok or not a.pc.stop(a.pc_addr):
         return False
     return bool(tap_until(by("Send 3"), lambda ns: find_text(ns, "Send 3") is None, "Send 3")
-                and wait_for(lambda ns: any(t.startswith("Waiting for " + a.pc_name) for t in texts(ns)), 60, "Waiting for PC-N")
+                and wait_for(lambda ns: any(t.startswith("Waiting for ") and t.endswith(T_CARRIES_ON) for t in texts(ns)), 60, "the send waiting")
                 and not any(uploads(pc_log(a), n) for n in names))
 
 
