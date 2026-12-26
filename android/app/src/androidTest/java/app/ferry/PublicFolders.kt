@@ -13,7 +13,12 @@ import java.io.File
 object PublicFolders {
     class Entry(val name: String, val uri: Uri?, val file: File?, val pending: Boolean, val dateS: Long) {
         fun bytes(): ByteArray = file?.readBytes() ?: Probe.context.contentResolver.openInputStream(uri!!)!!.use { it.readBytes() }
-        fun delete() { runCatching { if (file != null) file.delete() else Probe.context.contentResolver.delete(uri!!, null, null) } }
+        /** Up to Android 9 with its row in the gallery: a list with rows of files that are gone isn't what a phone has. */
+        fun delete() {
+            val cr = Probe.context.contentResolver
+            runCatching { if (file != null) cr.delete(MediaStore.Files.getContentUri("external"), "_data = ?", arrayOf(file.path)) else cr.delete(uri!!, null, null) }
+            runCatching { file?.delete() }
+        }
     }
 
     fun list(p: Place): List<Entry> {

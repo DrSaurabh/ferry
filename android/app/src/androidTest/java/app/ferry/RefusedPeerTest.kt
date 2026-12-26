@@ -6,8 +6,10 @@ import app.ferry.probe.Probe
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.FixMethodOrder
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
 import java.net.ConnectException
 
 /**
@@ -18,6 +20,7 @@ import java.net.ConnectException
  * (M203a), and a web page's request (`Origin`) is refused `origin` (M202).
  */
 @RunWith(AndroidJUnit4::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING) // one `refused` line per address and reason in an hour, whatever server: the cast server's test looks at it first
 class RefusedPeerTest {
     @After fun tearDown() {
         AppGraph.homeNetworks.treatLoopbackAsForeign = false
@@ -61,7 +64,6 @@ class RefusedPeerTest {
                 "X-Ferry-Sha256: trailer\r\nContent-Length: 6064\r\n\r\n", ByteArray(6064))
             assertEquals(403, sent.code)
             assertTrue(AppGraph.share.notices.value.isEmpty())
-            assertTrue(AppGraph.ringLog.snapshot().any { it.contains("refused server=share") && it.contains("reason=not_home_network") })
             AppGraph.homeNetworks.treatLoopbackAsForeign = false
             val page = ServerSafetyHelpers.raw("127.0.0.1", 8766, "GET /api/v1/fs/roots HTTP/1.1\r\nHost: 127.0.0.1:8766\r\nOrigin: http://evil.example\r\n\r\n")
             assertEquals("a web page", 403, page.code)
