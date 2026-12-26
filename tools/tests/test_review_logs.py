@@ -1023,6 +1023,16 @@ SIGNAL_CASES = {
 }
 
 
+def test_peer_jobs_of_the_pc(tmp_path):
+    """2.3 Ph39: `peer result=failed` is a G12 failure; ok and cancelled are none."""
+    rows = [pc_row(1, "peer event=save result=ok type=phone n=3 ms=5"), pc_row(2, "peer event=save result=cancelled type=tv n=0 ms=5"),
+            pc_row(3, "peer event=save result=failed type=phone n=1 ms=5 reason=hash_mismatch"),
+            pc_row(4, "peer event=send result=failed type=tv n=0 ms=5 reason=disk_full")]
+    _, sigs = run(tmp_path, {"vivo (a3f9)": Dev().at(1, "screen name=send")}, rows)
+    got = [s.what for s in sigs if s.rule == "G12"]
+    assert len(got) == 2 and "saving from a phone" in got[0] and "hash_mismatch" in got[0] and "sending to a tv" in got[1]
+
+
 def test_every_signal_of_part_3_fires(tmp_path):
     cat = rl.Catalogue(rl.DEFAULT_CATALOGUE)
     assert set(SIGNAL_CASES) == set(cat.signals)

@@ -677,6 +677,11 @@ def rule_pc_22(pc_lines):
                 fired.add(peer)
                 sigs.append(Signal("G14", ln, "more than %d refused requests in an hour from %s (last: %s)"
                                    % (G14_COUNT, peer, f.get("reason"))))
+        elif word == "peer":                      # 2.3 Ph39 (D§12): this PC sent to or fetched from another device
+            f = parse_fields(rest)
+            if f.get("result") == "failed":
+                sigs.append(Signal("G12", ln, "PC program: %s a %s didn't work for every file (%s)" % (
+                    "sending to" if f.get("event") == "send" else "saving from", f.get("type") or "device", f.get("reason") or "?")))
     return sigs
 
 

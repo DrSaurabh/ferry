@@ -237,6 +237,7 @@ class HomeNets:
         self._nets: List[ipaddress.IPv4Network] = []
         self._reason = "none"
         self._adapters: List[Adapter] = []
+        self._own: List[Tuple[str, ipaddress.IPv4Network]] = []
         self._last_read = None
         self._last_refused_read = None
         self._logged_key = None
@@ -244,17 +245,20 @@ class HomeNets:
 
     def refresh(self) -> None:
         adapters = self._fixed if self._fixed is not None else self.reader()
+        own = []
         if adapters is None:                                   # can't read the list: 2.1 /24 rule (design §7.1)
             nets = []
             for ip in self.own_addresses():
                 n = ipaddress.IPv4Network(ip + "/24", strict=False)
+                own.append((ip, n))
                 if n not in nets:
                     nets.append(n)
             reason, adapters = ("subnet_fallback" if nets else "none"), []
         else:
             nets, reason = home_networks(adapters)
+            own = [(a.ipv4, _network(a.ipv4, a.prefix)) for a in adapters if why_not(a, reason == "ok") is None]
         with self._lock:
-            self._nets, self._reason, self._adapters = nets, reason, list(adapters)
+            self._nets, self._reason, self._adapters, self._own = nets, reason, list(adapters), own
             self._last_read = self.clock()
             key = (tuple(adapters), tuple(nets), reason)
             changed = key != self._logged_key
@@ -314,6 +318,12 @@ class HomeNets:
         if self._maybe_refresh(True):                          # a new adapter / address since the last read?
             return self._inside(a)
         return False
+
+    def broadcasts(self) -> List[Tuple[str, str]]:
+        """2.3 (design 5.1): (own address, broadcast address) of every home adapter, to search for other devices from."""
+        self._maybe_refresh(False)
+        with self._lock:
+            return [(ip, str(n.broadcast_address) if n.prefixlen < 31 else "255.255.255.255") for ip, n in self._own]
 
     def status(self) -> dict:
         with self._lock:
