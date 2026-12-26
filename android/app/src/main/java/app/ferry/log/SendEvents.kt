@@ -11,7 +11,7 @@ import java.util.Locale
 /**
  * The 2.0 send re-expressed as 2.1 events (L1, catalogue part 1): `send.start` when files are added,
  * `send.item` once per finished file, `send.wait` on entering "waiting for the PC", `send.done` / `send.cancel`
- * when the run finishes. Fed with every [EngineState] the queue publishes (`Transfers`), one instance per engine
+ * when the run finishes. Fed with every [EngineState] the queue publishes (`SendRuns`), one instance per engine
  * (= one batch id, 4 hex). [onEnded] runs after `send.done`/`send.cancel` (LogShipper "after a send ends").
  */
 class SendEvents(
