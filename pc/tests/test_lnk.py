@@ -82,7 +82,7 @@ def windows_files():
 
 
 @pytest.mark.parametrize("row", windows_files() if os.path.isfile(os.path.join(FOLDER, "windows.json")) else [],
-                         ids=lambda r: r["file"])
+                         ids=lambda r: r["file"] if isinstance(r, dict) else "none")
 def test_files_made_by_windows(row):
     with open(os.path.join(FOLDER, row["file"]), "rb") as f:
         data = f.read()
