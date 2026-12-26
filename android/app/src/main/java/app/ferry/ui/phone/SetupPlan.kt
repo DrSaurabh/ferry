@@ -3,6 +3,8 @@ package app.ferry.ui.phone
 /** The steps of the first setup (U2, design §5.5, M23); [Name] is the last screen, not a numbered step. */
 enum class SetupStep(val logName: String) {
     Media("media"),
+    /** 2.3 (design §3.4); the name is the permission's in the log. */
+    Downloads("all_files"),
     Notifications("notifications"),
     Battery("battery"),
     Updates("updates"),
@@ -15,16 +17,19 @@ data class SetupGranted(
     val notifications: Boolean = false,
     val battery: Boolean = false,
     val installs: Boolean = false,
+    val downloads: Boolean = false,
 )
 
 /**
- * Which setup steps show (U2, M16, M23; pure for SetupPlanTest): (1) photos & videos + location, (2) notifications
+ * Which setup steps show (U2, M16, M23; pure for SetupPlanTest): (1) photos & videos + location, 2.3: Downloads for other
+ * devices (Android 11+), (2) notifications
  * (Android 13+), (3) battery exemption, (4) "Install unknown apps" for updates (Android 8+,
  * `ACTION_MANAGE_UNKNOWN_APP_SOURCES` does not exist on 7.1), then the name screen. The vivo lock step is gone (U9).
  */
 object SetupPlan {
     fun steps(sdk: Int, granted: SetupGranted): List<SetupStep> = buildList {
         if (!granted.media) add(SetupStep.Media)
+        if (sdk >= 30 && !granted.downloads) add(SetupStep.Downloads)
         if (sdk >= 33 && !granted.notifications) add(SetupStep.Notifications)
         if (!granted.battery) add(SetupStep.Battery)
         if (sdk >= 26 && !granted.installs) add(SetupStep.Updates)

@@ -62,6 +62,7 @@ T_SAVE = "Save"
 T_DRIVE = "Test disk (T:)"
 T_SEND_HERE = "Send here"
 T_SAVE_TO_PHONE = "Save to phone"
+T_DOWNLOADS = "Show your Downloads on your other devices"  # 2.3 Ph48: asked once on an updated phone
 T_CARRIES_ON = "Ferry carries on by itself."  # after "Waiting for <PC>… "; 2.2 says "your PC" when it has lost it already
 T_SAVED_AS = "Saved on the phone as "
 T_TV_CONTINUE = "Continue"
@@ -619,8 +620,14 @@ def phone_after(a, check, kept):
     check(send_photo(PHOTOS[1][0]) and arrived(a, *PHOTOS[1]), "after the update a photo lands in the same folder")
     check(named_in_log(a, PHOTOS[1][0]), "after the update PC-N's log still has the phone as %s" % PHONE_NAME)
     screenshot(a.out, "new-sent")
-    check(go_tab(T_PC) and wait_for(lambda ns: names_pc(ns, a.pc_name), 45, "PC tab naming PC-N") is not None,
+    # 2.3 Ph48 (design 3.4): the setup isn't shown again, but the first visit to this tab asks about Downloads, once
+    asked = go_tab(T_PC) and wait_for(has(T_DOWNLOADS), 20, "the question about Downloads")
+    screenshot(a.out, "new-downloads-step")
+    check(asked and tap_until(by(T_SKIP), lambda ns: find_text(ns, T_DOWNLOADS) is None, "Skip") is not None,
+          "after the update the PC tab asks about Downloads, Skip closes it")
+    check(go_tab(T_SEND) and go_tab(T_PC) and wait_for(lambda ns: names_pc(ns, a.pc_name), 45, "PC tab naming PC-N") is not None,
           "after the update the PC tab names PC-N (%s)" % a.pc_name)
+    check(find_text(dump(), T_DOWNLOADS) is None, "the question about Downloads comes only once")
     screenshot(a.out, "new-pc")
 
 

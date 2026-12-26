@@ -49,7 +49,7 @@ sealed interface ShareState {
 }
 
 /**
- * 2.3 (B3 to B5, design §3): while Ferry is open, other devices of the home network can look at this phone's photos and send
+ * 2.3 (B3 to B5, design §3): while Ferry is open, other devices of the home network can look at this phone's photos and Downloads and send
  * files to it: [FsRoutes] on TCP 8766 (or the next free port up to 8775) and the answer to searches on UDP 8765. When it is
  * open says [ShareLifecycle]; what arrived, [ReceiveNotices]. There is no way in to change or delete anything (rule 0).
  *
@@ -89,7 +89,8 @@ class PhoneShareServer(private val app: Context) : ShareGate, ShareEvents {
     private var screenKept = false
 
     private val photos = PhotosSource(app)
-    private val routes = FsRoutes(::info, { listOf(photos) }, { photos.note() }, PublicReceiver(app) { m, placed, place, uri ->
+    private val downloads = DownloadsAccess.source(app)
+    private val routes = FsRoutes(::info, { listOf(photos, downloads) }, { DownloadsAccess.first(photos.note(), DownloadsAccess.note(app)) }, PublicReceiver(app) { m, placed, place, uri ->
         lister.execute {
             AppGraph.received.add(ReceivedItem(placed.name, m.size, m.fromName, place.relativePath, uri(), System.currentTimeMillis()))
         }

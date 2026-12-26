@@ -14,7 +14,9 @@ import app.ferry.core.fs.FsEntry
 import app.ferry.core.fs.FsKind
 import app.ferry.core.fs.FsRefused
 import app.ferry.core.fs.FsSort
+import app.ferry.media.DownloadSinks
 import app.ferry.probe.Probe
+import app.ferry.share.DownloadsAccess
 import app.ferry.share.PhotosSource
 import app.ferry.ui.common.MediaAccess
 import org.junit.After
@@ -166,5 +168,84 @@ class PhoneSourcesTest {
         val e = entries("all").first { it.name == name }
         assertNull(source.note())
         assertEquals(Probe.arg("gpsSha", ""), FreeNames.sha256(read("all", e.key!!).inputStream()))
+    }
+
+    // ------------------------------------------------------------------ 2.3 Ph48: Downloads
+
+    private val downloads = DownloadsAccess.source(Probe.context)
+    private fun inDownloads(vararg parts: String) = downloads.list(parts.toList(), FsSort.Name, 0, 500).entries
+
+    /**
+     * Design §3.3, §3.4 on this Android, with the access as it is: the suite has put a PDF and a photo of the shell into
+     * `Download/ferry-ci`. Without "All files access" (and on Android 10) the PDF is nowhere, also when somebody asks for it.
+     */
+    @Test fun downloadsAsOthersSeeThem() {
+        val full = DownloadsAccess.full(Probe.context)
+        val pdf = Build.VERSION.SDK_INT < 29 || full
+        SendHelpers.waitUntil("the photo in Download is in the list", 30_000) { runCatching { inDownloads("ferry-ci") }.getOrNull()?.any { it.name == "other.jpg" } == true }
+        val there = inDownloads("ferry-ci")
+        Probe.record("downloads_source", "sdk=${Build.VERSION.SDK_INT} full=$full note=${DownloadsAccess.note(Probe.context)} ${there.map { "${it.name} ${it.kind}" }}")
+        assertEquals(if (pdf) listOf("other.jpg", "other.pdf") else listOf("other.jpg"), there.map { it.name })
+        assertEquals("photo", there[0].kind)
+        assertTrue(inDownloads().any { it.name == "ferry-ci" && it.isFolder })
+        fun sha(name: String) = SendHelpers.shell("sha256sum /sdcard/Download/ferry-ci/$name").substringBefore(' ')
+        val photo = downloads.open(listOf("ferry-ci", "other.jpg"))
+        assertEquals(there[0].size, photo.size)
+        assertEquals(sha("other.jpg"), FreeNames.sha256(photo.source.openAt(0)))
+        if (pdf) assertEquals(sha("other.pdf"), FreeNames.sha256(downloads.open(listOf("ferry-ci", "other.pdf")).source.openAt(0)))
+        else nowhere("ferry-ci", "other.pdf")
+
+        // Ferry's own file, saved the way every file arrives
+        val bytes = ByteArray(3000) { (it * 7).toByte() }
+        val sink = DownloadSinks.sink(Probe.context, "$stamp own.txt", DownloadSinks.Place.Downloads, 1_551_789_296_000)
+        sink.open().use { it.write(bytes) }
+        val placed = sink.place(null)
+        made += (if (Build.VERSION.SDK_INT >= 29) Uri.parse(sink.openUri()) else null) to
+            (if (Build.VERSION.SDK_INT >= 29) null else File(DownloadSinks.Place.Downloads.folder(), placed.name))
+        val own = inDownloads("Ferry").single { it.name == placed.name }
+        assertEquals(3000L to "text", own.size to own.kind)
+        val f = downloads.open(listOf("Ferry", placed.name))
+        assertArrayEquals(bytes, f.source.openAt(0).use { it.readBytes() })
+        assertArrayEquals("a part of it", bytes.drop(2000).toByteArray(), f.source.openAt(2000).use { it.readBytes() })
+        assertEquals(1, downloads.list(listOf("Ferry"), FsSort.Date, 0, 1).entries.size)
+    }
+
+    private fun nowhere(vararg parts: String) {
+        try {
+            downloads.open(parts.toList()).source.openAt(0).close()
+            fail("${parts.toList()} gave something")
+        } catch (e: FsRefused) {
+            assertEquals("${parts.toList()}", 404, e.status)
+        } catch (e: java.io.IOException) {
+            // FsRoutes answers 404
+        }
+    }
+
+    @Test fun nothingLeadsOutOfDownloads() {
+        SendHelpers.waitUntil("a folder", 30_000) { runCatching { inDownloads("ferry-ci") }.isSuccess }
+        // the shell makes what an app may not: a hidden file and, where the storage allows it, a link out of the folder
+        SendHelpers.shell("cp /sdcard/Download/ferry-ci/other.jpg /sdcard/Download/ferry-ci/.hidden.jpg")
+        val link = SendHelpers.shell("ln -s /sdcard/DCIM /sdcard/Download/ferry-ci/way-out")
+        Probe.record("downloads_link", link.trim().ifEmpty { "made" })
+        try {
+            assertTrue(inDownloads("ferry-ci").none { it.name.startsWith(".") || it.name == "way-out" })
+            nowhere("ferry-ci", ".hidden.jpg")
+            nowhere("ferry-ci", "way-out", "Camera")
+            for (up in listOf("..", ".", "", "../DCIM", "ferry-ci/other.jpg", "/sdcard/DCIM")) nowhere(up)
+            nowhere("..", "DCIM")
+            nowhere("ferry-ci", "..", "ferry-ci", "other.jpg")
+            nowhere("ferry-ci")
+            nowhere("ferry-ci%", "other.jpg")
+            nowhere("ferry_ci", "other.jpg")
+            nowhere("ferry-ci", "other.jpg", "x")
+            for (bad in listOf(listOf(".."), listOf("nope"), listOf("ferry-ci", "other.jpg"), listOf("ferry-ci", "way-out"))) try {
+                downloads.list(bad, FsSort.Name, 0, 500)
+                fail("listed $bad")
+            } catch (e: FsRefused) {
+                assertEquals(404, e.status)
+            }
+        } finally {
+            SendHelpers.shell("rm -f /sdcard/Download/ferry-ci/.hidden.jpg /sdcard/Download/ferry-ci/way-out")
+        }
     }
 }

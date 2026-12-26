@@ -4,6 +4,6 @@ app.ferry.PhoneLaunchTest | |
 app.ferry.SaveToPhoneTest | grant READ_EXTERNAL_STORAGE; grant ACCESS_MEDIA_LOCATION |
 # 2.3 Ph46: receiving and the photos for others.
 app.ferry.ReceiverContractTest | |
-app.ferry.PhoneSourcesTest | push_media gps.jpg /sdcard/DCIM/Camera/IMG_20250101_120000.jpg; scan_media /sdcard/DCIM/Camera/IMG_20250101_120000.jpg |
+app.ferry.PhoneSourcesTest | download_docs; push_media gps.jpg /sdcard/DCIM/Camera/IMG_20250101_120000.jpg; scan_media /sdcard/DCIM/Camera/IMG_20250101_120000.jpg |
 # 2.3 Ph47: it answers other devices.
 app.ferry.PhoneShareTest | peer_browse | peer_done

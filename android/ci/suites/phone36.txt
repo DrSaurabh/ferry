@@ -9,7 +9,9 @@ app.ferry.PickerAcrossAlbumsTest | push_pick_photos | check_picker
 app.ferry.SaveToPhoneTest | |
 # 2.3 Ph46: receiving and the photos for others.
 app.ferry.ReceiverContractTest | |
-app.ferry.PhoneSourcesTest | |
+app.ferry.PhoneSourcesTest | download_docs |
+# 2.3 Ph48
+app.ferry.DownloadsAccessTest | all_files default | all_files_withdrawn
 # 2.3 Ph47: it answers other devices.
 app.ferry.PhoneShareTest | peer_browse | peer_done
 app.ferry.SendToFolderTest | |

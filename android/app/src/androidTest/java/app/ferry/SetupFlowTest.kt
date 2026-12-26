@@ -24,8 +24,8 @@ import java.util.regex.Pattern
 /**
  * Phone suite, Ph13 (U2, U9, M16, M23, H94; plan CP142): the first setup on a **fresh install** — runs last, after
  * the host step `fresh_install` (the APK reinstalled: no permissions, no battery exemption, no "install unknown
- * apps"). API 34: four steps + the name screen, no vivo step. Media refused at step 1 → Back on step 2 returns to
- * step 1 → Skip; notifications allowed in Android's dialog; the battery and "install unknown apps" system pages are
+ * apps"). API 34: five steps + the name screen, no vivo step. Media refused at step 1 → Back on step 2 returns to
+ * step 1 → Skip; Downloads for other devices (2.3) left refused; notifications allowed in Android's dialog; the battery and "install unknown apps" system pages are
  * reached (asserted by the resumed activity in `dumpsys`) and left with Back; name screen → Done → Home; the refused
  * media permission shows the picker's banner with Fix (no pop-up). Checks are on app state; screenshots of every
  * step for the wording review.
@@ -76,8 +76,8 @@ class SetupFlowTest {
             waitStep(SetupStep.Media)
             val planned = steps(sc)
             Probe.record("setup_steps", planned.map { it.logName })
-            assertEquals("API ${Build.VERSION.SDK_INT}: four steps and the name, no vivo step",
-                listOf(SetupStep.Media, SetupStep.Notifications, SetupStep.Battery, SetupStep.Updates, SetupStep.Name), planned)
+            assertEquals("API ${Build.VERSION.SDK_INT}: five steps and the name, no vivo step",
+                listOf(SetupStep.Media, SetupStep.Downloads, SetupStep.Notifications, SetupStep.Battery, SetupStep.Updates, SetupStep.Name), planned)
             shot("1-media")
 
             // Step 1: Android's dialog, refused.
@@ -86,18 +86,30 @@ class SetupFlowTest {
             shot("1-media-system")
             val deny = d.findObject(By.res(Pattern.compile(".*:id/permission_deny_button")))
             if (deny != null) deny.click() else d.pressBack()
-            waitStep(SetupStep.Notifications)
+            waitStep(SetupStep.Downloads)
             assertEquals(MediaAccess.None, mediaAccess(ctx))
             SendHelpers.waitUntil("media refusal logged", 5_000) { SendHelpers.logged("perm name=media result=denied") }
-            shot("2-notifications")
+            SendHelpers.waitText(ctx.getString(R.string.setup_downloads_title))
+            shot("2-downloads")
 
             // Back on step 2 → step 1 (H94); Skip → step 2 again.
             d.pressBack()
             waitStep(SetupStep.Media)
             SendHelpers.tap(ctx.getString(R.string.setup_skip))
-            waitStep(SetupStep.Notifications)
+            waitStep(SetupStep.Downloads)
 
-            // Step 2: notifications allowed in Android's dialog.
+            // 2.3 Ph48 (design §3.4): Android's page "All files access" for Ferry, left as it is; the real state is read.
+            SendHelpers.tap(ctx.getString(R.string.setup_allow))
+            val files = waitSystemPage("all files access")
+            assertTrue("a Settings page, not Ferry: $files", files.contains("com.android.settings"))
+            shot("2-downloads-system")
+            d.pressBack()
+            waitStep(SetupStep.Notifications)
+            SendHelpers.waitUntil("all files result logged", 5_000) { SendHelpers.logged("perm name=all_files result=denied") }
+            assertTrue("not asked again on the PC tab", AppGraph.prefs.downloadsStepSeen)
+            shot("2-notifications")
+
+            // Step 3: notifications allowed in Android's dialog.
             SendHelpers.tap(ctx.getString(R.string.setup_allow))
             assertTrue("notification dialog shown", d.wait(Until.hasObject(By.pkg(system)), 15_000))
             val allow = d.wait(Until.findObject(By.res(Pattern.compile(".*:id/permission_allow_button"))), 5_000)
@@ -106,7 +118,7 @@ class SetupFlowTest {
             SendHelpers.waitUntil("notifications granted logged", 5_000) { SendHelpers.logged("perm name=notifications result=granted") }
             shot("3-battery")
 
-            // Step 3: the battery page is reached, then Back.
+            // Step 4: the battery page is reached, then Back.
             SendHelpers.tap(ctx.getString(R.string.setup_allow))
             waitSystemPage("battery")
             shot("3-battery-system")
@@ -115,7 +127,7 @@ class SetupFlowTest {
             SendHelpers.waitUntil("battery result logged", 5_000) { SendHelpers.logged("perm name=battery result=") }
             shot("4-updates")
 
-            // Step 4: "Install unknown apps" for Ferry (`package:` URI, M16), then Back.
+            // Step 5: "Install unknown apps" for Ferry (`package:` URI, M16), then Back.
             SendHelpers.tap(ctx.getString(R.string.setup_open))
             val top = waitSystemPage("install unknown apps")
             assertTrue("a Settings page, not Ferry: $top", top.contains("com.android.settings"))

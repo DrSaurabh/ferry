@@ -166,6 +166,7 @@ fun PcRootScreen(nav: Navigator) {
         }
     }
     installer.Overlay()
+    DownloadsStep()
 }
 
 @Composable

@@ -209,6 +209,33 @@ grant() {
   if err=$(adb shell pm grant "$PKG" "android.permission.$1" 2>&1 | tr -d '\r') && [ -z "$err" ]; then log "granted $1"
   else log "grant $1 refused: $(echo "$err" | grep -m1 -i exception)"; fi
 }
+# 2.3 Ph48: a PDF and a photo that belong to the shell in Download/ferry-ci, indexed (what others see of Downloads).
+download_docs() {
+  adbs mkdir -p /sdcard/Download/ferry-ci > /dev/null 2>&1
+  push_media report.pdf /sdcard/Download/ferry-ci/other.pdf
+  push_media photo1.jpg /sdcard/Download/ferry-ci/other.jpg
+  scan_media /sdcard/Download/ferry-ci/other.jpg
+}
+# 2.3 Ph48: "All files access" (Android 11+): allow | default (= refused). Android ends Ferry when it is taken back.
+all_files() { adbs appops set "$PKG" MANAGE_EXTERNAL_STORAGE "$1" > /dev/null 2>&1; log "all_files: $(adbs appops get "$PKG" MANAGE_EXTERNAL_STORAGE | tr '\n' ' ')"; }
+# After DownloadsAccessTest, which leaves it allowed: Ferry runs and shows everything, then it is taken back. From that moment the
+# PDF must be nowhere: Ferry is ended by Android, or answers without it; opened again it says what is missing.
+all_files_withdrawn() {
+  local url="http://127.0.0.1:$PEER_FORWARD/api/v1/fs" before="" now="" after="" pdf=""
+  adb forward "tcp:$PEER_FORWARD" tcp:8766 > /dev/null 2>&1
+  adbs am start -n "$PKG/.MainActivity" > /dev/null 2>&1
+  for _ in $(seq 1 30); do before=$(curl -sf -m 3 "$url/list?root=downloads&p=ferry-ci") && break; sleep 1; done
+  all_files default
+  sleep 2
+  now=$(curl -s -m 5 "$url/list?root=downloads&p=ferry-ci") || now="(Ferry was ended)"
+  pdf=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "$url/file?root=downloads&p=ferry-ci&p=other.pdf")
+  adbs am start -n "$PKG/.MainActivity" > /dev/null 2>&1
+  for _ in $(seq 1 30); do after=$(curl -sf -m 3 "$url/list?root=downloads&p=ferry-ci") && break; sleep 1; done
+  adb forward --remove "tcp:$PEER_FORWARD" > /dev/null 2>&1
+  if [[ $before == *other.pdf* && $now != *other.pdf* && $pdf != 200 && $after == *own_files_only* && $after == *other.jpg* && $after != *other.pdf* ]]; then
+    log "all_files_withdrawn: OK (at once: $now, the PDF $pdf)"
+  else log "all_files_withdrawn FAILED: before: $before; at once: $now, the PDF $pdf; opened again: $after"; FAILED=1; fi
+}
 # Ph8a (B72): what the user does in "Install unknown apps"; on API 30 it kills the app, so it runs between classes.
 allow_installs() { adbs appops set "$PKG" REQUEST_INSTALL_PACKAGES allow > /dev/null 2>&1; log "allow_installs: $(adbs appops get "$PKG" REQUEST_INSTALL_PACKAGES)"; }
 # Stage 7 (audit O6): the next class runs in the TV layout (debug UI override) against PC-T on 18769. Used by the

@@ -29,6 +29,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +58,7 @@ import app.ferry.ui.common.PermissionPlanner
 import app.ferry.ui.common.PhoneTopBar
 import app.ferry.ui.common.mediaAccess
 import app.ferry.ui.common.onClickLogged
+import app.ferry.share.DownloadsAccess
 import app.ferry.ui.common.FerryButton
 
 /** What is granted now (setup skips those steps). */
@@ -69,6 +71,7 @@ fun setupGranted(ctx: Context): SetupGranted {
         notifications = sdk < 33 || ctx.checkSelfPermission(PermissionPlanner.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
         battery = Battery.isIgnoringOptimizations(ctx),
         installs = canInstall(ctx),
+        downloads = DownloadsAccess.full(ctx),
     )
 }
 
@@ -98,7 +101,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
 /**
  * First setup (U2, design §5.5, M23; replaces 2.0's Welcome): one screen per step with a big button and a small
- * **Skip** — photos & videos + location, notifications (13+), battery exemption, "Install unknown apps" (8+) — then
+ * **Skip** — photos & videos + location, Downloads for other devices (11+), notifications (13+), battery exemption, "Install unknown apps" (8+) — then
  * "This phone will appear on your PC as … · Change" and Home. Granted steps are skipped. Each result is logged
  * (`perm name= ask=1` / `result=`). Back = previous step; on step 1 Back leaves Ferry and setup resumes there at the
  * next start (H94). Afterwards Ferry never pops up a permission dialog by itself (H72).
@@ -129,7 +132,11 @@ fun WelcomeScreen(onDone: () -> Unit) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         val w = vm.waitingFor ?: return@LifecycleEventEffect
         vm.waitingFor = null
-        val ok = if (w == SetupStep.Battery) Battery.isIgnoringOptimizations(ctx) else canInstall(ctx)
+        val ok = when (w) {
+            SetupStep.Battery -> Battery.isIgnoringOptimizations(ctx)
+            SetupStep.Downloads -> DownloadsAccess.full(ctx)
+            else -> canInstall(ctx)
+        }
         AppGraph.event("perm", "name" to w.logName, "result" to if (ok) "granted" else "denied")
         if (vm.step == w) vm.next()
     }
@@ -150,6 +157,14 @@ fun WelcomeScreen(onDone: () -> Unit) {
                 vm.waitingFor = SetupStep.Battery
                 Battery.request(ctx)
             }
+            SetupStep.Downloads -> {
+                vm.waitingFor = SetupStep.Downloads
+                if (!DownloadsAccess.openPage(ctx)) { // no such page on this phone: nothing to come back from
+                    vm.waitingFor = null
+                    AppGraph.event("perm", "name" to step.logName, "result" to "denied")
+                    vm.next()
+                }
+            }
             SetupStep.Updates -> {
                 vm.waitingFor = SetupStep.Updates
                 openInstallSetting(ctx)
@@ -164,6 +179,7 @@ fun WelcomeScreen(onDone: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         LogScreen("setup_" + step.logName)
+        LaunchedEffect(step) { if (step == SetupStep.Downloads) AppGraph.prefs.downloadsStepSeen = true }
         PhoneTopBar(stringResource(R.string.welcome_title), showBack = vm.index > 0)
         val total = SetupPlan.numbered(vm.steps)
         if (step != SetupStep.Name) {
@@ -184,12 +200,14 @@ fun WelcomeScreen(onDone: () -> Unit) {
                 else -> {
                     val (title, text) = when (step) {
                         SetupStep.Media -> R.string.setup_media_title to R.string.setup_media_text
+                        SetupStep.Downloads -> R.string.setup_downloads_title to R.string.setup_downloads_text
                         SetupStep.Notifications -> R.string.setup_notifications_title to R.string.setup_notifications_text
                         SetupStep.Battery -> R.string.setup_battery_title to R.string.setup_battery_text
                         else -> R.string.setup_updates_title to R.string.setup_updates_text
                     }
                     Text(stringResource(title), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
                     Text(bold(stringResource(text)), style = MaterialTheme.typography.bodyLarge)
+                    if (step == SetupStep.Downloads) Text(stringResource(R.string.share_note), style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.heightIn(min = 8.dp))
                     val big = if (step == SetupStep.Updates) R.string.setup_open else R.string.setup_allow
                     FerryButton(onClick = onClickLogged("setup.allow_" + step.logName) { allow() },

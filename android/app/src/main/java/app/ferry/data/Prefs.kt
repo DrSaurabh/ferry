@@ -138,6 +138,11 @@ class Prefs(ctx: Context) : PcStore {
         get() = sp.getBoolean(K_MEDIA_DENIED, false)
         set(v) = sp.edit().putBoolean(K_MEDIA_DENIED, v).apply()
 
+    /** 2.3 (design §3.4): the question about Downloads has been shown (in the setup, or once after an update). */
+    var downloadsStepSeen: Boolean
+        get() = sp.getBoolean(K_DOWNLOADS_SEEN, false)
+        set(v) = sp.edit().putBoolean(K_DOWNLOADS_SEEN, v).apply()
+
     /** "Trial logging" (L2, H55): Detailed while on (the 2.1 default), Normal when the user turns it off. */
     var logDetailed: Boolean
         get() = sp.getBoolean(K_LOG_DETAILED, true)
@@ -212,6 +217,7 @@ class Prefs(ctx: Context) : PcStore {
         const val K_INTERRUPTED = "interrupted_count"
         const val K_NOTIF = "notifications_asked"
         const val K_MEDIA_DENIED = "media_denied"
+        const val K_DOWNLOADS_SEEN = "downloads_step_seen" // 2.3 (Ph48), default false
         const val K_LOG_DETAILED = "log_detailed"
         const val K_INSTALL_ID = "install_id"
         const val K_DEVICE_ID = "device_id" // 2.3 (Ph45)

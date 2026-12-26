@@ -19,13 +19,14 @@ REQUIRED_PERMISSIONS = [P + n for n in (
     "INTERNET", "ACCESS_NETWORK_STATE", "ACCESS_WIFI_STATE", "CHANGE_WIFI_MULTICAST_STATE", "WAKE_LOCK",
     "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "FOREGROUND_SERVICE_MEDIA_PLAYBACK",
     "POST_NOTIFICATIONS", "READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_MEDIA_VISUAL_USER_SELECTED",
-    "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "ACCESS_MEDIA_LOCATION", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+    "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "MANAGE_EXTERNAL_STORAGE", "ACCESS_MEDIA_LOCATION", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
     "REQUEST_INSTALL_PACKAGES",
     # Ph29c (M201, M243, design §5.4): the TV standby listener (specialUse), its boot start, and the overlay
     # permission used only for the background-start exception (never to draw over other apps) [PS211].
     "FOREGROUND_SERVICE_SPECIAL_USE", "RECEIVE_BOOT_COMPLETED", "SYSTEM_ALERT_WINDOW")]
 # 2.3: Android 7.1 to 9 save by path (WRITE_EXTERNAL_STORAGE, never above 28). Not declared (design 3.1): declaring it
 # changes what Android asks the person on newer versions.
+# 2.3 Ph48: MANAGE_EXTERNAL_STORAGE only reads Downloads for other devices (design 3.4), without a maxSdkVersion.
 FORBIDDEN_PERMISSIONS = [P + "ACCESS_LOCAL_NETWORK"]
 # android:configChanges flag bits (android.content.pm.ActivityInfo / attrs.xml).
 CONFIG_BITS = {"keyboardHidden": 0x20, "orientation": 0x80, "screenLayout": 0x100, "uiMode": 0x200,
@@ -177,6 +178,8 @@ def check(manifest):
     if P + "WRITE_EXTERNAL_STORAGE" in perms:
         need(as_int(perms[P + "WRITE_EXTERNAL_STORAGE"].get("maxSdkVersion")) == 28,
              "WRITE_EXTERNAL_STORAGE must have maxSdkVersion 28")
+    if P + "MANAGE_EXTERNAL_STORAGE" in perms:
+        need(perms[P + "MANAGE_EXTERNAL_STORAGE"].get("maxSdkVersion") is None, "MANAGE_EXTERNAL_STORAGE must have no maxSdkVersion")
     if P + "READ_EXTERNAL_STORAGE" in perms:
         need(as_int(perms[P + "READ_EXTERNAL_STORAGE"].get("maxSdkVersion")) == 32,
              "READ_EXTERNAL_STORAGE must have maxSdkVersion 32")

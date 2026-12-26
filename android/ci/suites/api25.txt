@@ -3,7 +3,7 @@
 app.ferry.Api25LaunchTest | |
 # 2.3 Ph46: receiving, the photos for others and Save to phone on Android 7.1, by path.
 app.ferry.ReceiverContractTest | grant READ_EXTERNAL_STORAGE; grant WRITE_EXTERNAL_STORAGE |
-app.ferry.PhoneSourcesTest | push_media gps.jpg /sdcard/DCIM/Camera/IMG_20250101_120000.jpg; scan_media /sdcard/DCIM/Camera/IMG_20250101_120000.jpg |
+app.ferry.PhoneSourcesTest | download_docs; push_media gps.jpg /sdcard/DCIM/Camera/IMG_20250101_120000.jpg; scan_media /sdcard/DCIM/Camera/IMG_20250101_120000.jpg |
 app.ferry.SaveToPhoneTest | |
 # 2.3 Ph47: it answers other devices; an updated phone may save without a question.
 app.ferry.PhoneShareTest | peer_browse | peer_done

@@ -211,6 +211,8 @@ def test_manifest_each_rule_can_fail():
          '<uses-permission android:name="android.permission.INTERNET" />'
          '<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />', "ACCESS_LOCAL_NETWORK"),
         ('android:maxSdkVersion="28"', 'android:maxSdkVersion="29"', "maxSdkVersion 28"),   # 2.3 Ph46
+        ('<uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />', "", "MANAGE_EXTERNAL_STORAGE"),   # 2.3 Ph48
+        ('android.permission.MANAGE_EXTERNAL_STORAGE" />', 'android.permission.MANAGE_EXTERNAL_STORAGE" android:maxSdkVersion="33" />', "no maxSdkVersion"),
         ('android:maxSdkVersion="32"', 'android:maxSdkVersion="28"', "maxSdkVersion 32"),
         ('android:minSdkVersion="25"', 'android:minSdkVersion="26"', "minSdkVersion"),
         ('<category android:name="android.intent.category.LEANBACK_LAUNCHER" />', "", "LEANBACK_LAUNCHER"),
@@ -828,6 +830,8 @@ def test_the_walk_uses_the_words_of_strings_xml():
         xml = f.read()
     for t in (upd.T_SAVE_TO_PHONE, upd.T_SEND_HERE, upd.T_SAVED_AS + "%1$s", upd.T_TV_CONTINUE, upd.T_TV_PHONES, upd.T_SEND, upd.T_PC, upd.T_MORE):
         assert ">%s</string>" % t in xml, t
+    with open(os.path.join(HERE, "..", "app", "src", "main", "res", "values", "strings_devices.xml"), encoding="utf-8") as f:
+        assert ">%s</string>" % upd.T_DOWNLOADS in f.read()
 
 
 def test_every_pc_of_a_suite_has_an_id_of_its_own():

@@ -17,7 +17,13 @@
     </plurals>
 
     <!-- Ph47: other devices look at this phone and send to it (design 3); %1$s = the sending device -->
-    <string name="share_note">While Ferry is open, anyone on the same Wi-Fi with Ferry can look at this phone\'s photos and videos and send files to it. They can\'t change anything.</string>
+    <string name="share_note">While Ferry is open, anyone on the same Wi-Fi with Ferry can look at this phone\'s photos, videos and Downloads and send files to it. They can\'t change anything.</string>
+    <!-- Ph48: Downloads for other devices (design 3.4): setup step, once after an update, Settings -->
+    <string name="setup_downloads_title">Show your Downloads on your other devices</string>
+    <string name="setup_downloads_text">Android calls this \"All files access\". Ferry only reads your Downloads folder with it. It never changes or deletes anything there.</string>
+    <string name="settings_downloads">Downloads for other devices</string>
+    <string name="settings_downloads_on">On: everything in Downloads can be seen</string>
+    <string name="settings_downloads_off">Off: only photos, videos and Ferry\'s own files in Downloads can be seen</string>
     <string name="share_serving">Another device is loading files from this phone</string>
     <string name="receiving">Receiving from %1$s…</string>
     <string name="receiving_n">Receiving from %1$s… %2$d of %3$d</string>

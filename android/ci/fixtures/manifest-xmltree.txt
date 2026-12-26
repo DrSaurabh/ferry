@@ -46,6 +46,8 @@ N: android=http://schemas.android.com/apk/res/android (line=3)
       E: uses-permission (line=24)
         A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.permission.WRITE_EXTERNAL_STORAGE" (Raw: "android.permission.WRITE_EXTERNAL_STORAGE")
         A: http://schemas.android.com/apk/res/android:maxSdkVersion(0x01010271)=28
+      E: uses-permission (line=26)
+        A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.permission.MANAGE_EXTERNAL_STORAGE" (Raw: "android.permission.MANAGE_EXTERNAL_STORAGE")
       E: uses-permission (line=27)
         A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.permission.ACCESS_MEDIA_LOCATION" (Raw: "android.permission.ACCESS_MEDIA_LOCATION")
       E: uses-permission (line=28)

@@ -87,7 +87,9 @@ app.ferry.PcExplorerTest | |
 app.ferry.SaveToPhoneTest | |
 # 2.3 Ph46 (rule 0): what others send lands in the public folders, nothing replaced, mixed or half; the photos as others see them.
 app.ferry.ReceiverContractTest | |
-app.ferry.PhoneSourcesTest | grant ACCESS_MEDIA_LOCATION |
+app.ferry.PhoneSourcesTest | grant ACCESS_MEDIA_LOCATION; download_docs |
+# 2.3 Ph48 (B4, design §3.4): the question of an updated phone, Downloads refused and allowed as others see them, taken back.
+app.ferry.DownloadsAccessTest | all_files default | all_files_withdrawn
 # 2.3 RF2 (A2, H220): a PC video continues where it stopped, "Continued from" + Start over, two videos kept apart (PC-F).
 app.ferry.PreviewResumeTest | |
 # 2.2 Ph35 (X2, M236b): "Play on TV" / "Show on TV" from the PC tab (PC-F) to the loopback TV, and the Send

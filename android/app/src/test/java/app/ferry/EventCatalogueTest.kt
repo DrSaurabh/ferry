@@ -101,7 +101,6 @@ class EventCatalogueTest {
             "device" to "45, 51",
             "peer.serve" to "47, 53",
             "recv" to "47, 53",
-            "perm name=all_files" to "48",
             "shortcut" to "51, 54",
             "delete" to "52",
             "book event=turn" to "55, 56, 57",
