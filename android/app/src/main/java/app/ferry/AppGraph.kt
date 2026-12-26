@@ -33,19 +33,25 @@ import app.ferry.media.UploadItemFactory
 import coil.ImageLoader
 import app.ferry.net.ConnectionManager
 import app.ferry.net.ConnectionState
+import app.ferry.net.ConnectionState.Connected
+import app.ferry.media.PreparedItem
+import app.ferry.core.queue.SendQueue
 import app.ferry.net.HomeNetworks
 import app.ferry.net.NetworkBinder
 import app.ferry.net.UpdateState
 import app.ferry.service.Downloads
-import app.ferry.service.Transfers
-import app.ferry.queue.SendQueueStore
+import app.ferry.send.RunItem
+import app.ferry.send.SendRuns
+import app.ferry.core.queue.QueueFiles
+import app.ferry.core.upload.UploadItem
+import app.ferry.queue.QueueWaits
+import app.ferry.queue.SendQueues
 import app.ferry.queue.ResumeScheduler
 import app.ferry.queue.QueueKeeper
 import app.ferry.queue.PendingCopier
 import app.ferry.queue.AndroidCopyFs
 import app.ferry.queue.QueueItems
 import app.ferry.share.PhoneShareServer
-import app.ferry.core.queue.QueuePc
 import app.ferry.service.Notifications
 import app.ferry.core.model.OutboxList
 import app.ferry.install.ApkCheck
@@ -105,10 +111,10 @@ object AppGraph {
     @Volatile private var lastPc: Pair<DeviceKey, HostPort>? = null
 
     /**
-     * 2.3 (rule 0): the PC a send goes to that is started now = the one the phone shows. Not there: the one chosen or found
+     * 2.3 (rule 0): asked **only when Send is tapped**, never by a run. The PC a send goes to that is started now = the one the phone shows. Not there: the one chosen or found
      * last. A typed address that never answered has no name yet: then it is the first PC that answers, as in 2.2.
      */
-    private fun pcTarget(): UploadTarget {
+    fun pcTarget(): UploadTarget {
         val c = connection.state.value as? ConnectionState.Connected
         val last = lastPc
         val typed = prefs.manual
@@ -123,16 +129,41 @@ object AppGraph {
         return UploadTarget.of(key, Device.PC)
     }
 
-    /** The PC of a waiting send: 2.2's way first (it also updates what the screens show); if that found another PC, by its key. */
-    private suspend fun findAgain(t: UploadTarget): FerryApi? {
-        val a = connection.relocate() ?: return null
-        val c = connection.state.value as? ConnectionState.Connected
-        if (t.key.unknown || c != null && Devices.fits(t.key, c.info.id, c.info.name, c.info.deviceType)) return a
-        return devices.find(t.key)?.api
+    private fun Connected.isFor(k: DeviceKey) = k.unknown || Devices.fits(k, info.id, info.name, info.deviceType)
+
+    /** Where the device of a run is, if it happens to be the PC in use; the engine still asks who answers there. */
+    private fun apiFor(t: UploadTarget): FerryApi? = (connection.state.value as? Connected)?.takeIf { it.isFor(t.key) }?.api
+
+    /**
+     * The device of a waiting send, and no other. If it may be the PC in use: 2.2's way first (that also updates what the screens
+     * show). Else, or if another PC was found, by its key.
+     */
+    private suspend fun findAgain(t: UploadTarget, quiet: Boolean = false): FerryApi? {
+        if ((connection.state.value as? Connected)?.isFor(t.key) != false) {
+            val a = connection.relocate(quiet)
+            if (a != null && (connection.state.value as? Connected)?.isFor(t.key) != false) return a
+        }
+        return if (t.key.unknown) null else devices.find(t.key)?.api
     }
 
-    /** The upload queue (`AppGraph.transfer` of the plan is [Transfers.state]); driven by TransferService (Ph5a). */
-    lateinit var transfers: Transfers
+    /** What the background check learns about the PC of one waiting queue; [name] = as it is called now. */
+    class Look(val found: Boolean, val name: String, val noWifi: Boolean)
+
+    suspend fun lookFor(q: SendQueue): Look {
+        val key = QueueFiles.device(q)
+        val found = findAgain(UploadTarget.of(key, Device.PC), quiet = true) != null
+        val now = (connection.state.value as? Connected)?.takeIf { found && it.isFor(key) }?.name
+        return Look(found, now ?: key.name.ifBlank { app.getString(R.string.your_pc) }, !found && connection.state.value == ConnectionState.NoWifi)
+    }
+
+    /** Ferry is open: the waiting queues (file keys) whose own PC is there now. */
+    suspend fun queuesToSend(): List<String> = sendQueues.read().filter { (_, q) ->
+        val key = QueueFiles.device(q)
+        q.sendable.isNotEmpty() && ((connection.state.value as? Connected)?.isFor(key) == true || !key.unknown && devices.find(key) != null)
+    }.keys.toList()
+
+    /** The upload queue (`AppGraph.transfer` of the plan is [SendRuns.state]); driven by TransferService (Ph5a). */
+    lateinit var transfers: SendRuns
 
     /** Debug only (Ph15, plan §4.10): `app.ferry.debug.WAIT_LIMIT_MS` from MainActivity's intent; 0 = product 10 min. */
     @Volatile var debugWaitLimitMs = 0L
@@ -146,8 +177,8 @@ object AppGraph {
     /** The decoder caps of the TV last talked to (Ph18, U7 [PO12]: preview warning, "Play anyway"); null = unknown. */
     @Volatile var lastTvCaps: app.ferry.core.model.CapsInfo? = null
 
-    /** Ph15 (M1, M5): `files/send-queue.json` + `files/pending/` copies. */
-    lateinit var sendQueue: SendQueueStore
+    /** Ph15 (M1, M5), 2.3: one `files/send-queue-<key>.json` per PC + `files/pending/` copies. */
+    lateinit var sendQueues: SendQueues
         private set
 
     /** Outbox downloads (Ph7), driven by TransferService (`ACTION_DOWNLOAD`). */
@@ -263,7 +294,7 @@ object AppGraph {
             },
             onConnected = { info ->
                 if (info.name.isNotBlank() && prefs.lastPcName != info.name) prefs.lastPcName = info.name
-                (connection.state.value as? ConnectionState.Connected)?.let { lastPc = DeviceKey.of(info.id, info.name) to it.api.base }
+                (connection.state.value as? Connected)?.let { lastPc = DeviceKey.of(info.id, info.name) to it.api.base }
                 info.timeMs?.let(::pcTime)
                 shipper.afterPcCall()
             },
@@ -278,46 +309,38 @@ object AppGraph {
             ownId = { prefs.deviceId },
             event = { name, kv -> event(name, *kv) },
         )
-        sendQueue = SendQueueStore(app.filesDir, {
-            ResumeScheduler.cancel(app)
-            prefs.waitingSince = 0
-            prefs.checksStopped = false
+        sendQueues = SendQueues(app.filesDir, QueueWaits({ prefs.queueWaits }, { prefs.queueWaits = it }), { left ->
+            if (left == 0) ResumeScheduler.cancel(app)
             Notifications.cancelQueued(app)
         }, { log("queue", it) })
-        // A7 re-check R1: at process start no send runs yet: leftover copies of earlier runs go.
+        // A7 re-check R1: at process start no send runs yet: 2.2's queue becomes its PC's, leftover copies of earlier runs go.
         try {
-            sendQueue.sweepOrphans()
+            sendQueues.sweepOrphans() // first: a file that can't be read is put aside by the reading, its copies stay this time
+            sendQueues.takeOver(app.getString(R.string.your_pc), if (prefs.checksStopped) 0 else prefs.waitingSince)
         } catch (e: Exception) {
-            log("queue", "pending sweep: $e")
+            log("queue", "take-over and sweep: $e")
         }
-        val keeper = QueueKeeper(
-            store = sendQueue,
-            copier = { PendingCopier(AndroidCopyFs(app), { log("queue", it) }) },
-            pc = {
-                val c = connection.state.value as? ConnectionState.Connected
-                QueuePc(
-                    id = null, name = c?.name ?: prefs.chosenName ?: app.getString(R.string.your_pc),
-                    address = (c?.api?.base ?: prefs.lastKnown)?.let { "${it.host}:${it.port}" },
-                )
-            },
-            now = System::currentTimeMillis,
-            log = { log("queue", it) },
-        )
-        transfers = Transfers(
-            api = { connection.api() },
-            rediscover = ::findAgain,
-            target = ::pcTarget,
-            sourceFor = { UploadItemFactory(app, { 0L }).sourceFor(it) },
+        val items = UploadItemFactory(app, { 0L })
+        val runItem = { p: PreparedItem ->
+            RunItem(UploadItem(p.id, items.sourceFor(p), p.name, p.size, p.mtimeMs, p.original, skipPrecheck = p.unreadable, meta = p.meta, ref = p.ref, dest = p.dest), QueueItems.of(p))
+        }
+        transfers = SendRuns(
+            api = ::apiFor,
+            rediscover = { findAgain(it) },
+            queues = sendQueues,
+            newKeeper = { store, pc -> QueueKeeper(store, { PendingCopier(AndroidCopyFs(app), { log("queue", it) }) }, pc, System::currentTimeMillis, { log("queue", it) }) },
+            prepare = runItem,
+            load = { q, id -> QueueItems.toPrepared(q, app.filesDir, id).map(runItem) },
             log = { log("engine", it) },
+            event = { name, kv -> event(name, *kv) },
             newSendEvents = { SendEvents(events, System::currentTimeMillis, onEnded = { shipper.afterSend() }) },
-            pcName = { (connection.state.value as? app.ferry.net.ConnectionState.Connected)?.name },
-            keeper = keeper,
-            savedQueue = {
-                sendQueue.read()?.let { q -> q.batch to QueueItems.toPrepared(q, app.filesDir) { transfers.newId() } }
-            },
             onResume = { batch, left, src ->
                 Notifications.cancelQueued(app)
                 event("send.resume", "batch" to batch, "left" to left, "src" to src)
+            },
+            onQueued = { file ->
+                sendQueues.waits.arm(file, System.currentTimeMillis())
+                ResumeScheduler.schedule(app)
             },
         )
         downloads = Downloads(

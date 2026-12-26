@@ -21,7 +21,7 @@ object LaunchHelpers {
         // force-stopped mid-send leaves a count; the taller 2.1 card pushed Home's last button off screen).
         AppGraph.interrupted.value = 0
         // Ph15 (B161): a class force-stopped mid-send leaves a send queue, which the next send would merge in.
-        AppGraph.sendQueue.delete("test start")
+        AppGraph.sendQueues.deleteAll("test start")
     }
 
     /** MainActivity with the debug extras the suite asks for (`-e app.ferry.debug.NET any` on API 25 [PR2]). */

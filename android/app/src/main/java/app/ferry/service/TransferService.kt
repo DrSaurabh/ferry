@@ -10,21 +10,25 @@ import android.os.Looper
 import androidx.core.app.ServiceCompat
 import app.ferry.AppGraph
 import app.ferry.BuildConfig
+import app.ferry.core.device.Device
 import app.ferry.queue.HandOver
 import app.ferry.queue.ResumeScheduler
 import app.ferry.core.FerryJson
+import app.ferry.core.queue.QueueFiles
 import app.ferry.core.model.OutFile
 import kotlinx.serialization.builtins.ListSerializer
 import app.ferry.core.upload.Phase
 import app.ferry.core.upload.StopReason
 import app.ferry.media.UploadItemFactory
+import app.ferry.send.SendRuns
+import app.ferry.ui.common.TransferMath
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 
 /**
- * Foreground service, type `dataSync` (design §3.4, plan §4.4): keeps the process alive while [Transfers] uploads,
+ * Foreground service, type `dataSync` (design §3.4, plan §4.4): keeps the process alive while [SendRuns] uploads,
  * holds the locks, shows the progress notification (≤ 1 update/s) and keeps the interrupted-transfer marker [A8].
  *
  * - Started only from a visible screen or a notification action [A6]; `START_NOT_STICKY` (the queue is in memory
@@ -45,9 +49,11 @@ class TransferService : Service() {
     private var ticker: Job? = null
     /** Ph15 (M5): when the engine started waiting for the PC in this service (0 = not waiting). */
     private var waitStart = 0L
+    /** 2.3: … and which run that was. */
+    private var waitRun = 0L
     private var stopping = false
-    /** Uploads ran while this service lived (else the last upload summary is not posted again at the stop). */
-    @Volatile private var uploadsSeen = false
+    /** Sends that had ended when this service began (else their summaries would be posted again at the stop). */
+    private var endedBefore = 0L
     private val t get() = AppGraph.transfers
     private val d get() = AppGraph.downloads
     private val share get() = AppGraph.share
@@ -60,6 +66,7 @@ class TransferService : Service() {
         super.onCreate()
         alive = true
         locks = TransferLocks(this, "transfer")
+        endedBefore = t.runs.value.maxOfOrNull { it.ended } ?: 0
         AppGraph.event("svc.start", "name" to "transfer")
         ticker = t.scope.launch { tick() }
     }
@@ -78,33 +85,22 @@ class TransferService : Service() {
 
     private fun handle(i: Intent) {
         AppGraph.log("transfer", "service: ${i.action}")
+        val run = i.getLongExtra(EXTRA_RUN, 0)
         when (i.action) {
             ACTION_SEND_PICKS -> {
-                val items = t.take(i.getLongExtra(EXTRA_TOKEN, -1))
-                if (items == null) AppGraph.log("transfer", "hand-over not found (process restarted?)") else t.add(items)
-                uploadsSeen = true
+                val h = t.take(i.getLongExtra(EXTRA_TOKEN, -1))
+                if (h == null) AppGraph.log("transfer", "hand-over not found (process restarted?)") else t.add(h.items, h.target, h.dest)
             }
-            ACTION_SEND_ANYWAY -> {
-                t.sendAnyway(i.getLongArrayExtra(EXTRA_IDS)?.toList() ?: emptyList())
-                uploadsSeen = true
-            }
-            ACTION_SEND_TO_INBOX -> {
-                t.sendToInbox(i.getLongArrayExtra(EXTRA_IDS)?.toList() ?: emptyList())
-                uploadsSeen = true
-            }
-            ACTION_RETRY -> {
-                t.retry()
-                uploadsSeen = true
-            }
-            ACTION_CANCEL -> {
-                t.cancel()
-                // Ph15: Cancel on the waiting notification / Home banner while nothing runs: the saved queue goes.
-                if (!t.busy) AppGraph.sendQueue.delete("cancelled")
-            }
-            ACTION_RESUME -> { // Ph15 (M5): the saved queue from the worker, tap-to-send or the app
+            ACTION_SEND_ANYWAY -> t.sendAnyway(run, i.getLongArrayExtra(EXTRA_IDS)?.toList() ?: emptyList())
+            ACTION_SEND_TO_INBOX -> t.sendToInbox(run, i.getLongArrayExtra(EXTRA_IDS)?.toList() ?: emptyList())
+            ACTION_RETRY -> t.retry(run)
+            ACTION_CANCEL -> t.cancel(run)
+            // Ph15: Cancel on the waiting notification / the Send tab's banner: that one queue goes.
+            ACTION_CANCEL_QUEUE -> i.getStringArrayExtra(EXTRA_QUEUES)?.forEach(t::cancelQueue)
+            ACTION_RESUME -> { // Ph15 (M5): the saved queues from the worker, tap-to-send or the app
                 val src = i.getStringExtra(EXTRA_SRC) ?: "app"
-                if (!t.resume(src)) AppGraph.log("transfer", "resume ($src): nothing to send or already sending")
-                uploadsSeen = true
+                val files = i.getStringArrayExtra(EXTRA_QUEUES)?.toList() ?: AppGraph.sendQueues.read().keys.toList()
+                if (!t.resumeQueues(files, src)) AppGraph.log("transfer", "resume ($src): nothing to send or already sending")
             }
             ACTION_DOWNLOAD -> {
                 val files = try {
@@ -152,9 +148,11 @@ class TransferService : Service() {
             n++
             val s = t.state.value
             val uploading = t.busy
-            if (uploading) uploadsSeen = true
-            if (uploading && s?.phase == Phase.WaitingForPc) {
-                if (waitStart == 0L) waitStart = System.currentTimeMillis()
+            // A phone or TV has no queue: its run ends by itself (design §1.7).
+            if (uploading && s?.phase == Phase.WaitingForPc && s.deviceType == Device.PC) {
+                val run = SendRuns.front(t.runs.value)?.id ?: 0
+                if (waitStart == 0L || run != waitRun) waitStart = System.currentTimeMillis()
+                waitRun = run
                 if (System.currentTimeMillis() - waitStart >= waitLimitMs()) {
                     waitStart = 0L
                     handOver("wait_limit")
@@ -172,7 +170,7 @@ class TransferService : Service() {
                     Notifications.notifyProgress(this, currentNotification())
                     shown = shownNow
                 }
-                if (uploading && n % 5 == 0) AppGraph.prefs.interruptedCount = Transfers.remaining(s)
+                if (uploading && n % 5 == 0) AppGraph.prefs.interruptedCount = SendRuns.remaining(s)
             } else {
                 main.post { maybeStop() }
             }
@@ -187,14 +185,18 @@ class TransferService : Service() {
         locks.release()
         AppGraph.prefs.interruptedCount = 0
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        val s = t.state.value
-        val sum = s?.summary
-        AppGraph.log("transfer", "service stopped: $sum")
+        val ended = t.runs.value.filter { it.ended > endedBefore }.sortedBy { it.ended }
+        AppGraph.log("transfer", "service stopped: ${ended.lastOrNull()?.engine?.summary}")
         AppGraph.event("svc.stop", "name" to "transfer", "reason" to "idle")
-        if (uploadsSeen && s != null && s.phase == Phase.Queued) { // Ph15 (M5): waits for the background check
-            Notifications.postQueued(this, s.pcName ?: AppGraph.sendQueue.queue.value?.pc?.name)
-        } else if (uploadsSeen && s != null && sum != null && sum.stop != StopReason.Cancelled && s.phase == Phase.Finished) {
-            Notifications.postResults(this, sum, s.pcName ?: getString(app.ferry.R.string.your_pc), s.deviceType)
+        // Ph15 (M5): what waits for the background check.
+        ended.lastOrNull { it.engine?.phase == Phase.Queued }?.let { r ->
+            Notifications.postQueued(this, r.target.key.name.ifBlank { null }, QueueFiles.fileKey(r.target.key))
+        }
+        // One result is shown: of several sends the last one that has something left over, else the last one.
+        val results = ended.filter { r -> r.engine?.phase == Phase.Finished && r.engine.summary?.let { it.stop != StopReason.Cancelled } == true }
+        (results.lastOrNull { r -> r.engine?.summary?.let { TransferMath.retryable(it) > 0 } == true } ?: results.lastOrNull())?.let { r ->
+            val s = r.engine
+            if (s?.summary != null) Notifications.postResults(this, s.summary!!, s.pcName ?: getString(app.ferry.R.string.your_pc), s.deviceType, r.id)
         }
         File(cacheDir, UploadItemFactory.SHARE_CACHE).listFiles()?.forEach { it.delete() }
     }
@@ -203,6 +205,7 @@ class TransferService : Service() {
         AppGraph.log("transfer", "dataSync time limit reached")
         AppGraph.event("svc.stop", "name" to "transfer", "reason" to "time_limit")
         // Ph15 (M14): the rest is saved and the periodic check resumes it (same hand-over as M5).
+        t.endLine() // nothing in line may start any more
         if (!handOver("time_limit")) t.stopForTimeLimit()
         d.cancelAll()
         stopSelf()
@@ -213,7 +216,6 @@ class TransferService : Service() {
         stopEngine = { t.handOver() },
         saveQueue = { t.saveQueue() },
         schedule = {
-            if (AppGraph.prefs.waitingSince == 0L) AppGraph.prefs.waitingSince = System.currentTimeMillis()
             ResumeScheduler.schedule(this)
         },
         log = { AppGraph.log("transfer", it) },
@@ -227,6 +229,7 @@ class TransferService : Service() {
         ticker?.cancel()
         if (t.busy) { // stopped by the user ("Active apps") or the system: Cancel, not a crash [A6]
             AppGraph.event("svc.stop", "name" to "transfer", "reason" to "destroyed_busy")
+            t.endLine() // 2.3: what is in line for a PC waits on in its queue
             if (t.state.value?.phase == Phase.WaitingForPc && handOver("destroyed_waiting")) {
                 AppGraph.log("transfer", "service destroyed while waiting for the PC: handed over") // Ph15 (M5)
             } else {
@@ -246,7 +249,7 @@ class TransferService : Service() {
     private fun currentNotification() =
         if (!t.busy && d.busy) Notifications.downloadProgress(this, d.state.value, d.waitingForPc.value)
         else if (!t.busy && share.busy) Notifications.sharing(this, share.notices.value.lastOrNull { it.receiving })
-        else Notifications.progress(this, t.state.value)
+        else SendRuns.front(t.runs.value).let { Notifications.progress(this, it?.engine, it?.id ?: 0) }
 
     companion object {
         /** 2.3: between `onCreate` and `onDestroy`. */
@@ -267,11 +270,16 @@ class TransferService : Service() {
         const val ACTION_SEND_TO_INBOX = "app.ferry.action.SEND_TO_INBOX"
         const val ACTION_RETRY = "app.ferry.action.RETRY"
         const val ACTION_CANCEL = "app.ferry.action.CANCEL"
-        /** Ph15: send the saved queue ([EXTRA_SRC] = worker | tap | app). */
+        /** Ph15: send the saved queues ([EXTRA_SRC] = worker | tap | app). */
         const val ACTION_RESUME = "app.ferry.action.RESUME"
         const val EXTRA_SRC = "app.ferry.extra.SRC"
         const val WAIT_LIMIT_MS = 10 * 60_000L
         const val EXTRA_TOKEN = "app.ferry.extra.TOKEN"
+        /** 2.3: the run a Cancel, Retry … is for; 0 = the one in front. */
+        const val EXTRA_RUN = "app.ferry.extra.RUN"
+        /** 2.3: queue files by their key (`QueueFiles.fileKey`), for [ACTION_RESUME] (none = all) and [ACTION_CANCEL_QUEUE]. */
+        const val EXTRA_QUEUES = "app.ferry.extra.QUEUES"
+        const val ACTION_CANCEL_QUEUE = "app.ferry.action.CANCEL_QUEUE"
         const val EXTRA_IDS = "app.ferry.extra.IDS"
     }
 }

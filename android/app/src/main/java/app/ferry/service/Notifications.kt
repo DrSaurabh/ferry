@@ -81,7 +81,7 @@ object Notifications {
         }
     }
 
-    fun progress(ctx: Context, s: EngineState?): Notification {
+    fun progress(ctx: Context, s: EngineState?, runId: Long = 0): Notification {
         val w = TransferWords(ctx.resources)
         val b = NotificationCompat.Builder(ctx, FerryApp.CH_TRANSFERS)
             .setSmallIcon(R.drawable.ic_stat_ferry)
@@ -91,7 +91,7 @@ object Notifications {
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setContentIntent(openTransfer(ctx))
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(0, ctx.getString(R.string.cancel), serviceAction(ctx, TransferService.ACTION_CANCEL, 1))
+            .addAction(0, ctx.getString(R.string.cancel), serviceAction(ctx, TransferService.ACTION_CANCEL, 1) { putExtra(TransferService.EXTRA_RUN, runId) })
             // L4, M25-C1: "Feedback" on the send notification → Transfer screen with the note dialog.
             .addAction(0, ctx.getString(R.string.wrong_menu), wrongFromSend(ctx))
         if (s == null) {
@@ -109,7 +109,7 @@ object Notifications {
     }
 
     /** "18 saved · 2 already on PC" (+ "2 failed. Tap to retry" with a Retry action) [A22]. */
-    fun postResults(ctx: Context, s: Summary, pcName: String, deviceType: String = app.ferry.core.device.Device.PC) {
+    fun postResults(ctx: Context, s: Summary, pcName: String, deviceType: String = app.ferry.core.device.Device.PC, runId: Long = 0) {
         val w = TransferWords(ctx.resources)
         val extras = w.summaryExtras(s, pcName, deviceType)
         val b = NotificationCompat.Builder(ctx, FerryApp.CH_RESULTS)
@@ -123,7 +123,7 @@ object Notifications {
         if (TransferMath.retryable(s) > 0) {
             // Retry opens Ferry, which retries from the visible screen, or says that the list is gone when the
             // process was closed in the meantime (the queue is in memory [H16]; audit O5): never a silent no-op.
-            b.addAction(0, ctx.getString(R.string.retry), retryFromApp(ctx))
+            b.addAction(0, ctx.getString(R.string.retry), retryFromApp(ctx, runId))
         }
         try {
             NotificationManagerCompat.from(ctx).notify(ID_RESULTS, b.build())
@@ -137,14 +137,14 @@ object Notifications {
      * Ph15 (M5, D2): quiet "Waiting for <PC> — checks about every 15 minutes" with Cancel; after the checks stopped
      * (day 3) "Waiting for <PC> — open Ferry to check again". A tap opens Ferry (which re-arms the checks).
      */
-    fun postQueued(ctx: Context, pcName: String?, stopped: Boolean = false) {
+    fun postQueued(ctx: Context, pcName: String?, queue: String, stopped: Boolean = false) {
         val pc = pcName ?: ctx.getString(R.string.your_pc)
         val b = NotificationCompat.Builder(ctx, FerryApp.CH_TRANSFERS)
             .setSmallIcon(R.drawable.ic_stat_ferry)
             .setSilent(true)
             .setContentTitle(ctx.getString(if (stopped) R.string.queued_stopped else R.string.queued_title, pc))
             .setContentIntent(openTransfer(ctx))
-            .addAction(0, ctx.getString(R.string.cancel), serviceAction(ctx, TransferService.ACTION_CANCEL, 10))
+            .addAction(0, ctx.getString(R.string.cancel), serviceAction(ctx, TransferService.ACTION_CANCEL_QUEUE, 10) { putExtra(TransferService.EXTRA_QUEUES, arrayOf(queue)) })
         try {
             NotificationManagerCompat.from(ctx).notify(ID_QUEUED, b.build())
             AppGraph.event("notif", "name" to if (stopped) "queued_stopped" else "queued", "posted" to 1)
@@ -154,13 +154,13 @@ object Notifications {
     }
 
     /** H71, M25-C7: the PC is back but Ferry may not start sending from the background. */
-    fun postTapToSend(ctx: Context, pcName: String?) {
+    fun postTapToSend(ctx: Context, pcName: String?, queues: List<String>? = null) {
         val pc = pcName ?: ctx.getString(R.string.your_pc)
         val b = NotificationCompat.Builder(ctx, FerryApp.CH_RESULTS)
             .setSmallIcon(R.drawable.ic_stat_ferry)
             .setContentTitle(ctx.getString(R.string.tap_to_send, pc))
             .setAutoCancel(true)
-            .setContentIntent(PendingIntent.getActivity(ctx, 11, tapToSendIntent(ctx), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            .setContentIntent(PendingIntent.getActivity(ctx, 11, tapToSendIntent(ctx, queues), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         try {
             NotificationManagerCompat.from(ctx).notify(ID_TAP_TO_SEND, b.build())
             AppGraph.event("notif", "name" to "tap_to_send", "posted" to 1)
@@ -170,10 +170,11 @@ object Notifications {
     }
 
     /** The tap-to-send notification's intent; `WaitForPcNoExemptB` starts exactly this one [PS2]. */
-    fun tapToSendIntent(ctx: Context): Intent = Intent(ctx, MainActivity::class.java)
+    fun tapToSendIntent(ctx: Context, queues: List<String>? = null): Intent = Intent(ctx, MainActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         .putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_TRANSFER)
         .putExtra(MainActivity.EXTRA_RESUME, true)
+        .apply { queues?.let { putExtra(TransferService.EXTRA_QUEUES, it.toTypedArray()) } }
 
     fun cancelQueued(ctx: Context) {
         try {
@@ -304,10 +305,11 @@ object Notifications {
     private fun openTransfer(ctx: Context): PendingIntent = openScreen(ctx, MainActivity.OPEN_TRANSFER, 0)
 
     /** The Results notification's Retry: the Transfer screen with `retry = true` (handled in `MainActivity.openFrom`). */
-    internal fun retryIntent(ctx: Context): Intent = Intent(ctx, MainActivity::class.java)
+    internal fun retryIntent(ctx: Context, runId: Long = 0): Intent = Intent(ctx, MainActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         .putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_TRANSFER)
         .putExtra(MainActivity.EXTRA_RETRY, true)
+        .putExtra(TransferService.EXTRA_RUN, runId)
 
     /** The send notification's "Feedback" (L4): Ferry's Transfer screen opens with the dialog. */
     internal fun wrongIntent(ctx: Context): Intent = Intent(ctx, MainActivity::class.java)
@@ -319,8 +321,8 @@ object Notifications {
         ctx, 9, wrongIntent(ctx), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    private fun retryFromApp(ctx: Context): PendingIntent = PendingIntent.getActivity(
-        ctx, 4, retryIntent(ctx), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    private fun retryFromApp(ctx: Context, runId: Long): PendingIntent = PendingIntent.getActivity(
+        ctx, 4, retryIntent(ctx, runId), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
     private fun openScreen(ctx: Context, open: String, code: Int): PendingIntent = PendingIntent.getActivity(
@@ -331,8 +333,8 @@ object Notifications {
     )
 
     /** Notification actions start the service directly [A6]: getForegroundService on 26+, getService on 25. */
-    private fun serviceAction(ctx: Context, action: String, code: Int): PendingIntent {
-        val i = Intent(ctx, TransferService::class.java).setAction(action)
+    private fun serviceAction(ctx: Context, action: String, code: Int, extras: Intent.() -> Unit = {}): PendingIntent {
+        val i = Intent(ctx, TransferService::class.java).setAction(action).apply(extras)
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         return if (Build.VERSION.SDK_INT >= 26) PendingIntent.getForegroundService(ctx, code, i, flags)
         else PendingIntent.getService(ctx, code, i, flags)

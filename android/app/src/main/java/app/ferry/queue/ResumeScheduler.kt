@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
 /**
  * The one periodic check of a waiting send (M5, CP105/CP106): unique work [WORK], every 15 min, on unmetered
  * networks with the battery not low. Enqueued at the hand-over, cancelled when the queue ends [PO2], stopped after
- * 3 days (C12) and re-armed when Ferry is opened. The TV never enqueues it.
+ * 3 days (C12) and re-armed when Ferry is opened. 2.3: one check for all queues, three days for each. The TV never enqueues it.
  */
 object ResumeScheduler {
     const val WORK = "ferry-resume-send"
@@ -53,15 +53,12 @@ object ResumeScheduler {
     /** C12/D2: opening Ferry re-arms the checks of a queue that is still waiting. */
     fun rearmOnOpen(ctx: Context) {
         if (AppGraph.isTv) return
-        val q = AppGraph.sendQueue.read() ?: return
-        if (q.sendable.isEmpty()) return
-        val p = AppGraph.prefs
-        if (p.checksStopped) {
-            p.checksStopped = false
-            p.waitingSince = System.currentTimeMillis()
-            AppGraph.log("queue", "checks re-armed on app open")
+        val waiting = AppGraph.sendQueues.read().filterValues { it.sendable.isNotEmpty() }.keys
+        if (waiting.isEmpty()) return
+        for (k in waiting) {
+            if (AppGraph.sendQueues.waits.stopped(k)) AppGraph.log("queue", "checks re-armed on app open")
+            AppGraph.sendQueues.waits.arm(k, System.currentTimeMillis())
         }
-        if (p.waitingSince == 0L) p.waitingSince = System.currentTimeMillis()
         schedule(ctx)
     }
 }

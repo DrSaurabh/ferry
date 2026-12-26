@@ -102,7 +102,6 @@ class EventCatalogueTest {
             "peer.serve" to "47, 53",
             "recv" to "47, 53",
             "perm name=all_files" to "48",
-            "send.line" to "49a",
             "shortcut" to "51, 54",
             "delete" to "52",
             "book event=turn" to "55, 56, 57",

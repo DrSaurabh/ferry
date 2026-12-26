@@ -107,7 +107,8 @@ class MainActivity : ComponentActivity() {
             lifecycleScope.launch {
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
                     AppGraph.connection.state.collect { c ->
-                        if (c is app.ferry.net.ConnectionState.Connected) resumeWaitingSend()
+                        // 2.3: the PC in use may be off while the one that files wait for is there
+                        if (c is app.ferry.net.ConnectionState.Connected || c is app.ferry.net.ConnectionState.NotFound) resumeWaitingSend()
                     }
                 }
             }
@@ -193,9 +194,9 @@ class MainActivity : ComponentActivity() {
             OPEN_TRANSFER -> {
                 // Not when the task is reopened from Recents with the notification's old intent.
                 val fromHistory = (i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
-                if (i.getBooleanExtra(EXTRA_RETRY, false) && !fromHistory) retryFromNotification()
+                if (i.getBooleanExtra(EXTRA_RETRY, false) && !fromHistory) retryFromNotification(i.getLongExtra(TransferService.EXTRA_RUN, 0))
                 if (i.getBooleanExtra(EXTRA_WRONG, false) && !fromHistory) AppGraph.wrongFromNotification.value = true
-                if (i.getBooleanExtra(EXTRA_RESUME, false) && !fromHistory) resumeFromNotification()
+                if (i.getBooleanExtra(EXTRA_RESUME, false) && !fromHistory) resumeFromNotification(i.getStringArrayExtra(TransferService.EXTRA_QUEUES))
                 nav?.show(Screen.Transfer)
             }
             // 2.2 (N1): the PC tab / the TV tab (2.0 name `remote` kept: the cast notification opens the controller [PS17]).
@@ -206,25 +207,27 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Ph15 (H71): "<PC> is back — tap to send": the saved queue goes from this visible screen. */
-    private fun resumeFromNotification() {
+    private fun resumeFromNotification(queues: Array<String>?) {
         Notifications.cancelQueued(this)
         try {
             ContextCompat.startForegroundService(
-                this, Intent(this, TransferService::class.java).setAction(TransferService.ACTION_RESUME).putExtra(TransferService.EXTRA_SRC, "tap"),
+                this, Intent(this, TransferService::class.java).setAction(TransferService.ACTION_RESUME).putExtra(TransferService.EXTRA_SRC, "tap")
+                    .apply { queues?.let { putExtra(TransferService.EXTRA_QUEUES, it) } },
             )
         } catch (e: Exception) {
             AppGraph.log("queue", "resume from the notification not started: $e")
         }
     }
 
-    /** CS11: the saved queue goes now (`send.resume src=app`) when it has files and nothing is sending. */
-    private fun resumeWaitingSend() {
-        if (AppGraph.transfers.busy) return
-        val q = AppGraph.sendQueue.queue.value ?: AppGraph.sendQueue.read() ?: return
-        if (q.sendable.isEmpty()) return
+    /** CS11: the saved queues whose own PC is there go now (`send.resume src=app`), when nothing is sending. */
+    private suspend fun resumeWaitingSend() {
+        if (AppGraph.transfers.busy || AppGraph.sendQueues.read().isEmpty()) return
+        val there = AppGraph.queuesToSend()
+        if (there.isEmpty() || AppGraph.transfers.busy) return
         try {
             ContextCompat.startForegroundService(
-                this, Intent(this, TransferService::class.java).setAction(TransferService.ACTION_RESUME).putExtra(TransferService.EXTRA_SRC, "app"),
+                this, Intent(this, TransferService::class.java).setAction(TransferService.ACTION_RESUME).putExtra(TransferService.EXTRA_SRC, "app")
+                    .putExtra(TransferService.EXTRA_QUEUES, there.toTypedArray()),
             )
         } catch (e: Exception) {
             AppGraph.log("queue", "resume on open not started: $e")
@@ -235,16 +238,16 @@ class MainActivity : ComponentActivity() {
      * Retry on the Results notification (audit O5). The queue lives in memory [H16]: if Ferry was closed since the
      * notification was posted there is nothing to retry, and the Transfer screen says so ("send the files again").
      */
-    private fun retryFromNotification() {
+    private fun retryFromNotification(runId: Long) {
         Notifications.cancelResults(this)
         val t = AppGraph.transfers
-        if (!t.hasQueue) {
+        if (if (runId == 0L) !t.hasQueue else t.runs.value.none { it.id == runId }) {
             AppGraph.log("transfer", "Retry from the notification, but the queue is gone (Ferry was closed since)")
             t.retryLost.value = true
             return
         }
         try {
-            SendCoordinator.retry(this)
+            SendCoordinator.retry(this, runId)
         } catch (e: Exception) { // a service start refused: the Transfer screen has its own Retry button
             AppGraph.log("transfer", "Retry from the notification not started: $e")
         }

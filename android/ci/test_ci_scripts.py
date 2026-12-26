@@ -1,6 +1,8 @@
 """pytest for the host-side CI scripts in android/ci (plan §1.4, CP5). Runs locally and in app-build."""
 import os
+import subprocess
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -787,7 +789,37 @@ def test_the_update_tree_has_what_the_walk_uses(tmp_path):
     for parts in (upd.PC_FILE, upd.FILM, upd.BOOK):
         assert os.path.isfile(os.path.join(str(tmp_path), *parts)), parts
     assert os.listdir(os.path.join(str(tmp_path), upd.FOLDER)) == []
-    assert all(os.path.isfile(os.path.join(FIX, f)) for _n, f in upd.PHOTOS)
+    assert all(os.path.isfile(os.path.join(FIX, f)) for _n, f in upd.PHOTOS + upd.WAITING)
+    assert len({n for n, _f in upd.PHOTOS + upd.WAITING}) == len({f for _n, f in upd.PHOTOS + upd.WAITING}) == 5
+
+
+def test_the_update_job_stops_the_pc_and_starts_it_again(tmp_path):
+    """Ph49a: the waiting send needs PC-N off, then on again with the same folders, port and id."""
+    import socket
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    addr = "10.0.2.2:%d" % s.getsockname()[1]
+    s.close()
+    ferry = os.path.join(HERE, "..", "..", "pc")
+    cmd = [sys.executable, "-u", "ferry.py", "--no-open", "--port", addr.split(":")[1], "--discovery-port", "off", "--test-id", "00000000000000aa"]
+    for d in ("inbox", "outbox", "data"):
+        cmd += ["--%s" % (d if d != "data" else "data-dir"), str(tmp_path / d)]
+    first = subprocess.Popen(cmd, cwd=ferry, env=dict(os.environ, FERRY_CI="1"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    pc = None
+    try:
+        end = time.time() + 30
+        while not upd.answers(addr):
+            assert time.time() < end
+            time.sleep(0.2)
+        pc = upd.PcControl(first.pid, str(tmp_path))
+        assert pc.stop(addr) and not upd.answers(addr)
+        assert pc.start(addr) and pc.proc.args == cmd
+        assert upd.http_json("http://127.0.0.1:%s/api/v1/info" % addr.split(":")[1])["id"] == "00000000000000aa"
+    finally:
+        first.kill()
+        first.wait()
+        if pc:
+            pc.close()
 
 
 def test_the_walk_uses_the_words_of_strings_xml():

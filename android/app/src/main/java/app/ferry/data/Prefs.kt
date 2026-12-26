@@ -145,6 +145,11 @@ class Prefs(ctx: Context) : PcStore {
         get() = sp.getBoolean(K_CHECKS_STOPPED, false)
         set(v) = sp.edit().putBoolean(K_CHECKS_STOPPED, v).apply()
 
+    /** 2.3 (rule 0): the same per queue file (`QueueWaits`); the two above are only read once more, when 2.2's queue is taken over. */
+    var queueWaits: String?
+        get() = sp.getString(K_QUEUE_WAITS, null)
+        set(v) = sp.edit().putString(K_QUEUE_WAITS, v).apply()
+
     /** Tests start from a clean state (plan §4.14: never `pm clear`, which would drop granted permissions). */
     fun clear() {
         val id = sp.getString(K_INSTALL_ID, null)
@@ -179,6 +184,7 @@ class Prefs(ctx: Context) : PcStore {
         const val K_DEVICE_NAME = "device_name_override"
         const val K_WAITING_SINCE = "waiting_since"
         const val K_CHECKS_STOPPED = "checks_stopped"
+        const val K_QUEUE_WAITS = "queue_waits"
         const val K_LAST_PC_NAME = "last_pc_name" // 2.2 (Ph23), default null
         const val K_FS_SORT = "fs_sort" // 2.2 (Ph27a), default "name"
         const val K_FS_LAST = "fs_last_folder" // 2.2 (Ph27a), default null

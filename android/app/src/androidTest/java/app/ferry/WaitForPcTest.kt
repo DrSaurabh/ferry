@@ -5,6 +5,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import app.ferry.core.queue.QueueFiles
 import app.ferry.core.queue.QueueItem
 import app.ferry.core.upload.Phase
 import app.ferry.media.SendCoordinator
@@ -34,12 +35,15 @@ object WaitForPc {
     private const val HELPER = "app.ferry.sharehelper"
     val names = listOf("ferry-share-big.bin", "ferry-share-notes.txt", "ferry-share-small.bin")
     private val files: File get() = Probe.context.filesDir
-    val queueFile: File get() = File(files, SendQueueStore.NAME)
+    /** 2.3: one file per PC; this send has exactly one. */
+    val queueFile: File get() = files.listFiles()!!.filter { QueueFiles.keyOfFile(it.name) != null || it.name == QueueFiles.OLD }
+        .also { assertTrue("one queue at most: $it", it.size <= 1) }.firstOrNull() ?: File(files, QueueFiles.OLD)
+    private fun queue() = AppGraph.sendQueues.read().values.singleOrNull()
     private val pending: File get() = File(files, SendQueueStore.PENDING)
 
     fun partA(shotPrefix: String) {
         LaunchHelpers.cleanPrefs(welcomeDone = true) // manual = PC-A (stopped by the host)
-        AppGraph.sendQueue.delete("test start")
+        AppGraph.sendQueues.deleteAll("test start")
         val launch = Intent(Probe.context, MainActivity::class.java).putExtra(MainActivity.EXTRA_WAIT_LIMIT_MS, 5_000L)
         ActivityScenario.launch<MainActivity>(launch).use {
             // 1 MediaStore photo (the `media:` ref) …
@@ -51,7 +55,7 @@ object WaitForPc {
             // … and 3 files shared by another app (`uri:` refs, copied while waiting, M1).
             Probe.record("helper_share", SendHelpers.shell("am start -n $HELPER/.ShareActivity").trim())
             SendHelpers.waitUntil("4 items in the queue file", 60_000) {
-                AppGraph.sendQueue.queue.value?.items?.size == 4 || AppGraph.transfers.state.value?.items?.size == 4
+                AppGraph.sendQueues.queues.value.values.singleOrNull()?.items?.size == 4 || AppGraph.transfers.state.value?.items?.size == 4
             }
             SendHelpers.waitTransfer("waiting for the PC", 30_000) { it?.phase == Phase.WaitingForPc || it?.phase == Phase.Queued }
             Thread.sleep(1_000)
@@ -60,9 +64,9 @@ object WaitForPc {
             SendHelpers.waitTransfer("queued (hand-over)", 90_000) { it?.phase == Phase.Queued && it.items.size == 4 }
             SendHelpers.waitUntil("service stopped", 30_000) { SendHelpers.logged("service stopped:") }
             SendHelpers.waitUntil("copies written", 60_000) {
-                AppGraph.sendQueue.read()?.items?.count { it.isCopy } == 3
+                queue()?.items?.count { it.isCopy } == 3
             }
-            val q = AppGraph.sendQueue.read()!!
+            val q = queue()!!
             Probe.record("queue_items", q.items.joinToString(" ; ") { "${it.name} ${it.state} ${it.ref.take(40)}" })
             assertEquals(4, q.sendable.size)
             assertEquals(3, q.items.count { it.isCopy })

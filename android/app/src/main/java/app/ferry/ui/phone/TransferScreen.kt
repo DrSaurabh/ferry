@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,9 @@ import app.ferry.core.upload.ItemRow
 import app.ferry.core.upload.ItemStatus
 import app.ferry.core.upload.Phase
 import app.ferry.media.SendCoordinator
+import app.ferry.send.Run
+import app.ferry.send.RunState
+import app.ferry.send.SendRuns
 import app.ferry.ui.common.Format
 import app.ferry.ui.common.TransferMath
 import app.ferry.ui.common.TransferText
@@ -72,7 +76,7 @@ import app.ferry.ui.common.FerryTonalButton
 import app.ferry.ui.theme.FerryTokens
 
 class TransferViewModel : ViewModel() {
-    val state = AppGraph.transfers.state
+    val runs = AppGraph.transfers.runs
     val retryLost = AppGraph.transfers.retryLost
 }
 
@@ -86,9 +90,11 @@ class TransferViewModel : ViewModel() {
 fun TransferScreen(nav: Navigator, vm: TransferViewModel = viewModel()) {
     BackHandler(enabled = nav.stack.size > 1) { nav.pop() }
     val ctx = LocalContext.current
-    val s by vm.state.collectAsState()
+    // 2.3 (design §1.7): the send that runs, else the one that ended last; below it what is in line and older ones.
+    val runs by vm.runs.collectAsState()
+    val front = SendRuns.front(runs)
     val words = remember(ctx) { TransferWords(ctx.resources) }
-    var confirmCancel by remember { mutableStateOf(false) }
+    var confirmCancel by remember { mutableStateOf<Long?>(null) } // the run it is for
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp).testTag("transfer"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -100,8 +106,8 @@ fun TransferScreen(nav: Navigator, vm: TransferViewModel = viewModel()) {
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { notifMissing = notificationsMissing(ctx) }
         if (notifMissing) MissingPermissionBanner(MissingPermission.Notifications) { openNotificationSettings(ctx) }
         StopCardView("transfer")
-        val st = s
-        if (st == null) {
+        val st = front?.engine
+        if (front == null || st == null) {
             val lost by vm.retryLost.collectAsState()
             Text(
                 stringResource(if (lost) R.string.transfer_retry_lost else R.string.transfer_nothing),
@@ -109,38 +115,76 @@ fun TransferScreen(nav: Navigator, vm: TransferViewModel = viewModel()) {
                 modifier = Modifier.testTag(if (lost) "transfer-retry-lost" else "transfer-nothing"),
             )
         } else {
-            TransferBody(st, words, onCancel = { confirmCancel = true }, onDone = { nav.home() })
+            TransferBody(front.id, st, words, runs, onCancel = { confirmCancel = it }, onDone = {
+                nav.home()
+                AppGraph.transfers.done(front.id)
+            })
         }
     }
     val wrongAsked by AppGraph.wrongFromNotification.collectAsState()
     if (wrongAsked) WrongDialog("send_notification") { AppGraph.wrongFromNotification.value = false }
-    if (confirmCancel) {
-        app.ferry.ui.overlay.CancelConfirmOverlay(onYes = { SendCoordinator.cancel(ctx) }, onClose = { confirmCancel = false })
+    confirmCancel?.let { run ->
+        app.ferry.ui.overlay.CancelConfirmOverlay(onYes = { SendCoordinator.cancel(ctx, run) }, onClose = { confirmCancel = null })
     }
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.TransferBody(st: EngineState, words: TransferWords, onCancel: () -> Unit, onDone: () -> Unit) {
+private fun androidx.compose.foundation.layout.ColumnScope.TransferBody(run: Long, st: EngineState, words: TransferWords, runs: List<Run>, onCancel: (Long) -> Unit, onDone: () -> Unit) {
     val running = !st.phase.ended
     Text(words.headline(st), Modifier.testTag("transfer-headline"), style = MaterialTheme.typography.titleMedium)
     val detail = words.detail(st)
     if (detail.isNotEmpty()) Text(detail, Modifier.testTag("transfer-detail"), style = MaterialTheme.typography.bodyMedium)
     if (running) {
         LinearProgressIndicator(progress = { TransferMath.fraction(st) }, modifier = Modifier.fillMaxWidth())
-        FerryTonalButton(onClick = onClickLogged("transfer.cancel", onCancel), Modifier.testTag("transfer-cancel")) { Text(stringResource(R.string.cancel)) }
+        FerryTonalButton(onClick = onClickLogged("transfer.cancel") { onCancel(run) }, Modifier.testTag("transfer-cancel")) { Text(stringResource(R.string.cancel)) }
     } else {
         // U3: a primary Done button back to Home.
         FerryButton(onClick = onClickLogged("transfer.done", onDone), Modifier.testTag("transfer-done")) { Text(stringResource(R.string.done)) }
-        SummaryCard(st, words)
+        SummaryCard(run, st, words)
     }
+    for (r in runs) if (r.state == RunState.InLine || r.state == RunState.Parked) NextLine(r) { onCancel(r.id) }
     HorizontalDivider()
     LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(st.items, key = { it.id }) { row -> RowLine(row, words, st, finished = !running) }
+        items(runs.filter { it.state == RunState.Finished && it.id != run }.sortedByDescending { it.ended }, key = { "run-${it.id}" }) { r -> FinishedCard(r, words) }
+        items(st.items, key = { it.id }) { row -> RowLine(run, row, words, st, finished = !running) }
+    }
+}
+
+/** 2.3 (design §1.7): a send in line, "Next: 5 files to Mia's phone", with a Cancel of its own. */
+@Composable
+private fun NextLine(r: Run, onCancel: () -> Unit) {
+    val name = r.target.key.name.ifBlank { stringResource(R.string.your_pc) }
+    Row(Modifier.fillMaxWidth().testTag("next-line-${r.id}"), verticalAlignment = Alignment.CenterVertically) {
+        Text(pluralStringResource(R.plurals.next_files, r.files, r.files, name), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        TextButton(onClick = onClickLogged("transfer.next_cancel", onCancel), Modifier.testTag("next-cancel-${r.id}")) { Text(stringResource(R.string.cancel)) }
+    }
+}
+
+/** An older send of this session: it stays until its Done, so that Retry never goes to another device. */
+@Composable
+private fun FinishedCard(r: Run, words: TransferWords) {
+    val st = r.engine ?: return
+    val ctx = LocalContext.current
+    val already = st.items.filter { TransferText.offersSendAnyway(it) }.map { it.id }
+    Card(Modifier.fillMaxWidth().testTag("run-card-${r.id}")) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(words.headline(st), style = MaterialTheme.typography.titleSmall)
+            st.summary?.let { sum -> for (line in words.summaryExtras(sum, words.pcName(st), st.deviceType)) Text(line, style = MaterialTheme.typography.bodyMedium) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onClickLogged("transfer.run_done") { AppGraph.transfers.done(r.id) }, Modifier.testTag("run-done-${r.id}")) { Text(stringResource(R.string.done)) }
+                if (st.summary?.let { TransferMath.retryable(it) > 0 } == true) {
+                    TextButton(onClick = onClickLogged("transfer.run_retry") { SendCoordinator.retry(ctx, r.id) }, Modifier.testTag("run-retry-${r.id}")) { Text(stringResource(R.string.retry)) }
+                }
+                if (already.isNotEmpty()) {
+                    TextButton(onClick = onClickLogged("transfer.run_send_anyway") { SendCoordinator.sendAnyway(ctx, r.id, already) }, Modifier.testTag("run-send-anyway-${r.id}")) { Text(stringResource(R.string.send_anyway)) }
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun SummaryCard(st: EngineState, words: TransferWords) {
+private fun SummaryCard(run: Long, st: EngineState, words: TransferWords) {
     val sum = st.summary ?: return
     val ctx = LocalContext.current
     // The summary line itself is the headline above; the card holds the extras and the actions.
@@ -152,10 +196,10 @@ private fun SummaryCard(st: EngineState, words: TransferWords) {
             for (line in extras) Text(line, style = MaterialTheme.typography.bodyMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (TransferMath.retryable(sum) > 0) {
-                    FerryButton(onClick = onClickLogged("transfer.retry") { SendCoordinator.retry(ctx) }, Modifier.testTag("transfer-retry")) { Text(stringResource(R.string.retry)) }
+                    FerryButton(onClick = onClickLogged("transfer.retry") { SendCoordinator.retry(ctx, run) }, Modifier.testTag("transfer-retry")) { Text(stringResource(R.string.retry)) }
                 }
                 if (already.isNotEmpty()) {
-                    FerryTonalButton(onClick = onClickLogged("transfer.send_anyway_all") { SendCoordinator.sendAnyway(ctx, already) }, Modifier.testTag("send-anyway-all")) {
+                    FerryTonalButton(onClick = onClickLogged("transfer.send_anyway_all") { SendCoordinator.sendAnyway(ctx, run, already) }, Modifier.testTag("send-anyway-all")) {
                         Text(stringResource(R.string.send_anyway))
                     }
                 }
@@ -165,7 +209,7 @@ private fun SummaryCard(st: EngineState, words: TransferWords) {
 }
 
 @Composable
-private fun RowLine(row: ItemRow, words: TransferWords, run: EngineState, finished: Boolean) {
+private fun RowLine(runId: Long, row: ItemRow, words: TransferWords, run: EngineState, finished: Boolean) {
     val ctx = LocalContext.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         RowThumb(row)
@@ -176,12 +220,12 @@ private fun RowLine(row: ItemRow, words: TransferWords, run: EngineState, finish
                 color = if (TransferText.warnsWithoutLocation(row)) FerryTokens.warning else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (finished && TransferText.offersSendAnyway(row)) {
-            TextButton(onClick = onClickLogged("transfer.send_anyway") { SendCoordinator.sendAnyway(ctx, listOf(row.id)) }) { Text(stringResource(R.string.send_anyway)) }
+            TextButton(onClick = onClickLogged("transfer.send_anyway") { SendCoordinator.sendAnyway(ctx, runId, listOf(row.id)) }) { Text(stringResource(R.string.send_anyway)) }
         }
         // 2.2 (M244(3)): a program/script refused in a chosen folder → one tap re-sends it to the Ferry inbox.
         val st = row.status
         if (st is app.ferry.core.upload.ItemStatus.Failed && st.reason == app.ferry.core.upload.FailReason.ProgramRefused) {
-            TextButton(onClick = onClickLogged("transfer.send_to_inbox") { SendCoordinator.sendToInbox(ctx, listOf(row.id)) },
+            TextButton(onClick = onClickLogged("transfer.send_to_inbox") { SendCoordinator.sendToInbox(ctx, runId, listOf(row.id)) },
                 Modifier.testTag("send-to-inbox-${row.id}")) { Text(stringResource(R.string.send_to_inbox_instead)) }
         }
     }

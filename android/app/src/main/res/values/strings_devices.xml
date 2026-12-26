@@ -10,6 +10,12 @@
     <string name="row_failed_no_access">That phone doesn\'t allow Ferry to save files.</string>
     <string name="row_failed_too_big">Too big for the TV. It takes files of up to 2 GB.</string>
 
+    <!-- Ph49a: a send in line behind the running one (design 1.7); %2$s = the device it goes to -->
+    <plurals name="next_files">
+        <item quantity="one">Next: %1$d file to %2$s</item>
+        <item quantity="other">Next: %1$d files to %2$s</item>
+    </plurals>
+
     <!-- Ph47: other devices look at this phone and send to it (design 3); %1$s = the sending device -->
     <string name="share_note">While Ferry is open, anyone on the same Wi-Fi with Ferry can look at this phone\'s photos and videos and send files to it. They can\'t change anything.</string>
     <string name="share_serving">Another device is loading files from this phone</string>

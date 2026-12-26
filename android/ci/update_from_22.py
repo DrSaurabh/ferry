@@ -11,12 +11,16 @@ answer (`GET /api/v1/state`) and by what PC-N, a Ferry PC of its own with a gene
          release Ferry.apk. Then: no setup screen, the Send tab, PC-N and the folder on the chip without touching
          anything, the PC tab names PC-N, the saved file is the same, Settings has the name, and a second photo lands
          in the SAME folder with the phone's own name in PC-N's log. Grants kept, no FATAL.
+         Ph49a (rule 0): just before the update PC-N is stopped and three more photos are sent; 2.2.371 writes them into its
+         queue and waits. After the update PC-N is started again and Ferry opened, nothing else is touched: the three photos
+         are in the chosen folder, once each.
   tv:    install 2.2.371, give it PC-N's address, open a video and a book (both left in the middle), receive a copied
          file. Update. Then: home with PC-N, the Continue row has both and From phones has the file; OK opens the video
          and the book at their places and the file. No FATAL.
 
 Usage: update_from_22.py --mode phone|tv --new-apk PATH --out DIR --pc-addr 10.0.2.2:18774 --pc-name NAME
                          --pc-dir DIR (PC-N: inbox, data) --pc-tree DIR (its drive T)
+                         --pc-pid PID (PC-N's process; phone: it is stopped and started again)
 Exit 0 = every assert held; each step is printed as `update_from_22: …` (lands in the suite's results).
 Stdlib only; the pure parts (UI dump parsing, the walk's decisions, card texts, the PC log) are unit-tested in
 test_ci_scripts.py.
@@ -27,6 +31,7 @@ import http.server
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import threading
@@ -72,6 +77,7 @@ FILM = ("Films", "Update film.mp4")
 BOOK = ("Books", "Update book.epub")
 COPY_NAME = "Update copy.pdf"
 PHOTOS = (("UPD_ONE.jpg", "photo4.jpg"), ("UPD_TWO.jpg", "photo5.jpg"))
+WAITING = (("UPD_WAIT1.jpg", "photo1.jpg"), ("UPD_WAIT2.jpg", "photo2.jpg"), ("UPD_WAIT3.jpg", "photo3.jpg"))
 FILM_AT_MS = 50_000
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -350,6 +356,44 @@ class Judge:
         return bool(cond)
 
 
+class PcControl:
+    """PC-N by its process: stopped, and started again exactly as the suite had started it (same folders, port and id)."""
+    def __init__(self, pid, out):
+        self.pid, self.proc, self.out = pid, None, out
+        with open("/proc/%d/cmdline" % pid, "rb") as fh:
+            self.cmd = [os.fsdecode(p) for p in fh.read().split(b"\0")[:-1]]
+        self.cwd = os.readlink("/proc/%d/cwd" % pid)
+
+    def stop(self, addr):
+        os.kill(self.pid, signal.SIGTERM)
+        end = time.time() + 20
+        while time.time() < end:
+            if not answers(addr):
+                say("PC-N stopped")
+                return True
+            time.sleep(0.5)
+        return False
+
+    def start(self, addr):
+        with open(os.path.join(self.out, "console-N.txt"), "ab") as log:
+            self.proc = subprocess.Popen(self.cmd, cwd=self.cwd, env=dict(os.environ, FERRY_CI="1"), stdout=log, stderr=log)
+        end = time.time() + 30
+        while time.time() < end:
+            if answers(addr):
+                say("PC-N started again")
+                return True
+            time.sleep(0.5)
+        return False
+
+    def close(self):
+        if self.proc is not None:
+            self.proc.terminate()
+
+
+def answers(addr):
+    return "name" in http_json("http://127.0.0.1:%s/api/v1/info" % addr.rsplit(":", 1)[1], timeout=2)
+
+
 # ---------- phone ----------
 def walk_setup(out):
     """2.2.371's setup → the Send tab, with a name of our own. Returns True when the Send tab showed."""
@@ -532,7 +576,28 @@ def phone_before(a, check):
     check(sha is not None and sha == sha256_file(os.path.join(a.pc_tree, *PC_FILE)), "old: %s saved on the phone as %s" % (PC_FILE[1], saved))
     screenshot(a.out, "old-pc")
     push_photo(*PHOTOS[1])  # for the new Ferry: the grid reads the photos when it starts
+    check(send_to_a_pc_that_is_off(a), "old: three photos wait for PC-N, which is off")
+    screenshot(a.out, "old-waiting")
     return path, sha
+
+
+def send_to_a_pc_that_is_off(a):
+    """Chosen while PC-N is there (chip and folder as always), sent after it was stopped: 2.2.371 writes its queue and waits."""
+    for w in WAITING:
+        push_photo(*w)
+    shell("am force-stop %s" % PKG)  # the grid reads the photos when it starts
+    time.sleep(1)
+    launch()
+    names = [n for n, _f in WAITING]
+    ok = (wait_for(has(chip_text(a.pc_name)), 45, "the chip before the waiting send")
+          and tap_until(by(names[0]), has("Send 1"), names[0], hold=True)
+          and tap_until(by(names[1]), has("Send 2"), names[1])
+          and tap_until(by(names[2]), has("Send 3"), names[2]))
+    if not ok or not a.pc.stop(a.pc_addr):
+        return False
+    return bool(tap_until(by("Send 3"), lambda ns: find_text(ns, "Send 3") is None, "Send 3")
+                and wait_for(lambda ns: any(t.startswith("Waiting for " + a.pc_name) for t in texts(ns)), 60, "Waiting for PC-N")
+                and not any(uploads(pc_log(a), n) for n in names))
 
 
 def phone_after(a, check, kept):
@@ -542,6 +607,12 @@ def phone_after(a, check, kept):
     check(wait_for(has(chip_text(a.pc_name)), 45, "the chip after the update") is not None,
           "after the update the chip still says %s" % chip_text(a.pc_name))
     screenshot(a.out, "new-send")
+    here = [arrived(a, *w, secs=90) for w in WAITING]
+    screenshot(a.out, "new-waiting-sent")
+    time.sleep(2)  # the PC writes its log on a background thread
+    outcomes = [[o for _ln, o in uploads(pc_log(a), n)] for n, _f in WAITING]
+    check(all(here) and outcomes == [["saved"]] * 3,
+          "the three photos that 2.2.371 left waiting are in the chosen folder, once each (%s, %s)" % (here, outcomes))
     path, sha = kept
     check(sha is not None and device_sha(path) == sha, "the file saved before the update is still there, the same")
     check(send_photo(PHOTOS[1][0]) and arrived(a, *PHOTOS[1]), "after the update a photo lands in the same folder")
@@ -765,12 +836,21 @@ def main(argv=None):
     ap.add_argument("--pc-name", required=True)
     ap.add_argument("--pc-dir", required=True)
     ap.add_argument("--pc-tree", required=True)
+    ap.add_argument("--pc-pid", type=int, default=0)
     a = ap.parse_args(argv)
     os.makedirs(os.path.join(a.out, "screenshots", "update"), exist_ok=True)
     apk22 = os.path.join(a.out, "Ferry-2.2.371.apk")
     get_apk22(apk22)
     check = Judge()
+    a.pc = PcControl(a.pc_pid, a.out) if a.mode == "phone" else None
+    try:
+        return update(a, check, apk22)
+    finally:
+        if a.pc:
+            a.pc.close()
 
+
+def update(a, check, apk22):
     adb("uninstall", PKG)
     # B238: the TV image's package verifier held the first release-key install past 300 s (run 47712486682);
     # an ADB install needs no verification here.
@@ -810,6 +890,8 @@ def main(argv=None):
     check(installed_version().startswith("2.3."), "installed now: %s" % installed_version())
     after = granted(shell("dumpsys package %s" % PKG))
     check(not lost_grants(before, after), "grants kept (lost: %s)" % lost_grants(before, after))
+    if a.pc:
+        check(a.pc.start(a.pc_addr), "PC-N is on again")
     launch()
     time.sleep(4)
     if a.mode == "phone":

@@ -2,10 +2,15 @@ package app.ferry
 
 import app.ferry.core.fs.FsLoc
 import app.ferry.core.fs.SendDest
+import app.ferry.core.device.DeviceKey
+import app.ferry.core.queue.QueueFiles
 import app.ferry.core.queue.QueueItem
 import app.ferry.core.queue.QueueRead
+import app.ferry.core.queue.SendQueue
 import app.ferry.core.queue.SendQueueCodec
 import app.ferry.player.ResumeRule
+import app.ferry.queue.QueueWaits
+import app.ferry.queue.SendQueues
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -13,8 +18,11 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.File
 
 /**
@@ -91,5 +99,111 @@ class PrefsCompat22Test {
         assertEquals(FsLoc("pictures", listOf("Urlaub 2026", "Tag 1")), q.items[0].dest)
         assertTrue(q.items[1].isCopy && q.items[2].state == QueueItem.SHARE_AGAIN && q.sendable.size == 2)
         assertEquals("schema 1, field for field as 2.2.371 wrote it", text, SendQueueCodec.encode(q))
+    }
+
+    // ---- Ph49a: the one queue file of 2.2 becomes the file of its PC
+
+    @get:Rule val tmp = TemporaryFolder()
+    private var waits: String? = null
+    private fun queues() = SendQueues(tmp.root, QueueWaits({ waits }, { waits = it }), {}, ::println)
+    private fun old() = File(tmp.root, "send-queue.json")
+    private fun put22(text: String = fixture("send-queue-2.2.371.json")): SendQueue {
+        old().writeText(text)
+        val q = (SendQueueCodec.decode(text) as QueueRead.Ok).queue
+        for (c in q.items.mapNotNull { it.copyPath }) File(tmp.root, c).run { parentFile!!.mkdirs(); writeText("x") }
+        return q
+    }
+
+    @Test fun theWaitingSendOf22IsTakenOverByThePcsName() {
+        val q = put22()
+        val s = queues()
+        s.takeOver("your PC", 1234)
+        assertFalse("2.2's file is gone", old().exists())
+        val (key, now) = s.read().entries.single()
+        assertEquals(QueueFiles.fileKey(DeviceKey(null, q.pc.name)), key)
+        assertTrue(key, key.matches(Regex("n-[0-9a-f]{16}")))
+        assertEquals("every file, its folder, its state", q.items, now.items)
+        assertEquals(q.batch to q.createdMs, now.batch to now.createdMs)
+        assertEquals("by the name only: never by an id or the last address", DeviceKey(null, q.pc.name), QueueFiles.device(now))
+        assertEquals("its three days go on", 1234L, s.waits.since(key))
+        assertEquals("the copy it names stays", 0, s.sweepOrphans())
+        assertEquals(1, File(tmp.root, "pending").list()!!.size)
+        s.takeOver("your PC", 0) // the next start changes nothing
+        assertEquals(mapOf(key to now), queues().read())
+    }
+
+    @Test fun aProcessThatEndsBetweenTheTwoStepsTakesItOnce() {
+        val q = put22()
+        queues().takeOver("your PC", 0)
+        put22() // the new file was written, the old one not deleted yet
+        val s = queues()
+        s.takeOver("your PC", 0)
+        assertFalse(old().exists())
+        assertEquals("each file once", q.items, s.read().values.single().items)
+        // … and before the new file was in place there was only 2.2's: then everything is still to do
+        s.deleteAll("test")
+        put22()
+        File(tmp.root, "send-queue-n-0000.json.tmp").writeText("{half")
+        queues().run { takeOver("your PC", 0); assertEquals(q.items, read().values.single().items) }
+    }
+
+    @Test fun aFileThatCantBeWrittenLeaves22sWhereItIs() {
+        val q = put22()
+        val key = QueueFiles.fileKey(DeviceKey(null, q.pc.name))
+        File(tmp.root, QueueFiles.fileName(key) + ".tmp").mkdirs() // no file can be made there
+        val s = queues()
+        s.takeOver("your PC", 0)
+        assertTrue(old().exists())
+        assertEquals("its copy is still named by it", 0, s.sweepOrphans())
+        assertEquals(1, File(tmp.root, "pending").list()!!.size)
+        File(tmp.root, QueueFiles.fileName(key) + ".tmp").deleteRecursively()
+        queues().run { takeOver("your PC", 0); assertEquals(q.items, read().values.single().items) }
+    }
+
+    @Test fun aQueueOf22ForNobodyWaitsForTheFirstPc() {
+        put22(fixture("send-queue-2.2.371.json").replace(value("chosen_pc_name"), "your PC"))
+        val s = queues()
+        s.takeOver("your PC", 0)
+        assertTrue(QueueFiles.device(s.read().values.single()).unknown)
+    }
+
+    @Test fun aBrokenFileOf22IsPutAsideAndNothingIsDeleted() {
+        put22()
+        old().writeText("{ not a queue")
+        val s = queues()
+        assertEquals("the order of the app's start", 0, s.sweepOrphans())
+        s.takeOver("your PC", 0)
+        assertEquals("nobody knows which copies it needed", 1, File(tmp.root, "pending").list()!!.size)
+        assertTrue(s.read().isEmpty())
+        assertTrue(File(tmp.root, "send-queue.bad.json").exists())
+    }
+
+    @Test fun twoFilesOfOneBatchAreOne() { // the process ended while a queue moved from the name to the id
+        val q = put22()
+        val s = queues()
+        s.takeOver("your PC", 0)
+        val id = "0123456789abcdef"
+        assertTrue(s.store(id).write(q.copy(pc = q.pc.copy(id = id))))
+        assertEquals(2, s.read().size)
+        s.takeOver("your PC", 0)
+        assertEquals(listOf(id), s.read().keys.toList())
+        assertEquals(q.items, s.read().values.single().items)
+    }
+
+    @Test fun theThreeDaysCountPerQueue() {
+        val w = queues().waits
+        w.arm("a", 100)
+        w.arm("b", 200)
+        w.arm("a", 300) // counts already
+        w.stop("b")
+        assertEquals(listOf(100L, 200L), listOf(w.since("a"), w.since("b")))
+        assertTrue(w.stopped("b") && !w.stopped("a"))
+        w.arm("b", 400) // Ferry was opened
+        assertEquals(400L, w.since("b"))
+        assertFalse(w.stopped("b"))
+        w.move("a", "c")
+        w.forget("b")
+        assertEquals(listOf(0L, 0L, 100L), listOf(w.since("a"), w.since("b"), w.since("c")))
+        assertEquals("c=100", waits)
     }
 }

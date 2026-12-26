@@ -53,17 +53,21 @@ fun SendHeader(nav: Navigator) {
                 style = MaterialTheme.typography.bodyMedium, maxLines = 2)
         }
         PcChooserChip("send") // M3 (Ph32): more than one PC at home → "PC: <name> ▾"
-        // Ph15 (M5, PO16b): a send waits in the queue: "1 send waiting for <PC> · Cancel" (+ battery Fix).
-        val waiting by AppGraph.sendQueue.queue.collectAsState()
-        val q = waiting
-        if (q != null && q.sendable.isNotEmpty() && transfer?.phase?.ended != false) {
+        // Ph15 (M5, PO16b): a send waits in the queue: "1 send waiting for <PC> · Cancel" (+ battery Fix). 2.3 (PR4): a line for
+        // each PC that something waits for; not for what is being sent or in line right now (the Transfer screen shows that).
+        val queues by AppGraph.sendQueues.queues.collectAsState()
+        val runs by AppGraph.transfers.runs.collectAsState()
+        val waiting = queues.filter { (k, q) -> q.sendable.isNotEmpty() && runs.none { it.queue == k } }.toList().sortedBy { it.second.createdMs }
+        if (waiting.isNotEmpty()) {
             var exempt by remember { mutableStateOf(true) }
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { exempt = app.ferry.ui.common.Battery.isIgnoringOptimizations(ctx) }
             // A7 (CO18, V6): Cancel deletes the waiting files' copies: ask first, as the Transfer screen does.
-            var confirm by remember { mutableStateOf(false) }
-            WaitingBanner(q.pc.name, exempt, onCancel = { confirm = true }, onFix = { app.ferry.ui.common.Battery.request(ctx) })
-            if (confirm) {
-                app.ferry.ui.overlay.CancelConfirmOverlay(onYes = { app.ferry.media.SendCoordinator.cancel(ctx) }, onClose = { confirm = false })
+            var confirm by remember { mutableStateOf<String?>(null) }
+            waiting.forEachIndexed { i, (k, q) ->
+                WaitingBanner(q.pc.name.ifBlank { stringResource(R.string.your_pc) }, exempt || i > 0, onCancel = { confirm = k }, onFix = { app.ferry.ui.common.Battery.request(ctx) })
+            }
+            confirm?.let { k ->
+                app.ferry.ui.overlay.CancelConfirmOverlay(onYes = { app.ferry.media.SendCoordinator.cancelQueue(ctx, k) }, onClose = { confirm = null })
             }
         }
         transfer?.takeIf { !it.phase.ended }?.let { t ->

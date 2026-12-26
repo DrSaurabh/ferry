@@ -30,7 +30,7 @@ object QueueItems {
     )
 
     /** The saved queue as prepared items with fresh ids; `share_again` items come back unreadable (row text). */
-    fun toPrepared(q: SendQueue, filesDir: File, newId: () -> Long): List<PreparedItem> = q.items.mapIndexed { i, it ->
+    fun toPrepared(q: SendQueue, filesDir: File, newId: (QueueItem) -> Long): List<PreparedItem> = q.items.mapIndexed { i, it ->
         val uri = when {
             it.isCopy -> Uri.fromFile(File(filesDir, it.copyPath!!))
             it.ref.startsWith(QueueItem.MEDIA) -> Uri.parse(it.ref.removePrefix(QueueItem.MEDIA))
@@ -40,7 +40,7 @@ object QueueItems {
         val gps = Gps.values().firstOrNull { g -> g.header == m?.gps } ?: Gps.Unknown
         val shareAgain = it.state == QueueItem.SHARE_AGAIN
         PreparedItem(
-            id = newId(), uri = uri, name = it.name, size = it.size, mtimeMs = it.mtimeMs,
+            id = newId(it), uri = uri, name = it.name, size = it.size, mtimeMs = it.mtimeMs,
             requireOriginal = it.original && it.ref.startsWith(QueueItem.MEDIA), original = it.original,
             unreadable = shareAgain,
             meta = ItemMeta(

@@ -121,7 +121,7 @@ class SendToFolderTest {
             val id = AppGraph.transfers.newId()
             val runs2 = SendHelpers.finishedRuns()
             AppGraph.transfers.add(listOf(PreparedItem(id, Uri.fromFile(bat), "run.bat", bat.length(), bat.lastModified(),
-                requireOriginal = false, original = true, dest = made)))
+                requireOriginal = false, original = true, dest = made)), AppGraph.pcTarget(), made)
             SendHelpers.waitTransfer("refused script", 30_000) { s ->
                 s?.items?.any { it.id == id && it.status == ItemStatus.Failed(FailReason.ProgramRefused, "Ferry only puts programs and scripts into the Ferry inbox.") } == true
             }

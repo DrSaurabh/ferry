@@ -16,9 +16,32 @@ class OneClientMakerTest {
     @Test fun clientsAreMadeInAppGraphOnly() = assertEquals(listOf("AppGraph.kt"), places("FerryClient"))
 
     @Test fun enginesAreMadeForATarget() {
-        assertEquals(listOf("Transfers.kt"), places("UploadEngine"))
-        assertTrue(files.first { it.name == "Transfers.kt" }.readText().contains("target = to)"))
+        assertEquals(listOf("SendRuns.kt"), places("UploadEngine"))
+        assertTrue(files.first { it.name == "SendRuns.kt" }.readText().contains("target = to)"))
     }
+
+    /**
+     * Ph49a (rule 0, design §1.7): nothing that sends, waits or resumes reads which PC is chosen or connected: it would send
+     * to whatever PC that is at the moment. Not yet for downloads (Ph49b takes the two exceptions out).
+     */
+    @Test fun noRunReadsTheChosenPc() {
+        val dirs = listOf("send", "queue", "service").map { "android/app/src/main/java/app/ferry/$it" }
+        val asks = Regex("""\bconnection\b|chosenName|lastPcName|lastKnown|prefs\.manual|pcTarget|SendTarget|sendDest""")
+        fun hits(text: String) = text.lines().filter { asks.containsMatchIn(it) && !it.trimStart().startsWith("*") && !it.trimStart().startsWith("//") }
+        val seen = dirs.flatMap { RepoFiles.kotlinFiles(it) }
+        assertTrue(seen.map { it.name }.containsAll(listOf("SendRuns.kt", "QueueKeeper.kt", "ResumeSendWorker.kt", "TransferService.kt")))
+        val bad = seen.filter { it.name != "Downloads.kt" }.flatMap { f ->
+            val text = f.readText().let { t ->
+                if (f.name != "Notifications.kt") t else t.replace(t.substringAfter("fun downloadProgress(").substringBefore("\n    }"), "")
+            }
+            hits(text).map { "${f.name}: ${it.trim()}" }
+        }
+        assertEquals(emptyList<String>(), bad)
+        assertEquals("the rule bites", 1, hits("val a = AppGraph.connection.api()").size)
+    }
+
+    /** The device of a send is fixed when Send is tapped, in the two places where that happens. */
+    @Test fun theTargetIsTakenAtTheTapOnly() = assertEquals(setOf("AppGraph.kt", "SendCoordinator.kt", "SendFlow.kt"), places("pcTarget").toSet())
 
     @Test fun debugPeersAreReadInDebugBuildsOnly() {
         val main = files.first { it.name == "MainActivity.kt" }.readText()

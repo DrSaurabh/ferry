@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import app.ferry.AppGraph
 import app.ferry.core.upload.Gps
 import app.ferry.core.upload.ItemMeta
+import app.ferry.core.upload.UploadTarget
 import app.ferry.service.TransferService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -89,12 +90,15 @@ object SendCoordinator {
         )
     }
 
-    /** Hands the items over in-process [CP8] and starts the service from the visible screen [A6]. */
-    fun start(ctx: Context, p: Prepared, dest: app.ferry.core.fs.FsLoc? = null) {
+    /**
+     * Hands the items over in-process [CP8] and starts the service from the visible screen [A6]. 2.3 (rule 0): [target] = the
+     * device that was shown when Send was tapped; from here on nothing changes it.
+     */
+    fun start(ctx: Context, p: Prepared, dest: app.ferry.core.fs.FsLoc? = null, target: UploadTarget = AppGraph.pcTarget()) {
         require(p.needsLocationChoice.isEmpty()) { "location choice not made" }
         if (p.items.isEmpty()) return
         // 2.2 (X3): every item of this send goes to [dest] (null = the Ferry inbox, also for a 2.1 PC — M223).
-        val token = AppGraph.transfers.handOver(if (dest == null) p.items else p.items.map { it.copy(dest = dest) })
+        val token = AppGraph.transfers.handOver(if (dest == null) p.items else p.items.map { it.copy(dest = dest) }, target, dest)
         val i = Intent(ctx, TransferService::class.java)
             .setAction(TransferService.ACTION_SEND_PICKS)
             .putExtra(TransferService.EXTRA_TOKEN, token)
@@ -118,18 +122,21 @@ object SendCoordinator {
         ContextCompat.startForegroundService(ctx, i)
     }
 
-    fun sendAnyway(ctx: Context, ids: Collection<Long>) = action(ctx, TransferService.ACTION_SEND_ANYWAY) {
-        putExtra(TransferService.EXTRA_IDS, ids.toLongArray())
+    fun sendAnyway(ctx: Context, runId: Long, ids: Collection<Long>) = action(ctx, TransferService.ACTION_SEND_ANYWAY) {
+        putExtra(TransferService.EXTRA_RUN, runId).putExtra(TransferService.EXTRA_IDS, ids.toLongArray())
     }
 
-    fun retry(ctx: Context) = action(ctx, TransferService.ACTION_RETRY)
+    fun retry(ctx: Context, runId: Long) = action(ctx, TransferService.ACTION_RETRY) { putExtra(TransferService.EXTRA_RUN, runId) }
 
     /** 2.2 (M244(3)): "Send to Ferry inbox instead" on refused-program rows. */
-    fun sendToInbox(ctx: Context, ids: Collection<Long>) = action(ctx, TransferService.ACTION_SEND_TO_INBOX) {
-        putExtra(TransferService.EXTRA_IDS, ids.toLongArray())
+    fun sendToInbox(ctx: Context, runId: Long, ids: Collection<Long>) = action(ctx, TransferService.ACTION_SEND_TO_INBOX) {
+        putExtra(TransferService.EXTRA_RUN, runId).putExtra(TransferService.EXTRA_IDS, ids.toLongArray())
     }
 
-    fun cancel(ctx: Context) = action(ctx, TransferService.ACTION_CANCEL)
+    fun cancel(ctx: Context, runId: Long) = action(ctx, TransferService.ACTION_CANCEL) { putExtra(TransferService.EXTRA_RUN, runId) }
+
+    /** The waiting banner's Cancel: this one queue ([queue] = its file key). */
+    fun cancelQueue(ctx: Context, queue: String) = action(ctx, TransferService.ACTION_CANCEL_QUEUE) { putExtra(TransferService.EXTRA_QUEUES, arrayOf(queue)) }
 
     private fun action(ctx: Context, action: String, extras: Intent.() -> Unit = {}) {
         ContextCompat.startForegroundService(ctx, Intent(ctx, TransferService::class.java).setAction(action).apply(extras))

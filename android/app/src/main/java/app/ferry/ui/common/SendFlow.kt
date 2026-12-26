@@ -54,8 +54,17 @@ class SendFlow internal constructor() {
     internal lateinit var overlay: @Composable () -> Unit
     /** 2.2 (X3, Ph27b): where this send goes, resolved while preparing (null = the Ferry inbox). */
     internal var dest: app.ferry.core.fs.FsLoc? = null
+    /** 2.3 (rule 0): the device that was shown when Send was tapped; a change while preparing or asking doesn't touch it. */
+    internal var target: app.ferry.core.upload.UploadTarget? = null
+    /** [dest] was asked for this tap already (the question about locations comes back to the same send). */
+    internal var destKnown = false
 
-    fun send(req: SendRequest) = sender(req)
+    fun send(req: SendRequest) {
+        if (preparing) return
+        target = AppGraph.pcTarget()
+        destKnown = false
+        sender(req)
+    }
 
     /** "Preparing…" and the location dialog; draws nothing otherwise. */
     @Composable
@@ -77,7 +86,7 @@ fun rememberSendFlow(
 
     fun begin(p: Prepared) {
         flow.askedAlready = false
-        SendCoordinator.start(ctx, p, flow.dest)
+        SendCoordinator.start(ctx, p, flow.dest, flow.target ?: AppGraph.pcTarget())
         if (p.loseLocationNote) Toast.makeText(ctx.applicationContext, R.string.lose_location_note, Toast.LENGTH_LONG).show()
         started(p)
     }
@@ -87,14 +96,16 @@ fun rememberSendFlow(
             flow.preparing = true
             scope.launch {
                 val p = try {
-                    flow.dest = try {
-                        dest?.invoke()
+                    if (!flow.destKnown) flow.dest = try {
+                        // the folder is asked of the PC in use: if that is another one by now, it isn't a folder of this send
+                        dest?.invoke()?.takeIf { AppGraph.pcTarget().key.key == flow.target?.key?.key }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
                         AppGraph.log("send", "destination: $e")
                         null
                     }
+                    flow.destKnown = true
                     SendCoordinator.prepare(ctx, req)
                 } catch (e: CancellationException) {
                     throw e
@@ -134,7 +145,7 @@ fun rememberSendFlow(
                 onAllow = {
                     flow.pending = null
                     val perms = PermissionPlanner.locationRequest(Build.VERSION.SDK_INT)
-                    if (perms.isEmpty()) flow.send(req) else { flow.again = req; askLocation.launch(perms.toTypedArray()) }
+                    if (perms.isEmpty()) flow.sender(req) else { flow.again = req; askLocation.launch(perms.toTypedArray()) }
                 },
                 onOpenSettings = { // nothing is sent now: the user allows it in Settings and sends again
                     flow.pending = null

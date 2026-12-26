@@ -441,7 +441,7 @@ check_waiting_sent() {
   verify size --inbox "$inbox" --name "$GPS_NAME" --size "$(stat -c %s "$CI/fixtures/gps.jpg")" --label "PC-$1"
   for _ in $(seq 1 60); do
     adbs run-as "$PKG" ls files/ > "$TMP/app-files.txt" 2>&1
-    grep -q send-queue.json "$TMP/app-files.txt" || { log "check_waiting_sent $1: queue file gone"; return 0; }
+    grep -q "send-queue.*\.json" "$TMP/app-files.txt" || { log "check_waiting_sent $1: queue file gone"; return 0; }
     sleep 1
   done
   log "check_waiting_sent $1: FAIL queue file still there"; FAILED=1
@@ -505,7 +505,7 @@ update_from_22() {
     { log "update_from_22 ($mode): FAIL (PC-N did not start)"; FAILED=1; return; }
   name=$(curl -sf "http://127.0.0.1:18774/api/v1/info" | "$PY" -c 'import json,sys; print(json.load(sys.stdin)["name"])')
   if (cd "$ROOT" && timeout "$limit" "$PY" "$CI/update_from_22.py" --mode "$mode" --new-apk "${FERRY_RELEASE_APK:-$ROOT/release-apk/Ferry.apk}" \
-        --out "$OUT" --pc-addr 10.0.2.2:18774 --pc-name "$name" --pc-dir "$TMP/N" --pc-tree "$TMP/N-tree") > "$OUT/update_from_22.txt" 2>&1; then
+        --out "$OUT" --pc-addr 10.0.2.2:18774 --pc-name "$name" --pc-dir "$TMP/N" --pc-tree "$TMP/N-tree" --pc-pid "${PC_PID[N]}") > "$OUT/update_from_22.txt" 2>&1; then
     log "update_from_22 ($mode): PASS"
   else
     log "update_from_22 ($mode): FAIL"; FAILED=1
