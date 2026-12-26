@@ -26,6 +26,10 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "${{ matrix.py }}" }
       - run: python -m pip install pytest
+      - name: Shortcuts made by Windows (once, for testdata/v2.3/lnk)
+        if: matrix.os == 'windows-latest' && matrix.py == '3.13'
+        env: { PYTHONIOENCODING: utf-8 }
+        run: python tests/lnk_windows.py
       - run: python -m pytest -q -ra --junitxml=pytest.xml
       - name: tools tests (third pytest root, 2.1 CP124)
         working-directory: .
