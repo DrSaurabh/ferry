@@ -47,6 +47,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -744,7 +745,10 @@ private fun CopyLine(s: app.ferry.cast.CastSession) {
     val cp = s.copy
     val name = cp?.name ?: ""
     val pct = if (cp != null && cp.size > 0) "${(cp.got * 100 / cp.size).coerceIn(0, 100)} %" else ""
+    val many = !install && s.count > 1 // 2.3 Ph50: Send to a TV that still has 2.2
     val text = when {
+        many && s.phase != CastPhase.Ended -> stringResource(R.string.copy_running_n, minOf(s.copied + 1, s.count), s.count, name, pct)
+        many && s.problem == null && cp?.state == app.ferry.core.model.CopyInfo.OK -> pluralStringResource(R.plurals.copy_done_n, s.count, s.count)
         s.phase != CastPhase.Ended -> if (install) stringResource(R.string.tv_update_sending, pct) else stringResource(R.string.copy_running, name, pct)
         s.problem == app.ferry.cast.CastProblem.OldTv -> stringResource(if (install) R.string.tv_update_old_tv else R.string.copy_old_tv)
         cp?.state == app.ferry.core.model.CopyInfo.OK -> stringResource(R.string.copy_done, name)
@@ -756,8 +760,9 @@ private fun CopyLine(s: app.ferry.cast.CastSession) {
         s.problem == app.ferry.cast.CastProblem.NotInFront -> stringResource(R.string.ctl_not_foreground)
         else -> stringResource(R.string.copy_failed, name.ifEmpty { "it" })
     }
-    if (s.phase == CastPhase.Ended && s.problem != null) LogError(text)
-    Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("ctl-copy"))
+    val part = if (many && s.phase == CastPhase.Ended && s.problem != null && s.problem != app.ferry.cast.CastProblem.OldTv) stringResource(R.string.copy_part, s.copied, s.count) + " " else ""
+    if (s.phase == CastPhase.Ended && s.problem != null) LogError(part + text)
+    Text(part + text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("ctl-copy"))
 }
 
 /** M3 (Ph32, design §6.6): "TV: Living room ▾" when more than one TV answered; the pick is the default from now on. */

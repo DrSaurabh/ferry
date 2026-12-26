@@ -46,6 +46,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.ferry.AppGraph
 import app.ferry.R
+import app.ferry.core.device.Device
 import app.ferry.core.upload.EngineState
 import app.ferry.core.upload.ItemRow
 import app.ferry.core.upload.ItemStatus
@@ -100,7 +101,8 @@ fun TransferScreen(nav: Navigator, vm: TransferViewModel = viewModel()) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // Back during a send goes Home; the send continues (design §5.1).
-        PhoneTopBar(stringResource(R.string.transfer_title), showBack = nav.stack.size > 1)
+        val away = front?.target?.takeIf { it.type != Device.PC } // 2.3 Ph50: a phone or TV is called by its name
+        PhoneTopBar(if (away == null) stringResource(R.string.transfer_title) else stringResource(R.string.transfer_title_to, away.key.name), showBack = nav.stack.size > 1)
         // Notifications refused at setup (U2, PO16b): one line with Fix, never a pop-up.
         var notifMissing by remember { mutableStateOf(notificationsMissing(ctx)) }
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { notifMissing = notificationsMissing(ctx) }
@@ -124,7 +126,9 @@ fun TransferScreen(nav: Navigator, vm: TransferViewModel = viewModel()) {
     val wrongAsked by AppGraph.wrongFromNotification.collectAsState()
     if (wrongAsked) WrongDialog("send_notification") { AppGraph.wrongFromNotification.value = false }
     confirmCancel?.let { run ->
-        app.ferry.ui.overlay.CancelConfirmOverlay(onYes = { SendCoordinator.cancel(ctx, run) }, onClose = { confirmCancel = null })
+        val to = runs.firstOrNull { it.id == run }?.target
+        app.ferry.ui.overlay.CancelConfirmOverlay(onYes = { SendCoordinator.cancel(ctx, run) }, onClose = { confirmCancel = null },
+            device = to?.takeIf { it.type != Device.PC }?.key?.name)
     }
 }
 

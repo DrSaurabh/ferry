@@ -114,7 +114,7 @@ object Notifications {
         val extras = w.summaryExtras(s, pcName, deviceType)
         val b = NotificationCompat.Builder(ctx, FerryApp.CH_RESULTS)
             .setSmallIcon(R.drawable.ic_stat_ferry)
-            .setContentTitle(w.summary(s, pcName))
+            .setContentTitle(w.summary(s, pcName, deviceType))
             .setAutoCancel(true)
             .setContentIntent(openTransfer(ctx))
         if (extras.isNotEmpty()) {

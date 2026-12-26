@@ -39,6 +39,8 @@ data class CastSession(
     val copy: app.ferry.core.model.CopyInfo? = null,
     /** B7 (CO201): more was picked than the TV takes in one go; it has the first part ([count] = what it has). */
     val cut: Boolean = false,
+    /** 2.3 Ph50: of several files to copy, this many are on the TV; [count] = all of them. */
+    val copied: Int = 0,
 )
 
 /** What the picker hands to CastService (in-process, like the send hand-over [CP8]). */

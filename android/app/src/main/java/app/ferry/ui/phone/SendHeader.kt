@@ -52,7 +52,6 @@ fun SendHeader(nav: Navigator) {
             Text(app.ferry.ui.common.statusText(conn), Modifier.padding(start = 8.dp).testTag("status"),
                 style = MaterialTheme.typography.bodyMedium, maxLines = 2)
         }
-        PcChooserChip("send") // M3 (Ph32): more than one PC at home → "PC: <name> ▾"
         // Ph15 (M5, PO16b): a send waits in the queue: "1 send waiting for <PC> · Cancel" (+ battery Fix). 2.3 (PR4): a line for
         // each PC that something waits for; not for what is being sent or in line right now (the Transfer screen shows that).
         val queues by AppGraph.sendQueues.queues.collectAsState()

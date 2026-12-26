@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -168,7 +169,7 @@ fun FerryChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: M
     FilterChip(
         selected = selected,
         onClick = onClick, // tap-id: caller
-        label = { Text(label) },
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         modifier = modifier,
         enabled = enabled,
         shape = FerryTokens.shapeS,
@@ -226,20 +227,26 @@ fun FerryListRow(
     subtitle: String? = null,
     @DrawableRes icon: Int? = null,
     onClick: (() -> Unit)? = null,
+    /** 2.3 Ph50: the one of a list that is in use: filled, with a tick. */
+    selected: Boolean = false,
     trailing: @Composable (RowScope.() -> Unit)? = null,
 ) {
     val shape = FerryTokens.shapeM
-    val base = modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape).background(MaterialTheme.colorScheme.surfaceContainer, shape)
+    val c = MaterialTheme.colorScheme
+    val base = modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape).background(if (selected) c.primaryContainer else c.surfaceContainer, shape)
     val m = if (null == onClick) base
     else base.ferryFocus(shape, FocusKind.Button).clickable(onClick = onClick) // tap-id: caller
     Row(m.padding(horizontal = FerryTokens.space16, vertical = FerryTokens.space12), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(FerryTokens.space16)) {
-        if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        val second = if (selected) c.onPrimaryContainer else c.onSurfaceVariant
+        if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = second)
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                color = if (selected) c.onPrimaryContainer else Color.Unspecified)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = second)
         }
         trailing?.invoke(this)
+        if (selected) Icon(painterResource(R.drawable.ic_check_circle), contentDescription = stringResource(R.string.choose_current), tint = second)
     }
 }
 

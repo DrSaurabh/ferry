@@ -34,6 +34,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,8 +57,12 @@ import app.ferry.media.MediaThumb
 import app.ferry.media.PickerBack
 import app.ferry.media.PickerLogic
 import app.ferry.media.PickerMode
+import app.ferry.media.Prepared
 import app.ferry.media.SendRequest
+import app.ferry.core.FerryJson
+import app.ferry.core.device.Device
 import app.ferry.core.fs.SendDest
+import app.ferry.core.upload.UploadTarget
 import app.ferry.net.ConnectionState
 import app.ferry.ui.common.FerryButton
 import app.ferry.ui.common.FerryTonalButton
@@ -70,6 +75,7 @@ import app.ferry.ui.common.MissingPermissionBanner
 import app.ferry.ui.common.PartialAccessBanner
 import app.ferry.ui.common.PhoneTopBar
 import app.ferry.ui.common.SendFlow
+import app.ferry.ui.common.SendTo
 import app.ferry.ui.common.logDialog
 import app.ferry.ui.common.onClickLogged
 import app.ferry.ui.common.rememberMediaGate
@@ -103,6 +109,10 @@ fun SendScreen(
     onLayer: (Boolean) -> Unit = {},
     /** Ph35 (design §3.1/§3.3, B262): "Play on TV" of the Send tab; the picks (one kind) and the first one's name. */
     onTv: ((List<MediaPick>, String) -> Unit)? = null,
+    /** 2.3 Ph50: the device Send goes to; null = the cast pickers, which never send. */
+    to: SendToViewModel? = null,
+    /** 2.3 Ph50: these files go to a TV that still has 2.2 (its copy, as today). */
+    onCopy: (Device, Prepared) -> Unit = { _, _ -> },
 ) {
     val ctx = LocalContext.current
     val app = ctx.applicationContext as Application
@@ -119,9 +129,13 @@ fun SendScreen(
     DisposableEffect(Unit) {
         onDispose {
             onLayer(false)
-            if (nav.stack.none { it is Screen.Picker }) vm.reset()
+            if (nav.stack.none { it is Screen.Picker }) {
+                vm.reset()
+                to?.picking = false
+            }
         }
     }
+    LaunchedEffect(selecting) { to?.picking = selecting }
     var albumsOpen by remember { mutableStateOf(false) }
     // Back (top or system, one path H69; M233). The album list and the preview register their own handlers later.
     BackHandler {
@@ -137,13 +151,24 @@ fun SendScreen(
     val flow = rememberSendFlow(
         onStarted = { vm.sent(); nav.pop(); nav.push(Screen.Transfer) },
         // 2.2 (X3, Ph27b): the Send tab sends to the chosen PC folder; the cast pickers never send.
-        dest = if (mode == PickerMode.Send) ({ SendTarget.resolve(AppGraph.connection.state.value) }) else null,
+        dest = if (mode == PickerMode.Send) ({ to?.settled(); SendTarget.resolve(AppGraph.connection.state.value) }) else null,
+        to = { to?.target() },
+        onCopy = { tv, p -> vm.sent(); onCopy(tv, p) },
     )
     val conn by AppGraph.connection.state.collectAsState()
     val pcName = (conn as? ConnectionState.Connected)?.name
     val pc = (conn as? ConnectionState.Connected)?.key
     var chosenDest by remember(pc?.key) { mutableStateOf(SendTarget.chosen(pc)) }
     var chooserOpen by remember { mutableStateOf(false) }
+    var sheetOpen by remember { mutableStateOf(false) }
+    // 2.3 Ph50: the chosen phone or TV, or the PC that is being connected to, by the name its row has in the sheet
+    val device = to?.device?.collectAsState()?.value
+    val switching = to?.switching?.collectAsState()?.value
+    val found by AppGraph.devices.list.collectAsState()
+    val deviceName = device?.let { d ->
+        val rows = SendTargetRule.rows(found, conn.pcRow()).let { r -> if (r.any { it.key.key == d.key.key }) r else r + d }
+        SendTargetRule.names(rows)[SendTargetRule.ticked(rows, d.key)]
+    }
     // Design §3.4: a remembered folder that is gone → the chip shows the inbox and a one-line note.
     var destGone by remember(pc?.key) { mutableStateOf(false) }
     LaunchedEffect(pc?.key) {
@@ -152,7 +177,7 @@ fun SendScreen(
         }
     }
     val root = nav.stack.size == 1
-    val otherFiles = rememberOtherFiles(onStarted = { nav.push(Screen.Transfer) })
+    val otherFiles = rememberOtherFiles(to, onCopy, onStarted = { nav.push(Screen.Transfer) })
     val shownAlbum = album?.let { id -> lib.albums.firstOrNull { it.bucketId == id } }
     val entries = remember(lib, album) { vm.grid(lib, album) }
     val cells = remember(entries) { entries.mapNotNull { (it as? GridEntry.Cell)?.item } }
@@ -221,9 +246,9 @@ fun SendScreen(
                     modifier = Modifier.testTag("album-chip"),
                 )
                 // 2.2 (X3): "To: <PC> › <folder> ▾" next to the album chip (carry-note Ph24a); not for a 2.1 PC.
-                if (mode == PickerMode.Send) DestinationChip(conn, chosenDest) { chooserOpen = true }
+                if (to != null) DestinationChip(conn, chosenDest, deviceName ?: switching?.name, Modifier.weight(1f, fill = false)) { sheetOpen = true }
             }
-            if (destGone && mode == PickerMode.Send) {
+            if (destGone && device == null && mode == PickerMode.Send) {
                 Text(stringResource(R.string.dest_fallback_note), Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("dest-note"),
                     style = MaterialTheme.typography.bodySmall)
             }
@@ -257,8 +282,11 @@ fun SendScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val sendMode = mode == PickerMode.Send
                     FerryButton(onClick = onClickLogged(if (sendMode) "send" else "cast") { send(vm.picks()) }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
-                        Text(if (sendMode) stringResource(R.string.picker_send_n, sel.size) else stringResource(R.string.picker_play),
-                            style = MaterialTheme.typography.titleMedium)
+                        Text(when {
+                            !sendMode -> stringResource(R.string.picker_play)
+                            deviceName != null -> stringResource(R.string.picker_send_n_to, sel.size, deviceName)
+                            else -> stringResource(R.string.picker_send_n, sel.size)
+                        }, style = MaterialTheme.typography.titleMedium)
                     }
                     if (onTv != null && !picksMixed) FerryTonalButton(onClick = onClickLogged("send.tv") { toTv(vm.picks()) },
                         modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("picker-tv")) {
@@ -284,6 +312,9 @@ fun SendScreen(
             })
         }
         val chooserApi = SendTarget.api(conn)
+        if (sheetOpen && to != null) {
+            SendToSheet(to, conn, onFolder = if (chooserApi == null) null else { { chooserOpen = true } }, onClose = { sheetOpen = false })
+        }
         if (chooserOpen && chooserApi != null && pc != null && pcName != null) {
             val firstMs = sel.firstOrNull()?.let { id -> lib.byId[id]?.dateModifiedS?.times(1000) }
             FolderChooser(
@@ -302,6 +333,7 @@ fun SendScreen(
                 onToggle = { vm.toggle(it.id, "preview") },
                 actionLabel = { n ->
                     if (mode != PickerMode.Send) ctx.getString(R.string.picker_play)
+                    else if (deviceName != null) { if (n > 0) ctx.getString(R.string.picker_send_n_to, n, deviceName) else ctx.getString(R.string.picker_send_to, deviceName) }
                     else if (n > 0) ctx.getString(R.string.picker_send_n, n) else ctx.getString(R.string.picker_send)
                 },
                 actionTap = if (mode == PickerMode.Send) "send" else "cast",
@@ -420,13 +452,19 @@ private fun AlbumRow(name: String, count: Int, a: Album?, chosen: Boolean, onOpe
 
 /** "Other files" (2.1 Home's "Send other files", A19): documents, APKs… through the system chooser. */
 @Composable
-private fun rememberOtherFiles(onStarted: () -> Unit): Pair<SendFlow, () -> Unit> {
-    val flow = rememberSendFlow(onStarted = { onStarted() })
+private fun rememberOtherFiles(to: SendToViewModel?, onCopy: (Device, Prepared) -> Unit, onStarted: () -> Unit): Pair<SendFlow, () -> Unit> {
+    val flow = rememberSendFlow(onStarted = { onStarted() }, to = { to?.target() }, onCopy = onCopy)
+    // 2.3 Ph50 (rule 0): the device shown when the chooser was opened; it may stay open for long, and Ferry may end meanwhile
+    var tapped by rememberSaveable { mutableStateOf("") }
     val choose = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments(),
     ) { uris ->
         AppGraph.log("send", "documents chosen: ${uris.size}")
-        if (uris.isNotEmpty()) flow.send(SendRequest.Uris(uris, "documents"))
+        val device = tapped.takeIf { it.isNotEmpty() }?.let { runCatching { FerryJson.decodeFromString(Device.serializer(), it) }.getOrNull() }
+        if (uris.isNotEmpty()) flow.send(SendRequest.Uris(uris, "documents"), device?.let { d -> SendTo(UploadTarget.of(d.key, d.type), d.takeIf { it.byCopy }) })
     }
-    return flow to { choose.launch(arrayOf("*/*")) }
+    return flow to {
+        tapped = to?.device?.value?.let { FerryJson.encodeToString(Device.serializer(), it) } ?: ""
+        choose.launch(arrayOf("*/*"))
+    }
 }

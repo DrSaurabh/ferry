@@ -16,9 +16,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
 import java.io.IOException
 
 /** 2.3 (design §1.3): one device on the home network as it described itself. Only what it can do is offered. */
+@Serializable
 data class Device(
     val key: DeviceKey,
     /** pc | tv | phone */

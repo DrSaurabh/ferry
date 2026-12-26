@@ -1,5 +1,6 @@
 package app.ferry.ui.phone
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.ferry.AppGraph
 import app.ferry.R
@@ -45,6 +48,7 @@ import app.ferry.ui.nav.Screen
 import app.ferry.ui.nav.Tab
 import app.ferry.ui.nav.TabNavigator
 import app.ferry.ui.phone.more.MoreScreen
+import app.ferry.ui.phone.send.SendToViewModel
 import app.ferry.ui.tv.CastSinkImpl
 import app.ferry.ui.tv.TvCastScreen
 
@@ -58,6 +62,10 @@ import app.ferry.ui.tv.TvCastScreen
 fun PhoneRoot(tabs: TabNavigator, onLeave: () -> Unit) {
     val ctx = LocalContext.current
     val castVm: CastViewModel = viewModel() // shared by the controller, Browse and the cast pickers
+    // 2.3 Ph50 (design §1.5): a chosen phone or TV goes when Ferry was away for long, whatever tab is shown
+    val sendTo: SendToViewModel = viewModel()
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { sendTo.left(SystemClock.elapsedRealtime()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { sendTo.back(SystemClock.elapsedRealtime()) }
     tabs.onLeave = onLeave
     // Back at a tab root (the screens' own handlers pop inside a tab): other tab → Send; Send root → leave Ferry.
     // Registered before the screens' handlers, so a screen that handles Back itself wins.
@@ -76,7 +84,7 @@ fun PhoneRoot(tabs: TabNavigator, onLeave: () -> Unit) {
                 // One saved-state slot per tab and stack depth (a screen keeps its scroll when it is shown again).
                 key(tab, nav.stack.size) {
                     saved.SaveableStateProvider("${tab.name}/${nav.stack.size}/${s.logName}") {
-                        TabScreen(tabs, nav, s, castVm, ctx)
+                        TabScreen(tabs, nav, s, castVm, sendTo, ctx)
                     }
                 }
                 app.ferry.ui.phone.controller.TooLargeDialog(castVm) // U7, over the picker
@@ -98,7 +106,7 @@ private fun toTv(tabs: TabNavigator, castVm: CastViewModel, p: TvPending) {
 }
 
 @Composable
-private fun TabScreen(tabs: TabNavigator, nav: Navigator, s: Screen, castVm: CastViewModel, ctx: android.content.Context) {
+private fun TabScreen(tabs: TabNavigator, nav: Navigator, s: Screen, castVm: CastViewModel, sendTo: SendToViewModel, ctx: android.content.Context) {
     when (s) {
         Screen.Welcome -> WelcomeScreen(onDone = {
             tabs.welcomeDone()
@@ -128,6 +136,14 @@ private fun TabScreen(tabs: TabNavigator, nav: Navigator, s: Screen, castVm: Cas
             },
             header = if (s.mode == PickerMode.Send && nav.stack.size == 1) { { SendHeader(nav) } } else null,
             onLayer = { open -> tabs.setLayer(tabs.tabOfNav(nav), open) },
+            to = sendTo.takeIf { s.mode == PickerMode.Send },
+            onCopy = { tv, files ->
+                castVm.startCopies(ctx, tv, files) {
+                    // as "A file for the TV" of 2.2: the controller shows how the copy goes
+                    tabs.select(Tab.Tv)
+                    tabs.nav.popTo(Screen.Controller)
+                }
+            },
         )
         else -> Unit // TV screens never reach the phone root
     }

@@ -29,6 +29,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.ferry.AppGraph
 import app.ferry.R
+import app.ferry.core.device.Device
+import app.ferry.core.upload.UploadTarget
 import app.ferry.media.Prepared
 import app.ferry.media.SendCoordinator
 import app.ferry.media.SendRequest
@@ -45,6 +47,8 @@ import kotlinx.coroutines.launch
  * dialog sends nothing (`onCancelled`). Call [send] to begin; place [Overlay] on top of the screen.
  */
 class SendFlow internal constructor() {
+    /** 2.3 Ph50: asked once, when Send is tapped; null = the PC the phone shows. */
+    internal var to: () -> SendTo? = { null }
     internal var preparing by mutableStateOf(false)
     internal var pending by mutableStateOf<Pair<SendRequest, Prepared>?>(null)
     internal var again: SendRequest? = null
@@ -55,13 +59,14 @@ class SendFlow internal constructor() {
     /** 2.2 (X3, Ph27b): where this send goes, resolved while preparing (null = the Ferry inbox). */
     internal var dest: app.ferry.core.fs.FsLoc? = null
     /** 2.3 (rule 0): the device that was shown when Send was tapped; a change while preparing or asking doesn't touch it. */
-    internal var target: app.ferry.core.upload.UploadTarget? = null
+    internal var target: SendTo? = null
     /** [dest] was asked for this tap already (the question about locations comes back to the same send). */
     internal var destKnown = false
 
-    fun send(req: SendRequest) {
+    /** [chosen] = the device this send was tapped for, when that is longer ago than now (the system's file chooser was open meanwhile). */
+    fun send(req: SendRequest, chosen: SendTo? = null) {
         if (preparing) return
-        target = AppGraph.pcTarget()
+        target = chosen ?: to() ?: SendTo(AppGraph.pcTarget())
         destKnown = false
         sender(req)
     }
@@ -71,22 +76,40 @@ class SendFlow internal constructor() {
     fun Overlay() = overlay()
 }
 
+/**
+ * 2.3 Ph50 (rule 0): the device a send goes to, fixed at the tap. [copy] = it is a TV that still has 2.2: it gets 2.2's copy
+ * behind the same button (design §2.4), one file after the other, no run.
+ */
+class SendTo(val target: UploadTarget, val copy: Device? = null)
+
 @Composable
 fun rememberSendFlow(
     onStarted: (Prepared) -> Unit,
     onCancelled: () -> Unit = {},
     /** 2.2 (X3): the Send tab's destination (Ph27b); null provider = the Ferry inbox (shares, Other files). */
     dest: (suspend () -> app.ferry.core.fs.FsLoc?)? = null,
+    /** 2.3 Ph50: what the Send tab's chip says; not given = the PC the phone shows (shares from other apps). */
+    to: () -> SendTo? = { null },
+    /** 2.3 Ph50: called instead of [onStarted]: the prepared files go to this 2.2 TV by copy. */
+    onCopy: (Device, Prepared) -> Unit = { _, _ -> },
 ): SendFlow {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val started by rememberUpdatedState(onStarted)
     val cancelled by rememberUpdatedState(onCancelled)
+    val copying by rememberUpdatedState(onCopy)
     val flow = remember { SendFlow() }
+    flow.to = to
 
     fun begin(p: Prepared) {
         flow.askedAlready = false
-        SendCoordinator.start(ctx, p, flow.dest, flow.target ?: AppGraph.pcTarget())
+        val target = flow.target ?: SendTo(AppGraph.pcTarget())
+        val tv = target.copy
+        if (tv != null) {
+            copying(tv, p)
+            return
+        }
+        SendCoordinator.start(ctx, p, flow.dest, target.target)
         if (p.loseLocationNote) Toast.makeText(ctx.applicationContext, R.string.lose_location_note, Toast.LENGTH_LONG).show()
         started(p)
     }
@@ -98,7 +121,8 @@ fun rememberSendFlow(
                 val p = try {
                     if (!flow.destKnown) flow.dest = try {
                         // the folder is asked of the PC in use: if that is another one by now, it isn't a folder of this send
-                        dest?.invoke()?.takeIf { AppGraph.pcTarget().key.key == flow.target?.key?.key }
+                        if (flow.target?.target?.type != Device.PC) null // a phone or TV has no folders to choose
+                        else dest?.invoke()?.takeIf { AppGraph.pcTarget().key.key == flow.target?.target?.key?.key }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -134,7 +158,7 @@ fun rememberSendFlow(
         flow.again?.let { r ->
             flow.again = null
             flow.askedAlready = true
-            flow.send(r)
+            flow.sender(r) // the same send: its device stays the one of the tap
         }
     }
     flow.overlay = {
