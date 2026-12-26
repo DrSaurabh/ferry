@@ -207,9 +207,10 @@ def test_a_marker_ferry_did_not_write(pc, stick, marker):
     assert e.value.reason == "foreign" and tree(stick) == before
 
 
-def test_random_drives(pc, stick, tmp_path):
+def test_random_drives(stick, tmp_path):
     """Any mix of foreign files on places of Ferry: every one of them is there afterwards, byte for byte."""
-    places, new = sorted(pc.plan()), Pc(tmp_path / "pc2", "2.3.501", runtime=b"rt2")
+    pc, new = Pc(tmp_path / "pc", modules=FEW), Pc(tmp_path / "pc2", "2.3.501", runtime=b"rt2", modules=FEW)
+    places = sorted(pc.plan())
     rnd = random.Random(43)
     for i in range(40):
         shutil.rmtree(str(stick))
