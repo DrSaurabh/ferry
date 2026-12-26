@@ -115,6 +115,9 @@ class PhoneScreenshotTour {
             SendHelpers.waitText(trial)
             assertTrue("Trial logging is on by default (H55)", AppGraph.prefs.logDetailed)
             shot("settings-logging")
+            // 2.3 Ph47: what others can see while Ferry is open, said in one line.
+            PhoneNav.scrollToText(ctx.getString(R.string.share_note))
+            shot("settings-share")
 
             // ---- Ph11b (L4): the Send tab's ⋮ → "Feedback" → the dialog; Skip writes the marker.
             go(sc, PhoneNav.sendRoot)
