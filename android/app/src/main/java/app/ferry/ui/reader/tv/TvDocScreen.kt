@@ -102,6 +102,7 @@ private fun TvPdfScreen(s: Screen.TvDoc, cast: Boolean, onBack: () -> Unit) {
     val ctx = LocalContext.current
     var ui by remember(s) { mutableStateOf<DocUi>(DocUi.Loading) }
     val gone = remember(s) { java.util.concurrent.atomic.AtomicBoolean(false) }
+    val at = remember(s) { PdfPlace() }
     LaunchedEffect(s) {
         val got = withContext(Dispatchers.IO) { load(ctx.cacheDir, s, cast, gone) }
         if (got is DocUi.Pdf) AppGraph.books.get(got.key)?.let { kept ->
@@ -122,7 +123,6 @@ private fun TvPdfScreen(s: Screen.TvDoc, cast: Boolean, onBack: () -> Unit) {
     }
     val pdf = ui as? DocUi.Pdf
     val pages = pdf?.pages?.count ?: 0
-    val at = remember(s) { PdfPlace() }
     val zoom = remember(s) { TvZoom(if (cast) "tv_cast_doc" else "tv_doc", onFit = { at.full = false }) }
     zoom.Shown()
     var viewW by remember { mutableIntStateOf(0) }
