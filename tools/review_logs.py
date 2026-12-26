@@ -968,6 +968,8 @@ def summary(devices, pc_lines):
                 c["PC: files without location (B12)"] += int(m.group(1))
         elif txt.startswith("WARNING"):
             c["PC: warnings"] += 1
+        elif re.match(r"shortcut result=(unreadable|windows_item)\b", txt):      # 2.3 Ph42: is an item-list reader needed?
+            c["PC: shortcuts Ferry can't read"] += 1
     return days
 
 

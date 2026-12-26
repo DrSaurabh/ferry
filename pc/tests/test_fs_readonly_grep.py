@@ -10,7 +10,7 @@ import pytest
 import ferry
 from helpers import ROOT
 
-FS_MODULES = ["fsguard.py", "fsapi.py"]
+FS_MODULES = ["fsguard.py", "fsapi.py", "lnk.py"]
 FORBIDDEN_CALLS = {"remove", "unlink", "rename", "renames", "replace", "rmdir", "removedirs", "rmtree", "move",
                    "mkdir", "makedirs", "copy", "copy2", "copyfile", "copytree", "chmod", "chown", "utime", "truncate",
                    "ftruncate", "link", "symlink", "startfile", "system", "popen", "spawnl", "spawnv", "execv",
@@ -77,7 +77,8 @@ def test_shutil_only_for_disk_usage():
 def test_fs_routes_are_read_only():
     fs = {p: n for p, n in ferry.ROUTES_EXACT.items() if p.startswith("/api/v1/fs/")}
     assert set(fs) == {"/api/v1/fs/roots", "/api/v1/fs/list", "/api/v1/fs/file", "/api/v1/fs/hash",
-                       "/api/v1/fs/thumb", "/api/v1/fs/search", "/api/v1/fs/mkdir"}
+                       "/api/v1/fs/thumb", "/api/v1/fs/search", "/api/v1/fs/mkdir",
+                       "/api/v1/fs/shortcut"}                                       # 2.3 Ph42
     assert set(fs.values()) & ferry.POST_ROUTES == {"fs_mkdir"}
 
 

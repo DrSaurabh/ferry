@@ -74,7 +74,7 @@ VERSION_JSON = "version.json"    # 2.2 (CP203): package.py writes {"version":"2.
 PROTOCOL = 2
 CAPABILITIES = ["receive", "outbox", "check_batch", "app_update", "discovery", "logs", "sha256_trailer",
                 "fs", "dest",                               # 2.2: explorer (Ph25a), send to any folder (Ph25b, X3)
-                "upload", "loc"]                            # 2.3 (Ph38)
+                "upload", "loc", "shortcuts"]               # 2.3 (Ph38, Ph42)
 DEFAULT_PORT = 8765
 CHUNK = 1 << 20                  # 1 MiB
 SOCKET_TIMEOUT = 60              # seconds of silence before a connection is dropped
@@ -2832,6 +2832,7 @@ ROUTES_EXACT = {
     "/api/v1/fs/roots": "fs_roots", "/api/v1/fs/list": "fs_list",      # 2.2 explorer, read only (§8.4, S3)
     "/api/v1/fs/file": "fs_file", "/api/v1/fs/hash": "fs_hash",
     "/api/v1/fs/thumb": "fs_thumb", "/api/v1/fs/search": "fs_search",  # 2.2 Ph25b (§8.4, M205, X5)
+    "/api/v1/fs/shortcut": "fs_shortcut",                              # 2.3 Ph42 (design 6)
     "/api/v1/fs/mkdir": "fs_mkdir",                                    # 2.2 Ph25b (§8.3, X3): the only fs writer
     "/api/v1/pc-bundle": "api_pc_bundle",                              # 2.2 (M1)
 }
@@ -3459,6 +3460,9 @@ class FerryHandler(BaseHTTPRequestHandler):
 
     def fs_hash(self) -> None:
         fsapi.hash_(self)
+
+    def fs_shortcut(self) -> None:
+        fsapi.shortcut(self)
 
     def fs_thumb(self) -> None:
         fsapi.thumb(self)

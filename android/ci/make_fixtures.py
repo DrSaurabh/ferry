@@ -270,9 +270,19 @@ def fs_tree(dest, photos=600):
         z.writestr("c1.xhtml", '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Chapter one.</p></body></html>')
     write("Apps/Test.apk", b"PK\x03\x04 not a real apk")
     write(".hidden-file.txt", b"hidden")                     # off Windows a dot-name counts as hidden (B265)
-    write("Shortcut to notes.lnk", b"L\x00\x00\x00 fake shortcut")
+    write("Shortcut to notes.lnk", lnk_maker().local("T:\\Documents\\notes.txt"))      # 2.3 Ph42: a real one
     write(".config/settings.txt", b"dot-folder")
     return dest
+
+
+def lnk_maker():
+    """2.3 Ph42: pc/tests/lnk_maker.py, which builds Windows shortcuts."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "pc", "tests"))
+    try:
+        import lnk_maker as m
+        return m
+    finally:
+        sys.path.pop(0)
 
 
 def update_tree(dest):
