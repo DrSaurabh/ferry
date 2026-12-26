@@ -42,3 +42,26 @@ input[type=text]{width:190px}
 .qr{background:#fff;width:220px;height:220px;padding:0;border-radius:8px}
 .qr svg{width:100%;height:100%;display:block}
 .big{font-size:48px;font-weight:600;letter-spacing:.5px;margin:8px 0;color:var(--primary);word-break:break-all}
+/* Devices (2.3 Ph40, design 5.2). Names come from other devices: `isolate` keeps one that is written from right to left in its place */
+.dev{border:2px solid transparent}
+.dev.drop{border-color:var(--primary);background:var(--container)}
+.dev_head{display:flex;align-items:center;gap:14px}
+.dev_head .btns{flex:none}
+.dev_icon{flex:none;width:48px;height:48px;border-radius:10px;background:var(--high);display:flex;align-items:center;justify-content:center}
+.dev_icon svg{width:24px;height:24px;fill:var(--primary)}
+.dev_who{flex:1;min-width:0}
+.dev_who h2{font-size:17px;margin:0;overflow-wrap:anywhere;unicode-bidi:isolate}
+.dev_who p{margin:0;font-size:13.5px}
+.dev_line{display:flex;gap:6px;margin:14px 0 6px}
+.dev_line span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dev_line small{color:var(--onv);flex:none}
+.dev_line .dev_count{color:var(--on);font-size:inherit}
+.dev_line .dev_pct{margin-left:auto;padding-left:8px}
+.dev_bar{appearance:none;-webkit-appearance:none;display:block;width:100%;height:8px;border:0;border-radius:4px;overflow:hidden;background:var(--high);margin:0 0 8px}
+.dev_bar::-webkit-progress-bar{background:var(--high)}
+.dev_bar::-webkit-progress-value{background:var(--primary);border-radius:4px}
+.dev_bar::-moz-progress-bar{background:var(--primary)}
+.dev_sum{margin:14px 0 8px}
+.dev_failed p{margin:6px 0 2px}
+.dev_failed ul{margin:0 0 8px;padding:0 0 0 20px;color:var(--onv);max-height:180px;overflow:auto;overflow-wrap:anywhere}
+.dev_failed li{unicode-bidi:isolate}

@@ -58,5 +58,5 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 12 Bad requests are refused, never crash | stream limits, 411, 413, 503, 507 | `FsFuzzTest`: fuzz list of 2.2 against `FsRoutes` | 44 | android 51843146598 |
 | 12 Bad requests are refused, never crash | stream limits, 411, 413, 503, 507 | `TvShareTest`: full → 507, above 2 GB → 413 | 53 |  |
 | 13 Pages from other devices can't act in the window | D§5.3 headers and inline list | `test_inline_headers.py`: `nosniff` and `sandbox` on `fs/file` and outbox | 38 | pc 51853984951 |
-| 13 Pages from other devices can't act in the window | D§5.3 headers and inline list | `test_local_peer.py`: hostile device name is only text | 40 |  |
+| 13 Pages from other devices can't act in the window | D§5.3 headers and inline list | `test_local_peer.py`: hostile device name is only text | 40 | pc 51891687669 |
 | 13 Pages from other devices can't act in the window | D§5.3 headers and inline list | `test_local_peer.py`: `.html` and `.svg` from a peer stay attachments | 41 |  |

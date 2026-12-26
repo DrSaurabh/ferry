@@ -12,12 +12,13 @@
 <nav class="side" aria-label="Sections">
   <div class="brand"><img src="/favicon.svg" alt="" width="32" height="32"><span>Ferry</span></div>
   <button class="nav on" data-sec="status" id="nav_status">Status</button>
+  <button class="nav" data-sec="devices" id="nav_devices">Devices</button>
   <button class="nav" data-sec="folders" id="nav_folders">Folders</button>
   <button class="nav" data-sec="add" id="nav_add">Add a device</button>
   <button class="nav" data-sec="settings" id="nav_settings">Settings</button>
   <button class="nav" data-sec="logs" id="nav_logs">Logs</button>
   <button class="nav" data-sec="about" id="nav_about">About</button>
-  <div class="foot">Ferry {{VERSION}}<br>Closing this window keeps Ferry running in the tray.</div>
+  <div class="foot">Ferry {{VERSION}}<span id="tray_line"><br>Closing this window keeps Ferry running in the tray.</span></div>
 </nav>
 <main>
   <div id="problems" class="banner warn" hidden></div>
@@ -37,6 +38,37 @@
       <div class="card"><h2>Devices seen</h2><ul id="devices" class="list"><li class="muted">None yet</li></ul></div>
       <div class="card"><h2>Recent</h2><ul id="recent" class="list"><li class="muted">Nothing yet</li></ul></div>
     </div>
+  </section>
+
+  <section id="sec_devices" hidden>
+    <h1>Devices</h1>
+    <p class="sub">Send files to another device. Files can also be dropped on a card.</p>
+    <div id="dev_cards"></div>
+    <p id="dev_empty" class="card" role="status">Looking for other devices…</p>
+    <p class="muted">Phones show up while Ferry is open on their screen.<br>To let a phone fetch something later, put it into Ferry outbox.</p>
+    <template id="t_device">
+      <div class="card dev" role="group">
+        <div class="dev_head">
+          <span class="dev_icon"></span>
+          <div class="dev_who"><h2 class="dev_name"></h2><p class="muted dev_type"></p></div>
+          <div class="btns"><button class="dev_send primary">Send files</button><button class="dev_cancel" hidden>Cancel</button></div>
+          <input class="dev_pick" type="file" multiple hidden>
+        </div>
+        <div class="dev_run" hidden>
+          <p class="dev_line"><span class="dev_what"></span><small class="dev_count"></small><small class="dev_pct"></small></p>
+          <progress class="dev_bar" max="100" value="0" aria-label="Progress"></progress>
+          <p class="muted">Keep this window open until it's done.</p>
+        </div>
+        <div class="dev_result" hidden>
+          <p class="dev_sum" role="status"></p>
+          <div class="dev_failed"></div>
+          <div class="btns"><button class="dev_again primary">Try again</button><button class="dev_ok">OK</button></div>
+        </div>
+      </div>
+    </template>
+    <template id="t_icon_pc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 3H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h6v2H8v2h8v-2h-2v-2h6a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></svg></template>
+    <template id="t_icon_phone"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M8 1h8a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zm0 4v13h8V5z"/></svg></template>
+    <template id="t_icon_tv"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM3 5h18v12H3z"/></svg></template>
   </section>
 
   <section id="sec_folders" hidden>

@@ -154,6 +154,7 @@
     b.addEventListener("click", function () {
       Array.prototype.forEach.call(document.querySelectorAll(".nav"), function (o) { o.classList.toggle("on", o === b); });
       Array.prototype.forEach.call(document.querySelectorAll("main section"), function (s) { s.hidden = s.id !== "sec_" + b.dataset.sec; });
+      pollDevices();
     });
   });
 
@@ -293,6 +294,213 @@
       msg("logs_msg", j.result === "ok" ? "Logs to send for help: " + j.path : j.message, j.result !== "ok");
     });
   });
+
+  // ---------------------------------------------------------------- devices (2.3 Ph40, design 5.2)
+  // One card per device, found by its id. Names of devices and files are only ever set as textContent.
+  // A card's `run` is one send: the files are only here, in the page, so the page posts them one after another.
+  var cards = {};            // id -> card
+  var asking = false, tick = 0;
+  var TYPE = { pc: "Windows PC", phone: "Phone \u00b7 Ferry is open", tv: "Fire TV" };
+
+  function files(n) { return n === 1 ? "1 file" : n + " files"; }
+  function sending() { return Object.keys(cards).some(function (id) { return cards[id].run; }); }
+
+  function newCard(d) {
+    var el = $("t_device").content.firstElementChild.cloneNode(true);
+    var c = { id: d.id, el: el, run: null, left: null };
+    c.q = function (name) { return el.querySelector(".dev_" + name); };
+    c.q("icon").appendChild($("t_icon_" + d.type).content.cloneNode(true));
+    c.q("send").addEventListener("click", function () { c.q("pick").value = ""; c.q("pick").click(); });   // "": the same file again
+    c.q("pick").addEventListener("change", function () { send(c, Array.prototype.slice.call(c.q("pick").files), false); });
+    c.q("cancel").addEventListener("click", function () { cancelRun(c); });
+    c.q("again").addEventListener("click", function () { send(c, c.left, false); });
+    c.q("ok").addEventListener("click", function () { result(c, null); c.q("send").focus(); pollDevices(); });
+    el.addEventListener("dragover", function (e) {
+      if (!hasFiles(e)) return;
+      e.dataTransfer.dropEffect = c.run ? "none" : "copy";
+      el.classList.toggle("drop", !c.run);
+    });
+    el.addEventListener("dragleave", function (e) { if (!el.contains(e.relatedTarget)) el.classList.remove("drop"); });
+    el.addEventListener("drop", function (e) {
+      el.classList.remove("drop");
+      if (!hasFiles(e) || c.run) return;
+      var got = [], folder = false;                       // read before the handler returns: the list is empty afterwards
+      Array.prototype.forEach.call(e.dataTransfer.items, function (it) {
+        if (it.kind !== "file") return;
+        var entry = it.webkitGetAsEntry && it.webkitGetAsEntry(), f = it.getAsFile();
+        if (entry && entry.isDirectory) folder = true; else if (f) got.push(f);
+      });
+      send(c, got, folder);
+    });
+    cards[d.id] = c;
+    $("dev_cards").appendChild(el);                       // a new one comes last and moves no focus
+    return c;
+  }
+
+  function hasFiles(e) { return !!e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, "Files") >= 0; }
+  // a file dropped beside a card would open in the window instead of Ferry
+  window.addEventListener("dragover", function (e) { e.preventDefault(); if (!e.target.closest || !e.target.closest(".dev")) e.dataTransfer.dropEffect = "none"; });
+  window.addEventListener("drop", function (e) { e.preventDefault(); });
+  window.addEventListener("beforeunload", function (e) { if (sending()) { e.preventDefault(); e.returnValue = ""; } });
+
+  function renderDevices(j) {
+    var there = {};
+    j.devices.forEach(function (d) {
+      var c = cards[d.id] || newCard(d);
+      there[d.id] = true;
+      c.name = d.name;
+      c.q("name").textContent = d.name;
+      c.q("type").textContent = TYPE[d.type];
+      c.el.setAttribute("aria-label", d.name);
+      c.canSend = d.upload;
+      buttons(c);
+    });
+    Object.keys(cards).forEach(function (id) {
+      var c = cards[id], job = j.jobs[id];
+      if (c.run && job) c.run.news(job);
+      if (j.looked && !there[id]) c.q("type").textContent = "Not found at the moment";
+      // whoever is gone goes; a send or its result stays to be read
+      if (j.looked && !there[id] && !c.run && !c.left && c.q("result").hidden) { c.el.remove(); delete cards[id]; }
+    });
+    text("dev_empty", j.looked ? "No other device found. Is Ferry open on it, and is it on the same Wi-Fi?" : "Looking for other devices\u2026");
+    show("dev_empty", !Object.keys(cards).length);
+  }
+
+  function pollDevices() {
+    var look = document.visibilityState === "visible" && !$("sec_devices").hidden;
+    if (asking || !(look || sending())) return;
+    asking = true;
+    get("/local/peer/devices" + (look ? "?look=1" : "")).then(renderDevices).catch(function () { }).then(function () { asking = false; });
+  }
+  setInterval(function () { tick++; if (sending() || tick % 2 === 0) pollDevices(); }, 1000);
+  document.addEventListener("visibilitychange", pollDevices);
+
+  function buttons(c) {
+    c.q("send").hidden = !!c.run || !c.canSend;
+    c.q("cancel").hidden = !c.run;
+    c.q("run").hidden = !c.run;
+    show("tray_line", !sending());                        // closing the window would stop this send
+  }
+
+  function showRun(c) {
+    var r = c.run, f = r.files[r.i], done = r.total ? (r.before + Math.min(r.bytes, f.size)) / r.total : r.i / r.files.length;
+    c.q("what").textContent = "Sending " + f.name;
+    c.q("count").textContent = "\u00b7 " + (r.i + 1) + " of " + r.files.length;
+    c.q("what").title = f.name;
+    var pct = Math.min(99, Math.floor(done * 100));       // 100 only when the other device has checked it
+    c.q("bar").value = pct;
+    c.q("pct").textContent = pct + " %";
+  }
+
+  function send(c, list, folder) {
+    if (c.run) return;
+    if (!list.length) { if (folder) result(c, "Choose the files inside the folder instead."); return; }
+    var focus = document.activeElement === c.q("send") || document.activeElement === c.q("again");
+    var id = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(6)), function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+    var r = c.run = { id: id, files: list, i: 0, before: 0, bytes: 0, sent: 0, there: 0, failed: [], folder: folder, cancelled: false,
+                      total: list.reduce(function (n, f) { return n + f.size; }, 0), news: function () { }, abort: function () { } };
+    result(c, null);
+    if (!c.el.isConnected) { cards[c.id] = c; $("dev_cards").appendChild(c.el); show("dev_empty", false); }   // it was gone while he chose
+    buttons(c);
+    if (focus) c.q("cancel").focus();
+    showRun(c);
+    next(c, r, 0);
+  }
+
+  function next(c, r, tryNo) {
+    if (r.cancelled) return finish(c, r);
+    if (r.i >= r.files.length) return finish(c, r);
+    r.bytes = 0;
+    showRun(c);
+    post1(c, r, r.files[r.i], tryNo).then(function (a) {
+      if (r.cancelled || a.reason === "cancelled") { r.cancelled = true; return finish(c, r); }
+      if (a.retry) { setTimeout(function () { next(c, r, tryNo + 1); }, 2000); return; }
+      if (a.result === "error") {
+        r.failed.push({ file: r.files[r.i], why: a.message });
+        if (a.stop) {
+          r.files.slice(r.i + 1).forEach(function (f) { r.failed.push({ file: f, why: a.message }); });
+          return finish(c, r);
+        }
+      } else if (a.result === "skipped") r.there++; else r.sent++;
+      r.before += r.files[r.i].size;
+      r.i++;
+      next(c, r, 0);
+    });
+  }
+
+  // One file. The answer may come over the device list first: a browser reads it only after it has sent everything.
+  function post1(c, r, f, tryNo) {
+    var ctl = new AbortController(), batch = r.id + ";" + (r.i + 1) + ";" + r.files.length, early = null;
+    var name = new TextDecoder().decode(new TextEncoder().encode(f.name));       // half a character can't be sent
+    r.abort = function () { ctl.abort(); };
+    function mine(job) { return job && job.kind === "send" && job.batch === batch && job.try === tryNo; }
+    r.news = function (job) {
+      if (!mine(job)) return;
+      if (job.state === "failed") { early = job; ctl.abort(); return; }
+      r.bytes = job.bytes;
+      showRun(c);
+    };
+    return fetch("/local/peer/send?device=" + c.id + "&name=" + encodeURIComponent(name) + "&mtime=" + Math.round(f.lastModified) +
+        "&batch=" + encodeURIComponent(batch) + "&try=" + tryNo, {
+      method: "POST", cache: "no-store", body: f, signal: ctl.signal,
+      headers: { "Content-Type": "application/octet-stream", "X-Ferry-Local": TOKEN }
+    }).then(function (a) { return a.json(); }).then(function (a) {
+      return a.result ? a : { result: "error", message: "Ferry was started again. Close this window and open it again.", stop: true };
+    }).catch(function () {
+      if (early || r.cancelled) return early || { reason: "cancelled" };
+      return get("/local/peer/devices").then(function (j) {
+        var job = j.jobs[c.id];
+        return mine(job) && job.state === "failed" && job.reason !== "source" ? job
+          : { result: "error", message: "Ferry couldn't read this file. Was it moved or changed?" };
+      }).catch(function () { return { result: "error", message: "Ferry isn't running.", stop: true }; });
+    }).then(function (a) { r.news = r.abort = function () { }; return a; });
+  }
+
+  function cancelRun(c) {
+    var r = c.run;
+    if (!r) return;
+    r.cancelled = true;
+    c.q("cancel").disabled = true;
+    post("/local/peer/cancel", { device: c.id }).catch(function () { }).then(function () { r.abort(); });
+  }
+
+  function finish(c, r) {
+    var focus = document.activeElement === c.q("cancel") || document.activeElement === document.body, parts = [];
+    c.run = null;
+    c.q("cancel").disabled = false;
+    if (r.cancelled) parts.push("Cancelled. " + r.sent + " of " + files(r.files.length) + " sent and checked");
+    else if (r.sent || !r.there && !r.failed.length) parts.push(files(r.sent) + " sent and checked");
+    if (r.there) parts.push(r.there === 1 ? "1 file was already there" : r.there + " files were already there");
+    if (r.failed.length) parts.push(files(r.failed.length) + " not sent");
+    if (r.folder) parts.push("Choose the files inside the folder instead.");
+    result(c, parts.join(" \u00b7 "), r.failed);
+    buttons(c);
+    if (focus) c.q(r.failed.length ? "again" : "ok").focus();
+  }
+
+  // `failed`: [{file, why}], shown under each reason
+  function result(c, sum, failed) {
+    var box = c.q("failed"), by = {}, order = [];
+    failed = failed || [];
+    c.left = failed.length ? failed.map(function (x) { return x.file; }) : null;
+    box.textContent = "";
+    failed.forEach(function (x) { if (!by[x.why]) { by[x.why] = []; order.push(x.why); } by[x.why].push(x.file.name); });
+    order.forEach(function (why) {
+      var p = document.createElement("p"), ul = document.createElement("ul");
+      p.className = "err";
+      p.textContent = why;
+      by[why].slice(0, 100).concat(by[why].length > 100 ? ["and " + (by[why].length - 100) + " more"] : []).forEach(function (n) {
+        var li = document.createElement("li");
+        li.textContent = n;
+        ul.appendChild(li);
+      });
+      box.appendChild(p);
+      box.appendChild(ul);
+    });
+    c.q("result").hidden = sum == null;                   // shown first: a status is read out when its text changes
+    c.q("sum").textContent = sum == null ? "" : sum;
+    c.q("again").hidden = !failed.length;
+  }
 
   startPolling();
 })();
