@@ -164,7 +164,7 @@ DEVICE_NAME_MAX = 60
 # H203: with "Log detail" = Normal, these reading requests are not logged when they succeed (failures always are).
 ROUTINE_PATHS = {"/api/v1/info", "/api/v1/fs/roots", "/api/v1/fs/list", "/api/v1/fs/thumb", "/local/", "/local/status",
                  "/local/folders", "/local/app.js", "/local/style.css", "/favicon.svg"}
-POLL_PATHS = {"/api/v1/outbox", "/api/v1/info"}
+POLL_PATHS = {"/api/v1/outbox", "/api/v1/info", "/local/peer/devices"}
 # 2.1 (Ph12)
 ABOUT_LINE = "Ferry %s \u00b7 \u00a9 2026 Saurabh Sawhney \u00b7 MIT Licence \u00b7 Built with Claude (Anthropic)" % VERSION
 NOTICES_LINE = "Third-party: AndroidX and Media3 (Apache 2.0), Nayuki QR code generator (MIT)"
@@ -4026,6 +4026,7 @@ def make_app(cfg: Config, console: Console, primary: Optional[str], is_win: bool
         "save_settings": lambda new, changed: save_settings(app, new, changed),
         "check_network": app.homenets.refresh,
         "qr_matrix": qr_matrix,
+        "size_speed": lambda n, s: ("%s  %s" % (fmt_size(n), fmt_speed(n, s))).strip(),      # 2.3 Ph40
         "status_extra": lambda: window_status_extra(app),
         "old_ferry": lambda: old_ferry_found(app),                       # 2.2 Ph26c (M207(6))
         "migrate": lambda src: migrate_old_ferry(app, src),

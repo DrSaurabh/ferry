@@ -35,6 +35,7 @@ USER_FILES = ["ferry.py", "fsapi.py", "fsguard.py",   # 2.2 (CP205)
               "guard.py", "homenet.py", "paths.py", "qrcodegen.py", "ferry-icon.svg", "LICENSE.txt", "LICENSE-qrcodegen.txt",
               "names.py",                                                                              # 2.3 Ph38
               "peer.py",                                                                               # 2.3 Ph39
+              "local_peer.py",                                                                         # 2.3 Ph40
               "config.py", "desktop.py", "local_api.py", "tray.py",                                     # 2.2 Ph26a
               "setup_win.py",                                                                          # 2.2 Ph26c
               "updater.py",                                                                            # 2.2 Ph31

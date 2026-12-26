@@ -18,17 +18,18 @@ from typing import Callable, Dict, List, Optional
 
 import fsapi
 import fsguard
+import local_peer
 import names
 
 WINDOW_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "window")
 TOKEN_HEADER = "X-Ferry-Local"
 STATIC = {"/local/app.js": ("app.js", "text/javascript; charset=utf-8"),
           "/local/style.css": ("style.css", "text/css; charset=utf-8")}
-GET_ROUTES = {"/local/", "/local/status", "/local/folders"} | set(STATIC)
+GET_ROUTES = {"/local/", "/local/status", "/local/folders"} | set(STATIC) | local_peer.GET_ROUTES
 POST_NO_TOKEN = {"/local/open", "/local/quit"}            # M202/M248: loopback + Host + Origin rules only
 POST_TOKEN = {"/local/settings", "/local/folder", "/local/zip-logs", "/local/open-folder", "/local/check-network",
               "/local/restart", "/local/setup-done", "/local/old-ferry",
-              "/local/check-updates", "/local/install-update"}                  # Ph31 (design §9.3)
+              "/local/check-updates", "/local/install-update"} | local_peer.POST_ROUTES     # Ph31 (design §9.3); 2.3 Ph40
 BODY_MAX = 4096
 RECENT_MAX = 20
 NO_HOME_NET_TEXT = ("Ferry can't tell which network is your home Wi-Fi. Connect the PC to your home Wi-Fi or cable "
@@ -109,6 +110,7 @@ class LocalWindow:
         self.token = token or secrets.token_hex(16)
         self.lock = threading.Lock()
         self._qr = (None, "")
+        self.peer = local_peer.LocalPeer(app, hooks["size_speed"])           # 2.3 Ph40 (design 5.2)
 
     # -- helpers --------------------------------------------------------------------------------------------
     def origin(self, port: int) -> str:
@@ -164,6 +166,8 @@ class LocalWindow:
                 return h.not_found()
             if path == "/local/":
                 return self.page(h)
+            if path in local_peer.GET_ROUTES:
+                return self.peer.handle(h, path, None)
             if path in STATIC:
                 return self.static(h, *STATIC[path])
             if path == "/local/status":
@@ -173,9 +177,13 @@ class LocalWindow:
             if path in GET_ROUTES:
                 return h.send_json(405, {"result": "error", "message": "method not allowed"})
             return h.not_found()
+        if path == local_peer.SEND:                    # 2.3 (D§5.3): every rule above held, so its body may be a file
+            return self.peer.handle(h, path, None)
         body = self.read_body(h)
         if body is None:
             return
+        if path in local_peer.POST_ROUTES:
+            return self.peer.handle(h, path, body)
         return getattr(self, "post_" + path[len("/local/"):].replace("-", "_"))(h, body)
 
     def read_body(self, h) -> Optional[dict]:
