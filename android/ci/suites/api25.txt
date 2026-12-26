@@ -18,5 +18,7 @@ app.ferry.KeyInjectionTest | tv_mode |
 app.ferry.ApkSignatureTest | tv_mode |
 # Ph30 (T21, M218 [uncertain] old WebView): the EPUB parser + reader in the TV layout, a PC-F book (S2).
 app.ferry.EpubReaderTest | tv_mode |
+# 2.3 Ph55 (D§8.2): the reader's pages in this Android's WebView, judged by pictures: no line cut, no page empty.
+app.ferry.PagingShotsTest | tv_mode |
 # Network diagnostic kept from Ph0b (audit O17): can the emulator reach the host PCs? Its results explain red runs.
 app.ferry.probe.HostReachProbe | |

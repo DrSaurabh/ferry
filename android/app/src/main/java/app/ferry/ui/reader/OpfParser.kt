@@ -4,6 +4,7 @@ import android.util.Xml
 import app.ferry.core.epub.EpubXml
 import app.ferry.core.epub.ManifestItem
 import app.ferry.core.epub.OpfDoc
+import app.ferry.core.reader.XmlEvents
 import org.xmlpull.v1.XmlPullParser
 import java.io.StringReader
 
@@ -42,6 +43,7 @@ object OpfParser : EpubXml {
         var title: String? = null
         val manifest = LinkedHashMap<String, ManifestItem>()
         val spine = ArrayList<String>()
+        var tocId: String? = null
         var inTitle = false
         while (p.next() != XmlPullParser.END_DOCUMENT) {
             when (p.eventType) {
@@ -50,15 +52,16 @@ object OpfParser : EpubXml {
                     "item" -> {
                         val id = p.getAttributeValue(null, "id")
                         val href = p.getAttributeValue(null, "href")
-                        if (id != null && href != null) manifest[id] = ManifestItem(href, p.getAttributeValue(null, "media-type") ?: "")
+                        if (id != null && href != null) manifest[id] = ManifestItem(href, p.getAttributeValue(null, "media-type") ?: "", p.getAttributeValue(null, "properties") ?: "")
                     }
+                    "spine" -> tocId = p.getAttributeValue(null, "toc")
                     "itemref" -> p.getAttributeValue(null, "idref")?.let { spine += it }
                 }
                 XmlPullParser.TEXT -> if (inTitle) title = (title ?: "") + p.text
                 XmlPullParser.END_TAG -> if (p.name == "title") inTitle = false
             }
         }
-        OpfDoc(title, manifest, spine)
+        OpfDoc(title, manifest, spine, tocId)
     }
 
     override fun encryptionAlgorithms(text: String): List<String>? = guarded {
@@ -68,5 +71,22 @@ object OpfParser : EpubXml {
             if (p.eventType == XmlPullParser.START_TAG && p.name == "EncryptionMethod") out += (p.getAttributeValue(null, "Algorithm") ?: "")
         }
         out
+    }
+
+    /** The table of contents, tag by tag (2.3 Ph55); the rules are in `TocParser`. */
+    override fun events(text: String): XmlEvents? = guarded {
+        val p = parser(text)
+        object : XmlEvents {
+            override fun next(): XmlEvents.Kind = when (p.next()) {
+                XmlPullParser.END_DOCUMENT -> XmlEvents.Kind.Done
+                XmlPullParser.START_TAG -> XmlEvents.Kind.Start
+                XmlPullParser.END_TAG -> XmlEvents.Kind.End
+                else -> XmlEvents.Kind.Text
+            }
+            override val name: String get() = p.name ?: ""
+            override val text: String get() = p.text ?: ""
+            override fun attr(name: String): String? =
+                (0 until p.attributeCount).firstOrNull { p.getAttributeName(it) == name }?.let { p.getAttributeValue(it) }
+        }
     }
 }

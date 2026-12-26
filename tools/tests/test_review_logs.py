@@ -971,6 +971,18 @@ def test_book_rows_and_g15(tmp_path):
     assert any("book page couldn't be shown" in s.what and "renderer_gone" in s.what for s in sigs if s.rule == "G12"), sigs
 
 
+def test_ph55_reader_facts(tmp_path):
+    """2.3 Ph55: the reader's WebView, a new text size and a chapter without pages are facts, no failures."""
+    d = (Dev(layout="tv").at(1, "tap id=book_open screen=tv_book").at(2, "book event=open result=ok kind=book size=9000 chapters=3")
+         .at(3, "book event=view webview=69.0.3497.100").at(4, "book event=view why=no_columns kind=book spine=1")
+         .at(5, "book event=size zoom=120 kind=book src=remote").at(9, "book event=close spine=0 pct=10 kind=book").at(40, "app.bg"))
+    report, sigs = run(tmp_path, {"Fire-TV (77aa)": d}, [])
+    assert not [s for s in sigs if s.rule in ("G1", "G12", "G15")], sigs
+    facts = report.split("FACTS TO CHECK")[1]
+    for want in ("reader in WebView 69.0.3497.100 ×1", "chapter shown without pages (no_columns) ×1", "book text size changed ×1"):
+        assert want in facts, facts
+
+
 # ------------------------------------------------------------------ 2.2 set up another device (Ph32, CP235)
 
 def test_setup_server_rows(tmp_path):

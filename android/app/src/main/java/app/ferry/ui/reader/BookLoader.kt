@@ -21,10 +21,10 @@ import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** What the reader shows while / after opening. */
-sealed interface BookUi {
-    object Loading : BookUi
-    class Message(val text: Int) : BookUi
-    class Ready(val session: BookSession) : BookUi
+sealed interface PagedUi {
+    object Loading : PagedUi
+    class Message(val text: Int) : PagedUi
+    class Ready(val source: PagedSource) : PagedUi
 }
 
 /**
@@ -46,10 +46,10 @@ object BookLoader {
 
     fun cached(cacheDir: File, key: String): File = File(dir(cacheDir), "$key.epub")
 
-    suspend fun load(cacheDir: File, s: Screen.TvBook, gone: AtomicBoolean): BookUi {
+    suspend fun load(cacheDir: File, s: Screen.TvBook, gone: AtomicBoolean): PagedUi {
         val file = s.key?.let { cached(cacheDir, it) }?.takeIf { it.isFile } ?: when (val d = downloadChecked(cacheDir, s, gone)) {
             is Got.File -> d.file
-            is Got.Fail -> return BookUi.Message(d.text)
+            is Got.Fail -> return PagedUi.Message(d.text)
         }
         file.setLastModified(System.currentTimeMillis()) // the newest books stay in the cache
         val key = file.name.removeSuffix(".epub")
@@ -65,7 +65,7 @@ object BookLoader {
             is EpubResult.ParseError -> r.why
             else -> null
         }
-        val kv = listOfNotNull("event" to "open", "result" to r.logName, "size" to file.length(), chapters?.let { "chapters" to it }, why?.let { "why" to it })
+        val kv = listOfNotNull("event" to "open", "result" to r.logName, "kind" to "book", "size" to file.length(), chapters?.let { "chapters" to it }, why?.let { "why" to it })
         AppGraph.event("book", *kv.toTypedArray())
         BookProbe.result = r.logName
         return when (r) {
@@ -73,12 +73,12 @@ object BookLoader {
                 val session = BookSession(key, r.book, s.name)
                 if (gone.get()) { // the reader left while this opened
                     session.close()
-                    BookUi.Message(R.string.tv_book_failed)
-                } else BookUi.Ready(session)
+                    PagedUi.Message(R.string.tv_book_failed)
+                } else PagedUi.Ready(session)
             }
-            EpubResult.Drm -> BookUi.Message(R.string.tv_book_locked)
-            is EpubResult.TooBig -> BookUi.Message(R.string.tv_book_too_big)
-            is EpubResult.BadZip, is EpubResult.ParseError -> BookUi.Message(R.string.tv_book_broken)
+            EpubResult.Drm -> PagedUi.Message(R.string.tv_book_locked)
+            is EpubResult.TooBig -> PagedUi.Message(R.string.tv_book_too_big)
+            is EpubResult.BadZip, is EpubResult.ParseError -> PagedUi.Message(R.string.tv_book_broken)
         }
     }
 

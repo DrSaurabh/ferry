@@ -17,6 +17,7 @@ import app.ferry.ui.reader.BookLoader
 import app.ferry.ui.reader.BookProbe
 import app.ferry.ui.reader.BookSession
 import app.ferry.ui.reader.OpfParser
+import app.ferry.ui.reader.ReaderPages
 import app.ferry.ui.reader.tv.TvBookState
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -69,16 +70,16 @@ class EpubReaderTest {
         val dots = open(EpubFixtures.book(extra = listOf("../evil.xhtml" to "x".toByteArray(), "/abs.css" to "y".toByteArray()))) as EpubResult.Ok
         val s = BookSession("k", dots.book, "dots.epub")
         assertFalse(dots.book.has("../evil.xhtml") || dots.book.has("evil.xhtml") || dots.book.has("abs.css"))
-        assertEquals(404, s.respond(BookSession.ORIGIN + "../evil.xhtml").statusCode)
-        assertEquals(404, s.respond(BookSession.ORIGIN + "%2e%2e/evil.xhtml").statusCode)
+        assertEquals(404, s.respond(ReaderPages.ORIGIN + "../evil.xhtml").statusCode)
+        assertEquals(404, s.respond(ReaderPages.ORIGIN + "%2e%2e/evil.xhtml").statusCode)
         assertEquals(404, s.respond("https://example.com/x.png").statusCode)
         assertEquals(404, s.respond("file:///sdcard/x").statusCode)
         val ch = s.respond(s.chapterUrl(0))
         assertEquals(200, ch.statusCode)
-        assertEquals(BookSession.CSP, ch.responseHeaders["Content-Security-Policy"])
+        assertEquals(ReaderPages.CSP, ch.responseHeaders["Content-Security-Policy"])
         assertTrue(String(ch.data.readBytes(), Charsets.UTF_8).contains("ferry/reader.css"))
-        assertEquals(BookSession.CSP, s.respond("https://example.com/x").responseHeaders["Content-Security-Policy"])
-        assertEquals(200, s.respond(BookSession.ORIGIN + "ferry/reader.css").statusCode)
+        assertEquals(ReaderPages.CSP, s.respond("https://example.com/x").responseHeaders["Content-Security-Policy"])
+        assertEquals(200, s.respond(ReaderPages.ORIGIN + "ferry/reader.css").statusCode)
         s.close()
 
         // Lying header (M218(3)): never more inflated bytes than declared — the page fails.
@@ -140,14 +141,16 @@ class EpubReaderTest {
             Thread.sleep(1_500)
             val reqs = TvBookState.requests.toList()
             Probe.record("epub_requests", reqs)
-            assertTrue(reqs.toString(), reqs.any { it.first.endsWith("OEBPS/text/ch1.xhtml") && it.second == 200 })
+            assertTrue(reqs.toString(), reqs.any { it.first.substringBefore('?').endsWith("OEBPS/text/ch1.xhtml") && it.second == 200 })
             assertTrue(reqs.toString(), reqs.any { it.first.endsWith("ferry/reader.css") && it.second == 200 })
             assertTrue(reqs.toString(), reqs.filter { it.first.startsWith("https://example.com/") }.all { it.second == 404 })
 
             val state = TvStates.hub.snapshot()
             assertEquals("Test book 3.0", state.book?.title)
             assertEquals("text", state.zoom.kind)
-            assertEquals("Chapter 1 of 3 · 0 %", TvBookState.footer)
+            SendHelpers.waitUntil("footer ${TvBookState.footer}", 5_000) { TvBookState.footer == "Chapter 1 · page 1 of ${TvBookState.pages} · 0 %" }
+            assertEquals(1, TvStates.hub.snapshot().page?.n)
+            assertEquals(TvBookState.pages, TvStates.hub.snapshot().page?.of)
             SendHelpers.settle()
             Shots.take("tv-epub")
 
@@ -168,31 +171,29 @@ class EpubReaderTest {
             phone.key("left")
             SendHelpers.waitUntil("back in chapter 1", 10_000) { TvBookState.spine == 0 }
             waitReady("chapter 1 end")
-            assertTrue("at the end: ${TvBookState.fraction}", TvBookState.fraction > 0.9f)
-            var m = 0
-            while (TvBookState.spine == 0) { // → chapter 2 again (a last partial page may come first)
-                check(m++ < 3) { "still in chapter 1 at ${TvBookState.fraction}" }
-                phone.key("right")
-                Thread.sleep(500)
-            }
+            assertEquals("on its last page", TvBookState.pages - 1, TvBookState.page)
+            assertEquals(1f, TvBookState.fraction)
+            phone.key("right") // the last page: one more is chapter 2 again
+            SendHelpers.waitUntil("chapter 2 again", 10_000) { TvBookState.spine == 1 }
             waitReady("chapter 2 again")
             phone.key("right")
             SendHelpers.waitUntil("paged in chapter 2", 5_000) { TvBookState.fraction > 0f }
 
-            // Text size from the phone (Zoom control as "Text size", 0.8–2.0).
-            val a = runBlocking { phone.client.controlV2(ControlRequest(ControlRequest.ZOOM, level = 1.3)) }
+            // Text size from the phone (Zoom control as "Text size", 0.8–2.0): the nearest of the reader's steps (2.3 D§8.2).
+            val a = runBlocking { phone.client.controlV2(ControlRequest(ControlRequest.ZOOM, level = 1.35)) }
             Probe.record("epub_zoom_answer", a)
-            SendHelpers.waitUntil("text 130 %", 5_000) { TvBookState.textZoom == 130 }
+            SendHelpers.waitUntil("text 140 %", 5_000) { TvBookState.textZoom == 140 }
             // B394: the reader's state reaches the hub on its next composition (a frame after textZoom): wait for it.
-            SendHelpers.waitUntil("state zoom 1.3", 5_000) { Math.abs(TvStates.hub.snapshot().zoom.level - 1.3) < 0.001 }
-            assertEquals(1.3, TvStates.hub.snapshot().zoom.level, 0.001)
-            Thread.sleep(800)
+            SendHelpers.waitUntil("state zoom 1.4", 5_000) { Math.abs(TvStates.hub.snapshot().zoom.level - 1.4) < 0.001 }
+            assertEquals(1.4, TvStates.hub.snapshot().zoom.level, 0.001)
+            waitReady("laid out again")
             val savedSpine = TvBookState.spine
             val savedFraction = TvBookState.fraction
+            val savedPage = TvBookState.page
             val saved = AppGraph.books.get(key)!!
             Probe.record("epub_saved", saved)
             assertEquals(1, saved.spine)
-            assertEquals(130, saved.textZoom)
+            assertEquals(140, saved.textZoom)
 
             // Back closes the reader; reopening restores chapter, place and text size.
             phone.key("back")
@@ -201,8 +202,9 @@ class EpubReaderTest {
             t.push(screen)
             waitReady("reopened")
             assertEquals(savedSpine, TvBookState.spine)
-            assertEquals(130, TvBookState.textZoom)
-            assertEquals("reopened at the same place", savedFraction, TvBookState.fraction, 0.08f)
+            assertEquals(140, TvBookState.textZoom)
+            assertEquals("reopened at the same place", savedFraction, TvBookState.fraction, 0.001f)
+            assertEquals("reopened on the same page", savedPage, TvBookState.page)
             assertTrue(SendHelpers.logged("book event=open result=ok"))
             assertTrue(SendHelpers.logged("tap id=book_open"))
             phone.key("back")
@@ -229,7 +231,7 @@ class EpubReaderTest {
             Probe.record("epub_cache", cached)
             assertTrue(cached.toString(), cached.any { Regex("[0-9a-f]{64}\\.epub").matches(it) })
             assertTrue(cached.toString(), cached.none { it.endsWith(".part") })
-            assertEquals("Chapter 1 of 1 · 0 %", TvBookState.footer)
+            SendHelpers.waitUntil("footer ${TvBookState.footer}", 5_000) { TvBookState.footer?.startsWith("Chapter 1 · page 1 of ") == true }
             t.pop()
             SendHelpers.waitUntil("closed", 10_000) { !TvBookState.isOpen }
         }

@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 2.3 (CP306): the reader and the previews. Filled by Ph55 to Ph57 and Ph59. -->
 <resources>
+    <string name="reader_cant_show">Ferry can\'t show this here.</string>
+    <string name="reader_chapter">Chapter %1$d</string>
+    <string name="reader_part">Part %1$d of %2$d</string>
+    <string name="reader_page">Page %1$d of %2$d</string>
+    <!-- 1: "Chapter 3" or "Part 2 of 8" -->
+    <string name="reader_part_page">%1$s · page %2$d of %3$d</string>
 </resources>

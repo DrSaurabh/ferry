@@ -1074,8 +1074,12 @@ def facts(devices, pc_lines=()):
             bk["%s book page failed: %s" % (ln.device, ln.f.get("result"))] += 1
         elif ev == "page":
             bk["%s book pages turned" % ln.device] += 1
-        elif ev == "zoom":
+        elif ev in ("zoom", "size"):  # 2.3 Ph55: `size`
             bk["%s book text size changed" % ln.device] += 1
+        elif ev == "view" and ln.f.get("webview"):  # 2.3 Ph55: once per start
+            bk["%s reader in WebView %s" % (ln.device, ln.f.get("webview"))] += 1
+        elif ev == "view":
+            bk["%s chapter shown without pages (%s)" % (ln.device, ln.f.get("why"))] += 1
     section("EPUB books on the TV (T21; Amazon WebView on Fire OS 7 [uncertain]):",
             ["%s ×%d" % (k, v) for k, v in sorted(bk.items())])
     # Ph32 (CP235, M1): "Set up another device" — what the setup server handed out (APK / page / PC zip) and how the

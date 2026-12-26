@@ -15,5 +15,7 @@ app.ferry.PhoneShareTest | peer_browse | peer_done
 app.ferry.SendToFolderTest | |
 app.ferry.BackEverywhereTest | push_cast_media |
 app.ferry.TabsBackTest | |
+# 2.3 Ph55 (D§8.2): the reader's pages in this Android's WebView, judged by pictures: no line cut, no page empty.
+app.ferry.PagingShotsTest | |
 # Always last: `fresh_install` reinstalls the APK.
 app.ferry.SetupFlowTest | fresh_install | idle_whitelist off

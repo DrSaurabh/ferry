@@ -4,8 +4,8 @@ import android.content.Context
 import app.ferry.player.ResumeRule
 
 /**
- * Ph30 (design §5.5, B14 "always saved"): reading positions per book key (the book's SHA-256): `{spine, fraction,
- * textZoom}` + the chapter count, saved on each page turn and stop; a second file keeps where a PC book is (name +
+ * Ph30 (design §5.5, B14 "always saved"): reading positions per document key (the file's SHA-256; 2.3: also text, spine =
+ * its part): `{spine, fraction, textZoom}` + the chapter count, saved on each page turn and stop; a second file keeps where a PC book is (name +
  * URL path, as the video Continue row, B319) so the TV home's **Continue** row can open it again. Capped at
  * [ResumeRule.MAX_ENTRIES] (oldest saves dropped).
  */
@@ -59,10 +59,7 @@ class BookStore(ctx: Context) {
 
 /** Pure book arithmetic (design §5.5). */
 object BookMath {
-    const val ZOOM_MIN = 80
-    const val ZOOM_MAX = 200
-    const val ZOOM_STEP = 10
-    /** A page turn scrolls 0.92 × the view height. */
+    /** A chapter without columns (page limit of an old WebView) is scrolled by 0.92 × the view height, as in 2.2. */
     const val PAGE = 0.92f
 
     fun percent(spine: Int, fraction: Float, chapters: Int): Int =
@@ -70,6 +67,4 @@ object BookMath {
 
     fun worthContinuing(spine: Int, fraction: Float, chapters: Int): Boolean =
         (spine > 0 || fraction > 0.01f) && !(spine >= chapters - 1 && fraction >= 0.99f)
-
-    fun clampZoom(z: Int) = z.coerceIn(ZOOM_MIN, ZOOM_MAX)
 }

@@ -41,6 +41,8 @@ app.ferry.LoopTest | |
 # Ph30 (T21, M218): EPUB parser fixtures on this Android, the reader (settings, 404 outside, paging, text size,
 # reopen), a PC-F book checked against fs/hash.
 app.ferry.EpubReaderTest | |
+# 2.3 Ph55 (D§8.2): the reader's pages in this Android's WebView, judged by pictures: no line cut, no page empty.
+app.ferry.PagingShotsTest | |
 # 2.2 Ph32 (M2, S2 phone → TV): copies kept verified in files/received/ (From phones), damaged/unhashed ones refused.
 app.ferry.CopyToTvTest | |
 app.ferry.CopyToTvIntegrityTest | |

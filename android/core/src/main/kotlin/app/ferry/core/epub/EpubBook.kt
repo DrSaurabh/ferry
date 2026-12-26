@@ -1,5 +1,8 @@
 package app.ferry.core.epub
 
+import app.ferry.core.reader.TocEntry
+import app.ferry.core.reader.TocParser
+import app.ferry.core.reader.XmlEvents
 import java.io.IOException
 import java.io.InputStream
 
@@ -9,11 +12,14 @@ interface ZipAccess : java.io.Closeable {
     fun open(rawName: String): InputStream
 }
 
-/** One OPF manifest item. */
-data class ManifestItem(val href: String, val mediaType: String)
+/** One OPF manifest item; [properties] says `nav` for an EPUB 3 table of contents. */
+data class ManifestItem(val href: String, val mediaType: String, val properties: String = "")
 
-/** What the OPF says (title, manifest id → item, spine idrefs in reading order). */
-data class OpfDoc(val title: String?, val manifest: Map<String, ManifestItem>, val spine: List<String>)
+/**
+ * What the OPF says (title, manifest id → item, spine idrefs in reading order; [tocId] = the manifest id of an EPUB 2
+ * table of contents).
+ */
+data class OpfDoc(val title: String?, val manifest: Map<String, ManifestItem>, val spine: List<String>, val tocId: String? = null)
 
 /**
  * The XML parts of opening a book, done on the TV with the platform `XmlPullParser` (`ui/reader/OpfParser.kt`,
@@ -26,6 +32,8 @@ interface EpubXml {
     fun opf(text: String): OpfDoc?
     /** `META-INF/encryption.xml` → the `Algorithm` of every `EncryptionMethod`. */
     fun encryptionAlgorithms(text: String): List<String>?
+    /** Any other XML of the book, tag by tag (2.3 Ph55: the table of contents, [TocParser]). */
+    fun events(text: String): XmlEvents? = null
 }
 
 sealed interface EpubResult {
@@ -58,6 +66,8 @@ class EpubBook internal constructor(
     private val sizes: Map<String, Long>,
     private val types: Map<String, String>,
     val limits: ZipLimits,
+    /** The chapters as the book names them (2.3 Ph55); empty = it doesn't, or not readably. */
+    val toc: List<TocEntry> = emptyList(),
 ) : java.io.Closeable {
     fun has(path: String): Boolean = path in names
 
@@ -139,7 +149,14 @@ class EpubBook internal constructor(
             }
             val spine = opf.spine.mapNotNull { byId[it] }.filter { it in names }
             if (spine.isEmpty()) return EpubResult.ParseError("empty_spine")
-            return EpubResult.Ok(EpubBook(zip, opf.title?.trim()?.takeIf { it.isNotEmpty() }, spine, names, sizes, types, limits))
+            fun toc(item: ManifestItem?, parse: (XmlEvents, String, List<String>) -> List<TocEntry>): List<TocEntry> = try {
+                item?.let { EpubPaths.resolve(base, it.href) }?.let { p -> text(p)?.let { t -> xml.events(t.replace("&nbsp;", " "))?.let { parse(it, p, spine) } } }.orEmpty()
+            } catch (e: IOException) { // a list that can't be read doesn't keep the book shut
+                emptyList()
+            }
+            val toc = toc(opf.manifest.values.firstOrNull { "nav" in it.properties.split(' ') }, TocParser::nav)
+                .ifEmpty { toc(opf.tocId?.let { opf.manifest[it] } ?: opf.manifest.values.firstOrNull { it.mediaType == "application/x-dtbncx+xml" }, TocParser::ncx) }
+            return EpubResult.Ok(EpubBook(zip, opf.title?.trim()?.takeIf { it.isNotEmpty() }, spine, names, sizes, types, limits, toc))
         }
     }
 }
