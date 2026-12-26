@@ -10,6 +10,7 @@ import app.ferry.ui.nav.Screen
 import app.ferry.ui.tv.TvMenu
 import app.ferry.ui.tv.TvStates
 import app.ferry.ui.tv.TvZoomEvidence
+import app.ferry.ui.reader.tv.TvBookState
 import app.ferry.ui.reader.tv.TvDocState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -19,7 +20,7 @@ import org.junit.runner.RunWith
 /**
  * TV suite (Ph17b, T8, M3, CP135): PC-D's documents. `three-pages.pdf` from the Documents row → page 1 / 3 rendered;
  * Right → `page.n=2` and the badge "2 / 3"; Menu → Zoom → ⏩ ×2 → the page is rendered again at 2× (the render
- * matrix, not a view scale); Back leaves zoom mode, Back → Home. `broken.pdf` → "This PDF can't be shown on the TV".
+ * matrix, not a view scale); 2.3 Ph56: the reading bar, Full width, Go to, the kept page; Back leaves zoom mode, Back → Home. `broken.pdf` → "This PDF can't be shown on the TV".
  */
 @RunWith(AndroidJUnit4::class)
 class PdfViewerTest {
@@ -31,7 +32,7 @@ class PdfViewerTest {
             SendHelpers.waitUntil("3 pages, rendered (pages=${TvDocState.pages} renders=${TvDocState.renders})", 20_000) {
                 TvDocState.pages == 3 && TvDocState.renders >= 1
             }
-            assertEquals("1 / 3", TvDocState.badge)
+            assertEquals("Page 1 of 3", TvDocState.badge)
             val st = TvStates.hub.snapshot()
             assertEquals("doc", st.screen)
             assertEquals(1, st.page?.n)
@@ -41,7 +42,49 @@ class PdfViewerTest {
 
             t.key(KeyEvent.KEYCODE_DPAD_RIGHT)
             SendHelpers.waitUntil("page 2 (badge ${TvDocState.badge})", 5_000) { TvStates.hub.snapshot().page?.n == 2 }
-            SendHelpers.waitUntil("badge 2 / 3", 5_000) { TvDocState.badge == "2 / 3" }
+            SendHelpers.waitUntil("badge page 2 of 3", 5_000) { TvDocState.badge == "Page 2 of 3" }
+
+            // 2.3 Ph56 (D§8.3): Full width from the bar; Right goes down the page before it goes on; the place is kept.
+            t.key(KeyEvent.KEYCODE_DPAD_CENTER)
+            SendHelpers.waitUntil("bar open on ${TvBookState.bar?.focus}", 5_000) { TvBookState.bar?.focus == "pagefit" }
+            t.key(KeyEvent.KEYCODE_DPAD_CENTER)
+            SendHelpers.waitUntil("full width (scale ${TvDocState.renderedScale})", 5_000) { TvDocState.renderedScale > 1.5f }
+            val wide = TvDocState.renderedScale
+            SendHelpers.settle()
+            Shots.take("tv-pdf-bar")
+            TvHelpers.pressRemote("back")
+            SendHelpers.waitUntil("bar closed", 5_000) { TvBookState.bar?.open == false }
+            assertTrue("no zoom badge at full width", TvZoomEvidence.badge == null)
+            SendHelpers.settle()
+            Shots.take("tv-pdf-full-width")
+            val top = TvZoomEvidence.offsetY
+            t.key(KeyEvent.KEYCODE_DPAD_RIGHT)
+            SendHelpers.waitUntil("further down", 5_000) { TvZoomEvidence.offsetY < top }
+            assertEquals("still page 2", 2, TvDocState.page)
+            var n = 0
+            while (TvDocState.page == 2) { check(n++ < 8) { "page 2 never ends" }; t.key(KeyEvent.KEYCODE_DPAD_RIGHT); Thread.sleep(400) }
+            assertEquals(3, TvDocState.page)
+            SendHelpers.waitUntil("page 3 from its top", 5_000) { TvZoomEvidence.offsetY == top && TvDocState.renderedScale == wide }
+            t.key(KeyEvent.KEYCODE_DPAD_LEFT)
+            SendHelpers.waitUntil("back on page 2, at its end", 5_000) { TvDocState.page == 2 && TvZoomEvidence.offsetY < 0 }
+            TvHelpers.pressRemote("back")
+            SendHelpers.waitUntil("home", 10_000) { t.screen() is Screen.TvHome }
+            DocHelpers.open(t, "three-pages.pdf")
+            SendHelpers.waitUntil("opened on page 2, full width", 20_000) { TvDocState.page == 2 && TvDocState.renderedScale == wide }
+            t.key(KeyEvent.KEYCODE_DPAD_CENTER)
+            SendHelpers.waitUntil("bar open", 5_000) { TvBookState.bar?.focus == "pagefit" }
+            t.key(KeyEvent.KEYCODE_DPAD_CENTER)
+            SendHelpers.waitUntil("whole page", 5_000) { TvDocState.renderedScale == 1f }
+            // The bar's Go to: page by page.
+            t.key(KeyEvent.KEYCODE_DPAD_RIGHT)
+            t.key(KeyEvent.KEYCODE_DPAD_RIGHT)
+            t.key(KeyEvent.KEYCODE_DPAD_CENTER)
+            SendHelpers.waitUntil("Go to", 5_000) { TvBookState.bar?.focus == "goto:1" }
+            t.key(KeyEvent.KEYCODE_DPAD_RIGHT)
+            t.key(KeyEvent.KEYCODE_DPAD_CENTER)
+            SendHelpers.waitUntil("page 3", 5_000) { TvDocState.page == 3 }
+            t.key(KeyEvent.KEYCODE_DPAD_LEFT)
+            SendHelpers.waitUntil("page 2", 5_000) { TvDocState.page == 2 && TvBookState.bar?.open == false }
 
             // Zoom re-renders the page (M3).
             t.key(KeyEvent.KEYCODE_MENU)

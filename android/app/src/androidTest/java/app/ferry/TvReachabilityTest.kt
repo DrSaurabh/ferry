@@ -57,6 +57,13 @@ class TvReachabilityTest {
         c.phone.key("ok")
     }
 
+    private fun openBook(c: Ctx) {
+        AppGraph.books.clear()
+        val key = EpubFixtures.install(EpubFixtures.readingBook())
+        c.t.push(Screen.TvBook("Reading book.epub", "http://10.0.2.2:9/never-fetched.epub", key = key))
+        SendHelpers.waitUntil("book page shown", 20_000) { app.ferry.ui.reader.tv.TvBookState.ready }
+    }
+
     private fun leavePlayer(c: Ctx) {
         c.phone.key("back")
         SendHelpers.waitUntil("player closed, home", 10_000) { onHome(c) }
@@ -185,11 +192,25 @@ class TvReachabilityTest {
             reached = { if (app.ferry.ui.reader.tv.TvBookState.fraction > 0f || app.ferry.ui.reader.tv.TvBookState.spine > 0) "paged" else null },
             backResult = "reader closed, home",
             open = { c ->
-                val key = EpubFixtures.install(EpubFixtures.readingBook())
-                c.t.push(Screen.TvBook("Reading book.epub", "http://10.0.2.2:9/never-fetched.epub", key = key))
-                SendHelpers.waitUntil("book page shown", 20_000) { app.ferry.ui.reader.tv.TvBookState.ready }
+                openBook(c)
             },
             backDone = { c -> onHome(c) },
+        ),
+        Row(
+            // 2.3 Ph56 (D§8.4): the reading bar; Back closes it, the book stays.
+            "tv_book_bar", "tv_book", listOf("left", "right", "right", "right"), setOf("smaller", "larger", "chapters", "goto"),
+            reached = { app.ferry.ui.reader.tv.TvBookState.bar?.focus }, backResult = "bar closed, still in the book",
+            open = { c -> openBook(c); c.phone.key("ok") },
+            backDone = { c -> c.t.screen() is Screen.TvBook && app.ferry.ui.reader.tv.TvBookState.bar?.open == false },
+            leave = { c -> leavePlayer(c) },
+        ),
+        Row(
+            // 2.3 Ph56: its chapter list; Back goes to the bar.
+            "tv_book_chapters", "tv_book", listOf("down", "down", "up"), setOf("chapter:0", "chapter:1", "chapter:2"),
+            reached = { app.ferry.ui.reader.tv.TvBookState.bar?.focus }, backResult = "list closed, the bar is still open",
+            open = { c -> openBook(c); c.phone.key("ok"); c.phone.key("right"); c.phone.key("ok") },
+            backDone = { app.ferry.ui.reader.tv.TvBookState.bar?.focus == "chapters" },
+            leave = { c -> c.phone.key("back"); leavePlayer(c) },
         ),
         Row(
             "install_allow", "install_allow", listOf("down", "up"), setOf("install_allow.open_settings", "install_allow.cancel"),

@@ -101,7 +101,7 @@ fun ZoomVolumeControl(
 
     Card(Modifier.fillMaxWidth().testTag("ctl-zv")) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            val segs = listOf(stringResource(R.string.ctl_seg_zoom), stringResource(R.string.ctl_seg_volume))
+            val segs = listOf(stringResource(if (text) R.string.ctl_seg_text_size else R.string.ctl_seg_zoom), stringResource(R.string.ctl_seg_volume))
             if (canZoom && vol != null) {
                 FerrySegmented(
                     options = segs,
@@ -133,11 +133,11 @@ fun ZoomVolumeControl(
                     } else {
                         OutlinedButton(onClick = toggle, modifier = Modifier.heightIn(min = 40.dp).testTag("ctl-mute")) { Text(stringResource(R.string.ctl_mute)) } // tap-id: controller.mute
                     }
-                } else {
+                } else if (!text) { // 2.3 (D§8.5, LR1): text has pages of its own size, there is nothing to fit
                     OutlinedButton(
                         onClick = onClickLogged("controller.zoom_fit") {
                             val from = zoomNow
-                            sendZoom(if (text) 1.0 else range.start, latest = false) // Fit = 1× (books: 100 %)
+                            sendZoom(range.start, latest = false) // Fit = 1×
                             onSlider(SliderMode.Zoom, SliderMath.zoomText(from), "fit")
                         },
                         modifier = Modifier.heightIn(min = 40.dp).testTag("ctl-zoom-fit"),
@@ -147,7 +147,7 @@ fun ZoomVolumeControl(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 fun nudge(dir: Int) {
                     if (mode == SliderMode.Zoom) {
-                        val to = SliderMath.zoomNudge(zoomNow, dir, range)
+                        val to = SliderMath.zoomNudge(zoomNow, dir, range, text)
                         setLocal(to); sendZoom(to, latest = false)
                         onSlider(mode, SliderMath.zoomText(zoomNow), SliderMath.zoomText(to))
                     } else if (vol != null) {
@@ -158,8 +158,8 @@ fun ZoomVolumeControl(
                 }
                 val minusId = if (mode == SliderMode.Zoom) "controller.zoom_out" else "controller.volume_down"
                 val plusId = if (mode == SliderMode.Zoom) "controller.zoom_in" else "controller.volume_up"
-                val minusDesc = stringResource(if (mode == SliderMode.Zoom) R.string.ctl_zoom_out else R.string.ctl_vol_down)
-                val plusDesc = stringResource(if (mode == SliderMode.Zoom) R.string.ctl_zoom_in else R.string.ctl_vol_up)
+                val minusDesc = stringResource(if (mode == SliderMode.Zoom) (if (text) R.string.ctl_text_smaller else R.string.ctl_zoom_out) else R.string.ctl_vol_down)
+                val plusDesc = stringResource(if (mode == SliderMode.Zoom) (if (text) R.string.ctl_text_larger else R.string.ctl_zoom_in) else R.string.ctl_vol_up)
                 OutlinedButton(onClick = onClickLogged(minusId) { nudge(-1) }, modifier = Modifier.size(40.dp).semantics { contentDescription = minusDesc },
                     contentPadding = ButtonDefaults.TextButtonContentPadding) { Text("−", style = MaterialTheme.typography.titleLarge) }
                 val fraction = if (mode == SliderMode.Zoom) SliderMath.fraction(zoomNow, range) else vol?.let { volNow.toFloat() / it.max } ?: 0f
@@ -170,11 +170,11 @@ fun ZoomVolumeControl(
                     tone = tone,
                     onDragStart = { dragStart = valueText(mode, zoomNow, volNow) },
                     onDrag = { f ->
-                        if (mode == SliderMode.Zoom) { val z = SliderMath.zoomAt(f, range); setLocal(z); sendZoom(z, latest = true) }
+                        if (mode == SliderMode.Zoom) { val z = SliderMath.zoomAt(f, range, text); setLocal(z); sendZoom(z, latest = true) }
                         else if (vol != null) { val v = SliderMath.volumeAt(f, vol.max); if (v != volNow) { setLocal(v.toDouble()); sendVolume(v, latest = true) } }
                     },
                     onDragEnd = { f ->
-                        val end = if (mode == SliderMode.Zoom) SliderMath.zoomText(SliderMath.zoomAt(f, range)) else vol?.let { SliderMath.volumeAt(f, it.max).toString() } ?: ""
+                        val end = if (mode == SliderMode.Zoom) SliderMath.zoomText(SliderMath.zoomAt(f, range, text)) else vol?.let { SliderMath.volumeAt(f, it.max).toString() } ?: ""
                         TapLog.tap("controller.slider_drag")
                         onSlider(mode, dragStart, end)
                     },

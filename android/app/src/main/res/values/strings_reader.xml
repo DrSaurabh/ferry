@@ -7,4 +7,29 @@
     <string name="reader_page">Page %1$d of %2$d</string>
     <!-- 1: "Chapter 3" or "Part 2 of 8" -->
     <string name="reader_part_page">%1$s · page %2$d of %3$d</string>
+    <string name="reader_smaller">A−</string>
+    <string name="reader_larger">A+</string>
+    <string name="reader_size">%1$d %%</string>
+    <string name="reader_chapters">Chapters</string>
+    <string name="reader_goto">Go to</string>
+    <string name="reader_goto_percent">Go to %1$d %%</string>
+    <string name="reader_goto_page">Go to page %1$d</string>
+    <string name="reader_goto_hint">◀ ▶ move · OK goes there</string>
+    <string name="reader_whole_page">Whole page</string>
+    <string name="reader_full_width">Full width</string>
+    <string name="reader_zoom">Zoom</string>
+    <string name="reader_hint_book">OK: text size and chapters</string>
+    <string name="reader_hint_text">OK: text size</string>
+    <string name="reader_hint_pdf">OK: full width and zoom</string>
+    <!-- Phone controller while the TV shows a document -->
+    <string name="ctl_doc_page_prev">◀ Page</string>
+    <string name="ctl_doc_page_next">Page ▶</string>
+    <!-- 1: page, 2: pages of the chapter, 3: percent of the whole book -->
+    <string name="ctl_doc_place">%1$d of %2$d · %3$d %%</string>
+    <string name="ctl_doc_pages">%1$d of %2$d</string>
+    <string name="ctl_doc_percent">%1$d %%</string>
+    <string name="ctl_doc_menu">Reading menu</string>
+    <string name="ctl_text_smaller">Smaller text</string>
+    <string name="ctl_text_larger">Larger text</string>
+    <string name="ctl_seg_text_size">Text size</string>
 </resources>

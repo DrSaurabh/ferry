@@ -228,11 +228,13 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
             return
         }
         val f = c.file
-        AppGraph.event("card.ok", *cardOk(c.kind, f, (c.key as? String)?.startsWith(BOOK_KEY) == true)) // B20 (Ph28a): what this OK shows
+        AppGraph.event("card.ok", *cardOk(c.kind, f, c.title.takeIf { (c.key as? String)?.startsWith(BOOK_KEY) == true })) // B20 (Ph28a): what this OK shows
         when (c.kind) {
             CardKind.Continue -> if ((c.key as? String)?.startsWith(BOOK_KEY) == true) {
                 books.firstOrNull { BOOK_KEY + it.first == c.key }?.let { (key, item, _) -> // the cached copy, else the PC's file (same hash)
-                    nav.push(Screen.TvBook(item.name, conn.api.absoluteUrl(item.path), key = key))
+                    val url = conn.api.absoluteUrl(item.path)
+                    // 2.3 Ph56: PDF and text continue, too; their place belongs to the file's hash, so another file starts at the front.
+                    nav.push(if (Screen.TvDoc.isBook(item.name)) Screen.TvBook(item.name, url, key = key) else Screen.TvDoc.of(item.name, url))
                 }
             } else resumes.firstOrNull { it.first == c.key }?.let { (key, item, _) ->
                 // The address of today's PC + the video's path on it; the player asks "Resume from …" (B14).
@@ -293,10 +295,12 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
 }
 
 /** `card.ok` fields of a TV home card (B20): the screen it opens, or `shown=message` (Other files, H96). */
-private fun cardOk(kind: CardKind, f: OutFile?, book: Boolean = false): Array<Pair<String, Any?>> {
-    val k = "kind" to (if (book) "book" else f?.kind ?: kind.name.lowercase())
+private fun cardOk(kind: CardKind, f: OutFile?, read: String? = null): Array<Pair<String, Any?>> {
+    // [read] = the name of a book, PDF or text in the Continue row.
+    val book = read != null && Screen.TvDoc.isBook(read)
+    val k = "kind" to (if (book) "book" else if (read != null) Screen.TvDoc.kindOf(read) else f?.kind ?: kind.name.lowercase())
     return when (kind) {
-        CardKind.Continue -> arrayOf(k, "opened" to if (book) "tv_book" else "tv_player")
+        CardKind.Continue -> arrayOf(k, "opened" to if (book) "tv_book" else if (read != null) "tv_doc" else "tv_player")
         CardKind.Browse -> arrayOf(k, "opened" to "tv_explorer")
         CardKind.Video -> arrayOf(k, "opened" to "tv_player")
         CardKind.Slideshow -> arrayOf(k, "opened" to "tv_slideshow")

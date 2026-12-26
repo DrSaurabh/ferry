@@ -59,6 +59,11 @@ class Prefs(ctx: Context) : PcStore {
         get() = sp.getBoolean(K_TV_STANDBY, true)
         set(v) = sp.edit().putBoolean(K_TV_STANDBY, v).apply()
 
+    /** 2.3 Ph56: "OK: text size and chapters" is shown only the first time a document is open. */
+    var readerHintSeen: Boolean
+        get() = sp.getBoolean("reader_hint_seen", false)
+        set(v) = sp.edit().putBoolean("reader_hint_seen", v).apply()
+
     /** 2.2 (M243): Ferry has been opened on this TV at least once (the boot receiver starts the listener only then). */
     var tvOpenedOnce: Boolean
         get() = sp.getBoolean(K_TV_OPENED, false)

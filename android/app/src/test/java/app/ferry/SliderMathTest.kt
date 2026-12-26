@@ -47,6 +47,17 @@ class SliderMathTest {
         assertEquals(0, SliderMath.volumeNudge(0, -1, 15))
     }
 
+    @Test fun textSizesAreTheReadersSteps() { // 2.3 Ph56 (D§8.6)
+        val text = SliderMath.zoomRange(null, null, "text")
+        assertEquals(1.2, SliderMath.zoomNudge(1.0, 1, text, text = true), 0.0)
+        assertEquals(1.4, SliderMath.zoomNudge(1.2, 1, text, text = true), 0.0)
+        assertEquals(0.8, SliderMath.zoomNudge(1.0, -1, text, text = true), 0.0)
+        assertEquals(2.0, SliderMath.zoomNudge(2.0, 1, text, text = true), 0.0)
+        assertEquals(0.8, SliderMath.zoomAt(0f, text, text = true), 0.0)
+        assertEquals(1.4, SliderMath.zoomAt(0.5f, text, text = true), 0.0)
+        assertEquals(1.2, SliderMath.zoomAt(0.36f, text, text = true), 0.0)
+    }
+
     @Test fun tapOnTheTrackIsOneStepTowardTheTap() { // M229
         assertEquals(1, SliderMath.tapDir(0.2f, 0.9f, 0.05f))
         assertEquals(-1, SliderMath.tapDir(0.8f, 0.1f, 0.05f))

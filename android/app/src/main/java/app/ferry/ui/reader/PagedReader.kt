@@ -1,5 +1,8 @@
 package app.ferry.ui.reader
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -199,6 +202,8 @@ class PagedReader(val source: PagedSource, private val item: ResumeRule.Item?, p
     }
 
     private fun cover() {
+        slider?.cancel()
+        slider = null
         round++
         ready = false
         onChange?.invoke()
@@ -291,10 +296,11 @@ class PagedReader(val source: PagedSource, private val item: ResumeRule.Item?, p
     private fun rangeY(w: PagedWebView) = (contentPx(w) - w.height).coerceAtLeast(0)
     private fun placeY(w: PagedWebView) = rangeY(w).let { if (it > 0) (w.scrollY.toFloat() / it).coerceIn(0f, 1f) else 0f }
 
-    fun next(how: String) = turn(1, how)
-    fun prev(how: String) = turn(-1, how)
+    /** [held] = the key is held down: no slide. */
+    fun next(how: String, held: Boolean = false) = turn(1, how, held)
+    fun prev(how: String, held: Boolean = false) = turn(-1, how, held)
 
-    private fun turn(dir: Int, how: String) {
+    private fun turn(dir: Int, how: String, held: Boolean) {
         val w = web ?: return
         if (!ready) return
         when {
@@ -305,18 +311,49 @@ class PagedReader(val source: PagedSource, private val item: ResumeRule.Item?, p
                 fraction = place
                 save(how)
             }
-            !plain && page + dir in 0 until pages -> show(page + dir, how)
+            !plain && page + dir in 0 until pages -> show(page + dir, how, slide = !held)
             part + dir in 0 until source.parts -> open(part + dir, if (dir > 0) 0f else 1f, null, how)
         }
     }
 
     /** Another page of the part on show. */
-    private fun show(to: Int, how: String) {
+    private fun show(to: Int, how: String, slide: Boolean = false) {
+        val w = web ?: return
+        val from = layout.x(page)
         page = to
-        web?.scrollTo(layout.x(to), 0)
+        slider?.cancel() // a turn while one still slides: this one starts where that one was going
+        slider = null
+        if (slide && PageSlide.on()) slide(w, from, layout.x(to)) else w.scrollTo(layout.x(to), 0)
         place = PageMath.place(to, pages)
         fraction = PageMath.kept(to, pages, part == source.parts - 1)
         save(how)
+    }
+
+    private var slider: ValueAnimator? = null
+
+    /** D§8.8: the next page follows the one on show; the first turns are timed in the log. */
+    private fun slide(w: PagedWebView, from: Int, to: Int) {
+        var last = 0L
+        var slowest = 0L
+        slider = ValueAnimator.ofInt(from, to).apply {
+            duration = PageSlide.MS
+            addUpdateListener {
+                val now = System.nanoTime()
+                if (last > 0) slowest = maxOf(slowest, now - last)
+                last = now
+                if (w === web) w.scrollTo(it.animatedValue as Int, 0)
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(a: Animator) {
+                    if (slider === a && w === web) w.scrollTo(to, 0)
+                    if (slowest > 0 && PageSlide.timed < PageSlide.TIMED) {
+                        PageSlide.timed++
+                        AppGraph.event("book", "event" to "turn", "slowest_ms" to slowest / 1_000_000, "kind" to source.kind)
+                    }
+                }
+            })
+            start()
+        }
     }
 
     /** "Go to": [percent] of the whole document. */
@@ -369,6 +406,8 @@ class PagedReader(val source: PagedSource, private val item: ResumeRule.Item?, p
         save(why)
         AppGraph.event("book", "event" to "close", "spine" to part, "pct" to percent, "kind" to source.kind)
         round++
+        slider?.cancel()
+        slider = null
         web?.let { v ->
             web = null
             v.onSized = null
@@ -385,4 +424,17 @@ class PagedReader(val source: PagedSource, private val item: ResumeRule.Item?, p
         const val JUMP_MS = 400L
         var versionLogged = false
     }
+}
+
+/** The page turn (D§8.8): one constant for the whole reader; 0 = turns are instant (if the stick is too slow). */
+object PageSlide {
+    const val MS = 180L
+
+    /** The first turns after a start are timed (`book event=turn`). */
+    const val TIMED = 5
+    var timed = 0
+
+    /** Not when the device's animations are off. */
+    fun on(): Boolean = MS > 0 && android.provider.Settings.Global.getFloat(
+        AppGraph.app.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
 }

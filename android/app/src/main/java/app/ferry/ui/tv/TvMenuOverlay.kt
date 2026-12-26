@@ -43,8 +43,8 @@ enum class TvMenuItem(val id: String) {
     FRAME("frame"), PLAY_SPEED("play_speed"), LOOP_START("loop_start"), LOOP_END("loop_end"), LOOP_CLEAR("loop_clear"), SHUFFLE("shuffle"), DATE("date"), SORT("sort"), SLIDESHOW("slideshow"), WRONG("wrong"), ABOUT("about"),
     // Ph29c (M243): TV Settings row "Let my phone open Ferry on this TV: On|Off" (Home menu, after About; B366).
     STANDBY("standby"),
-    // Ph30 (design §5.5): the book reader's text size (80–200 %, ←/→ or OK); the Chapters menu slipped (B382).
-    TEXT_SIZE("text_size"),
+    // Ph30 (design §5.5): the book reader's text size (80–200 %, ←/→ or OK); 2.3 Ph56: its chapter list.
+    TEXT_SIZE("text_size"), CHAPTERS("chapters"),
 }
 
 /** Which screen the Menu is opened on (M22's groups). */
@@ -59,13 +59,14 @@ object TvMenuItems {
         )
         TvMenuKind.PHOTOS -> listOf(TvMenuItem.ZOOM, TvMenuItem.SPEED, TvMenuItem.SHUFFLE, TvMenuItem.DATE, TvMenuItem.WRONG, TvMenuItem.ABOUT)
         TvMenuKind.PDF -> listOf(TvMenuItem.ZOOM, TvMenuItem.WRONG, TvMenuItem.ABOUT)
-        TvMenuKind.TEXT, TvMenuKind.CAST, TvMenuKind.PC_NOT_FOUND -> listOf(TvMenuItem.WRONG, TvMenuItem.ABOUT)
+        TvMenuKind.TEXT -> listOf(TvMenuItem.TEXT_SIZE, TvMenuItem.WRONG, TvMenuItem.ABOUT) // 2.3 Ph56: pages like a book's
+        TvMenuKind.CAST, TvMenuKind.PC_NOT_FOUND -> listOf(TvMenuItem.WRONG, TvMenuItem.ABOUT)
         // Ph29c (M243, B366): the TV's one setting sits after About on the Home menu (OK switches it on/off).
         TvMenuKind.HOME -> listOf(TvMenuItem.WRONG, TvMenuItem.ABOUT, TvMenuItem.STANDBY)
         // Ph28a (design §4.4): Sort (Name/Date), Slideshow this folder, Feedback (+ About, M22).
         TvMenuKind.EXPLORER -> listOf(TvMenuItem.SORT, TvMenuItem.SLIDESHOW, TvMenuItem.WRONG, TvMenuItem.ABOUT)
         // Ph30 (design §5.5): Text size first (it gets the focus), as Zoom on the other screens.
-        TvMenuKind.BOOK -> listOf(TvMenuItem.TEXT_SIZE, TvMenuItem.WRONG, TvMenuItem.ABOUT)
+        TvMenuKind.BOOK -> listOf(TvMenuItem.TEXT_SIZE, TvMenuItem.CHAPTERS, TvMenuItem.WRONG, TvMenuItem.ABOUT)
     }
 
     /** Up / Down in the menu: no wrap-around. */
@@ -192,7 +193,7 @@ object TvMenu {
                 AppGraph.shipper.afterMarker() // A7 (CO11)
                 noted.value++
             }
-            TvMenuItem.ZOOM, TvMenuItem.SLIDESHOW, TvMenuItem.FRAME -> {
+            TvMenuItem.ZOOM, TvMenuItem.SLIDESHOW, TvMenuItem.FRAME, TvMenuItem.CHAPTERS -> {
                 close(item.id)
                 r.onPick(item)
             }
@@ -331,5 +332,6 @@ object TvMenu {
         TvMenuItem.LOOP_CLEAR -> R.string.tv_menu_loop_clear
         TvMenuItem.STANDBY -> R.string.tv_menu_standby
         TvMenuItem.TEXT_SIZE -> R.string.tv_menu_text_size_plain
+        TvMenuItem.CHAPTERS -> R.string.reader_chapters
     }
 }

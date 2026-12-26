@@ -11,7 +11,17 @@ object PdfViewportMath {
     const val MAX_H = 1080
 
     /** Bitmap size and the page → bitmap matrix (scale [s], translation [tx], [ty]); the bitmap is drawn stretched to the view. */
-    data class Viewport(val bitmapW: Int, val bitmapH: Int, val s: Float, val tx: Float, val ty: Float)
+    data class Viewport(val bitmapW: Int, val bitmapH: Int, val s: Float, val tx: Float, val ty: Float) {
+        /** The same picture with half the pixels each way (2.3: out of memory). */
+        fun half() = Viewport((bitmapW / 2).coerceAtLeast(1), (bitmapH / 2).coerceAtLeast(1), s / 2, tx / 2, ty / 2)
+    }
+
+    /** 2.3 Ph56 (D§8.3) "Full width": the zoom at which the page is as wide as the view (1–4×). */
+    fun fullWidth(viewW: Float, viewH: Float, pageW: Float, pageH: Float): Float {
+        val pw = pageW.coerceAtLeast(1f)
+        val fit = minOf(viewW / pw, viewH / pageH.coerceAtLeast(1f))
+        return app.ferry.ui.common.ZoomMath.clampScale(viewW / (pw * fit))
+    }
 
     fun viewport(viewW: Float, viewH: Float, pageW: Float, pageH: Float, scale: Float, offsetX: Float, offsetY: Float): Viewport {
         val vw = viewW.coerceAtLeast(1f)

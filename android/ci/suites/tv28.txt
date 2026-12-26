@@ -6,6 +6,8 @@ app.ferry.ApkSignatureTest | |
 app.ferry.EpubReaderTest | |
 # 2.3 Ph55 (D§8.2): the reader's pages in this Android's WebView, judged by pictures: no line cut, no page empty.
 app.ferry.PagingShotsTest | |
+# 2.3 Ph56 (D§8.4 to 8.6): every line of the reader's key table, the reading bar, the slide.
+app.ferry.TvReaderKeysTest | |
 # Network diagnostic kept from Ph0b (audit O17): can the emulator reach the host PCs? Its results explain red runs.
 app.ferry.probe.HostReachProbe | |
 # Ph29c (R25, M201; plan R25 [PS207]): bring-to-front from the background, host-driven (API 28: no background-start limit).

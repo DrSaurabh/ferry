@@ -1,6 +1,7 @@
 package app.ferry.ui.phone.controller
 
 import app.ferry.core.cast.ControlV3
+import app.ferry.core.reader.TextSizes
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -33,17 +34,19 @@ object SliderMath {
         return ((value - range.start) / span).coerceIn(0.0, 1.0).toFloat()
     }
 
-    /** Zoom level at slider fraction [f] (rounded to 0.01, so "2.3×" is what is sent). */
-    fun zoomAt(f: Float, range: ClosedFloatingPointRange<Double>): Double {
+    /** Zoom level at slider fraction [f] (rounded to 0.01, so "2.3×" is what is sent); [text] = the reader's sizes only. */
+    fun zoomAt(f: Float, range: ClosedFloatingPointRange<Double>, text: Boolean = false): Double {
         val v = range.start + f.coerceIn(0f, 1f) * (range.endInclusive - range.start)
+        if (text) return TextSizes.nearest((v * 100).roundToInt()) / 100.0
         return (v * 100).roundToInt() / 100.0
     }
 
     /** Volume step at slider fraction [f]: snapped to the nearest whole step 0…[max]. */
     fun volumeAt(f: Float, max: Int): Int = (f.coerceIn(0f, 1f) * max).roundToInt().coerceIn(0, maxOf(0, max))
 
-    /** − (dir −1) / + (dir 1): one zoom step (×1.25), clamped to [range]. */
-    fun zoomNudge(level: Double, dir: Int, range: ClosedFloatingPointRange<Double>): Double {
+    /** − (dir −1) / + (dir 1): one zoom step (×1.25), clamped to [range]; [text] = the reader's next size (2.3 D§8.6). */
+    fun zoomNudge(level: Double, dir: Int, range: ClosedFloatingPointRange<Double>, text: Boolean = false): Double {
+        if (text) return (level * 100).roundToInt().let { if (dir > 0) TextSizes.larger(it) else TextSizes.smaller(it) } / 100.0
         val v = if (dir > 0) level * ZOOM_STEP else level / ZOOM_STEP
         return ((v.coerceIn(range.start, range.endInclusive)) * 100).roundToInt() / 100.0
     }

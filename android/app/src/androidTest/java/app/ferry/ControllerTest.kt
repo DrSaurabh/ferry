@@ -202,6 +202,48 @@ class ControllerTest {
         }
     }
 
+    /** 2.3 Ph56 (D§8.5, 8.6, LR1): a book on the TV: its page and percent, Page buttons, Text size without Fit, Reading menu. */
+    @Test
+    fun bookOnTheTv() {
+        prefs()
+        CastHelpers.launchLoopback().use { sc ->
+            openController(sc)
+            closeBrowse(sc)
+            val hub = app.ferry.ui.tv.TvStates.hub
+            hub.publish("test-book", app.ferry.core.model.TvStateV2(
+                screen = "doc", kind = CastRequest.DOCUMENT, title = "Pages", index = 2, count = 21,
+                zoom = app.ferry.core.model.ZoomInfo(true, 1.2, 0.8, 2.0, "text"),
+                page = app.ferry.core.model.PageInfo(5, 24), book = app.ferry.core.model.BookInfo("Pages", 34),
+            ))
+            try {
+                SendHelpers.waitText("5 of 24 · 34 %")
+                SendHelpers.waitText(ctx.getString(R.string.ctl_text_size_label, "120"))
+                assertTrue("no Fit for text", !d.hasObject(By.text(str(R.string.ctl_zoom_fit))))
+                SendHelpers.settle()
+                Shots.take("controller-book")
+                SendHelpers.clickDesc(str(R.string.ctl_page_next))
+                received("control next")
+                SendHelpers.clickDesc(str(R.string.ctl_page_prev))
+                received("control prev")
+                SendHelpers.tap(str(R.string.ctl_doc_menu))
+                received("control key ok")
+                SendHelpers.clickDesc(str(R.string.ctl_text_larger))
+                received("control zoom level 1.4")
+                // A PDF keeps Zoom and Fit.
+                hub.publish("test-book", app.ferry.core.model.TvStateV2(
+                    screen = "doc", kind = CastRequest.DOCUMENT, title = "Paper", index = 11, count = 80,
+                    zoom = app.ferry.core.model.ZoomInfo(true, 1.0, 1.0, 4.0, "view"), page = app.ferry.core.model.PageInfo(12, 80),
+                ))
+                SendHelpers.waitText("12 of 80")
+                assertTrue("Fit for a PDF", d.hasObject(By.text(str(R.string.ctl_zoom_fit))))
+                SendHelpers.settle()
+                Shots.take("controller-pdf")
+            } finally {
+                hub.clear("test-book")
+            }
+        }
+    }
+
     @Test
     fun tvGoneThenBackOnResume() {
         prefs()

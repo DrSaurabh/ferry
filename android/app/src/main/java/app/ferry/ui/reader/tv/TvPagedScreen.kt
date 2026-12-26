@@ -3,12 +3,13 @@ package app.ferry.ui.reader.tv
 import android.view.KeyEvent
 import android.view.View
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +26,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -33,7 +35,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -80,7 +81,7 @@ fun TvBookScreen(s: Screen.TvBook, onBack: () -> Unit) {
         TapLog.tap("book_open") // O14: every book open is answered by `book event=open result=` (G15)
         onDispose { }
     }
-    TvPagedScreen(s, s.name, s.cast, if (s.cast) "tv_cast_book" else "tv_book", s.path?.let { ResumeRule.Item(s.name, it) }, onBack) { cache, gone ->
+    TvPagedScreen(s, s.name, true, s.cast, if (s.cast) "tv_cast_book" else "tv_book", s.path?.let { ResumeRule.Item(s.name, it) }, onBack) { cache, gone ->
         BookLoader.load(cache, s, gone)
     }
 }
@@ -93,7 +94,7 @@ fun TvTextScreen(s: Screen.TvDoc, cast: Boolean, onBack: () -> Unit) {
         AppGraph.event("doc", "event" to if (cast) "open_cast" else "open", "kind" to s.kind)
         onDispose { TvDocState.close() }
     }
-    TvPagedScreen(s, s.name, cast, if (cast) "tv_cast_doc" else "tv_doc", null, onBack) { cache, gone ->
+    TvPagedScreen(s, s.name, false, cast, if (cast) "tv_cast_doc" else "tv_doc", if (cast) null else s.path?.let { ResumeRule.Item(s.name, it) }, onBack) { cache, gone ->
         val ui = when (val g = DocLoader.load(cache, s, cast, gone)) {
             is DocLoader.Got.Fail -> PagedUi.Message(g.text)
             is DocLoader.Got.Ok -> try {
@@ -113,14 +114,18 @@ private val TEXT_WIDTH = 720.dp
 private val TEXT_TOP = 64.dp
 private val TEXT_BOTTOM = 72.dp
 
+/** Between two chapters (D§8.8). */
+private const val FADE_MS = 120
+
 /**
  * 2.3 Ph55 (D§8): the reader with real pages for books and text on the TV; the moving parts are in [PagedReader]. ←/→
  * (↑/↓, ⏪/⏩) turn the page, the end of a chapter goes on to the next, the start back to the last page of the one before.
- * Text size 80–200 % (Menu › Text size, or the phone's slider). The place is kept on every page turn and stop.
+ * OK opens the reading bar ([ReaderBar]). Text size 80–200 % (the bar, Menu › Text size, or the phone's slider). The
+ * place is kept on every page turn and stop.
  */
 @Composable
 private fun TvPagedScreen(
-    of: Any, name: String, cast: Boolean, owner: String, item: ResumeRule.Item?, onBack: () -> Unit,
+    of: Any, name: String, book: Boolean, cast: Boolean, owner: String, item: ResumeRule.Item?, onBack: () -> Unit,
     load: suspend (File, AtomicBoolean) -> PagedUi,
 ) {
     val ctx = LocalContext.current
@@ -146,11 +151,14 @@ private fun TvPagedScreen(
         }
     }
     val reader = (ui as? PagedUi.Ready)?.let { r -> remember(r) { PagedReader(r.source, item, scope, gone) } }
+    val bar = reader?.let { r -> remember(r) { barOf(r) } }
     DisposableEffect(reader) {
         if (reader != null) TvBookState.watch(reader)
+        TvBookState.bar = bar
         onDispose {
             reader?.stop("close")
             TvBookState.reader = null
+            TvBookState.bar = null
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { reader?.save("stop") }
@@ -171,7 +179,7 @@ private fun TvPagedScreen(
     )
     val res = ctx.resources
     TvMenu.Items(
-        owner, TvMenuKind.BOOK,
+        owner, if (book) TvMenuKind.BOOK else TvMenuKind.TEXT,
         label = { item -> if (item == TvMenuItem.TEXT_SIZE) res.getString(R.string.tv_menu_text_size, reader?.textZoom ?: 100) else null },
         adjust = { item, dir ->
             if (item == TvMenuItem.TEXT_SIZE && reader != null) {
@@ -182,6 +190,7 @@ private fun TvPagedScreen(
         if (item == TvMenuItem.TEXT_SIZE && reader != null) { // OK: one step up, after the largest the smallest
             reader.setZoom(if (reader.textZoom >= TextSizes.STEPS.last()) TextSizes.STEPS.first() else TextSizes.larger(reader.textZoom), "remote")
         }
+        if (item == TvMenuItem.CHAPTERS) bar?.openChapters()
     }
     ControlBus.Accept(ControlRequest.ZOOM, ControlRequest.NEXT, ControlRequest.PREV)
     LaunchedEffect(reader) {
@@ -204,21 +213,21 @@ private fun TvPagedScreen(
             Unit
         }
     }
-    BackHandler { onBack() }
+    BackHandler { if (bar?.back() != true) onBack() }
     TvKeys.Handle { e ->
         val down = e.action == KeyEvent.ACTION_DOWN
-        when (e.keyCode) {
-            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_MEDIA_NEXT -> {
-                if (down) reader?.next("key"); true
-            }
-            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
-                if (down) reader?.prev("key"); true
-            }
-            else -> false
+        val held = e.repeatCount > 0
+        if (bar?.key(e.keyCode, down, e.repeatCount) == true) return@Handle true
+        when (ReaderBar.reading(e.keyCode)) {
+            ReadKey.Next -> { if (down) reader?.next("key", held); true }
+            ReadKey.Prev -> { if (down) reader?.prev("key", held); true }
+            ReadKey.Bar -> { if (down && !held && reader?.failed == null) bar?.open("ok"); true }
+            null -> false
         }
     }
 
-    Box(Modifier.fillMaxSize().background(FerryTokens.tvBackground).testTag("tv-book")) {
+    // One colour, also under the text (not the TV's gradient): the text area must not show as a box.
+    Box(Modifier.fillMaxSize().background(FerryTokens.background).testTag("tv-book")) {
         when (val u = ui) {
             PagedUi.Loading -> Opening()
             is PagedUi.Message -> ReaderMessage(stringResource(u.text))
@@ -232,11 +241,51 @@ private fun TvPagedScreen(
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).testTag("tv-book-title"),
                     )
                 }
-                if (failed == null) Footer(r)
+                if (failed == null) {
+                    val b = bar!!
+                    val toc = r.source.toc
+                    ReaderBarView(
+                        b,
+                        BarTexts(
+                            size = stringResource(R.string.reader_size, r.textZoom),
+                            goTo = { res.getString(R.string.reader_goto_percent, it) },
+                            chapterTitle = { i -> toc.getOrNull(i)?.title ?: res.getString(R.string.reader_chapter, i + 1) },
+                            chapterDepth = { i -> toc.getOrNull(i)?.depth ?: 0 },
+                            chapterCount = chapterLines(r),
+                        ),
+                    ) {
+                        val place = placeText(r)
+                        LaunchedEffect(place, r.percent) { TvBookState.footer = "$place · ${r.percent} %" }
+                        PlaceLine(place, r.percent)
+                    }
+                    if (r.ready) FirstHint(b, stringResource(if (book) R.string.reader_hint_book else R.string.reader_hint_text))
+                }
             }
         }
     }
 }
+
+/** The lines of the chapter list: the book's own, else "Chapter 1…n"; a text file has none. */
+private fun chapterLines(r: PagedReader): Int = when {
+    r.source.kind != PagedSource.BOOK -> 0
+    r.source.toc.isEmpty() -> r.source.parts
+    else -> r.source.toc.size
+}
+
+private fun barOf(r: PagedReader) = ReaderBar(
+    buttons = if (r.source.kind == PagedSource.BOOK) ReaderBar.BOOK else ReaderBar.TEXT,
+    press = { b ->
+        val to = if (b == BarButton.Larger) TextSizes.larger(r.textZoom) else TextSizes.smaller(r.textZoom)
+        TapLog.tap("reader.size_$to")
+        r.setZoom(to, "remote")
+    },
+    chapterCount = { chapterLines(r) },
+    chapterNow = { if (r.source.toc.isEmpty()) r.part else r.chapterNow },
+    onChapter = { r.chapter(it, "remote") },
+    goMax = { 100 },
+    goNow = { r.percent },
+    onGoTo = { r.goTo(it, "remote") },
+)
 
 /** The WebView, exactly the text area; Ferry draws the margins around it. Covered until its page is ready. */
 @Composable
@@ -265,8 +314,11 @@ private fun BoxScope.TextArea(r: PagedReader) {
             },
             modifier = exact.testTag("tv-book-web"),
         )
-        if (!r.ready) {
-            Box(exact.background(FerryTokens.tvBackground).testTag("tv-book-cover")) {
+        // Covered at once, uncovered with a short fade (none when the device's animations are off).
+        val cover = remember(r) { Animatable(1f) }
+        LaunchedEffect(r.ready) { if (r.ready) cover.animateTo(0f, tween(FADE_MS)) else cover.snapTo(1f) }
+        if (!r.ready || cover.value > 0f) {
+            Box(exact.alpha(if (r.ready) cover.value else 1f).background(FerryTokens.background).testTag("tv-book-cover")) {
                 var late by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
                     delay(400) // the next chapter is usually there before anyone reads this
@@ -309,22 +361,6 @@ internal fun placeText(r: PagedReader): String {
     }
 }
 
-@Composable
-private fun BoxScope.Footer(r: PagedReader) {
-    val place = placeText(r)
-    LaunchedEffect(place, r.percent) { TvBookState.footer = "$place · ${r.percent} %" }
-    Row(
-        Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 48.dp, vertical = 18.dp).testTag("tv-book-footer"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(place, fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface)
-        Box(Modifier.weight(1f).padding(horizontal = 24.dp).height(8.dp).background(MaterialTheme.colorScheme.surfaceVariant, FerryTokens.shapeXl)) {
-            Box(Modifier.fillMaxWidth(r.percent / 100f).fillMaxHeight().background(MaterialTheme.colorScheme.primary, FerryTokens.shapeXl))
-        }
-        Text("${r.percent} %", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface)
-    }
-}
-
 /** One open document (CS13 owner pattern, as `OpenPdf`): a new one or leaving the reader closes the file. */
 object OpenDoc {
     private var owner: Any? = null
@@ -362,6 +398,7 @@ object TvBookState {
     @Volatile var textZoom = 100
     @Volatile var settings: BookSettingsSnapshot? = null
     @Volatile var reader: PagedReader? = null
+    @Volatile var bar: ReaderBar? = null
     /** URL → status of what the WebView asked for (last 50). */
     val requests: MutableList<Pair<String, Int>> = java.util.Collections.synchronizedList(ArrayList())
 

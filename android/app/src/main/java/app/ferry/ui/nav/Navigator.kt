@@ -39,6 +39,9 @@ sealed interface Screen {
     data class TvViewer(val photos: List<app.ferry.ui.tv.TvPhoto>, val start: Int, val slideshow: Boolean) : Screen
     /** TV document (Ph17b, T8): a PDF or text file; [url] absolute; [kind] = [PDF] | [TEXT]. */
     data class TvDoc(val name: String, val url: String, val kind: String) : Screen {
+        /** The URL path on the PC for the Continue row (2.3 Ph56; null: not a file of a PC). */
+        val path: String? get() = if (url.startsWith("file:")) null else app.ferry.player.ResumeRule.pathOf(url)
+
         companion object {
             const val PDF = "pdf"
             const val TEXT = "text"

@@ -544,11 +544,41 @@ private fun PhotosCard(st: TvStateV2, send: (ControlRequest) -> Unit) {
 private fun DocCard(st: TvStateV2, send: (ControlRequest) -> Unit, v3: Boolean) {
     Text(st.title ?: "", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconBtn("controller.page_prev", R.drawable.ic_skip_previous, R.string.ctl_page_prev, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.KEY, key = "left")) }
-        Text(st.page?.let { "${it.n} / ${it.of}" } ?: "", style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("ctl-page"))
-        IconBtn("controller.page_next", R.drawable.ic_skip_next, R.string.ctl_page_next, Modifier.weight(1f)) { send(ControlRequest(ControlRequest.KEY, key = "right")) }
+        // 2.3 (D§8.6): a page is a page, also while the TV's reading bar is open (there the arrow keys move in the bar).
+        fun turn(next: Boolean) = send(if (v3) ControlRequest(if (next) ControlRequest.NEXT else ControlRequest.PREV) else ControlRequest(ControlRequest.KEY, key = if (next) "right" else "left"))
+        PageBtn("controller.page_prev", R.string.ctl_doc_page_prev, R.string.ctl_page_prev, Modifier.weight(1f)) { turn(false) }
+        Text(docPlace(st), style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("ctl-page"))
+        PageBtn("controller.page_next", R.string.ctl_doc_page_next, R.string.ctl_page_next, Modifier.weight(1f)) { turn(true) }
+    }
+    if (v3) {
+        FerryTonalButton(onClick = onClickLogged("controller.reading_menu") { send(ControlRequest(ControlRequest.KEY, key = "ok")) }, modifier = Modifier.fillMaxWidth().testTag("ctl-reading-menu")) {
+            Text(stringResource(R.string.ctl_doc_menu))
+        }
     }
     if (st.zoom.zoomable && !v3) ZoomRow(send) // v3: the Zoom | Volume control below the card
+}
+
+/** "5 of 24 · 34 %": the page of the chapter and how far the whole book is; a PDF only its page. */
+@Composable
+private fun docPlace(st: TvStateV2): String {
+    val p = st.page
+    val pct = st.book?.percent
+    return when {
+        p != null && pct != null -> stringResource(R.string.ctl_doc_place, p.n, p.of, pct)
+        p != null -> stringResource(R.string.ctl_doc_pages, p.n, p.of)
+        pct != null -> stringResource(R.string.ctl_doc_percent, pct)
+        else -> ""
+    }
+}
+
+@Composable
+private fun PageBtn(id: String, label: Int, desc: Int, modifier: Modifier, onClick: () -> Unit) {
+    val d = stringResource(desc)
+    // Little room at the sides: three things share a line of 304 dp on a small phone.
+    androidx.compose.material3.FilledTonalButton(
+        onClick = onClickLogged(id, onClick), modifier = modifier.heightIn(min = 52.dp).semantics { contentDescription = d },
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
+    ) { Text(stringResource(label), maxLines = 1) }
 }
 
 /** − · Fit · + for any zoomable screen (design §2, R8). */

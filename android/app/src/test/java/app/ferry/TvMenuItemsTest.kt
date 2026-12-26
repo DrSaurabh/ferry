@@ -15,12 +15,12 @@ class TvMenuItemsTest {
         assertEquals(listOf("zoom", "frame", "play_speed", "loop_start", "loop_end", "loop_clear", "wrong", "about"), ids(TvMenuKind.VIDEO))
         assertEquals(listOf("zoom", "speed", "shuffle", "date", "wrong", "about"), ids(TvMenuKind.PHOTOS))
         assertEquals(listOf("zoom", "wrong", "about"), ids(TvMenuKind.PDF))
-        assertEquals(listOf("wrong", "about"), ids(TvMenuKind.TEXT))
+        assertEquals(listOf("text_size", "wrong", "about"), ids(TvMenuKind.TEXT)) // 2.3 Ph56: text has pages
         assertEquals(listOf("wrong", "about", "standby"), ids(TvMenuKind.HOME)) // Ph29c (M243, B366)
         assertEquals(listOf("wrong", "about"), ids(TvMenuKind.CAST))
         assertEquals(listOf("wrong", "about"), ids(TvMenuKind.PC_NOT_FOUND))
         assertEquals(listOf("sort", "slideshow", "wrong", "about"), ids(TvMenuKind.EXPLORER)) // Ph28a
-        assertEquals(listOf("text_size", "wrong", "about"), ids(TvMenuKind.BOOK)) // Ph30 (Chapters slipped, B382)
+        assertEquals(listOf("text_size", "chapters", "wrong", "about"), ids(TvMenuKind.BOOK)) // Ph30, 2.3 Ph56
     }
 
     @Test fun zoomIsFirstWhereverItIs() {

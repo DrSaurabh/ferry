@@ -82,9 +82,12 @@ object ZoomModeKeys {
  * logged `zoom level= src=`. [onZoomStart] is called when zooming starts (the slideshow pauses, R10). While shown,
  * [Shown] keeps [current] = this screen's zoom for the state of a cast ([CastSinkImpl.state]).
  */
-class TvZoom(val owner: String, private val onZoomStart: () -> Unit = {}) {
+class TvZoom(val owner: String, /** Back at 1× (OK, the phone's Fit). */ private val onFit: () -> Unit = {}, private val onZoomStart: () -> Unit = {}) {
     val state = ZoomState()
     var mode by mutableStateOf(false)
+        private set
+    /** The zoom the screen itself has chosen (2.3 Ph56: a PDF at full width): no badge, not logged. */
+    var base by mutableStateOf(1f)
         private set
     private var lastKeyAt = 0L
     private var holding = false
@@ -105,6 +108,24 @@ class TvZoom(val owner: String, private val onZoomStart: () -> Unit = {}) {
         state.setSizes(viewW, viewH, contentW, contentH)
     }
 
+    /** 2.3 Ph56: a new page at [scale], its top (or [bottom]) on show; zoom mode is left. */
+    fun startAt(scale: Float, bottom: Boolean) {
+        leaveMode()
+        state.fit()
+        state.zoomTo(scale)
+        base = state.scale
+        state.panBy(0f, if (bottom) -1e6f else 1e6f)
+        publish()
+    }
+
+    /** 2.3 Ph56: reading on in a page at full width: down (or up) by [fraction] of the view; false = it is at the end. */
+    fun readOn(down: Boolean, fraction: Float): Boolean {
+        val before = state.offsetY
+        state.panBy(0f, (if (down) -1 else 1) * fraction * viewH)
+        publish()
+        return kotlin.math.abs(state.offsetY - before) > 1f
+    }
+
     fun enterMode(src: String) {
         if (!mode) AppGraph.log("tv", "$owner: zoom mode on ($src)")
         mode = true
@@ -122,6 +143,7 @@ class TvZoom(val owner: String, private val onZoomStart: () -> Unit = {}) {
     fun reset() {
         val was = state.scale
         state.fit()
+        base = 1f
         leaveMode()
         if (was != 1f) logLevel("reset")
         publish()
@@ -163,7 +185,13 @@ class TvZoom(val owner: String, private val onZoomStart: () -> Unit = {}) {
         }
         if (state.scale > 1f && before == 1f) onZoomStart()
         if (state.scale != before) logLevel(src)
+        if (state.scale == 1f && before != 1f) fitted()
         publish()
+    }
+
+    private fun fitted() {
+        base = 1f
+        onFit()
     }
 
     /** The phone's `zoom` action (design §1.1): in / out / fit, or pan_dx / pan_dy as a fraction of the view. */
@@ -174,6 +202,7 @@ class TvZoom(val owner: String, private val onZoomStart: () -> Unit = {}) {
             state.zoomTo(lvl.toFloat())
             if (state.scale > 1f && before == 1f) onZoomStart()
             if (state.scale != before) logLevel("phone")
+            if (state.scale == 1f && before != 1f) fitted()
             publish()
         }
         when (c.zoom) {
@@ -243,7 +272,7 @@ fun BoxScope.ZoomBadge(zoom: TvZoom) {
     val lvl = ZoomModeKeys.levelText(zoom.state.scale)
     val text = when {
         zoom.mode -> stringResource(R.string.tv_zoom_mode_badge, lvl)
-        zoom.state.scale > 1f -> stringResource(R.string.tv_zoom_badge, lvl)
+        zoom.state.scale > 1f && zoom.state.scale != zoom.base -> stringResource(R.string.tv_zoom_badge, lvl)
         else -> null
     }
     DisposableEffect(text) {

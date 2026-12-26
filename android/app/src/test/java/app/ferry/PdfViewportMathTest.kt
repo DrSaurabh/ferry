@@ -19,6 +19,21 @@ class PdfViewportMathTest {
         assertEquals((1920f - 595f * v.s) / 2f, v.tx, eps)
     }
 
+    @Test fun fullWidthIsAsWideAsTheView() { // 2.3 Ph56 (D§8.3)
+        val s = PdfViewportMath.fullWidth(1920f, 1080f, 595f, 842f)
+        assertEquals(1920f / (595f * 1080f / 842f), s, eps)
+        val top = app.ferry.ui.common.ZoomMath.maxOffset(s, 1920f, 1080f, 595f, 842f).second
+        val v = PdfViewportMath.viewport(1920f, 1080f, 595f, 842f, s, 0f, top)
+        assertEquals("from the left edge", 0f, v.tx, 0.5f)
+        assertEquals("from the top edge", 0f, v.ty, 0.5f)
+        assertEquals("to the right edge", 1920f, 595f * v.s, 0.5f)
+        assertEquals("a wide page is whole already", 1f, PdfViewportMath.fullWidth(1920f, 1080f, 1600f, 900f), eps)
+        assertEquals("never more than the largest zoom", 4f, PdfViewportMath.fullWidth(1920f, 1080f, 100f, 2000f), eps)
+        val h = v.half()
+        assertEquals(960, h.bitmapW)
+        assertEquals("the same picture", v.s / 2, h.s, eps)
+    }
+
     @Test fun bitmapCappedOn4kView() {
         val v = PdfViewportMath.viewport(3840f, 2160f, 595f, 842f, 1f, 0f, 0f)
         assertEquals(1920, v.bitmapW)

@@ -121,6 +121,45 @@ class CastSkewTest {
         }
     }
     /**
+     * 2.3 Ph56 (D§8.5, 8.6): a 2.2 phone while a 2.3 TV shows a text. The 2.2 parser is today's (state v3 has not
+     * changed): it gets the pages of the chapter, the percent and `zoom.kind=text`; its Fit, its slider and its page
+     * buttons (arrow keys) are taken as they are.
+     */
+    @Test
+    fun v3PhoneReader23Tv(): Unit = runBlocking {
+        val controls = Collections.synchronizedList(mutableListOf<ControlRequest>())
+        val tv = CastReceiverServer(object : CastSink {
+            override fun onCast(req: CastRequest, fromIp: String) = true
+            override fun onControl(c: ControlRequest): ControlResult = ControlResult.APPLIED.also { controls += c }
+            override fun state() = TvStateV2(
+                api = ControlV3.API, screen = "doc", kind = "document", source = "pc", title = "notes.txt", index = 1, count = 8,
+                zoom = app.ferry.core.model.ZoomInfo(true, 1.2, 0.8, 2.0, ControlV3.ZOOM_KIND_TEXT),
+                page = app.ferry.core.model.PageInfo(5, 24), book = app.ferry.core.model.BookInfo("notes.txt", 34),
+            )
+        }, 0)
+        val port = tv.start()
+        try {
+            fun post(body: String): Int = http.newCall(
+                Request.Builder().url("http://127.0.0.1:$port/api/v1/control").post(body.toRequestBody("application/json; charset=utf-8".toMediaType())).build(),
+            ).execute().use { it.code }
+            assertEquals(200, post("""{"action":"zoom","id":1,"level":1.0}""")) // 2.2's Fit for text
+            assertEquals(200, post("""{"action":"zoom","id":2,"zoom":"fit"}""")) // 2.1's
+            assertEquals(200, post("""{"action":"zoom","id":3,"level":1.35}"""))
+            assertEquals(200, post("""{"action":"key","id":4,"key":"right"}"""))
+            assertEquals(listOf(1.0, null, 1.35, null), controls.map { it.level })
+            assertEquals(listOf(null, "fit", null, null), controls.map { it.zoom })
+            val st = CastClient(http, HostPort("127.0.0.1", port)).stateV2()
+            assertEquals(app.ferry.core.model.PageInfo(5, 24), st.page)
+            assertEquals(34, st.book?.percent)
+            assertEquals("text", st.zoom.kind)
+            val old = FerryJson.decodeFromString(LegacyTvStateV2.serializer(), http.newCall(Request.Builder().url("http://127.0.0.1:$port/api/v1/state").build()).execute().use { it.body!!.string() })
+            assertEquals("doc", old.screen)
+        } finally {
+            tv.close()
+        }
+    }
+
+    /**
      * Ph29c (M201, plan §1 "§0.3 mixed versions" [PS225]): a 2.1 phone against a 2.2 TV whose Ferry is not in front
      * (the standby listener answers): a cast and a 2.1 control → 409 `not_in_front` (the 2.1 phone reads "refused" /
      * "ignored"), the sink is never driven; `GET state` answers `foreground:false`; `front` still reaches the sink.
