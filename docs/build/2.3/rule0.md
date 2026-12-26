@@ -9,7 +9,7 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 |---|---|---|---|---|
 | 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `FsServerTest`: no trailer → 400; wrong trailer → 422 and `abort` | 44 | android 51843146598 |
 | 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `test_peer.py`: a wrong `fs/hash` keeps nothing | 39 | pc 51860726555 |
-| 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `ReceiverContractTest`: flipped byte (API 25, 29, 34, 36) | 46 |  |
+| 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `ReceiverContractTest`: flipped byte (API 25, 29, 34, 36) | 46 | android 51867719877 |
 | 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `IntegrityTest` phone→phone: flipped byte | 47 |  |
 | 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `IntegrityTest` phone→TV: flipped byte | 53 |  |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `test_wrong_device.py`: another id → 409 before the body | 38 | pc 51853984951 |
@@ -21,15 +21,15 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `ChoicesTest` + a broken-off download never goes on from another device | 49b |  |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `SendToDeviceTest`: the phone-peer as target; the share sheet still sends to the chosen PC | 50 |  |
 | 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | `test_peer.py`: name and date of a window send | 39 | pc 51860726555 |
-| 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | date tests of the receiver on API 25, 29, 34, 36 | 46 |  |
+| 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | date tests of the receiver on API 25, 29, 34, 36 | 46 | android 51867719877 |
 | 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | `IntegrityTest`: photo with location, phone→phone, byte for byte | 47 |  |
 | 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | date test of the TV receiver on API 28, 30 | 53 |  |
 | 4 Same name → new name, never replaced, never mixed | unique temp file, one lock, reserved free name (D§3.2) | `FsServerTest`: 20 uploads at once, nothing mixed | 44 | android 51843146598 |
-| 4 Same name → new name, never replaced, never mixed | unique temp file, one lock, reserved free name (D§3.2) | `ReceiverContractTest`: same name with other content; 20 at once; 40 of one name | 46 |  |
+| 4 Same name → new name, never replaced, never mixed | unique temp file, one lock, reserved free name (D§3.2) | `ReceiverContractTest`: same name with other content; 20 at once; 40 of one name | 46 | android 51867719877 |
 | 4 Same name → new name, never replaced, never mixed | unique temp file, one lock, reserved free name (D§3.2) | the same cases against the TV's receiver | 53 |  |
 | 5 No partial files | pending rows, `.part` files, cleaned at start | `test_peer.py`: connection cut mid-file on the PC | 39 | pc 51860726555 |
 | 5 No partial files | pending rows, `.part` files, cleaned at start | `StreamRouteTest`: cut at 1 GB → `abort`; `FsServerTest`: cut at any point, a failing receiver | 44 | android 51843146598 |
-| 5 No partial files | pending rows, `.part` files, cleaned at start | `ReceiverContractTest`: cut; process ended between reserving and renaming | 46 |  |
+| 5 No partial files | pending rows, `.part` files, cleaned at start | `ReceiverContractTest`: cut; process ended between reserving and renaming | 46 | android 51867719877 |
 | 5 No partial files | pending rows, `.part` files, cleaned at start | connection cut mid-file on the TV | 53 |  |
 | 5 No partial files | pending rows, `.part` files, cleaned at start | `test_drive.py`: drive pulled out leaves no half file under a real name | 43 |  |
 | 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | `fs-contract.json`: no route that deletes, renames or writes, on the PC (`test_fs_contract.py`) | 36 | pc 51830450217 |
@@ -49,7 +49,7 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `fs-contract.json`: `..`, absolute paths, separators, hidden names on the PC (`test_fs_contract.py`) | 36 | pc 51830450217 |
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `test_lnk.py`, `test_shortcut.py`: 18,000 damaged files, blocked and hidden targets | 42 |  |
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `FsContractTest` and `FsFuzzTest` against `FsRoutes` | 44 | android 51843146598 |
-| 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `PhoneSourcesTest`: trashed, pending, foreign ids → 404 | 46 |  |
+| 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `PhoneSourcesTest`: trashed, pending, foreign ids → 404 | 46 | android 51867719877 |
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `PhoneSourcesTest` for Downloads: `..`, links, hidden names | 48 |  |
 | 11 Browsing is read-only | as 6 and 10 | `test_fs_contract.py`: a listed and read tree is byte for byte the same afterwards | 36 | pc 51830450217 |
 | 11 Browsing is read-only | as 6 and 10 | `PhoneShareTest`: the host lists and fetches; the photos are unchanged | 47 |  |
