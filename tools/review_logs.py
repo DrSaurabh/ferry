@@ -682,6 +682,10 @@ def rule_pc_22(pc_lines):
             if f.get("result") == "failed":
                 sigs.append(Signal("G12", ln, "PC program: %s a %s didn't work for every file (%s)" % (
                     "sending to" if f.get("event") == "send" else "saving from", f.get("type") or "device", f.get("reason") or "?")))
+        elif word == "drive":                     # 2.3 Ph43 (D§12): Ferry onto a pen drive
+            f = parse_fields(rest)
+            if f.get("result") == "failed":
+                sigs.append(Signal("G12", ln, "PC program: Ferry couldn't be put on a pen drive (%s)" % (f.get("reason") or "?")))
     return sigs
 
 

@@ -131,6 +131,7 @@
     show("btn_install_update", up.state === "available" && !!up.installed || up.state === "failed");
     text("update_warning", up.warning || "");
     text("update_state", up.state === "checking" ? "Checking\u2026" : (up.message || ""));
+    renderDrive(st.drive || {});
     var us = st.settings.updates || {};
     $("set_updates_check").checked = us.check !== false;
     $("set_log_detail").checked = st.settings.log_detail !== "normal";
@@ -286,6 +287,51 @@
       else msg("settings_msg", j.message, true);
     });
   });
+
+  // ---------------------------------------------------------------- pen drive (2.3 Ph43, design 11.1)
+  var copying = null;                               // the timer while a copy runs that this window will tell the end of
+  function driveMsg(t, bad) { text("drive_msg", t); $("drive_msg").className = bad ? "err" : ""; show("drive_msg", !!t); }
+  function renderDrive(d) {
+    show("row_drive", !!d.can);
+    if (d.state === "copying") {
+      if (!copying) copying = setInterval(poll, 1000);
+      show("drive_list", false);
+      driveMsg("");
+      text("drive_what", "Copying to " + d.name);
+      $("drive_bar").value = d.total ? Math.min(99, Math.floor(100 * d.done / d.total)) : 0;
+    } else if (copying && d.message) {              // "idle" may still come from a question asked before the click
+      clearInterval(copying);
+      copying = null;
+      driveMsg(d.message, d.state === "failed");
+    }
+    show("drive_run", !!copying);
+    $("btn_drive").disabled = !!copying;
+  }
+  $("btn_drive").addEventListener("click", function () {
+    driveMsg("");
+    get("/local/drive/list").then(function (j) {
+      var ul = $("drive_list");
+      ul.textContent = "";
+      (j.drives || []).forEach(function (d) {
+        var li = li2(d.name, size(d.free) + " free"), b = document.createElement("button");
+        b.textContent = "Copy";
+        b.setAttribute("aria-label", "Copy to " + d.name);
+        b.addEventListener("click", function () { copyTo(d); });
+        li.appendChild(b);
+        ul.appendChild(li);
+      });
+      show("drive_list", !!ul.firstChild);
+      if (!ul.firstChild) driveMsg("Plug in a pen drive, then try again.");
+    }).catch(function () { driveMsg("Ferry isn't running.", true); });
+  });
+  function copyTo(d) {
+    show("drive_list", false);
+    renderDrive({ can: true, state: "copying", name: d.name });
+    post("/local/drive/copy", { drive: d.id }).then(function (j) {
+      if (j.ok) { poll(); return; }
+      renderDrive({ can: true, state: "failed", message: j.message });
+    }).catch(function () { renderDrive({ can: true, state: "failed", message: "Ferry isn't running." }); });
+  }
 
   // logs
   $("btn_open_logs").addEventListener("click", function () { openFolder("logs"); });
