@@ -188,7 +188,7 @@ class PhoneSourcesTest {
         assertEquals(if (pdf) listOf("other.jpg", "other.pdf") else listOf("other.jpg"), there.map { it.name })
         assertEquals("photo", there[0].kind)
         assertTrue(inDownloads().any { it.name == "ferry-ci" && it.isFolder })
-        fun sha(name: String) = SendHelpers.shell("sha256sum /sdcard/Download/ferry-ci/$name").substringBefore(' ')
+        fun sha(name: String) = SendHelpers.shellSha("/sdcard/Download/ferry-ci/$name")
         val photo = downloads.open(listOf("ferry-ci", "other.jpg"))
         assertEquals(there[0].size, photo.size)
         assertEquals(sha("other.jpg"), FreeNames.sha256(photo.source.openAt(0)))

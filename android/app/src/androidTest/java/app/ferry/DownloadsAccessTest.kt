@@ -43,7 +43,7 @@ class DownloadsAccessTest {
 
     private fun roots() = FerryJson.decodeFromString(FsRoots.serializer(), ShareClient.get("fs/roots").body)
     private fun folder() = FerryJson.decodeFromString(FsListing.serializer(), ShareClient.get("fs/list?root=downloads&p=ferry-ci").body)
-    private fun shellSha(path: String) = SendHelpers.shell("sha256sum $path").substringBefore(' ')
+    private fun shellSha(path: String) = SendHelpers.shellSha(path)
     private fun code(call: String, name: String) = ShareClient.get("fs/$call?root=downloads&p=ferry-ci&p=$name").code
 
     private fun top() = SendHelpers.shell("dumpsys activity activities").lineSequence().firstOrNull { it.contains("topResumedActivity") || it.contains("mResumedActivity") }.orEmpty()

@@ -52,6 +52,13 @@ object SendHelpers {
         return ParcelFileDescriptor.AutoCloseInputStream(pfd).use { it.readBytes().toString(Charsets.UTF_8) }
     }
 
+    /**
+     * The checksum of a file as the shell reads it. Hashed here: Android 7 has no `sha256sum`, and a command that isn't there
+     * ends its whole system process (`UiAutomationConnection` throws there), which later classes then stumble over.
+     */
+    fun shellSha(path: String): String = ParcelFileDescriptor.AutoCloseInputStream(Probe.instrumentation.uiAutomation.executeShellCommand("cat $path"))
+        .use { Probe.sha256(it.readBytes()) }
+
     /** Screen on again after `UiDevice.sleep()`, keyguard (no PIN on the emulator) dismissed for later classes. */
     fun wakeAndUnlock() {
         device.wakeUp()
