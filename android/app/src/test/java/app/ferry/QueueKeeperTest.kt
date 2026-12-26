@@ -105,7 +105,7 @@ class QueueKeeperTest {
         assertTrue(copyFile(2).exists())
         assertTrue(copyFile(3).exists())
         assertFalse(copyFile(4).exists())
-        k.newRun("c") // the next send: the old run's leftovers go
+        k.done() // 2.3: the copies are the run's own, they go with its Done
         assertFalse(copyFile(2).exists())
         assertFalse(copyFile(3).exists())
     }

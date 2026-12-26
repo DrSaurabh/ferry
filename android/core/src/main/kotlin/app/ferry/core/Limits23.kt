@@ -25,6 +25,8 @@ object Limits23 {
 
     /** A chosen phone or TV is forgotten when Ferry was away for longer (H223). */
     const val CHOSEN_AWAY_MS = 30 * 60_000L
+    /** A send to a phone or TV that is silent for so long goes to the end of the line, if there is one. */
+    const val PARK_AFTER_MS = 60_000L
     const val DISCOVER_EVERY_MS = 10_000L
 
     /** Hashes a phone or TV remembers; the PC keeps more. */

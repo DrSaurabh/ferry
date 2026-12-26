@@ -1,5 +1,8 @@
 package app.ferry.core.queue
 
+import app.ferry.core.device.DeviceKey
+import app.ferry.core.device.DeviceName
+import app.ferry.core.util.Hex
 import app.ferry.core.FerryJson
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -66,6 +69,32 @@ data class QueueMeta(val taken: String? = null, val gps: String? = null, val med
 sealed interface QueueRead {
     data class Ok(val queue: SendQueue) : QueueRead
     data class BadSchema(val why: String) : QueueRead
+}
+
+/**
+ * 2.3 (rule 0, plan §2.6): one queue file per PC, `send-queue-<key>.json`; `<key>` = the PC's id, or `n-` and 16 hex of its name
+ * for a PC whose id isn't known (2.2). Pure.
+ */
+object QueueFiles {
+    /** 2.2's only file; taken over at the first start of 2.3. */
+    const val OLD = "send-queue.json"
+    private const val PREFIX = "send-queue-"
+    private const val BY_NAME = "n-"
+
+    fun fileKey(k: DeviceKey): String = k.id ?: (BY_NAME + Hex.encode(
+        java.security.MessageDigest.getInstance("SHA-256").digest(DeviceName.clean(k.name).toByteArray(Charsets.UTF_8)),
+    ).take(16))
+
+    fun byName(fileKey: String): Boolean = fileKey.startsWith(BY_NAME)
+
+    fun fileName(fileKey: String): String = "$PREFIX$fileKey.json"
+
+    /** The key of a queue file's name; null: not one of them (also the ones put aside as `.bad.json`). */
+    fun keyOfFile(name: String): String? =
+        if (name.startsWith(PREFIX) && name.endsWith(".json") && !name.endsWith(".bad.json")) name.removePrefix(PREFIX).removeSuffix(".json") else null
+
+    /** Whose queue it is. An id that isn't one is no id. */
+    fun device(q: SendQueue): DeviceKey = DeviceKey.of(q.pc.id, q.pc.name)
 }
 
 object SendQueueCodec {
