@@ -8,7 +8,7 @@ Started 2026-12-26 05:42 UTC, hard stop 07:20 UTC. Branch `ph49a` (from `main` 7
 ## Steps
 | Step | Commit | Run | Left |
 |---|---|---|---|
-| 1, 2, 3 core: `SendRuns`, `SendQueues`, keeper per run; `SendRunsTest` (21 cases, by content) | fc9462b | with the next one | |
+| 1, 2, 3 core: `SendRuns`, `SendQueues`, keeper per run; `SendRunsTest` (23 cases, by content; one of them 60 random orders) | fc9462b | with the next one | |
 | app wiring, screens, take-over, update walk, `PrefsCompat22Test`, grep test | f82aa3a | android 51906587995: `app-build` green (all JVM tests of `:app`), emulator stopped by the next push | |
 | the whole tree, last run | next commit `[emu]` | see below | |
 

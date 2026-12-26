@@ -599,4 +599,114 @@ class SendRunsTest {
         assertNotNull(a.runs.runs.value.single().target.key.name)
         nothingLeft()
     }
+
+    @Test fun theCopiesOfAFinishedRunStayForItsRetryAndGoWithItsDone() = runTest {
+        pcA.on = false
+        val first = App(this)
+        first.runs.addItems(listOf(first.item("a1", shared = true), first.item("a2", shared = true)), pcA.target)
+        until("both are copied") { first.queues.store(pcA.key).read()?.items?.all { it.isCopy } == true }
+        first.kill()
+        pcA.on = true
+        pcA.fails = "a1"
+        val a = App(this) // only the copies can be read now
+        fun copies() = File(tmp.root, "pending").list()!!.size
+        a.runs.resumeQueue(pcA.key, "app")
+        idle(a)
+        has(pcA, "a2")
+        val old = a.runs.runs.value.single().id
+        a.send(pcA.target, "a3") // a new run to the same PC doesn't take them away
+        idle(a)
+        assertEquals(1, copies())
+        a.runs.retry(old)
+        idle(a)
+        assertEquals("failed again", 1, copies())
+        pcA.fails = null
+        a.runs.retry(old)
+        idle(a)
+        has(pcA, "a1", "a2", "a3")
+        assertEquals(0, copies())
+        pcC.fails = "c1"
+        val c = a.runs.addItems(listOf(a.item("c1", shared = true)), pcC.target).also { a.send(pcA.target, "a4") }
+        idle(a)
+        a.runs.done(c)
+        nothingLeft()
+    }
+
+    /**
+     * The rules hold in whatever order things happen: sends to three devices that come and go, Cancel, Retry, Done, checks, the
+     * service stopped, the process ended. Nothing ever reaches a device it wasn't sent to or comes twice (the devices check that
+     * themselves), and in the end every file that wasn't cancelled is there; a phone's files may be lost only with the process.
+     */
+    @Test fun inAnyOrderNothingIsMixedLostOrSentTwice() {
+        for (seed in 1..60) runTest { steps(kotlin.random.Random(seed), "seed $seed") }
+    }
+
+    private suspend fun TestScope.steps(r: kotlin.random.Random, what: String) {
+        tmp.root.listFiles()!!.forEach { it.deleteRecursively() }
+        waits = null
+        val devs = listOf(pcA, phoneB, pcC)
+        devs.forEach { it.has.clear(); it.on = true }
+        val sent = LinkedHashMap<String, Dev>()
+        val excused = HashSet<String>()
+        fun names(run: Run) = run.engine?.items.orEmpty().map { it.name }
+        fun waiting(a: App, run: Run) = run.queue?.let { q -> a.queues.store(q).read()?.items?.map { it.name } }.orEmpty()
+        var a = App(this)
+        repeat(40) { n ->
+            val runs = a.runs.runs.value
+            when (r.nextInt(12)) {
+                in 0..3 -> {
+                    val d = devs.random(r)
+                    val names = (0..r.nextInt(3)).map { "${d.name.first()}$n-$it" }
+                    names.forEach { sent[it] = d }
+                    // sometimes the PC's id isn't known yet
+                    val to = if (d.type == Device.PC && r.nextInt(5) == 0) UploadTarget.of(DeviceKey(null, d.name), Device.PC) else d.target
+                    a.runs.addItems(names.map { a.item(it, shared = r.nextBoolean()) }, to)
+                }
+                4, 5 -> devs.random(r).run { on = !on }
+                6 -> runs.filter { it.state != RunState.Finished }.randomOrNull(r)?.let { x ->
+                    // what is cancelled may be there or not; nobody can say what a run in line without a file holds, so all of its device
+                    excused += if (x.target.type == Device.PHONE) sent.filterValues { it === phoneB }.keys else names(x) + waiting(a, x)
+                    a.runs.cancel(x.id)
+                }
+                7 -> runs.filter { it.state == RunState.Finished }.randomOrNull(r)?.let { a.runs.retry(it.id) }
+                8 -> runs.filter { it.state == RunState.Finished }.randomOrNull(r)?.let { x ->
+                    excused += x.engine!!.items.filter { it.status is ItemStatus.Failed || it.status is ItemStatus.NotSent && x.engine!!.phase != Phase.Queued }.map { it.name }
+                    a.runs.done(x.id)
+                }
+                9 -> a.runs.resumeQueues(a.queues.read().keys.toList(), "worker")
+                10 -> if (r.nextInt(3) == 0) {
+                    a.runs.endLine()
+                    a.runs.handOver()
+                    a.runs.saveQueue()
+                }
+                11 -> if (r.nextInt(3) == 0) {
+                    delay(50) // a shared file is copied in this time
+                    a.kill()
+                    excused += sent.filterValues { it === phoneB }.keys
+                    a.queues.read().values.flatMap { it.items }.filter { it.ref.startsWith(QueueItem.URI) }.mapTo(excused) { it.name }
+                    a = App(this)
+                    a.queues.sweepOrphans()
+                    a.queues.takeOver("your PC", 0)
+                }
+            }
+            chosen = listOf(pcA, pcC).random(r)
+            delay(r.nextLong(0, 4_000) * (1 + r.nextInt(2) * r.nextInt(30)))
+        }
+        devs.forEach { it.on = true }
+        repeat(4) {
+            until("$what: everything ends", 30 * 60_000) { !a.runs.busy }
+            delay(1_000)
+            a.runs.resumeQueues(a.queues.read().keys.toList(), "worker")
+            for (x in a.runs.runs.value) if (x.state == RunState.Finished) a.runs.retry(x.id)
+        }
+        until("$what: the rest", 30 * 60_000) { !a.runs.busy }
+        for ((name, d) in sent) {
+            for (o in devs) if (o !== d) assertFalse("$what: $name reached ${o.name}, not ${d.name}", name in o.has)
+            if (name !in excused) assertEquals("$what: $name", "content of $name", d.has[name])
+        }
+        assertTrue("$what: a queue is left ${a.queues.read()}", a.queues.read().isEmpty())
+        a.runs.runs.value.forEach { a.runs.done(it.id) }
+        assertEquals(what, 0, a.queues.sweepOrphans())
+        a.kill()
+    }
 }
