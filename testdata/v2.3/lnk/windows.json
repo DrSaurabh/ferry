@@ -1,0 +1,8 @@
+[
+ {"file": "windows-folder.lnk", "text": "T:\\Docs\\Sub"},
+ {"file": "windows-file.lnk", "text": "T:\\Docs\\notes.txt"},
+ {"file": "windows-accent.lnk", "text": "T:\\Docs\\Été.txt"},
+ {"file": "windows-hindi.lnk", "text": "T:\\Docs\\नमस्ते.txt"},
+ {"file": "windows-drive.lnk", "text": "T:\\"},
+ {"file": "windows-share.lnk", "text": "\\\\"}
+]

@@ -4,6 +4,7 @@ import builtins
 import os
 import shutil
 import tempfile
+import threading
 
 import pytest
 
@@ -38,10 +39,11 @@ def reason(fs, data):
 
 
 class Seen:
-    """Every path that os, os.path and open are asked about while it is on."""
+    """Every path that os, os.path and open are asked about while it is on, by this thread or by all of them (a request
+    is answered in another one; other tests' servers may still look at their own folders)."""
 
-    def __init__(self, monkeypatch):
-        self.paths = []
+    def __init__(self, monkeypatch, all_threads=False):
+        self.paths, self.me = [], None if all_threads else threading.get_ident()
         for mod, names in ((os, ("stat", "lstat", "scandir", "listdir", "open", "readlink", "access")),
                            (os.path, ("realpath", "exists", "isdir", "isfile", "islink")), (builtins, ("open",))):
             for n in names:
@@ -49,7 +51,8 @@ class Seen:
 
     def watch(self, real):
         def call(path, *a, **kw):
-            self.paths.append(path)
+            if self.me in (None, threading.get_ident()):
+                self.paths.append(path)
             return real(path, *a, **kw)
         return call
 
@@ -160,8 +163,8 @@ def test_closed_when_windows_does_not_let_ferry_in(fs, monkeypatch):
 
 
 def test_web_is_never_opened(fs, monkeypatch):
-    seen = Seen(monkeypatch)
-    for n in ("page.url", "Page.URL"):
+    seen = Seen(monkeypatch, all_threads=True)
+    for n in ("page.url", "Other.URL"):
         (fs.root / n).write_bytes(b"[InternetShortcut]\r\nURL=file:///T:/Docs/notes.txt\r\n")
         seen.paths.clear()
         st, j = fs.json("GET", url("shortcut", parts=[n]))
@@ -188,7 +191,7 @@ def test_chain(fs, monkeypatch):
     assert reason(fs, local("T:\\two.lnk")) == reason(fs, local("T:\\TWO.LNK")) == "chain"
     (fs.root / "one.lnk").write_bytes(local("T:\\two.lnk"))
     assert open_calls(monkeypatch, fs, "one.lnk") == 1 and open_calls(monkeypatch, fs, "two.lnk") == 1      # the counter counts
-    seen = Seen(monkeypatch)
+    seen = Seen(monkeypatch, all_threads=True)
     assert fs.json("GET", url("shortcut", parts=["one.lnk"]))[1]["reason"] == "chain"
     assert not [p for p in seen.paths if isinstance(p, str) and p.endswith("two.lnk")]
 
