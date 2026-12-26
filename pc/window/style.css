@@ -48,6 +48,7 @@ input[type=text]{width:190px}
 #drive_list span{min-width:0;overflow-wrap:anywhere;unicode-bidi:isolate}
 #drive_list small{margin-left:auto}
 #drive_run p{margin:0 0 6px}
+#btn_drive{white-space:nowrap}
 #drive_msg{margin:12px 0 6px}
 /* Devices (2.3 Ph40, design 5.2). Names come from other devices: `isolate` keeps one that is written from right to left in its place */
 .dev{border:2px solid transparent}

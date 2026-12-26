@@ -305,7 +305,9 @@
       driveMsg(d.message, d.state === "failed");
     }
     show("drive_run", !!copying);
+    var back = $("btn_drive").disabled && !copying;
     $("btn_drive").disabled = !!copying;
+    if (back && (!document.activeElement || document.activeElement === document.body)) $("btn_drive").focus();
   }
   $("btn_drive").addEventListener("click", function () {
     driveMsg("");

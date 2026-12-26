@@ -267,7 +267,7 @@ def pulled_out(src, app, disk, want, mine, share):
 def check(work, root, app, print_png):
     work = os.path.join(work, "drive")
     src = os.path.join(work, "unzipped", "Ferry")
-    shutil.copytree(root, src)
+    shutil.copytree(root, src, ignore=shutil.ignore_patterns("__pycache__", "ferry-selftest.txt"))     # of ci_win_check.py's selftest
     a = os.path.join(src, app)
     if not os.path.isfile(os.path.join(a, "app", "Ferry.apk")):        # pc.yml builds the zip without the app
         os.makedirs(os.path.join(a, "app"))
