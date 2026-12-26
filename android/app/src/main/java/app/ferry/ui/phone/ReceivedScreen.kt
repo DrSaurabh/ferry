@@ -34,7 +34,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import app.ferry.AppGraph
 import app.ferry.R
 import app.ferry.core.files.FileTypes
-import app.ferry.data.ReceivedItem
+import app.ferry.core.model.ReceivedItem
 import app.ferry.media.MediaItem
 import app.ferry.ui.common.FerryListRow
 import app.ferry.ui.common.Format

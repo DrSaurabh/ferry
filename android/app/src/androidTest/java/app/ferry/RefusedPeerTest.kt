@@ -46,6 +46,30 @@ class RefusedPeerTest {
         assertTrue(lines[0], lines[0].contains("reason=not_home_network"))
     }
 
+    /** 2.3 Ph47 (rule 0, clause 8): the server other devices use, in the running app. */
+    @Test
+    fun thePhonesOwnServerRefusesStrangers() {
+        LaunchHelpers.cleanPrefs(welcomeDone = true)
+        ShareClient.launch().use {
+            AppGraph.homeNetworks.treatLoopbackAsForeign = true
+            for (path in listOf("info", "fs/roots", "fs/list?root=photos&p=all")) {
+                val a = ServerSafetyHelpers.raw("127.0.0.1", 8766, "GET /api/v1/$path HTTP/1.1\r\nHost: 127.0.0.1:8766\r\n\r\n")
+                assertEquals(path, 403, a.code)
+                assertEquals("""{"reason":"not_home_network"}""", a.body)
+            }
+            val sent = ServerSafetyHelpers.raw("127.0.0.1", 8766, "POST /api/v1/upload?name=stranger.jpg&size=6000 HTTP/1.1\r\nHost: 127.0.0.1:8766\r\n" +
+                "X-Ferry-Sha256: trailer\r\nContent-Length: 6064\r\n\r\n", ByteArray(6064))
+            assertEquals(403, sent.code)
+            assertTrue(AppGraph.share.notices.value.isEmpty())
+            assertTrue(AppGraph.ringLog.snapshot().any { it.contains("refused server=share") && it.contains("reason=not_home_network") })
+            AppGraph.homeNetworks.treatLoopbackAsForeign = false
+            val page = ServerSafetyHelpers.raw("127.0.0.1", 8766, "GET /api/v1/fs/roots HTTP/1.1\r\nHost: 127.0.0.1:8766\r\nOrigin: http://evil.example\r\n\r\n")
+            assertEquals("a web page", 403, page.code)
+            assertEquals(200, ShareClient.get("fs/roots").code)
+        }
+        ShareClient.waitOff()
+    }
+
     @Test
     fun ipv6LoopbackIsRefused() {
         ServerSafetyHelpers.withFileServer { srv ->

@@ -10,6 +10,8 @@ app.ferry.SaveToPhoneTest | |
 # 2.3 Ph46: receiving and the photos for others.
 app.ferry.ReceiverContractTest | |
 app.ferry.PhoneSourcesTest | |
+# 2.3 Ph47: it answers other devices.
+app.ferry.PhoneShareTest | peer_browse | peer_done
 app.ferry.SendToFolderTest | |
 app.ferry.BackEverywhereTest | push_cast_media |
 app.ferry.TabsBackTest | |

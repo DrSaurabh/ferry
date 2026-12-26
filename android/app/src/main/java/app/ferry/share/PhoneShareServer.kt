@@ -27,7 +27,7 @@ import app.ferry.core.http.MiniHttpServer
 import app.ferry.core.model.DiscoveryReply
 import app.ferry.core.model.PcCaps
 import app.ferry.core.model.PcInfo
-import app.ferry.data.ReceivedItem
+import app.ferry.core.model.ReceivedItem
 import app.ferry.service.Notifications
 import app.ferry.service.TransferService
 import kotlinx.coroutines.Job

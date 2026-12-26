@@ -129,6 +129,7 @@ class SetupFlowTest {
             SendHelpers.tap(ctx.getString(R.string.setup_done))
             PhoneNav.waitSend(sc, "the Send tab after setup (Ph23)")
             assertTrue(AppGraph.prefs.welcomeDone)
+            SendHelpers.waitUntil("other devices are answered from now on (2.3 Ph47)", 10_000) { AppGraph.share.state.value is app.ferry.share.ShareState.Open }
             assertNull(AppGraph.prefs.firstSetupStep)
 
             // Media was refused: the picker (the Send tab's root) shows the banner with Fix (U2), no permission pop-up.

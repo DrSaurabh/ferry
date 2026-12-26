@@ -46,7 +46,7 @@ class BackEverywhereTest {
             // ---- Settings, Transfer, From PC: top Back and system Back both land on the Send root.
             // Ph27a: a PC folder (PC-A's Ferry outbox) is on the Send tab's stack here, as the other screens.
             // Ph32 (M1): More › Set up another device (its setup server stops with the screen, SetupServerTest).
-            for (s in listOf(Screen.Settings, Screen.Transfer, Screen.FromPc, Screen.PcFolder(app.ferry.core.fs.FsLoc("outbox")), Screen.SetupDevice)) {
+            for (s in listOf(Screen.Settings, Screen.Transfer, Screen.FromPc, Screen.Received, Screen.PcFolder(app.ferry.core.fs.FsLoc("outbox")), Screen.SetupDevice)) {
                 for (how in listOf("top", "system")) {
                     sc.onActivity { it.nav!!.push(s) }
                     PhoneNav.waitScreen(sc, s)

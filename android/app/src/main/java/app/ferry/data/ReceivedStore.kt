@@ -1,16 +1,11 @@
 package app.ferry.data
 
 import app.ferry.core.FerryJson
+import app.ferry.core.model.ReceivedItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
-
-/** One file that another device sent to this phone; [place] = its folder, [uri] = where the gallery has it ("" = unknown). */
-@Serializable
-data class ReceivedItem(val name: String, val size: Long, val from: String, val place: String, val uri: String, @SerialName("at_ms") val atMs: Long)
 
 /** 2.3 (design §3.2): the list **Received**: the newest 100, newest first, in one small file. It only remembers; the files are the gallery's. */
 class ReceivedStore(private val file: File, private val log: (String) -> Unit = {}) {

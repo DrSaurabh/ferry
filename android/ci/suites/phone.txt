@@ -21,6 +21,9 @@ app.ferry.ShareOriginalTest | push_media gps.jpg /sdcard/DCIM/Camera/$SHARE_ORIG
 app.ferry.ShareGpsTest | push_media gps.jpg /sdcard/DCIM/Camera/$SHARE_FILE_NAME; scan_media /sdcard/DCIM/Camera/$SHARE_FILE_NAME; grant ACCESS_MEDIA_LOCATION | check_share_gps
 # Ph6: the picker across two albums [P3].
 app.ferry.PickerAcrossAlbumsTest | push_pick_photos | check_picker
+# 2.3 Ph47 (B3 to B5): the PC's real client looks through the photos (before the big files below exist) and sends three files.
+app.ferry.PhoneShareTest | peer_browse | peer_done
+app.ferry.ReceiveNoticeTest | peer_send 3 | peer_done
 # Ph11b: a send ships the app's log to PC-A (L3, CP137).
 app.ferry.LogShippingTest | | check_device_log A send.start,send.done
 # Ph5b: Share → Ferry from the helper app (another UID, grant only) and the screen-off upload.
@@ -55,7 +58,8 @@ app.ferry.RealClientsTest | |
 app.ferry.OwnAddressTest | |
 # Ph21c (S2, PO214): PC-I1 flips one hash trailer (sent again, saved), PC-I2 two (row "Couldn't send intact", nothing
 # kept); (S4, M214) the APK check on real archives.
-app.ferry.IntegrityTest | | check_inbox_empty I2
+# 2.3 Ph47: and from phone to phone, damaged on the way, with location, and to PC-P (two files).
+app.ferry.IntegrityTest | | check_inbox_empty I2; check_peer_got 2
 app.ferry.ApkSignatureTest | |
 # Ph13: Back is the same everywhere (B1, U1, L4) and leaving the picker with picks asks (H59); PICK_ photos from above.
 # Ph14 (U3, L4, P11): Done title/button, the send notification's text and "Feedback"; preview (P12).

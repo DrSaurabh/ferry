@@ -3,7 +3,7 @@ package app.ferry
 import app.ferry.core.fs.IncomingFile
 import app.ferry.core.fs.Placed
 import app.ferry.core.fs.RecvEvent
-import app.ferry.data.ReceivedItem
+import app.ferry.core.model.ReceivedItem
 import app.ferry.data.ReceivedStore
 import app.ferry.share.ReceiveNotices
 import org.junit.Assert.assertEquals
