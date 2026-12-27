@@ -5,7 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiScrollable
 import androidx.test.uiautomator.UiSelector
-import app.ferry.PublicFolders.Place
+import app.ferry.media.DownloadSinks.Place
 import app.ferry.core.HostPort
 import app.ferry.core.device.Device
 import app.ferry.core.device.DeviceKey
