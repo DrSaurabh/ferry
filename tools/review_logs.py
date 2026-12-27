@@ -776,6 +776,11 @@ def rule_device_22(devices):
                 sigs.append(Signal("G12", ln, "a file from a %s didn't arrive on %s (%s)" % (
                     ln.f.get("from") or "device", dev.name, ln.f.get("reason") or "?")))
                 continue
+            # 2.3 Ph57: a file of another device that couldn't be shown on the phone.
+            if ln.event == "preview" and ln.f.get("event") == "failed":
+                sigs.append(Signal("G12", ln, "a %s couldn't be shown on %s (%s)" % (
+                    ln.f.get("kind") or "file", dev.name, ln.f.get("reason") or "?")))
+                continue
             if ln.event == "update.apk" and ln.f.get("signature") == "mismatch":
                 sigs.append(Signal("G17", ln, "an app file that isn't Ferry was offered as an update on %s%s"
                                    % (dev.name, " (version %s)" % ln.f["version"] if ln.f.get("version") else "")))

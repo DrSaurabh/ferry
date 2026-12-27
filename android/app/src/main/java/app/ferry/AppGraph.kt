@@ -368,7 +368,8 @@ object AppGraph {
             StaleFiles.deleteOld(File(app.filesDir, "update"), now) // an older update APK
             // B7 (CO206, CS210): copies and books that a killed Ferry or a power cut left half done.
             val parts = StaleFiles.deleteParts(ReceivedFiles.dir(app.filesDir), ".copy-", now) +
-                StaleFiles.deleteParts(File(app.cacheDir, "books"), "download-", now)
+                StaleFiles.deleteParts(File(app.cacheDir, "books"), "download-", now) +
+                StaleFiles.deleteParts(docs.dir, app.ferry.ui.reader.DocCache.PART, now)
             if (parts > 0) log("cleanup", "deleted $parts unfinished download(s)")
             Unit
         }
@@ -376,7 +377,9 @@ object AppGraph {
 
     /** TV video positions (Ph8b, design §5.2). */
     val resume: ResumeStore by lazy { ResumeStore(app) }
-    /** Ph30: EPUB reading positions (TV). */
+    /** 2.3 (Ph57, design §9): the documents this phone has looked at last. */
+    val docs: app.ferry.ui.reader.DocCache by lazy { app.ferry.ui.reader.DocCache(File(app.cacheDir, "reading")) { log("reader", it) } }
+    /** Reading places (Ph30: EPUB on the TV; 2.3: all documents, the phone's too). */
     val books: BookStore by lazy { BookStore(app) }
 
     /** Picker thumbnails (Coil + MediaStore thumbnails, plan §4.7); created on first use. */

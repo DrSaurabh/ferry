@@ -6,6 +6,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
@@ -53,6 +54,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.ferry.core.device.DeviceKey
+import app.ferry.core.files.FileTypes
+import app.ferry.ui.reader.DocRef
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import app.ferry.AppGraph
 import app.ferry.R
 import app.ferry.core.cast.TvOpen
@@ -93,7 +98,7 @@ import java.util.Locale
  * One PC folder (Ph27a, design §4.1, M236(b, g), mockup `phone-pc`): breadcrumb chips (tap = jump), two sort chips
  * (Name ↑ / Date ↓, remembered), search below this folder (X5), folders first; the grid when at least half are
  * photos/videos, else the list. Tap: folder → open; photo/video → the preview overlay from the PC URL (pager across
- * the folder's media, "Save to phone"); other files → the action sheet. Long-press → selection (files) → "Save N to
+ * the folder's media, "Save to phone"); 2.3 Ph57: PDF, text, book → the reader; other files, and ⋮ on any row → the action sheet. Long-press → selection (files) → "Save N to
  * phone" (M238: no zip). Ph35 (X2): "Play on TV" / "Show on TV" in the sheet, the preview and the selection bar;
  * long-press on a folder → its sheet with the slideshow of its photos ([TvOpen]). Back: search → selection → up one folder (the tab's stack is the folder path). Read-only (S3).
  */
@@ -217,12 +222,33 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
     val grid = FsRules.gridView(st.entries)
     PcProbe.grid = grid
     PcProbe.selected = st.selected
-    val media = st.entries.filter { it.isMedia }
+    val media = st.entries.filter { PcExplorer.isMedia(it) }
     LaunchedEffect(preview >= 0) { onLayer(preview >= 0) }
 
     // Back order: the preview and the sheet handle their own; then search, then selection, then up (registered last wins).
     BackHandler(enabled = st.selected.isNotEmpty()) { st.selected = emptySet() }
     BackHandler(enabled = st.searching) { st.searching = false; st.hits = null; st.query = "" }
+
+    fun openSheet(e: FsEntry, at: FsLoc) {
+        sheetNote = null
+        sheetLoc = at
+        sheet = e
+    }
+
+    /** 2.3 (design §9): the file itself, if Ferry can show it: preview, reader; anything else gets the sheet. */
+    fun show(e: FsEntry, at: FsLoc) {
+        PcExplorer.opened(at, e.kind)
+        when (PcExplorer.shows(e)) {
+            FileTypes.Open.Photo, FileTypes.Open.Video -> {
+                val i = if (at.parent() == loc) media.indexOfFirst { it.id == e.id } else -1
+                linked = if (i < 0) at to e else null // of another folder: shown alone
+                preview = i.coerceAtLeast(0)
+            }
+            FileTypes.Open.Pdf, FileTypes.Open.Text, FileTypes.Open.Book ->
+                nav.push(Screen.Reader(DocRef(e.name, e.size, e.mtimeMs, device, now.isPc, at)))
+            FileTypes.Open.Sheet -> openSheet(e, at)
+        }
+    }
 
     fun follow(a: FerryApi, e: FsEntry, at: FsLoc) {
         if (following) return
@@ -235,15 +261,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
                     return@launch
                 }
                 val f = PcExplorer.entry(a, t.loc) ?: throw FerryException.Shortcut("missing", null)
-                PcExplorer.opened(t.loc, f.kind)
-                if (f.isMedia) {
-                    linked = t.loc to f
-                    preview = 0
-                } else {
-                    sheetNote = null
-                    sheetLoc = t.loc
-                    sheet = f
-                }
+                show(f, t.loc)
             } catch (x: CancellationException) {
                 throw x
             } catch (x: Exception) {
@@ -259,16 +277,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
         when {
             e.isShortcut -> api?.let { follow(it, e, at) }
             e.isFolder -> nav.push(Screen.PcFolder(at, of))
-            e.isMedia && at.parent() == loc -> {
-                PcExplorer.opened(at, e.kind)
-                preview = media.indexOfFirst { it.id == e.id }
-            }
-            else -> {
-                PcExplorer.opened(at, e.kind)
-                sheetNote = null
-                sheetLoc = at
-                sheet = e
-            }
+            else -> show(e, at)
         }
     }
 
@@ -390,7 +399,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
             val h = st.hits
             when {
                 now.gone -> DeviceGone(nav, look, now, conn)
-                st.searching && h != null -> SearchResults(h, st.truncated, loc) { hit ->
+                st.searching && h != null -> SearchResults(h, st.truncated, loc, onMore = { hit -> openSheet(hit.entry(), hit.loc(loc.root)) }) { hit ->
                     val at = hit.loc(loc.root)
                     if (hit.kind == "folder") PcExplorer.openDeep(nav, at, of) else open(hit.entry(), at)
                 }
@@ -443,7 +452,11 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
                                 FerryListRow(mark + e.title,
                                     Modifier.testTag("pc-entry-" + e.name).combinedClickable(onClick = onClickLogged(if (e.isFolder && st.selected.isEmpty()) "fs_folder" else "pc.file") { tap(e) }, // tap-id: fs_folder|pc.file
                                         onLongClick = onClickLogged("pc.select") { long(e) }),
-                                    subtitle = sub, icon = PcExplorer.icon(e.kind))
+                                    subtitle = sub, icon = PcExplorer.icon(e.kind), trailing = when {
+                                        st.selected.isNotEmpty() || e.isShortcut -> null
+                                        e.isFolder -> ({ Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
+                                        else -> ({ RowMore(e.name) { openSheet(e, loc.child(e)) } })
+                                    })
                             }
                             if (more) item("more") { ShowMore { api?.let { scope.launch { load(it, more = true) } } } }
                         }
@@ -480,7 +493,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
         PcProbe.sheetFor = s.name
         val at = sheetLoc ?: loc.child(s)
         FerryOverlay(
-            name = "pc_file", title = s.name, body = listOf(subtitle(s), sheetNote.orEmpty()).filter { it.isNotEmpty() }.joinToString("\n"),
+            name = "pc_file", title = s.name, body = listOf(subtitle(s), if (!s.isFolder && PcExplorer.shows(s) == FileTypes.Open.Sheet) stringResource(R.string.preview_unknown) else "", sheetNote.orEmpty()).filter { it.isNotEmpty() }.joinToString("\n"),
             buttons = listOfNotNull(
                 OverlayButton("pc.tv", stringResource(when { s.isFolder -> R.string.slideshow_on_tv; s.kind == FsKind.VIDEO -> R.string.picker_play; else -> R.string.show_on_tv }),
                     choice = "tv", tag = "pc-sheet-tv") { showOnTv(api, s, at) }.takeIf { s.isFolder || canShow(s) },
@@ -501,7 +514,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
     val shown = remember(media, linked) { linked?.let { listOf(it) } ?: media.map { loc.child(it) to it } }
     if (preview >= 0 && api != null && device != null && shown.isNotEmpty()) {
         val items = remember(shown) {
-            shown.mapIndexed { i, (_, e) -> MediaItem(i.toLong(), e.kind == "video", e.name, e.size, e.mtimeMs / 1000, null, null) }
+            shown.mapIndexed { i, (_, e) -> MediaItem(i.toLong(), PcExplorer.shows(e) == FileTypes.Open.Video, e.name, e.size, e.mtimeMs / 1000, null, null) }
         }
         fun item(m: MediaItem) = shown[m.id.toInt().coerceIn(0, shown.size - 1)]
         PreviewOverlay(
@@ -558,6 +571,15 @@ private fun GridCell(api: FerryApi?, loc: FsLoc, e: FsEntry, selected: Boolean?,
     }
 }
 
+/** ⋮ on a file's row (design §9): its sheet, also for the files a tap shows. */
+@Composable
+private fun RowMore(name: String, onClick: () -> Unit) {
+    val says = stringResource(R.string.pc_row_more, name)
+    TextButton(onClick = onClickLogged("pc.row_more", onClick), modifier = Modifier.size(48.dp).semantics { contentDescription = says }, contentPadding = PaddingValues(0.dp)) {
+        Text("⋮", style = MaterialTheme.typography.titleLarge)
+    }
+}
+
 @Composable
 private fun ShowMore(onClick: () -> Unit) {
     TextButton(onClick = onClickLogged("pc.more", onClick), modifier = Modifier.fillMaxWidth().testTag("pc-more")) {
@@ -567,12 +589,13 @@ private fun ShowMore(onClick: () -> Unit) {
 
 /** Search results (X5): each with its folder path; tap = open (folder) or the file's action. */
 @Composable
-private fun SearchResults(hits: List<FsHit>, truncated: Boolean, base: FsLoc, onOpen: (FsHit) -> Unit) {
+private fun SearchResults(hits: List<FsHit>, truncated: Boolean, base: FsLoc, onMore: (FsHit) -> Unit, onOpen: (FsHit) -> Unit) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("pc-results"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (hits.isEmpty()) item("none") { Text(stringResource(R.string.pc_search_none), Modifier.padding(8.dp), style = MaterialTheme.typography.bodyLarge) }
         items(hits, key = { it.parts.joinToString("/") }) { h ->
             val where = h.parts.dropLast(1).drop(base.parts.size).joinToString(" › ")
             FerryListRow(h.entry().title, Modifier.testTag("pc-hit-" + h.name), subtitle = where.ifEmpty { null }, icon = PcExplorer.icon(h.kind),
+                trailing = if (h.entry().let { it.isFolder || it.isShortcut }) null else ({ RowMore(h.name) { onMore(h) } }),
                 onClick = onClickLogged(if (h.kind == "folder") "fs_folder" else "pc.file") { onOpen(h) })
         }
         if (truncated) item("more") { Text(stringResource(R.string.pc_search_more), Modifier.padding(8.dp), style = MaterialTheme.typography.bodyMedium) }

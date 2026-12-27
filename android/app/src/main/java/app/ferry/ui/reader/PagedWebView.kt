@@ -10,6 +10,15 @@ import android.webkit.WebView
 class PagedWebView(c: Context) : WebView(c) {
     val rangeX: Int get() = computeHorizontalScrollRange()
 
+    private var destroyed = false
+
+    /** Once only: the reader and the screen both let go of it. */
+    override fun destroy() {
+        if (destroyed) return
+        destroyed = true
+        super.destroy()
+    }
+
     /** Called with every new size but 0 × 0. */
     var onSized: ((Int, Int) -> Unit)? = null
 

@@ -52,7 +52,11 @@ object BookLoader {
             is Got.Fail -> return PagedUi.Message(d.text)
         }
         file.setLastModified(System.currentTimeMillis()) // the newest books stay in the cache
-        val key = file.name.removeSuffix(".epub")
+        return open(file, file.name.removeSuffix(".epub"), s.name, gone)
+    }
+
+    /** Opens the checked book [file] ([key] = its SHA-256); any thread but the main one. */
+    fun open(file: File, key: String, name: String, gone: AtomicBoolean): PagedUi {
         val r = try {
             EpubBook.open(ZipFileAccess(file), ZipLimits(), OpfParser)
         } catch (e: IOException) { // ZipFile itself refused it
@@ -70,7 +74,7 @@ object BookLoader {
         BookProbe.result = r.logName
         return when (r) {
             is EpubResult.Ok -> {
-                val session = BookSession(key, r.book, s.name)
+                val session = BookSession(key, r.book, name)
                 if (gone.get()) { // the reader left while this opened
                     session.close()
                     PagedUi.Message(R.string.tv_book_failed)

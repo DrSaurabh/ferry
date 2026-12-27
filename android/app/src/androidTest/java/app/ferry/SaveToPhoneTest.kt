@@ -132,8 +132,7 @@ class SaveToPhoneTest {
             PhoneNav.waitScreen(sc, Screen.PcFolder(t))
             SendHelpers.tap("Documents")
             SendHelpers.waitUntil("Documents listed", 15_000) { PcProbe.loc == t.child("Documents") }
-            SendHelpers.tap("notes.txt")
-            SendHelpers.waitUntil("sheet", 10_000) { PcProbe.sheetFor == "notes.txt" }
+            PhoneNav.openSheet("notes.txt") // 2.3 Ph57: a tap shows the file
             SendHelpers.tap(ctx.getString(R.string.pc_save))
             val n = t.child("Documents").child("notes.txt")
             val ns = done(n)
@@ -173,8 +172,7 @@ class SaveToPhoneTest {
             PhoneNav.select(sc, Tab.Pc)
             sc.onActivity { PcExplorer.openDeep(it.nav!!, inbox) }
             SendHelpers.waitUntil("inbox listed", 15_000) { PcProbe.loc == inbox }
-            SendHelpers.tap(name)
-            SendHelpers.waitUntil("sheet", 10_000) { PcProbe.sheetFor == name }
+            PhoneNav.openSheet(name)
             SendHelpers.tap(ctx.getString(R.string.pc_save))
             val id = Downloads.fsId(pc, inbox.child(name))
             SendHelpers.waitUntil("refused as not intact", 90_000) {

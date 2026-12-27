@@ -98,6 +98,24 @@ class BackEverywhereTest {
             PhoneNav.waitSend(sc, "Back from Devices → Send")
             Probe.record("back_ok", "system look_inside → pc → send")
 
+            // ---- 2.3 Ph57: the reader (a text that is in the cache): ← and the system Back lead to where it was opened.
+            val part = AppGraph.docs.newPart().apply { writeText("Ferry reads this.\n") }
+            val doc = AppGraph.docs.keep(part, app.ferry.ui.reader.DocRef("back.txt", part.length(), key = Probe.sha256(part.readBytes())))
+            for (how in listOf("top", "system")) {
+                sc.onActivity { it.nav!!.push(Screen.Reader(doc)) }
+                SendHelpers.waitUntil("the text is shown", 30_000) { app.ferry.ui.reader.phone.PhoneReaderProbe.ready }
+                if (how == "top") {
+                    SendHelpers.settle()
+                    d.click(d.displayWidth / 2, d.displayHeight / 2) // the middle: title and bar
+                    val back = ctx.getString(R.string.back)
+                    SendHelpers.tapUntil("reader ←", By.desc(back), UiSelector().description(back)) { app.ferry.ui.reader.phone.PhoneReaderProbe.name == null }
+                } else {
+                    d.pressBack()
+                }
+                PhoneNav.waitScreen(sc, PhoneNav.sendRoot, "$how Back from the reader → Send")
+                Probe.record("back_ok", "$how reader → send")
+            }
+
             // ---- 2.3 Ph50: the sheet "Send to": Back closes it and changes nothing.
             val chip = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(ctx.getString(R.string.dest_chip, "")) + ".* ▾")
             SendHelpers.tapUntil("To: … ▾", By.text(chip), UiSelector().textMatches(chip.pattern())) { app.ferry.ui.phone.send.SendToProbe.open }

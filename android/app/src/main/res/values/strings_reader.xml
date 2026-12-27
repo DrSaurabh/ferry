@@ -32,4 +32,27 @@
     <string name="ctl_text_smaller">Smaller text</string>
     <string name="ctl_text_larger">Larger text</string>
     <string name="ctl_seg_text_size">Text size</string>
+    <!-- Phone (Ph57). 1: file name, 2: percent copied -->
+    <string name="doc_opening">Opening %1$s… %2$d %%</string>
+    <string name="doc_checking">Checking %1$s…</string>
+    <string name="doc_opening_back">Back cancels.</string>
+    <!-- In these, 1 is the other device's name, 2 the largest size -->
+    <string name="doc_too_large">This file is too large to show here (over %2$s). You can save it to the phone.</string>
+    <string name="doc_too_big_inside">This book or page is too large to show here.</string>
+    <string name="doc_no_room">There isn\'t enough space on this phone to open this. Free some space, then try again.</string>
+    <string name="doc_no_device">Couldn\'t open this: %1$s doesn\'t answer. Is Ferry open there?</string>
+    <string name="doc_moved">Couldn\'t open this. It may have been moved or removed on %1$s.</string>
+    <string name="doc_changed">This file was changed on %1$s. Go back and open it again.</string>
+    <string name="doc_not_intact">This file didn\'t arrive intact, so it isn\'t shown.</string>
+    <string name="doc_not_checked">Ferry couldn\'t check this file with %1$s, so it isn\'t shown.</string>
+    <string name="doc_failed">Couldn\'t open this file.</string>
+    <string name="doc_broken">Ferry can\'t show this file. It may be damaged or locked with a password.</string>
+    <string name="preview_unknown">Ferry can\'t show this kind of file.</string>
+    <string name="continue_reading">Continue reading</string>
+    <string name="reader_next">Next page</string>
+    <string name="reader_prev">Previous page</string>
+    <string name="reader_show_bar">Title and buttons</string>
+    <string name="reader_hint_phone">Tap the right side for the next page, the left side to go back, the middle for text size and more.</string>
+    <!-- For TalkBack, 1: file name -->
+    <string name="pc_row_more">More for %1$s</string>
 </resources>

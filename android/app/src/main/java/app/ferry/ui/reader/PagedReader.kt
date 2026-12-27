@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
 
 /**
  * 2.3 Ph55 (D§8.2): the reader's moving parts for a book or a text on TV and phone (main thread): the WebView, the page
@@ -38,7 +39,10 @@ import java.util.concurrent.atomic.AtomicBoolean
  * number is Ferry's own and is never read back from the WebView. Kept out of the composable so tests can drive it and
  * the WebViewClient has one owner.
  */
-class PagedReader(val source: PagedSource, private val item: ResumeRule.Item?, private val scope: CoroutineScope, private val gone: AtomicBoolean) {
+class PagedReader(val source: PagedSource, private val item: ResumeRule.Item?, private val scope: CoroutineScope, private val gone: AtomicBoolean,
+    /** What 100 % means here: 1 = 22 CSS px, right for a TV across the room; the phone is held closer (Ph57). */
+    private val sizeOf100: Float = 1f,
+) {
     var part by mutableIntStateOf(0)
         private set
     /** The page on show, from 0, of [pages]; 0 pages = a chapter without columns, only the percent is known. */
@@ -133,7 +137,7 @@ class PagedReader(val source: PagedSource, private val item: ResumeRule.Item?, p
 
     /** [w] is the text area [a]; the document opens as soon as the view has that size. */
     fun attach(w: PagedWebView, a: PageMath.Area) {
-        w.lock(textZoom)
+        w.lock(webZoom)
         // Exact, also inside Compose: with its default WRAP_CONTENT the WebView takes 100vh as 0 and no page has columns (B626).
         w.layoutParams = ViewGroup.LayoutParams(a.width, a.height)
         w.webViewClient = client
@@ -152,6 +156,19 @@ class PagedReader(val source: PagedSource, private val item: ResumeRule.Item?, p
                 main.post { if (w === web) open(part, place, null, "start") }
             }
         }
+    }
+
+    private val webZoom: Int get() = (textZoom * sizeOf100).roundToInt()
+
+    /** [w] leaves the screen (the phone was turned: another one of the new size takes its place). The place is kept. */
+    fun detach(w: PagedWebView) {
+        w.onSized = null
+        if (web === w) {
+            web = null
+            cover()
+        }
+        (w.parent as? ViewGroup)?.removeView(w)
+        w.destroy()
     }
 
     /** No WebView on this device, or it can't be made. */
@@ -204,6 +221,7 @@ class PagedReader(val source: PagedSource, private val item: ResumeRule.Item?, p
     }
 
     private fun cover() {
+        dragged = null
         slider?.cancel()
         slider = null
         round++
@@ -318,10 +336,46 @@ class PagedReader(val source: PagedSource, private val item: ResumeRule.Item?, p
         }
     }
 
+    /** The part has no pages (old WebView): it is moved up and down. */
+    val scrolled: Boolean get() = plain
+
+    /** Where the finger has dragged the page to; null = nobody drags. */
+    private var dragged: Int? = null
+
+    /** The phone: the page follows the finger, [dx] px from where it was put down; as far as the pages beside it. */
+    fun drag(dx: Float) {
+        val w = web ?: return
+        if (!ready || plain) return
+        slider?.cancel()
+        slider = null
+        val x = (layout.x(page) - dx.roundToInt()).coerceIn(layout.x((page - 1).coerceAtLeast(0)), layout.x((page + 1).coerceAtMost(pages - 1)))
+        dragged = x
+        w.scrollTo(x, 0)
+    }
+
+    /** The finger let go: on to the next page ([dir] 1), back to the one before (-1), or this page again (0). */
+    fun drop(dir: Int, how: String) {
+        if (dir != 0) turn(dir, how, held = false)
+        val x = dragged ?: return
+        dragged = null
+        val w = web ?: return
+        if (ready && !plain) { if (PageSlide.on()) slide(w, x, layout.x(page)) else w.scrollTo(layout.x(page), 0) }
+    }
+
+    /** A part without pages follows the finger up and down. */
+    fun scrollBy(dy: Float) {
+        val w = web ?: return
+        if (!ready || !plain) return
+        w.scrollTo(0, (w.scrollY + dy.roundToInt()).coerceIn(0, rangeY(w)))
+        place = placeY(w)
+        fraction = place
+    }
+
     /** Another page of the part on show. */
     private fun show(to: Int, how: String, slide: Boolean = false) {
         val w = web ?: return
-        val from = layout.x(page)
+        val from = dragged ?: layout.x(page)
+        dragged = null
         page = to
         slider?.cancel() // a turn while one still slides: this one starts where that one was going
         slider = null
@@ -380,7 +434,7 @@ class PagedReader(val source: PagedSource, private val item: ResumeRule.Item?, p
         AppGraph.event("book", "event" to "size", "zoom" to nz, "kind" to source.kind, "src" to src)
         val w = web
         if (w != null) {
-            w.settings.textZoom = nz
+            w.settings.textZoom = webZoom
             when {
                 loading -> {} // the page being loaded comes in the new size
                 plain -> open(part, place, null, "size") // it may fit into columns now

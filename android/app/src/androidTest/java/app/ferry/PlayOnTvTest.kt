@@ -109,8 +109,7 @@ class PlayOnTvTest {
 
             // ---- A document's sheet.
             folder(sc, t.child("Documents"))
-            SendHelpers.tap("report.pdf")
-            SendHelpers.waitUntil("sheet", 10_000) { PcProbe.sheetFor == "report.pdf" }
+            PhoneNav.openSheet("report.pdf") // 2.3 Ph57
             SendHelpers.settle()
             Shots.take("pc-sheet-tv")
             o = toTv(sc, str(R.string.show_on_tv))
@@ -224,8 +223,7 @@ class PlayOnTvTest {
 
             fun choose() {
                 folder(sc, t.child("Documents"))
-                SendHelpers.tap("report.pdf")
-                SendHelpers.waitUntil("sheet", 10_000) { PcProbe.sheetFor == "report.pdf" }
+                PhoneNav.openSheet("report.pdf")
                 SendHelpers.tapUntil(show, By.text(show), UiSelector().text(show)) { PhoneNav.tab(sc) == Tab.Tv }
                 SendHelpers.waitText(str(R.string.tv_open_waiting, "report.pdf"), 10_000)
             }
