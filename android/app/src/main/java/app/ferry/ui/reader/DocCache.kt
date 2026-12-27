@@ -77,6 +77,12 @@ class DocCache(val dir: File, private val log: (String) -> Unit = {}) {
         dir.listFiles()?.forEach { f -> if (f.name != index.name && !f.name.endsWith(".part") && f.name !in names) f.delete() }
     }
 
+    /** [d] can't be shown: it isn't offered again (a tap in its folder copies it anew). */
+    @Synchronized
+    fun drop(d: DocRef) {
+        file(d).delete()
+    }
+
     @Synchronized
     fun clear() { dir.listFiles()?.forEach { it.delete() } }
 

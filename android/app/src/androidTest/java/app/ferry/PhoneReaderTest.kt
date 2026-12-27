@@ -134,6 +134,7 @@ class PhoneReaderTest {
 
         // ---- turned: other pages, the same place; and back again exactly
         val page = r.page
+        val count = r.pages
         val at = r.fraction
         assertTrue("somewhere inside: page $page", page > 0)
         d.setOrientationLeft()
@@ -143,8 +144,7 @@ class PhoneReaderTest {
         SendHelpers.settle()
         Shots.take("reader-landscape")
         d.setOrientationNatural()
-        SendHelpers.waitUntil("upright again", 30_000) { r.ready && r.web?.let { it.width < it.height } == true && r.pages > 0 }
-        assertEquals("the same page", page, r.page)
+        SendHelpers.waitUntil("upright again, the same page", 30_000) { r.ready && r.web?.let { it.width < it.height } == true && r.pages == count && r.page == page }
 
         // ---- closed and opened: the same page; Back goes to the folder
         d.pressBack()

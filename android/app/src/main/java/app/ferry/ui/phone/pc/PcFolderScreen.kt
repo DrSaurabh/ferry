@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -42,7 +44,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -125,7 +129,10 @@ class PcFolderStates : androidx.lifecycle.ViewModel() {
     /** R207: another PC than before → nothing is kept (its folders only have the same names). null = not connected now. */
     fun pc(now: DeviceKey?): String? {
         if (now != null && now != pc) {
-            if (pc?.fits(now.id, now.name) == false) open.clear()
+            if (pc?.fits(now.id, now.name) == false) {
+                open.clear()
+                places.clear()
+            }
             pc = now
         }
         return pc?.key
@@ -137,9 +144,18 @@ class PcFolderStates : androidx.lifecycle.ViewModel() {
         }
     }
 
+    /**
+     * 2.3 Ph57 (B577): how far each folder of this device is scrolled, by folder: the screens of one depth share their saved
+     * state, so a folder opened after another one would start where that one was left.
+     */
+    private val places = HashMap<Pair<FsLoc, Boolean>, Pair<Int, Int>>()
+    fun place(loc: FsLoc, grid: Boolean): Pair<Int, Int> = places[loc to grid] ?: (0 to 0)
+    fun keep(loc: FsLoc, grid: Boolean, at: Pair<Int, Int>) { places[loc to grid] = at }
+
     /** 2.3 Ph51: "Undo" after another device was chosen: the ticks are there again when [loc] of [device] opens. */
     fun restore(device: DeviceKey, loc: FsLoc, names: Set<String>) {
         open.clear()
+        places.clear()
         undone = Triple(device, loc, names)
     }
     private var undone: Triple<DeviceKey, FsLoc, Set<String>>? = null
@@ -223,7 +239,32 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
     PcProbe.grid = grid
     PcProbe.selected = st.selected
     val media = st.entries.filter { PcExplorer.isMedia(it) }
-    LaunchedEffect(preview >= 0) { onLayer(preview >= 0) }
+    // B577, as on the Send tab: without the bottom bar the grid is higher, so near its end it slides back and would stay there
+    // when the bar returns. Its place is kept before, and taken again two frames after the bar is there.
+    val gridState = remember(st) { states.place(loc, true).let { (i, o) -> LazyGridState(i, o) } }
+    val listState = remember(st) { states.place(loc, false).let { (i, o) -> LazyListState(i, o) } }
+    fun gridAt() = gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
+    fun listAt() = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+    var covered by remember(st) { mutableStateOf<Pair<Int, Int>?>(null) }
+    val asGrid by rememberUpdatedState(grid)
+    DisposableEffect(st) {
+        onDispose {
+            states.keep(loc, true, covered?.takeIf { asGrid } ?: gridAt())
+            states.keep(loc, false, covered?.takeIf { !asGrid } ?: listAt())
+        }
+    }
+    LaunchedEffect(preview >= 0) {
+        if (preview >= 0) {
+            covered = if (grid) gridAt() else listAt()
+            onLayer(true)
+            return@LaunchedEffect
+        }
+        onLayer(false)
+        val (index, offset) = covered ?: return@LaunchedEffect
+        repeat(2) { withFrameNanos { } }
+        covered = null
+        if (grid) gridState.scrollToItem(index, offset) else listState.scrollToItem(index, offset)
+    }
 
     // Back order: the preview and the sheet handle their own; then search, then selection, then up (registered last wins).
     BackHandler(enabled = st.selected.isNotEmpty()) { st.selected = emptySet() }
@@ -408,6 +449,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
                     style = MaterialTheme.typography.bodyLarge)
                 st.listing != null && st.entries.isEmpty() -> Text(stringResource(R.string.pc_empty_folder), Modifier.padding(16.dp),
                     style = MaterialTheme.typography.bodyLarge)
+                st.entries.isEmpty() -> Unit // still loading: a list without rows would forget its place
                 else -> {
                     val tap = { e: FsEntry ->
                         if (st.selected.isNotEmpty()) {
@@ -428,7 +470,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
                         }
                     }
                     if (grid) {
-                        LazyVerticalGrid(GridCells.Adaptive(104.dp), Modifier.fillMaxSize().padding(horizontal = 8.dp).testTag("pc-grid"),
+                        LazyVerticalGrid(GridCells.Adaptive(104.dp), Modifier.fillMaxSize().padding(horizontal = 8.dp).testTag("pc-grid"), state = gridState,
                             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             items(st.entries, key = { it.id }) { e ->
                                 val gid = app.ferry.service.Downloads.fsId(device ?: NOBODY, loc.child(e))
@@ -442,7 +484,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
                             if (more) item(span = { GridItemSpan(maxLineSpan) }) { ShowMore { api?.let { scope.launch { load(it, more = true) } } } }
                         }
                     } else {
-                        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("pc-list"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("pc-list"), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(st.entries, key = { it.id }) { e ->
                                 val id = app.ferry.service.Downloads.fsId(device ?: NOBODY, loc.child(e))
                                 val f = AppGraph.downloads.file(id)

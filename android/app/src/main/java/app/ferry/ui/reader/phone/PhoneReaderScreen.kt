@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -175,7 +176,10 @@ fun PhoneReaderScreen(nav: Navigator, doc: DocRef, onTv: (TvOpen.Plan) -> Unit) 
                 }
                 val d = opened.first
                 opening.set(null)
-                if (d == null) failed(opened.second, "cant_show") else ui = d
+                if (d == null) {
+                    withContext(Dispatchers.IO) { AppGraph.docs.drop(loaded.doc) }
+                    failed(opened.second, "cant_show")
+                } else ui = d
             }
         }
     }
@@ -415,10 +419,12 @@ private fun BoxScope.BottomBar(
             var at by remember { mutableFloatStateOf(goNow.toFloat()) }
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("reader-slider")) {
                 Text(goText(at.roundToInt()), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                Slider(at, { at = it }, valueRange = 0f..goMax.coerceAtLeast(1).toFloat(), onValueChangeFinished = { onGoTo(at.roundToInt()) }, modifier = Modifier.testTag("reader-goto-slider"))
+                Slider(at, { at = it }, valueRange = 0f..goMax.coerceAtLeast(1).toFloat(), onValueChangeFinished = { onGoTo(at.roundToInt()) }, modifier = Modifier.testTag("reader-goto-slider"),
+                    colors = SliderDefaults.colors(inactiveTrackColor = FerryTokens.surfaceContainerHigh, inactiveTickColor = FerryTokens.surfaceContainerHigh)) // violet is the TV's
+
             }
-        } else FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (size != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        } else FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (size != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 BarKey(stringResource(R.string.reader_smaller), "smaller", stringResource(R.string.ctl_text_smaller), enabled = size > TextSizes.STEPS.first()) { onSize(TextSizes.smaller(size)) }
                 Text(stringResource(R.string.reader_size, size), Modifier.testTag("reader-size"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                 BarKey(stringResource(R.string.reader_larger), "larger", stringResource(R.string.ctl_text_larger), enabled = size < TextSizes.STEPS.last()) { onSize(TextSizes.larger(size)) }

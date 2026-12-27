@@ -3,7 +3,6 @@ package app.ferry
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.UiScrollable
 import androidx.test.uiautomator.UiSelector
 import app.ferry.media.DownloadSinks.Place
 import app.ferry.core.HostPort
@@ -22,6 +21,7 @@ import app.ferry.ui.phone.pc.PcProbe
 import app.ferry.ui.phone.send.PreviewProbe
 import app.ferry.ui.reader.phone.PhoneReaderProbe
 import okhttp3.Request
+import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -44,6 +44,7 @@ class PhonePreviewTest {
     private val dir = docs.child("Reader")
 
     @Before fun fresh() = AppGraph.docs.clear()
+    @After fun tidy() { AppGraph.debugPeers = emptyList() }
 
     private fun start(pc: String, loc: FsLoc, test: (ActivityScenario<MainActivity>) -> Unit) {
         LaunchHelpers.cleanPrefs(welcomeDone = true)
@@ -115,11 +116,11 @@ class PhonePreviewTest {
         val back = ctx.getString(R.string.back)
         SendHelpers.tapUntil("the reader's ←", By.desc(back), UiSelector().description(back)) { PhoneReaderProbe.name == null }
 
-        // ---- Continue reading: newest first; opens without the device
+        // ---- Continue reading: newest first, without the damaged one; opens without the device
         sc.onActivity { while (it.nav!!.pop()) Unit }
         PhoneNav.waitScreen(sc, Screen.PcRoot)
         SendHelpers.waitText(ctx.getString(R.string.continue_reading))
-        assertEquals(listOf("Damaged.pdf", "report.pdf", "notes.txt"), AppGraph.docs.list().map { it.name })
+        assertEquals(listOf("report.pdf", "notes.txt"), AppGraph.docs.list().map { it.name })
         SendHelpers.settle()
         Shots.take("continue-reading")
         SendHelpers.tapUntil("report.pdf", By.text("report.pdf"), UiSelector().text("report.pdf")) { PhoneReaderProbe.name == "report.pdf" }
@@ -166,6 +167,7 @@ class PhonePreviewTest {
         LaunchHelpers.launch().use { sc ->
             SendHelpers.waitConnected()
             PhoneNav.waitSend(sc)
+            AppGraph.debugPeers = listOf(peer)
             PhoneNav.select(sc, Tab.Pc)
             var look: LookViewModel? = null
             sc.onActivity { look = androidx.lifecycle.ViewModelProvider(it)[LookViewModel::class.java] }
@@ -193,8 +195,12 @@ class PhonePreviewTest {
             SendHelpers.clearNodeCache()
             return d.findObjects(By.desc(Pattern.compile("IMG_\\d+\\.jpg"))).mapNotNull { runCatching { it.contentDescription }.getOrNull() }.sorted()
         }
-        UiScrollable(UiSelector().scrollable(true)).flingToEnd(25)
-        SendHelpers.waitText(ctx.getString(R.string.pc_show_more))
+        val more = ctx.getString(R.string.pc_show_more)
+        for (i in 1..60) { // by hand: the first thing that scrolls here is the row with the path
+            d.swipe(d.displayWidth / 2, d.displayHeight * 3 / 4, d.displayWidth / 2, d.displayHeight / 4, 4)
+            if (i % 4 == 0 && SendHelpers.hasFresh(By.text(more))) break
+        }
+        SendHelpers.waitText(more)
         val before = seen()
         assertTrue("near the end: $before", "IMG_0500.jpg" in before)
         SendHelpers.clickDesc(before[before.size / 2])

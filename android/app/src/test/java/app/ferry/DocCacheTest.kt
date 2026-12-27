@@ -65,6 +65,15 @@ class DocCacheTest {
         assertEquals("only checksums are names", emptyList<DocRef>(), c.list())
     }
 
+    @Test fun whatCannotBeShownIsNotOffered() {
+        val c = DocCache(File(tmp.root, "reading"))
+        val d = c.add(doc(1))
+        c.add(doc(2))
+        c.drop(d)
+        assertEquals(listOf(key(2)), c.list().map { it.key })
+        assertFalse(c.file(d).exists())
+    }
+
     /** A copy on its way isn't swept by another one that is kept meanwhile. */
     @Test fun partsOfOthersStay() {
         val c = DocCache(File(tmp.root, "reading"))
