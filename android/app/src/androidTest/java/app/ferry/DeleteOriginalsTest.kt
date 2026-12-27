@@ -222,7 +222,12 @@ class DeleteOriginalsTest {
                 assertNull((run.engine!!.items.single().status as ItemStatus.Saved).loc)
                 SendHelpers.waitText(SendHelpers.doneTitle())
                 SendHelpers.settle()
-                assertFalse(SendHelpers.hasFresh(By.text(h.button)))
+                assertFalse("no button without `loc`", SendHelpers.hasFresh(By.text(h.button)))
+                // with it the very same send has one
+                h.pc("noloc:0")
+                sc.onActivity { AppGraph.transfers.done(run.id) }
+                h.send(sc, h.prepare(p))
+                SendHelpers.waitText(h.button)
             }
         } finally {
             h.pc("noloc:0")

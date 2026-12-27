@@ -68,6 +68,8 @@ object DeleteHelpers {
     fun open(): ActivityScenario<MainActivity> {
         LaunchHelpers.cleanPrefs(welcomeDone = true)
         AppGraph.prefs.manual = pcX
+        // the sends of the tests before this one keep their cards, with a delete button of their own each: away with them
+        AppGraph.transfers.runs.value.forEach { AppGraph.transfers.done(it.id); flow.forget(it.id) }
         AppGraph.debugPeers = listOf(pcX) // still found when another PC is chosen
         return LaunchHelpers.launch(open = MainActivity.OPEN_TRANSFER).also { SendHelpers.waitConnected() }
     }
