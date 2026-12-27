@@ -15,9 +15,12 @@ import app.ferry.core.fs.FsListing
 import app.ferry.core.fs.FsLoc
 import app.ferry.core.fs.FsSaveItem
 import app.ferry.core.fs.FsSort
+import app.ferry.core.fs.ShortcutTarget
+import app.ferry.core.fs.child
 import app.ferry.core.model.OutFile
 import app.ferry.core.model.PcCaps
 import app.ferry.core.net.FerryApi
+import app.ferry.core.net.FerryException
 import app.ferry.net.ConnectionState
 import app.ferry.service.Downloads
 import app.ferry.service.TransferService
@@ -35,6 +38,7 @@ object PcProbe {
     @Volatile var searchHits: List<List<String>>? = null
     @Volatile var selected: Set<String> = emptySet()
     @Volatile var sheetFor: String? = null
+    @Volatile var refused: String? = null
 }
 
 /**
@@ -92,7 +96,7 @@ object PcExplorer {
 
     /** Save to phone (design §4.2): files only (a folder is never saved), each verified before it is kept; from [device] or not at all. */
     fun save(ctx: Context, api: FerryApi, device: DeviceKey, items: List<Pair<FsLoc, FsEntry>>) {
-        val list = items.filter { !it.second.isFolder }.map { (loc, e) -> FsSaveItem(outFile(api, device, loc, e), device, loc) }
+        val list = items.filter { !it.second.isFolder && !it.second.isShortcut }.map { (loc, e) -> FsSaveItem(outFile(api, device, loc, e), device, loc) }
         if (list.isEmpty()) return
         AppGraph.log("download", "save to phone: ${list.size} file(s)")
         val json = FerryJson.encodeToString(ListSerializer(FsSaveItem.serializer()), list)
@@ -104,9 +108,29 @@ object PcExplorer {
         }
     }
 
-    /** Opens [loc] with every folder above it on the tab's stack, so Back goes up one folder (design §4.1). */
-    fun openDeep(nav: Navigator, loc: FsLoc) {
-        for (i in 0..loc.parts.size) nav.push(Screen.PcFolder(FsLoc(loc.root, loc.parts.take(i))))
+    /** Opens [loc] with every folder above it on the tab's stack, so Back goes up one folder (design §4.1). [device]: null = the PC. */
+    fun openDeep(nav: Navigator, loc: FsLoc, device: DeviceKey? = null) {
+        for (i in 0..loc.parts.size) nav.push(Screen.PcFolder(FsLoc(loc.root, loc.parts.take(i)), device))
+    }
+
+    /** 2.3 Ph51 (design §6): where the shortcut at [at] leads; [FerryException.Shortcut] says why it isn't followed. */
+    suspend fun follow(api: FerryApi, at: FsLoc): ShortcutTarget = try {
+        api.fsShortcut(at).also { AppGraph.event("shortcut", "result" to "ok") }
+    } catch (e: FerryException.Shortcut) {
+        AppGraph.event("shortcut", "result" to e.reason)
+        throw e
+    }
+
+    /** The entry of the file at [loc] as its own folder lists it (size and date are needed to save or play it), or null. */
+    suspend fun entry(api: FerryApi, loc: FsLoc): FsEntry? {
+        val dir = loc.parent() ?: return null
+        var got = 0
+        while (true) {
+            val l = list(api, dir, FsSort.Name, got)
+            l.entries.firstOrNull { dir.child(it) == loc }?.let { return it }
+            got += l.entries.size
+            if (l.entries.isEmpty() || got >= l.total) return null
+        }
     }
 
     /** The row's line for a Save-to-phone download; a finished one names where it went. */
@@ -121,6 +145,7 @@ object PcExplorer {
         FsKind.TEXT -> R.drawable.ic_description
         FsKind.BOOK -> R.drawable.ic_menu_book
         FsKind.APK -> R.drawable.ic_android
+        FsKind.SHORTCUT -> R.drawable.ic_shortcut
         else -> R.drawable.ic_draft
     }
 }

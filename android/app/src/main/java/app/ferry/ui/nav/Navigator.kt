@@ -19,8 +19,8 @@ sealed interface Screen {
     object Received : Screen
     /** 2.2 PC tab (Ph27a, design §4.1): quick links + drives + the last folder + "Saved to phone". */
     object PcRoot : Screen
-    /** 2.2 PC tab: one PC folder; the tab's stack is the folder path (Back = up one folder). */
-    data class PcFolder(val loc: app.ferry.core.fs.FsLoc) : Screen
+    /** 2.2 PC tab: one folder; the tab's stack is the folder path (Back = up one folder). [device] (2.3) = a phone or TV; null = the PC in use. */
+    data class PcFolder(val loc: app.ferry.core.fs.FsLoc, val device: app.ferry.core.device.DeviceKey? = null) : Screen
     data class Picker(val mode: app.ferry.media.PickerMode) : Screen
     /** The phone controller (Ph18, design §2, M21): the one TV screen (Browse, remote pad, what the TV shows). */
     object Controller : Screen

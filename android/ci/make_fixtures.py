@@ -272,6 +272,11 @@ def fs_tree(dest, photos=600):
     write(".hidden-file.txt", b"hidden")                     # off Windows a dot-name counts as hidden (B265)
     write("Shortcut to notes.lnk", lnk_maker().local("T:\\Documents\\notes.txt"))      # 2.3 Ph42: a real one
     write(".config/settings.txt", b"dot-folder")
+    # 2.3 Ph51: more of them, in a folder of their own (ShortcutTest); no name has "beach" or "report" in it (search tests)
+    for name, target in (("Summer", "T:\\Photos\\2024"), ("Summer picture", "T:\\Photos\\2024\\Beach 2.jpg"),
+                         ("Paper", "T:\\Documents\\report.pdf"), ("Start me", "T:\\x.exe"), ("Stick", "E:\\x")):
+        write("Documents/Links/%s.lnk" % name, lnk_maker().local(target))
+    write("Documents/Links/Web page.url", b"[InternetShortcut]\r\nURL=http://example.invalid/\r\n")
     return dest
 
 

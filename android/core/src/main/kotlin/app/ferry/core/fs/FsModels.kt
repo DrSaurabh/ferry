@@ -31,6 +31,15 @@ data class FsEntry(
 ) {
     val isFolder: Boolean get() = kind == FsKind.FOLDER
     val isMedia: Boolean get() = kind == FsKind.PHOTO || kind == FsKind.VIDEO
+
+    /** 2.3 (design §6): it can only be followed: no tick box, never saved, played or sent (H247). */
+    val isShortcut: Boolean get() = kind == FsKind.SHORTCUT
+
+    /** What tells it from the others of its folder: names aren't unique on a phone. */
+    val id: String get() = key ?: name
+
+    /** As the screens show it: a shortcut without its ending. */
+    val title: String get() = if (isShortcut && name.length > 4 && name.substring(name.length - 4).lowercase() in setOf(".lnk", ".url")) name.dropLast(4) else name
 }
 
 object FsKind {
@@ -41,6 +50,7 @@ object FsKind {
     const val TEXT = "text"
     const val BOOK = "book"
     const val APK = "apk"
+    const val SHORTCUT = "shortcut"
     const val OTHER = "other"
 }
 

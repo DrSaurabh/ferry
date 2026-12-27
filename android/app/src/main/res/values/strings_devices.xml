@@ -42,6 +42,27 @@
     </plurals>
     <string name="copy_part">%1$d of %2$d files are on the TV.</string>
 
+    <!-- Ph51: the tab Devices looks into any device (design 1.6, 3.4); %1$s = its name -->
+    <string name="look_inside_title">Look inside</string>
+    <string name="look_choose">Choose a device</string>
+    <string name="look_other">Choose another device</string>
+    <string name="look_gone">%1$s doesn\'t answer. Is Ferry open on it, with the screen on?</string>
+    <string name="look_cant_open">Couldn\'t open this. It may have been moved or removed there.</string>
+    <string name="look_note_own_files">Only Ferry\'s own files, photos and videos are shown here. For the rest, turn on Downloads for other devices in Ferry\'s settings on that phone.</string>
+    <string name="look_note_partial">This phone shows only the photos chosen in Android\'s settings.</string>
+    <string name="look_note_no_photos">That phone doesn\'t allow Ferry to show its photos.</string>
+    <string name="look_note_no_files">That phone doesn\'t allow Ferry to show its files.</string>
+    <string name="look_note_no_location">Photos from that phone come without their location: Ferry isn\'t allowed to read it there.</string>
+    <!-- Ph51: a shortcut on the PC that isn\'t followed (design 6); %1$s = a drive letter -->
+    <string name="shortcut_program">This shortcut starts a program. Ferry never opens programs.</string>
+    <string name="shortcut_network">This shortcut points to another computer. Ferry only opens what is on this PC.</string>
+    <string name="shortcut_no_drive">This shortcut points to drive %1$s:, which isn\'t connected now.</string>
+    <string name="shortcut_missing">What this shortcut points to isn\'t there any more.</string>
+    <string name="shortcut_closed">This shortcut points to a place Ferry keeps closed.</string>
+    <string name="shortcut_web">This is a link to a web page. Ferry doesn\'t open web pages.</string>
+    <string name="shortcut_unreadable">Ferry can\'t follow this shortcut.</string>
+    <string name="shortcut_no_folder">This shortcut doesn\'t lead to a folder.</string>
+
     <!-- Ph49a: a send in line behind the running one (design 1.7); %2$s = the device it goes to -->
     <plurals name="next_files">
         <item quantity="one">Next: %1$d file to %2$s</item>

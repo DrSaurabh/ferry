@@ -68,6 +68,28 @@ class FsClientTest {
         return FerryClient(FerryHttp.newClient(null, "JVM fs test"), pc.base)
     }
 
+    /** 2.3 Ph51 (design §6): the PC reads the shortcut, the phone gets a place or the reason. */
+    @Test
+    fun shortcutsLeadToAPlaceOrSayWhy() = runBlocking {
+        val api = start()
+        File(checkNotNull(System.getProperty("ferry.testdata")), "v2.3/lnk/file.lnk").copyTo(File(tree, "Documents/To notes.lnk")) // T:/Docs/notes.txt
+        File(tree, "Documents/Page.url").writeText("[InternetShortcut]\r\nURL=http://example.invalid/\r\n")
+        val docs = FsLoc("T", listOf("Documents"))
+        assertEquals(setOf("Page", "To notes"), api.fsList(docs).entries.filter { it.isShortcut }.map { it.title }.toSet())
+        suspend fun refused(name: String): String = try {
+            "followed: ${api.fsShortcut(docs.child(name))}"
+        } catch (e: FerryException.Shortcut) {
+            e.reason
+        }
+        assertEquals("missing", refused("To notes.lnk"))
+        assertEquals("web", refused("Page.url"))
+        File(tree, "Docs").mkdirs()
+        File(tree, "Docs/notes.txt").writeText("here")
+        val t = api.fsShortcut(docs.child("To notes.lnk"))
+        assertEquals(FsLoc("T", listOf("Docs", "notes.txt")), t.loc)
+        assertEquals("text" to "notes.txt", t.kind to t.name)
+    }
+
     @Test
     fun rootsListSearchHash() = runBlocking {
         val api = start()

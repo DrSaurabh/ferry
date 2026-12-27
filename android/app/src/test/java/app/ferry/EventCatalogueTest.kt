@@ -98,10 +98,9 @@ class EventCatalogueTest {
          * keep one entry per line.
          */
         val PENDING: Map<String, String> = mapOf(
-            "device" to "45, 51",
             "peer.serve" to "47, 53",
             "recv" to "47, 53",
-            "shortcut" to "51, 54",
+            "shortcut" to "54",
             "delete" to "52",
             "book event=turn" to "55, 56, 57",
             "book event=size" to "56, 57",

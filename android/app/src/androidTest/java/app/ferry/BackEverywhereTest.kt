@@ -85,6 +85,19 @@ class BackEverywhereTest {
                 Probe.record("back_ok", "system downloads_step → pc → send")
             }
 
+            // ---- 2.3 Ph51: the sheet "Look inside" on the tab Devices: Back closes it, the next one → Send.
+            AppGraph.prefs.downloadsStepSeen = true
+            PhoneNav.select(sc, app.ferry.ui.nav.Tab.Pc)
+            val look = java.util.regex.Pattern.compile("(?!All photos).* ▾")
+            SendHelpers.tapUntil("<device> ▾", By.text(look), UiSelector().textMatches(look.pattern())) { app.ferry.ui.phone.send.LookProbe.open }
+            SendHelpers.waitText(ctx.getString(R.string.look_inside_title))
+            d.pressBack()
+            SendHelpers.waitUntil("Back closed Look inside", 10_000) { !app.ferry.ui.phone.send.LookProbe.open }
+            PhoneNav.waitScreen(sc, Screen.PcRoot, "still on Devices")
+            d.pressBack()
+            PhoneNav.waitSend(sc, "Back from Devices → Send")
+            Probe.record("back_ok", "system look_inside → pc → send")
+
             // ---- 2.3 Ph50: the sheet "Send to": Back closes it and changes nothing.
             val chip = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(ctx.getString(R.string.dest_chip, "")) + ".* ▾")
             SendHelpers.tapUntil("To: … ▾", By.text(chip), UiSelector().textMatches(chip.pattern())) { app.ferry.ui.phone.send.SendToProbe.open }
