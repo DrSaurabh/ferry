@@ -47,7 +47,7 @@ class DocCache(val dir: File, private val log: (String) -> Unit = {}) {
 
     /** The documents that are here, newest first. */
     @Synchronized
-    fun list(): List<DocRef> = read().filter { it.key != null && KEY.matches(it.key) && file(it).isFile }
+    fun list(): List<DocRef> = read().filter { KEY.matches(it.key.orEmpty()) && file(it).isFile }
 
     fun find(d: DocRef): DocRef? = list().firstOrNull { it.same(d) }
 

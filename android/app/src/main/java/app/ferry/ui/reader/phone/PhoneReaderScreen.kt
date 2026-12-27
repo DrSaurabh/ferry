@@ -142,6 +142,7 @@ fun PhoneReaderScreen(nav: Navigator, doc: DocRef, onTv: (TvOpen.Plan) -> Unit) 
     val look: LookViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val now = looked(look, conn, if (doc.pc) null else doc.device)
     val device = doc.device
+    val loc = doc.loc
     // rule 0: only the document's own device; another PC in the meantime is not it
     val api = now.api.takeIf { device != null && now.key?.let { k -> device.fits(k.id, k.name) } == true }
     val whose = device?.name.orEmpty().ifBlank { stringResource(R.string.your_pc) }
@@ -295,13 +296,13 @@ fun PhoneReaderScreen(nav: Navigator, doc: DocRef, onTv: (TvOpen.Plan) -> Unit) 
             title = reader?.source?.title ?: doc.name,
             onBack = { nav.pop() },
             // the TV checks a document against its PC (B585)
-            onTv = if (doc.pc && api != null && message == null && doc.loc != null) ({
+            onTv = if (doc.pc && api != null && message == null && loc != null) ({
                 val e = FsEntry(doc.name, doc.kind, doc.size, doc.mtimeMs)
-                TvOpen.one(e, listOf(e), 0) { api.absoluteUrl(api.fsFileUrl(doc.loc)) }?.let(onTv)
+                TvOpen.one(e, listOf(e), 0) { api.absoluteUrl(api.fsFileUrl(loc)) }?.let(onTv)
                 Unit
             }) else null,
-            onSave = if (api != null && device != null && doc.loc != null) ({
-                PcExplorer.save(ctx, api, device, listOf(doc.loc to FsEntry(doc.name, doc.kind, doc.size, doc.mtimeMs)))
+            onSave = if (api != null && device != null && loc != null) ({
+                PcExplorer.save(ctx, api, device, listOf(loc to FsEntry(doc.name, doc.kind, doc.size, doc.mtimeMs)))
             }) else null,
             status = saveText(doc),
         )
