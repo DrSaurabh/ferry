@@ -129,6 +129,31 @@ class IntegrityTest {
         ShareClient.waitOff()
     }
 
+    /** 2.3 Ph53 (rule 0, clause 1): the same to a TV (this phone plays one, as in the cast tests). */
+    @Test
+    fun phoneToTvAFlippedByteIsSentAgain() {
+        LaunchHelpers.cleanPrefs(welcomeDone = true)
+        val dir = app.ferry.core.cast.ReceivedFiles.dir(ctx.filesDir)
+        dir.deleteRecursively()
+        CastHelpers.launchLoopback().use {
+            SendHelpers.waitUntil("the TV answers", 15_000) { app.ferry.ui.tv.CastReceiverHost.listening }
+            try {
+                ShareClient.Relay(app.ferry.ui.tv.CastReceiverHost.PORT, flips = 1).use { line ->
+                    val r = send(toThisPhone(line.port), self, "PICK_A1.jpg", "$stamp tv.jpg")
+                    assertTrue("${r.status}", (r.status as? ItemStatus.Saved)?.verified == true)
+                    assertTrue("${r.events}", r.events.any { it.contains("result=mismatch") } && r.events.any { it.contains("result=retry_ok") })
+                    val original = ctx.contentResolver.openInputStream(SendHelpers.findImage("PICK_A1.jpg").uri)!!.use { it.readBytes() }
+                    assertEquals(Probe.sha256(original), Probe.sha256(dir.listFiles()!!.single().readBytes()))
+                    line.flips = 2
+                    assertEquals(ItemStatus.Failed(FailReason.NotIntact), send(toThisPhone(line.port), self, "PICK_A1.jpg", "$stamp tv2.jpg").status)
+                    assertEquals("nothing of it is kept", listOf("$stamp tv.jpg"), dir.list()!!.toList())
+                }
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+    }
+
     @Test
     fun aPhotoWithLocationGoesFromPhoneToPhoneByteForByte() {
         LaunchHelpers.cleanPrefs(welcomeDone = true)

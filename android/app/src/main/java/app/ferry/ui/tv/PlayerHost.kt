@@ -89,7 +89,7 @@ class PlayerHost(ctx: Context, val url: String, val title: String) {
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .build()
-        val sources = DefaultMediaSourceFactory(OkHttpDataSource.Factory(client)).setLoadErrorHandlingPolicy(FerryLoadErrorPolicy)
+        val sources = DefaultMediaSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(ctx, OkHttpDataSource.Factory(client))).setLoadErrorHandlingPolicy(FerryLoadErrorPolicy)
         // M219(2): 5 s of back buffer from the key frame, so a frame step back (R22) needs no new download.
         val load = DefaultLoadControl.Builder().setBufferDurationsMs(15_000, 50_000, 2_500, 5_000)
             .setBackBuffer(5_000, true).build()

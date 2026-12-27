@@ -22,9 +22,11 @@ class DeviceNamesTest {
         assertEquals("samsung SM-S911B" to "model", DeviceNames.choose(false, null, null, "samsung", "samsung SM-S911B", "3f2a"))
     }
 
-    @Test fun tvIgnoresOverrideAndFallsBackToInstallId() {
-        assertEquals("Living room" to "system", DeviceNames.choose(true, "My phone", "Living room", "Amazon", "AFTSSS", "3f2a"))
-        assertEquals("Fire TV 3f2a" to "fallback", DeviceNames.choose(true, "My phone", null, "Amazon", "AFTSSS", "3f2a"))
+    /** 2.3 Ph53 (B2): a TV can be given a name, too; without one it is as in 2.2. */
+    @Test fun tvOwnNameThenSystemThenInstallId() {
+        assertEquals("Kitchen TV" to "override", DeviceNames.choose(true, " Kitchen  TV ", "Living room", "Amazon", "AFTSSS", "3f2a"))
+        assertEquals("Living room" to "system", DeviceNames.choose(true, null, "Living room", "Amazon", "AFTSSS", "3f2a"))
+        assertEquals("Fire TV 3f2a" to "fallback", DeviceNames.choose(true, "", null, "Amazon", "AFTSSS", "3f2a"))
     }
 
     @Test fun nothingKnown() {

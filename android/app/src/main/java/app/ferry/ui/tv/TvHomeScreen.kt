@@ -111,7 +111,7 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
         else listOf(TvRowData("continue", ctx.getString(R.string.tv_row_continue), null,
             cards.sortedByDescending { it.first }.take(ResumeRule.CONTINUE_MAX).map { it.second }))
     }
-    // Ph32 (M2, design §5.1): From phones — files phones copied to this TV, newest first; read again after each copy.
+    // Ph32 (M2, design §5.1), 2.3 Ph53: From other devices — files that came to this TV, newest first; read again after each one.
     val kept by TvCopy.kept.collectAsState()
     val received = remember(kept) { TvReceived.entries(ctx) }
     val phonesRow = remember(received) {
@@ -285,7 +285,7 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
         for (r in rows) {
             item(key = "row-${r.key}") {
                 val state = rowStates.getOrPut(r.key) { LazyListState() }
-                TvRow(r, state, conn, { i -> requesters.getOrPut(RowFocus(r.key, i)) { FocusRequester() } },
+                TvRow(r, state, conn, received, { i -> requesters.getOrPut(RowFocus(r.key, i)) { FocusRequester() } },
                     onFocus = { i, c, has -> vm.onCardFocus(RowFocus(r.key, i), c.title, has) }, onClick = { i, c -> onCard(r.key, i, c) }) // tap-id: tv_home.<kind> (TvCard)
             }
         }
@@ -351,6 +351,7 @@ private fun TvRow(
     r: TvRowData,
     state: LazyListState,
     conn: ConnectionState.Connected,
+    received: List<app.ferry.core.cast.ReceivedFiles.Entry>,
     requester: (Int) -> FocusRequester,
     onFocus: (Int, TvCardData, Boolean) -> Unit,
     onClick: (Int, TvCardData) -> Unit,
@@ -368,7 +369,10 @@ private fun TvRow(
                 val m = Modifier
                     .testTag("card-${r.key}-$i")
                     .focusRequester(requester(i))
-                if (c.kind == CardKind.Photo && c.file != null) {
+                val mine = if (c.kind == CardKind.Received) received.firstOrNull { "r:" + it.file.name == c.key } else null
+                if (mine != null) {
+                    TvReceivedCard(m, mine, { onFocus(i, c, it) }) { onClick(i, c) }
+                } else if (c.kind == CardKind.Photo && c.file != null) {
                     TvPhotoCard("tv_home.photo", m, c.file, conn, { onFocus(i, c, it) }) { onClick(i, c) }
                 } else {
                     TvCard("tv_home." + c.kind.name.lowercase(), m, c.title, c.sub, { onFocus(i, c, it) }) { onClick(i, c) }

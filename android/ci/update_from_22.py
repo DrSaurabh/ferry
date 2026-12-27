@@ -66,7 +66,7 @@ T_DOWNLOADS = "Show your Downloads on your other devices"  # 2.3 Ph48: asked onc
 T_CARRIES_ON = "Ferry carries on by itself."  # after "Waiting for <PC>… "; 2.2 says "your PC" when it has lost it already
 T_SAVED_AS = "Saved on the phone as "
 T_TV_CONTINUE = "Continue"
-T_TV_PHONES = "From phones"
+T_TV_PHONES = "From other devices"       # 2.3 Ph53; "From phones" in 2.2
 T_SEND, T_PC, T_TV, T_MORE = "Send", "PC", "TV", "More"
 T_DEVICES = "Devices"                       # 2.3 Ph51: what the tab "PC" of 2.2 is called after the update
 SYSTEM_ALLOW_IDS = ("permission_allow_all_button", "permission_allow_button", "permission_allow_foreground_only_button")
@@ -824,7 +824,7 @@ def tv_after(a, check, kept):
     check(names_pc([{"text": t, "desc": ""} for t in cards], a.pc_name), "after the update the TV names PC-N (%s)" % a.pc_name)
     check({T_TV_CONTINUE, FILM[1], BOOK[1]} <= set(cards), "after the update the Continue row has the film and the book: %s" % cards[:30])
     check(film_at in [clock_ms(t) for t in cards] and pct in [percent_read(t) for t in cards], "their places are the same (%s ms, %s %%)" % (film_at, pct))
-    check({T_TV_PHONES, COPY_NAME} <= set(cards), "after the update From phones has the copied file")
+    check({T_TV_PHONES, COPY_NAME} <= set(cards), "after the update From other devices has the copied file")
     screenshot(a.out, "new-tv-home")
 
     tv_open_card(BOOK[1])

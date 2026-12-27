@@ -43,7 +43,7 @@ class StandbySwitchTest {
             // Menu › "Let my phone open Ferry on this TV: On" (last row of the Home menu) → OK → Off.
             t.key(KeyEvent.KEYCODE_MENU)
             SendHelpers.waitUntil("menu open", 5_000) { TvMenu.open.value != null }
-            assertEquals(listOf("wrong", "about", "standby"), TvMenu.openItems)
+            assertEquals(listOf("wrong", "about", "standby", "name"), TvMenu.openItems)
             repeat(2) { i ->
                 t.key(KeyEvent.KEYCODE_DPAD_DOWN)
                 SendHelpers.waitUntil("row ${i + 1} selected", 3_000) { TvMenu.selected.value == i + 1 }

@@ -43,6 +43,8 @@ enum class TvMenuItem(val id: String) {
     FRAME("frame"), PLAY_SPEED("play_speed"), LOOP_START("loop_start"), LOOP_END("loop_end"), LOOP_CLEAR("loop_clear"), SHUFFLE("shuffle"), DATE("date"), SORT("sort"), SLIDESHOW("slideshow"), WRONG("wrong"), ABOUT("about"),
     // Ph29c (M243): TV Settings row "Let my phone open Ferry on this TV: On|Off" (Home menu, after About; B366).
     STANDBY("standby"),
+    // 2.3 Ph53 (B2): "This TV's name" (Home, also without a PC).
+    NAME("name"),
     // Ph30 (design §5.5): the book reader's text size (80–200 %, ←/→ or OK); 2.3 Ph56: its chapter list.
     TEXT_SIZE("text_size"), CHAPTERS("chapters"),
 }
@@ -60,9 +62,10 @@ object TvMenuItems {
         TvMenuKind.PHOTOS -> listOf(TvMenuItem.ZOOM, TvMenuItem.SPEED, TvMenuItem.SHUFFLE, TvMenuItem.DATE, TvMenuItem.WRONG, TvMenuItem.ABOUT)
         TvMenuKind.PDF -> listOf(TvMenuItem.ZOOM, TvMenuItem.WRONG, TvMenuItem.ABOUT)
         TvMenuKind.TEXT -> listOf(TvMenuItem.TEXT_SIZE, TvMenuItem.WRONG, TvMenuItem.ABOUT) // 2.3 Ph56: pages like a book's
-        TvMenuKind.CAST, TvMenuKind.PC_NOT_FOUND -> listOf(TvMenuItem.WRONG, TvMenuItem.ABOUT)
+        TvMenuKind.CAST -> listOf(TvMenuItem.WRONG, TvMenuItem.ABOUT)
+        TvMenuKind.PC_NOT_FOUND -> listOf(TvMenuItem.WRONG, TvMenuItem.ABOUT, TvMenuItem.NAME)
         // Ph29c (M243, B366): the TV's one setting sits after About on the Home menu (OK switches it on/off).
-        TvMenuKind.HOME -> listOf(TvMenuItem.WRONG, TvMenuItem.ABOUT, TvMenuItem.STANDBY)
+        TvMenuKind.HOME -> listOf(TvMenuItem.WRONG, TvMenuItem.ABOUT, TvMenuItem.STANDBY, TvMenuItem.NAME)
         // Ph28a (design §4.4): Sort (Name/Date), Slideshow this folder, Feedback (+ About, M22).
         TvMenuKind.EXPLORER -> listOf(TvMenuItem.SORT, TvMenuItem.SLIDESHOW, TvMenuItem.WRONG, TvMenuItem.ABOUT)
         // Ph30 (design §5.5): Text size first (it gets the focus), as Zoom on the other screens.
@@ -202,6 +205,10 @@ object TvMenu {
                 about.value = true
                 AppGraph.event("dialog", "name" to "tv_about", "shown" to 1)
             }
+            TvMenuItem.NAME -> {
+                close(item.id)
+                TvName.shown.value = TvName.Shown.Names
+            }
             TvMenuItem.STANDBY -> { // M243: the menu stays open showing the new value
                 val on = !AppGraph.prefs.tvStandby
                 app.ferry.service.TvStandbyServiceStarter.setSwitch(AppGraph.app, on)
@@ -331,6 +338,7 @@ object TvMenu {
         TvMenuItem.LOOP_END -> R.string.tv_menu_loop_end
         TvMenuItem.LOOP_CLEAR -> R.string.tv_menu_loop_clear
         TvMenuItem.STANDBY -> R.string.tv_menu_standby
+        TvMenuItem.NAME -> R.string.tv_name_title
         TvMenuItem.TEXT_SIZE -> R.string.tv_menu_text_size_plain
         TvMenuItem.CHAPTERS -> R.string.reader_chapters
     }

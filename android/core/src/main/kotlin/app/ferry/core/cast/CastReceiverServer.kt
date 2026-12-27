@@ -45,10 +45,13 @@ class CastReceiverServer(
      * `not_in_front`, so the cast sink is never driven without an activity. Default: always in front (2.1).
      */
     private val inFront: () -> Boolean = { true },
+    /** 2.3 (CP310): `info`, `fs/…` and `upload`, also in standby: they only read or store files and show nothing. */
+    routes: app.ferry.core.fs.FsRoutes? = null,
 ) : java.io.Closeable {
     private val server = MiniHttpServer(port, config, 0, peerFilter, onRefused = onRefused, log = log)
 
     init {
+        routes?.install(server)
         server.route("POST", CAST) { req, res -> exact(req, res, CAST) { cast(req, res) } }
         server.route("POST", CONTROL) { req, res -> exact(req, res, CONTROL) { control(req, res) } }
         server.route("GET", STATE) { req, res ->
