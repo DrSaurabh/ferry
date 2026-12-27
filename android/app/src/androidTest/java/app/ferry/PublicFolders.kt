@@ -16,14 +16,14 @@ object PublicFolders {
         /** Up to Android 9 with its row in the gallery: a list with rows of files that are gone isn't what a phone has. */
         fun delete() {
             val cr = Probe.context.contentResolver
-            if (file == null) { runCatching { cr.delete(uri!!, null, null) }; return }
-            runCatching { file.delete() }
+            val f = file ?: run { runCatching { cr.delete(uri!!, null, null) }; return }
+            runCatching { f.delete() }
             // Ferry's own scan of the file may still run and would add the row after us (Android 7, run 52081392110):
             // the scanner takes one request after the other, so an answer to ours means that one is over.
             val scanned = java.util.concurrent.CountDownLatch(1)
-            android.media.MediaScannerConnection.scanFile(Probe.context, arrayOf(file.path), null) { _, _ -> scanned.countDown() }
+            android.media.MediaScannerConnection.scanFile(Probe.context, arrayOf(f.path), null) { _, _ -> scanned.countDown() }
             scanned.await(10, java.util.concurrent.TimeUnit.SECONDS)
-            runCatching { cr.delete(MediaStore.Files.getContentUri("external"), "_data = ?", arrayOf(file.path)) }
+            runCatching { cr.delete(MediaStore.Files.getContentUri("external"), "_data = ?", arrayOf(f.path)) }
         }
     }
 
