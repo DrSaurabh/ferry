@@ -45,7 +45,12 @@ class DeleteOriginalsTest {
 
     @After fun tidy() = h.tidy()
 
-    private fun del(from: Int, n: Int) = h.waitPhotos("Del", 30).subList(from, from + n)
+    /** Each test has photos of its own: what an earlier one left in the trash doesn't matter. */
+    private fun del(from: Int, n: Int): List<DeleteHelpers.Photo> {
+        val names = (from until from + n).map { "del%04d.png".format(it) }
+        SendHelpers.waitUntil("photos $from to ${from + n - 1}", 60_000) { h.photos("Del").map { it.name }.containsAll(names) }
+        return h.photos("Del").filter { it.name in names }
+    }
 
     /** What stays and why, Cancel, Back, Deny, Allow, Undo. With "All files access", which must not make Android skip its question. */
     @Test fun a_fewWithEveryAnswer() {
@@ -102,7 +107,8 @@ class DeleteOriginalsTest {
             assertEquals(2 to 0, o.moved to o.stays)
             assertEquals("these two and no other", setOf(p[0].id, p[1].id), h.inTrash(p))
             SendHelpers.waitText(ctx.resources.getQuantityString(R.plurals.delete_done, 2, 2))
-            assertFalse("nothing is left for the button", SendHelpers.hasFresh(By.text(h.button)))
+            // the one that was changed is a candidate as before: only a check can tell
+            assertEquals(listOf(p[3].id), h.flow.candidates(run.id, run.engine!!.items, AppGraph.transfers.refs(run.id), run.target).map { it.id })
             SendHelpers.settle()
             Shots.take("delete-moved")
             for (x in p.take(2)) assertTrue("the PC keeps its copy", onPc(x.name))
@@ -258,6 +264,7 @@ class DeleteOriginalsTest {
             h.question()
             h.answer(allow = true)
             assertEquals(1500, h.waitOver(run).moved)
+            assertFalse("nothing is left for the button", SendHelpers.hasFresh(By.text(h.button)))
             assertEquals(1500, h.inTrash(p).size)
             lap("all moved")
 

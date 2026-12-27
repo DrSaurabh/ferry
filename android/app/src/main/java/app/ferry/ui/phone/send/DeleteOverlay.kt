@@ -120,13 +120,13 @@ fun DeleteSection(o: DeleteOffer, id: String = "transfer.delete") {
     val pc = run.target.key.name.ifBlank { stringResource(R.string.your_pc) }
     Column(Modifier.testTag("delete-section-${run.id}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         o.outcome?.let { out ->
-            Text(words.outcome(out, pc), Modifier.testTag("delete-outcome"), style = MaterialTheme.typography.bodyMedium)
+            Text(words.outcome(out, pc), Modifier.testTag("delete-outcome"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
             if (out.moved > 0) {
                 TextButton(onClick = onClickLogged("$id.undo") { AppGraph.deletes.undo(run.id, pc) }, Modifier.testTag("delete-undo")) { Text(stringResource(R.string.undo)) }
             }
         }
         if (o.candidates > 0) {
-            Text(stringResource(R.string.delete_line, pc), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.delete_line, pc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
             FerryTonalButton(
                 onClick = onClickLogged(id) {
                     val st = run.engine ?: return@onClickLogged

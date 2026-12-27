@@ -46,7 +46,9 @@ class DeleteOnlyHereTest {
     /** Whose copies are looked at: the device of the send by its id, never the PC that is chosen at the moment. */
     @Test fun thePcOfTheSendIsAsked() {
         val graph = files.first { it.name == "AppGraph.kt" }.readText().substringAfter("deletes = DeleteFlow(").substringBefore("\n        )")
-        assertTrue(graph, graph.contains("PcCopies(key) { devices.find(it) }"))
+        assertTrue(graph, graph.contains("PcCopies(key) { atHand(it) ?: devices.find(it) }"))
+        val atHand = files.first { it.name == "AppGraph.kt" }.readText().substringAfter("fun atHand(k: DeviceKey)").substringBefore("\n\n")
+        assertTrue("the PC in use has to prove its id, too: $atHand", atHand.contains("devices.bind(k, "))
         for (f in RepoFiles.kotlinFiles("android/app/src/main/java/app/ferry/delete"))
             assertFalse(f.name, Regex("""\bconnection\b|chosenId|chosenName|pcTarget|prefs\b""").containsMatchIn(code(f)))
     }
