@@ -99,6 +99,7 @@ class LookInsideTest {
             SendHelpers.waitText("Photos and videos")
             SendHelpers.waitText("Test phone ▾")
             assertFalse("nothing of the PC is left", SendHelpers.hasFresh(By.text(ctx.getString(R.string.pc_quick_links))))
+            SendHelpers.waitText(ctx.getString(R.string.look_note_own_files)) // the host started PC-P with this note
             SendHelpers.settle()
             Shots.take("device-places")
 
@@ -170,6 +171,34 @@ class LookInsideTest {
             var target: Device? = null
             sc.onActivity { target = ViewModelProvider(it)[SendToViewModel::class.java].device.value }
             assertNull("the Send tab has its own", target)
+        }
+    }
+
+    /** Rule 0: at the address of the chosen phone another device answers: it is "not there", and nothing of the other is shown. */
+    @Test fun aPhoneThatIsGoneIsNotReplacedByAnother() {
+        LaunchHelpers.cleanPrefs(welcomeDone = true)
+        AppGraph.prefs.downloadsStepSeen = true
+        LaunchHelpers.launch().use { sc ->
+            SendHelpers.waitConnected()
+            PhoneNav.waitSend(sc)
+            AppGraph.debugPeers = listOf(peer)
+            PhoneNav.select(sc, Tab.Pc)
+            val vm = look(sc)
+            val mia = Device(app.ferry.core.device.DeviceKey("abcdefabcdefabcd", "Mia's phone"), Device.PHONE, peer.host, peer.port, "2.3.0", listOf("fs"))
+            sc.onActivity { vm.choose(mia) }
+            SendHelpers.waitUntil("not there", 30_000) { vm.other.value?.gone == true }
+            SendHelpers.waitText(ctx.getString(R.string.look_gone, "Mia's phone"))
+            assertFalse("nothing of the device that answers there", SendHelpers.hasFresh(By.text("Photos and videos")))
+            assertTrue(SendHelpers.logged("device event=gone id=abcd type=phone in_use=yes"))
+            SendHelpers.settle()
+            Shots.take("device-gone")
+            val other = ctx.getString(R.string.look_other)
+            SendHelpers.tapUntil(other, By.text(other), UiSelector().text(other)) { LookProbe.open }
+            SendHelpers.waitUntil("the devices are listed", 40_000) { LookProbe.rows.any { it.address == peer } }
+            SendHelpers.settle()
+            pick(peer)
+            SendHelpers.waitUntil("that one is there", 20_000) { vm.other.value?.api != null }
+            SendHelpers.waitText("Photos and videos")
         }
     }
 }

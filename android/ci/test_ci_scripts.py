@@ -764,6 +764,9 @@ def test_send_tab_after_the_update():
     assert not upd.is_send_tab(more_tab)
     home21 = [node(t) for t in ("Ferry", "Send photos & videos", "From PC", "TV")]
     assert not upd.is_send_tab(home21)
+    # 2.3 Ph51: the tab PC is called Devices
+    new = [node(t) for t in ("Send", "Other files", "Send", "Devices", "TV", "More")]
+    assert upd.is_send_tab(new) and upd.tab(new, upd.T_PC)["text"] == "Devices" and upd.tab(send_tab, upd.T_PC)["text"] == "PC"
 
 
 def test_address_field_prefers_the_labelled_edit_text():
@@ -849,7 +852,7 @@ def test_the_walk_uses_the_words_of_strings_xml():
     """2.2.371's words; after the update the same ones are read again, so a changed text must show here first."""
     with open(os.path.join(HERE, "..", "app", "src", "main", "res", "values", "strings.xml"), encoding="utf-8") as f:
         xml = f.read()
-    for t in (upd.T_SAVE_TO_PHONE, upd.T_SEND_HERE, upd.T_SAVED_AS + "%1$s", upd.T_TV_CONTINUE, upd.T_TV_PHONES, upd.T_SEND, upd.T_PC, upd.T_MORE):
+    for t in (upd.T_SAVE_TO_PHONE, upd.T_SEND_HERE, upd.T_SAVED_AS + "%1$s", upd.T_TV_CONTINUE, upd.T_TV_PHONES, upd.T_SEND, upd.T_DEVICES, upd.T_MORE):
         assert ">%s</string>" % t in xml, t
     with open(os.path.join(HERE, "..", "app", "src", "main", "res", "values", "strings_devices.xml"), encoding="utf-8") as f:
         assert ">%s</string>" % upd.T_DOWNLOADS in f.read()

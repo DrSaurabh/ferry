@@ -36,8 +36,10 @@ object WaitForPc {
     val names = listOf("ferry-share-big.bin", "ferry-share-notes.txt", "ferry-share-small.bin")
     private val files: File get() = Probe.context.filesDir
     /** 2.3: one file per PC; this send has exactly one. */
-    val queueFile: File get() = files.listFiles()!!.filter { QueueFiles.keyOfFile(it.name) != null || it.name == QueueFiles.OLD }
+    val queueFile: File get() = queueFiles()
         .also { assertTrue("one queue at most: $it", it.size <= 1) }.firstOrNull() ?: File(files, QueueFiles.OLD)
+    /** Two for a moment while a queue moves to the PC's id: the new file is written and read back before the old one goes. */
+    fun queueFiles(): List<File> = files.listFiles()!!.filter { QueueFiles.keyOfFile(it.name) != null || it.name == QueueFiles.OLD }
     private fun queue() = AppGraph.sendQueues.read().values.singleOrNull()
     private val pending: File get() = File(files, SendQueueStore.PENDING)
 
@@ -130,7 +132,7 @@ class WaitForPcNoExemptB {
     @Test fun resumedByTapToSend() {
         val i = Notifications.tapToSendIntent(Probe.context)
         ActivityScenario.launch<MainActivity>(i).use {
-            SendHelpers.waitUntil("queue file gone", 60_000) { !WaitForPc.queueFile.exists() }
+            SendHelpers.waitUntil("queue file gone", 60_000) { WaitForPc.queueFiles().isEmpty() }
             Thread.sleep(2_000) // the host check reads PC-A after this class
         }
         WaitForPc.partB("notif name=tap_to_send tapped=1")
