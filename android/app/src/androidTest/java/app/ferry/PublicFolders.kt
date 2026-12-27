@@ -1,6 +1,7 @@
 package app.ferry
 
 import android.content.ContentUris
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -8,14 +9,25 @@ import android.provider.MediaStore
 import app.ferry.media.DownloadSinks.Place
 import app.ferry.probe.Probe
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** 2.3 Ph46: what lies in Ferry's public folders, the unfinished ones included; by MediaStore, up to Android 9 by path. */
 object PublicFolders {
     class Entry(val name: String, val uri: Uri?, val file: File?, val pending: Boolean, val dateS: Long) {
         fun bytes(): ByteArray = file?.readBytes() ?: Probe.context.contentResolver.openInputStream(uri!!)!!.use { it.readBytes() }
-        /** Up to Android 9 with its row in the gallery: a list with rows of files that are gone isn't what a phone has. */
+        /**
+         * Up to Android 9 with its row in the gallery: a list with rows of files that are gone isn't what a phone has. Ferry's own
+         * scan of a file that has just arrived may still be waiting and would add the row afterwards; Android scans one after the
+         * other, so when ours is through, Ferry's is, too.
+         */
         fun delete() {
             val cr = Probe.context.contentResolver
+            if (file != null) {
+                val through = CountDownLatch(1)
+                MediaScannerConnection.scanFile(Probe.context, arrayOf(file.path), null) { _, _ -> through.countDown() }
+                if (!through.await(10, TimeUnit.SECONDS)) Probe.record("scan_wait", "no answer for ${file.name}")
+            }
             runCatching { if (file != null) cr.delete(MediaStore.Files.getContentUri("external"), "_data = ?", arrayOf(file.path)) else cr.delete(uri!!, null, null) }
             runCatching { file?.delete() }
         }
