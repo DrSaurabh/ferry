@@ -476,6 +476,8 @@ def rule_outcomes(cat, devices, last_t):
             for i, ln in enumerate(d.lines):
                 if not o.intent.matches(ln):
                     continue
+                if o.id == "O8" and ln.f.get("name") in ("delete_check", "delete_looking"):
+                    continue               # Ph52: these last as long as the PC needs and end by themselves; O19 judges them
                 kv = ln.f.get(o.key) if o.key else None
                 if o.within is not None:
                     end = ln.t + timedelta(seconds=o.within)
@@ -950,6 +952,8 @@ def summary(devices, pc_lines):
                 c["another device at an address (nothing sent to it)"] += 1    # 2.3 Ph45, rule 0
             elif ln.f.get("in_use") == "yes" and (ev, ln.f.get("event")) in (("device", "gone"), ("peer.serve", "closed")):
                 c["a device went away, or Ferry was closed, in the middle"] += 1      # 2.3 Ph47
+            elif ev == "delete" and ln.f.get("event") == "result" and not (ln.f.get("result") or "").startswith("undo"):      # 2.3 Ph52
+                c["photos moved to the phone's trash"] += int(ln.f.get("n") or 0) if (ln.f.get("n") or "").isdigit() else 0
             elif ev == "recv" and ln.f.get("event") == "done":
                 c["files received from other devices"] += int(ln.f.get("n") or 0) if (ln.f.get("n") or "").isdigit() else 0
             elif ev == "share.resolve" and ln.f.get("gps") == "removed":

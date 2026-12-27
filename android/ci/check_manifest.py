@@ -27,7 +27,8 @@ REQUIRED_PERMISSIONS = [P + n for n in (
 # 2.3: Android 7.1 to 9 save by path (WRITE_EXTERNAL_STORAGE, never above 28). Not declared (design 3.1): declaring it
 # changes what Android asks the person on newer versions.
 # 2.3 Ph48: MANAGE_EXTERNAL_STORAGE only reads Downloads for other devices (design 3.4), without a maxSdkVersion.
-FORBIDDEN_PERMISSIONS = [P + "ACCESS_LOCAL_NETWORK"]
+# 2.3 Ph52 (rule 0): with MANAGE_MEDIA Android would delete photos without its own question.
+FORBIDDEN_PERMISSIONS = [P + "ACCESS_LOCAL_NETWORK", P + "MANAGE_MEDIA"]
 # android:configChanges flag bits (android.content.pm.ActivityInfo / attrs.xml).
 CONFIG_BITS = {"keyboardHidden": 0x20, "orientation": 0x80, "screenLayout": 0x100, "uiMode": 0x200,
                "screenSize": 0x400}

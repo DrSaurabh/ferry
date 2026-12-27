@@ -198,6 +198,38 @@ check_peer_got() {
   rm -rf "$TMP/P/inbox"/* 2>/dev/null
 }
 
+# ---------- 2.3 Ph52: PC-X and photos for the delete tests ----------
+#   delete_pc          start PC-X (delete_pc.py: a real Ferry whose files the test can change), or start it again with an empty inbox
+#   push_photos DIR N PREFIX   N small photos of the shell in Pictures/DIR, all of them in the gallery
+delete_pc() {
+  local d=$TMP/X
+  if [ ! -d "$d/pc" ]; then mkdir -p "$d/inbox" "$d/outbox" "$d/data" && cp -r "$ROOT/pc" "$d/pc" && rm -rf "$d/pc/tests"; fi
+  if [ -n "${PC_PID[X]:-}" ]; then stop_pc X; wait "${PC_PID[X]}" 2>/dev/null; fi
+  rm -rf "$d/inbox"/*
+  : > "$OUT/console-X.txt"
+  (cd "$d/pc" && FERRY_CI=1 exec "$PY" -u "$CI/delete_pc.py" "$d/pc" --no-open --port 18776 --discovery-port off --test-id "$(pc_test_id X)" \
+      --inbox "$d/inbox" --outbox "$d/outbox" --data-dir "$d/data") >> "$OUT/console-X.txt" 2>&1 &
+  PIDS+=($!)
+  PC_PID[X]=$!
+  PC_PORT[X]=18776
+  wait_pc_ready X 18776 || FAILED=1
+}
+push_photos() {
+  local dir=/sdcard/Pictures/$1 n=0
+  rm -rf "$TMP/photos-$1"
+  "$PY" "$CI/make_many.py" "$TMP/photos-$1" "$2" "$3" || { FAILED=1; return; }
+  adbs rm -rf "$dir" > /dev/null; adbs mkdir -p "$dir" > /dev/null
+  adb push "$TMP/photos-$1/." "$dir/" > /dev/null 2>&1
+  adbs content call --uri content://media --method scan_volume --arg external_primary > /dev/null 2>&1
+  for _ in $(seq 1 60); do
+    n=$(adbs "content query --uri content://media/external/images/media --projection _id --where \"relative_path='Pictures/$1/'\"" 2>&1 | grep -c 'Row:')
+    [ "$n" -ge "$2" ] && break
+    sleep 1
+  done
+  log "push_photos: $n of $2 in Pictures/$1"
+}
+revoke() { adb shell pm revoke "$PKG" "android.permission.$1" 2>&1 | tr -d '\r'; log "revoked $1"; }
+
 # The emulator's Wi-Fi network must have a route before the app can reach 10.0.2.2 on it (Ph6: once, on a cold-boot
 # retry, every class failed with "PC not found" and ENETUNREACH). Waits up to 45 s for a wlan0 route; if there is
 # none, Wi-Fi is switched off and on once and waited for again. Only logs; the classes judge.
@@ -622,7 +654,7 @@ GPS_SHA=$(sha256sum "$CI/fixtures/gps.jpg" | cut -d' ' -f1)
 # Where the app keeps screenshots/probe files [CP16]: the shell can't read Android/data on API 30 TV (Ph0b).
 # tv28 (Ph21d, CP208): API 28 still lets the shell read Android/data, like API 25.
 case $suite in tv) STORE=internal ;; *) STORE=external ;; esac
-INST_ARGS=(-e pcA 10.0.2.2:18765 -e pcB 10.0.2.2:18766 -e pcU 10.0.2.2:18767 -e pcE 10.0.2.2:18768 -e pcD 10.0.2.2:18770 -e pcF 10.0.2.2:18771 -e pcI1 10.0.2.2:18772 -e pcI2 10.0.2.2:18773 -e peerP "10.0.2.2:$PEER_PORT" -e peerId "$(pc_test_id P)" -e suite "$suite" -e store "$STORE" -e gpsName "$GPS_NAME" -e shareGpsName "$SHARE_GPS_NAME" -e shareOrigName "$SHARE_ORIG_NAME" -e shareFileName "$SHARE_FILE_NAME" -e gpsSha "$GPS_SHA" -e bigName BIG_300MB.jpg -e screenOffName SCREENOFF_280MB.jpg)
+INST_ARGS=(-e pcA 10.0.2.2:18765 -e pcB 10.0.2.2:18766 -e pcU 10.0.2.2:18767 -e pcE 10.0.2.2:18768 -e pcD 10.0.2.2:18770 -e pcF 10.0.2.2:18771 -e pcI1 10.0.2.2:18772 -e pcI2 10.0.2.2:18773 -e pcX 10.0.2.2:18776 -e peerP "10.0.2.2:$PEER_PORT" -e peerId "$(pc_test_id P)" -e suite "$suite" -e store "$STORE" -e gpsName "$GPS_NAME" -e shareGpsName "$SHARE_GPS_NAME" -e shareOrigName "$SHARE_ORIG_NAME" -e shareFileName "$SHARE_FILE_NAME" -e gpsSha "$GPS_SHA" -e bigName BIG_300MB.jpg -e screenOffName SCREENOFF_280MB.jpg)
 # API 25 image: its only network is reported as cellular, so the app uses the debug NET=any override [PR2].
 if [ "$suite" = api25 ]; then INST_ARGS+=(-e app.ferry.debug.NET any); fi
 

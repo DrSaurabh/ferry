@@ -2,6 +2,10 @@ package app.ferry
 
 import app.ferry.core.cast.ReceivedFiles
 import app.ferry.core.HostPort
+import app.ferry.delete.DeleteFlow
+import app.ferry.delete.DeleteOriginals
+import app.ferry.delete.NoDeleting
+import app.ferry.delete.PcCopies
 import app.ferry.core.device.Device
 import app.ferry.core.device.DeviceKey
 import app.ferry.core.device.Devices
@@ -181,6 +185,10 @@ object AppGraph {
     lateinit var sendQueues: SendQueues
         private set
 
+    /** 2.3 Ph52 (rule 0): "Delete from this phone…" of a finished send. */
+    lateinit var deletes: DeleteFlow
+        private set
+
     /** Outbox downloads (Ph7), driven by TransferService (`ACTION_DOWNLOAD`). */
     lateinit var downloads: Downloads
         private set
@@ -344,6 +352,13 @@ object AppGraph {
                 sendQueues.waits.arm(file, System.currentTimeMillis())
                 ResumeScheduler.schedule(app)
             },
+        )
+        deletes = DeleteFlow(
+            CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            phone = if (Build.VERSION.SDK_INT >= 30) DeleteOriginals(app) else NoDeleting,
+            copies = { key -> PcCopies(key) { devices.find(it) } }, // the PC of the send by its id, whichever is chosen now
+            sdk = Build.VERSION.SDK_INT,
+            event = { name, kv -> event(name, *kv) },
         )
         downloads = Downloads(
             api = ::apiFor,

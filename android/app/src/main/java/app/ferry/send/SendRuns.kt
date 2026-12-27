@@ -283,6 +283,9 @@ class SendRuns(
         publish()
     }
 
+    /** 2.3 Ph52: what each row of a run was read from (`media:…`, `copy:…`, `uri:…`). Empty: no such run. */
+    fun refs(runId: Long): Map<Long, String> = synchronized(this) { slots.firstOrNull { it.id == runId }?.items?.mapValues { it.value.queue.ref }.orEmpty() }
+
     /** dataSync time limit [A6]: the running one ends "Not sent". */
     fun stopForTimeLimit(): Unit = synchronized(this) {
         slots.firstOrNull { it.state == RunState.Running }?.engine?.stopForTimeLimit()

@@ -101,7 +101,6 @@ class EventCatalogueTest {
             "peer.serve" to "47, 53",
             "recv" to "47, 53",
             "shortcut" to "51, 54",
-            "delete" to "52",
             "book event=turn" to "55, 56, 57",
             "book event=size" to "56, 57",
             "book event=goto" to "56, 57",
