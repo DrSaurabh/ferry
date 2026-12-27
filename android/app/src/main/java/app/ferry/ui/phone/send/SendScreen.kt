@@ -33,9 +33,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,7 +83,6 @@ import app.ferry.ui.nav.Screen
 import app.ferry.ui.theme.FerryTokens
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /**
  * The Send tab (design §3.1–§3.3, P21, B15, M216, M233, M236c/d; mockups `phone-send`, `phone-select`,
@@ -177,7 +176,6 @@ fun SendScreen(
     val shownAlbum = album?.let { id -> lib.albums.firstOrNull { it.bucketId == id } }
     val entries = remember(lib, album) { vm.grid(lib, album) }
     val cells = remember(entries) { entries.mapNotNull { (it as? GridEntry.Cell)?.item } }
-    val scope = rememberCoroutineScope()
     // B15: one scroll position per album, kept in the ViewModel (preview, Back, tab and album switches, rotation).
     val gridState = key(album) {
         remember(album) { vm.scrollOf(album).let { (i, o) -> LazyGridState(i, o) } }
@@ -186,7 +184,26 @@ fun SendScreen(
         onDispose { vm.saveScroll(album, gridState.firstVisibleItemIndex, gridState.firstVisibleItemScrollOffset) }
     }
     val previewIndex = previewId?.let { id -> cells.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
-    LaunchedEffect(previewIndex != null, chooserOpen) { onLayer(previewIndex != null || chooserOpen) }
+    // Without the bottom bar the grid is higher, so near its end it slides back, and would stay there when the bar returns
+    // (B577): its place is kept and taken again two frames later, when the bar is there.
+    var covered by remember(gridState) { mutableStateOf<Pair<Int, Int>?>(null) }
+    var lastSeen by remember(gridState) { mutableStateOf<String?>(null) }
+    LaunchedEffect(previewIndex != null, chooserOpen) {
+        if (previewIndex != null || chooserOpen) {
+            if (covered == null) covered = gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
+            onLayer(true)
+            return@LaunchedEffect
+        }
+        onLayer(false)
+        val (index, offset) = covered ?: return@LaunchedEffect
+        repeat(2) { withFrameNanos { } }
+        covered = null
+        gridState.scrollToItem(index, offset)
+        // The grid shows the last viewed item (scrolls only if it is off-screen, design §3.3).
+        val at = entries.indexOfFirst { it.key == lastSeen }
+        if (at >= 0 && gridState.layoutInfo.visibleItemsInfo.none { it.key == lastSeen }) gridState.scrollToItem(at)
+        lastSeen = null
+    }
 
     fun send(picks: List<MediaPick>) {
         AppGraph.log("picker", "send ${picks.size} picked item(s)")
@@ -340,11 +357,8 @@ fun SendScreen(
                 tvTap = "send.tv",
                 note = if (picksMixed) ctx.getString(R.string.tv_pick_one_media) else null,
                 onClose = { i ->
+                    lastSeen = cells.getOrNull(i)?.let { "m${it.id}" }
                     vm.closePreview(i)
-                    // The grid shows the last viewed item (scrolls only if it is off-screen, design §3.3).
-                    val key = cells.getOrNull(i)?.let { "m${it.id}" }
-                    val at = entries.indexOfFirst { it.key == key }
-                    if (at >= 0 && gridState.layoutInfo.visibleItemsInfo.none { it.key == key }) scope.launch { gridState.scrollToItem(at) }
                 },
             )
         }

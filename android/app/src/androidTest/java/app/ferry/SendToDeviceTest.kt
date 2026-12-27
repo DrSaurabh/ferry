@@ -85,8 +85,11 @@ class SendToDeviceTest {
         return v!!
     }
 
+    /** Asked with name, size and date, as Ferry does: without the date a PC never says "already there". */
     private fun has(pc: HostPort, p: Photo): String? = runBlocking {
-        FerryClient(FerryHttp.newClient(null, "CI check"), pc).checkBatch(listOf(CheckFile(p.name, p.bytes.size.toLong(), null))).results.single().duplicate
+        val mtimeMs = ctx.contentResolver.query(p.uri, arrayOf(MediaStore.MediaColumns.DATE_MODIFIED), null, null, null)!!.use { c -> check(c.moveToFirst()); c.getLong(0) * 1000 }
+        check(mtimeMs > 0) { "no date: the question would mean nothing" }
+        FerryClient(FerryHttp.newClient(null, "CI check"), pc).checkBatch(listOf(CheckFile(p.name, p.bytes.size.toLong(), mtimeMs))).results.single().duplicate
     }
 
     private fun chipText() = SendHelpers.device.findObjects(By.textStartsWith(ctx.getString(R.string.dest_chip, ""))).firstNotNullOfOrNull { runCatching { it.text }.getOrNull() }
@@ -167,7 +170,9 @@ class SendToDeviceTest {
             sc.onActivity { to.left(0); to.back(31 * 60_000L) }
             assertEquals("never while photos are picked", peerId, to.device.value?.key?.id)
 
-            val n = SendHelpers.device.findObjects(By.textStartsWith(ctx.getString(R.string.picker_send_n, 12) + " ")).firstOrNull()
+            val button = By.textStartsWith(ctx.getString(R.string.picker_send_n, 12) + " ")
+            SendHelpers.waitUntil("Send 12 to …", 10_000) { SendHelpers.hasFresh(button) } // B400: stale node cache
+            val n = SendHelpers.device.findObjects(button).firstOrNull()
             Probe.record("send_button", n?.text)
             val runs = SendHelpers.finishedRuns()
             val label = checkNotNull(n) { "Send 12 to … isn't there" }.text

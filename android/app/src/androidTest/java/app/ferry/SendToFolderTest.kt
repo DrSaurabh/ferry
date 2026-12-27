@@ -83,7 +83,10 @@ class SendToFolderTest {
             SendHelpers.waitText("Send here", 15_000)
             val sendHere = FsLoc("T", listOf("Send here"))
             // "Send here" is both a folder row and the button: the row is the upper one.
-            SendHelpers.waitUntil("Send here row", 10_000) { SendHelpers.device.findObjects(By.text("Send here")).size >= 2 }
+            SendHelpers.waitUntil("Send here row", 10_000) {
+                SendHelpers.clearNodeCache() // B280: both were on the screenshot, one was missing in the node cache for 10 s
+                SendHelpers.device.findObjects(By.text("Send here")).size >= 2
+            }
             tapNth("Send here", upper = true) { DestProbe.chooserAt == sendHere }
             SendHelpers.device.pressBack()
             SendHelpers.waitUntil("Back = up one folder", 10_000) { DestProbe.chooserAt == FsLoc("T") && DestProbe.chooserOpen }

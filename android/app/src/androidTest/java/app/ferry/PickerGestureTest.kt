@@ -1,5 +1,8 @@
 package app.ferry
 
+import android.content.ContentValues
+import android.graphics.Bitmap
+import android.provider.MediaStore
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -15,6 +18,7 @@ import app.ferry.probe.Shots
 import app.ferry.ui.nav.Tab
 import app.ferry.ui.phone.send.PreviewProbe
 import app.ferry.ui.phone.send.SendProbe
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -33,10 +37,27 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PickerGestureTest {
     @get:Rule val compose = createEmptyComposeRule()
+    private val made = mutableListOf<android.net.Uri>()
+
+    @After fun tidy() = made.forEach { u -> runCatching { Probe.context.contentResolver.delete(u, null, null) } }
+
+    private fun photo(i: Int) {
+        val cr = Probe.context.contentResolver
+        val u = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply {
+            put("_display_name", "GRID_$i.jpg"); put("mime_type", "image/jpeg"); put("relative_path", "Pictures/Grid"); put("is_pending", 1)
+        })!!.also { made += it }
+        cr.openOutputStream(u)!!.use { Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        cr.update(u, ContentValues().apply { put("is_pending", 0) }, null, null)
+    }
 
     @Test
     fun galleryGestures() {
         LaunchHelpers.cleanPrefs(welcomeDone = true)
+        // B577: a grid a little longer than the screen (21 items) lost its place after the preview; 16 fit and showed nothing.
+        val there = listOf(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, MediaStore.Video.Media.EXTERNAL_CONTENT_URI).sumOf { u ->
+            Probe.context.contentResolver.query(u, arrayOf(MediaStore.MediaColumns._ID), null, null, null)!!.use { it.count }
+        }
+        repeat((21 - there).coerceAtLeast(0)) { photo(it) }
         LaunchHelpers.launch().use { sc ->
             PhoneNav.waitSend(sc)
             val vm = PhoneNav.picker(sc)
@@ -121,6 +142,7 @@ class PickerGestureTest {
             compose.waitForIdle()
             val place = SendProbe.firstVisible to SendProbe.firstVisibleOffset
             Probe.record("grid_place", place)
+            assertTrue("there is a place to keep: $place", place.first > 0 || place.second > 0)
             val visible = cells.last()
             compose.onNodeWithContentDescription(visible.name).performTouchInput { click() }
             LaunchHelpers.waitFor("preview of the last item", compose, 10_000) { PreviewProbe.open }

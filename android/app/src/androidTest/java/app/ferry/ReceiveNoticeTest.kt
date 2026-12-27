@@ -34,9 +34,10 @@ class ReceiveNoticeTest {
     private val stamp = "rn" + System.currentTimeMillis() % 10_000_000
     private val show get() = ctx.getString(R.string.received_show)
 
+    /** Also the host's three files: in a second attempt on the same emulator they would come as "from-pc-01 (1).bin". */
     @After fun tidy() {
         ShareClient.waitOff()
-        Place.values().forEach { p -> PublicFolders.list(p).filter { it.name.contains(stamp) }.forEach { it.delete() } }
+        Place.values().forEach { p -> PublicFolders.list(p).filter { it.name.contains(stamp) || it.name.startsWith("from-pc-") }.forEach { it.delete() } }
     }
 
     private fun noOpenButton() {

@@ -182,6 +182,8 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
     }
     val openNote by vm.openNote.collectAsState()
     LaunchedEffect(view.idle, fresh, casting) {
+        // 2.3 Ph50: Send to a TV that still has 2.2 ends here; Browse must not cover the line that says how it went
+        if (casting && session?.kind.let { it == app.ferry.core.model.CastRequest.COPY || it == app.ferry.core.model.CopyInfo.INSTALL }) vm.browseAutoShown = true
         if (view.idle && fresh && !casting && !vm.browseAutoShown) {
             vm.browseAutoShown = true
             browse = true
