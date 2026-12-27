@@ -98,7 +98,7 @@ fun ReceivedScreen(nav: Navigator, onLayer: (Boolean) -> Unit) {
                             FileTypes.Open.Book -> R.drawable.ic_menu_book
                             FileTypes.Open.Sheet -> R.drawable.ic_draft
                         },
-                        onClick = when {
+                        onClick = when { // tap-id: received.open, received.read
                             opens -> onClickLogged("received.open") { preview = f }
                             reads -> onClickLogged("received.read") { nav.push(Screen.Reader(DocRef(f.name, f.size, f.atMs, uri = f.uri))) }
                             else -> null
