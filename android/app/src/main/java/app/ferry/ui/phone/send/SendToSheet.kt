@@ -39,12 +39,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /** Test hooks (Ph50): the sheet's rows as they are shown. */
-object SendToProbe {
+open class SheetProbe {
     @Volatile var rows: List<Device> = emptyList()
     @Volatile var names: List<String> = emptyList()
     @Volatile var ticked = -1
     @Volatile var open = false
 }
+
+object SendToProbe : SheetProbe()
+object LookProbe : SheetProbe()
 
 /** The PC in use as a row, also before the first search. */
 fun ConnectionState.pcRow(): Device? = (this as? ConnectionState.Connected)?.let {
@@ -67,6 +70,36 @@ fun SendToSheet(to: SendToViewModel, conn: ConnectionState, onFolder: (() -> Uni
     val found by AppGraph.devices.list.collectAsState()
     val chosen by to.device.collectAsState()
     val switching by to.switching.collectAsState()
+    val pc = conn.pcRow()
+    DeviceSheet(
+        name = "send_to", title = stringResource(R.string.send_to_title), tag = "send-to", probe = SendToProbe,
+        rows = SendTargetRule.rows(found, pc), target = chosen?.key ?: switching ?: pc?.key,
+        where = { where(it) },
+        under = { d ->
+            if (d.key.key == pc?.key?.key && onFolder != null) {
+                TextButton(onClick = onClickLogged("send_to.folder") {
+                    logDialog("send_to", "folder")
+                    onClose()
+                    onFolder()
+                }, Modifier.padding(start = 40.dp).testTag("send-to-folder")) {
+                    Text(stringResource(R.string.send_to_folder), style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        },
+        onPick = { to.choose(it) }, onClose = onClose,
+    )
+}
+
+/**
+ * One row per device, the current one with the tick; the sheet of **Send to** and of **Look inside** (Ph51, design §1.6).
+ * [where] = a row's second line, [under] = what stands below the ticked one.
+ */
+@Composable
+fun DeviceSheet(
+    name: String, title: String, tag: String, probe: SheetProbe, rows: List<Device>, target: DeviceKey?,
+    where: (@Composable (Device) -> String)? = null, under: @Composable (Device) -> Unit = {},
+    onPick: (Device) -> Unit, onClose: () -> Unit,
+) {
     var round by remember { mutableIntStateOf(0) }
     var looking by remember { mutableStateOf(true) }
     LaunchedEffect(round) {
@@ -77,28 +110,25 @@ fun SendToSheet(to: SendToViewModel, conn: ConnectionState, onFolder: (() -> Uni
             delay(LOOK_EVERY_MS)
         }
     }
-    val pc = conn.pcRow()
-    val rows = SendTargetRule.rows(found, pc)
     val names = SendTargetRule.names(rows)
-    val target: DeviceKey? = chosen?.key ?: switching ?: pc?.key
     val at = SendTargetRule.ticked(rows, target)
-    SendToProbe.rows = rows
-    SendToProbe.names = names
-    SendToProbe.ticked = at
+    probe.rows = rows
+    probe.names = names
+    probe.ticked = at
     androidx.compose.runtime.DisposableEffect(Unit) {
-        SendToProbe.open = true
-        onDispose { SendToProbe.open = false }
+        probe.open = true
+        onDispose { probe.open = false }
     }
     FerryOverlay(
-        name = "send_to",
-        title = stringResource(R.string.send_to_title),
+        name = name,
+        title = title,
         body = null,
         buttons = listOf(
-            OverlayButton("send_to.cancel", stringResource(R.string.cancel), choice = "cancel", tag = "send-to-cancel") { onClose() },
-            OverlayButton("send_to.look_again", stringResource(R.string.look_again), tag = "send-to-look-again") { round++ },
+            OverlayButton("$name.cancel", stringResource(R.string.cancel), choice = "cancel", tag = "$tag-cancel") { onClose() },
+            OverlayButton("$name.look_again", stringResource(R.string.look_again), tag = "$tag-look-again") { round++ },
         ),
         dismiss = onClose,
-        tag = "send-to",
+        tag = tag,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(
@@ -108,25 +138,17 @@ fun SendToSheet(to: SendToViewModel, conn: ConnectionState, onFolder: (() -> Uni
                 rows.forEachIndexed { i, d ->
                     FerryListRow(
                         names[i],
-                        Modifier.testTag("send-to-row-$i"),
-                        subtitle = where(d),
+                        Modifier.testTag("$tag-row-$i"),
+                        subtitle = where?.invoke(d),
                         icon = deviceIcon(d.type),
                         selected = i == at,
-                        onClick = onClickLogged("send_to.device") {
-                            logDialog("send_to", d.type)
-                            to.choose(d)
+                        onClick = onClickLogged("$name.device") {
+                            logDialog(name, d.type)
+                            onPick(d)
                             onClose()
                         },
                     )
-                    if (i == at && d.key.key == pc?.key?.key && onFolder != null) {
-                        TextButton(onClick = onClickLogged("send_to.folder") {
-                            logDialog("send_to", "folder")
-                            onClose()
-                            onFolder()
-                        }, Modifier.padding(start = 40.dp).testTag("send-to-folder")) {
-                            Text(stringResource(R.string.send_to_folder), style = MaterialTheme.typography.titleMedium)
-                        }
-                    }
+                    if (i == at) under(d)
                 }
             }
             // always there, so that nothing moves when the search ends

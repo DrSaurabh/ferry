@@ -46,15 +46,7 @@ class PhoneDialogsTour {
         shoot("location-dialog-settings")
     }
 
-    /** Ph34 (M3): the "Which PC?" / "Which TV?" sheets; the emulators find no second PC or TV, so they are drawn here. */
-    @Test
-    fun choosePc() {
-        compose.setContent {
-            FerryTheme { OverlayHost.Host { ChooserOverlay("pc_chooser", ctx.getString(R.string.choose_pc_title), listOf("Home PC", "Study PC"), "Home PC", onPick = {}, onClose = {}) } }
-        }
-        shoot("pc-chooser")
-    }
-
+    /** Ph34 (M3): the "Which TV?" sheet; the emulators find no second TV, so it is drawn here ("Which PC?" went with Ph51). */
     @Test
     fun chooseTv() {
         compose.setContent {

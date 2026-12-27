@@ -67,8 +67,8 @@ T_CARRIES_ON = "Ferry carries on by itself."  # after "Waiting for <PC>… "; 2.
 T_SAVED_AS = "Saved on the phone as "
 T_TV_CONTINUE = "Continue"
 T_TV_PHONES = "From phones"
-TABS = ("Send", "PC", "TV", "More")
-T_SEND, T_PC, T_MORE = "Send", "PC", "More"
+T_SEND, T_PC, T_TV, T_MORE = "Send", "PC", "TV", "More"
+T_DEVICES = "Devices"                       # 2.3 Ph51: what the tab "PC" of 2.2 is called after the update
 SYSTEM_ALLOW_IDS = ("permission_allow_all_button", "permission_allow_button", "permission_allow_foreground_only_button")
 
 # What the walk uses (make_fixtures.py update-tree makes the PC side).
@@ -157,9 +157,18 @@ def lowest(nodes, text):
     return max(hits, key=lambda n: n["center"][1]) if hits else None
 
 
+def tab(nodes, label):
+    """The tab [label] of the bottom bar; T_PC also finds it under its name of 2.3."""
+    return lowest(nodes, label) or (lowest(nodes, T_DEVICES) if label == T_PC else None)
+
+
+def bar_shows(nodes):
+    return all(tab(nodes, t) for t in (T_SEND, T_PC, T_TV, T_MORE))
+
+
 def is_send_tab(nodes):
     """The bottom bar shows, and the Send tab is current (its title "Send" + the bar's label)."""
-    return all(find_text(nodes, t) for t in TABS) and sum(1 for n in nodes if n["text"] == T_SEND) >= 2
+    return bar_shows(nodes) and sum(1 for n in nodes if n["text"] == T_SEND) >= 2
 
 
 def names_pc(nodes, name):
@@ -459,8 +468,8 @@ def go_tab(label):
     close_keyboard()
     for _ in range(6):
         nodes = dump()
-        if all(lowest(nodes, t) for t in TABS):
-            tap(lowest(nodes, label))
+        if bar_shows(nodes):
+            tap(tab(nodes, label))
             time.sleep(1.5)
             return True
         shell("input keyevent BACK")
@@ -612,6 +621,7 @@ def phone_after(a, check, kept):
     nodes = wait_for(lambda ns: is_send_tab(ns) or is_setup(ns), 30, "first screen after the update") or []
     check(not is_setup(nodes), "after the update the setup screen is not shown")
     check(is_send_tab(nodes), "first screen after the update is the Send tab (%s)" % texts(nodes)[:10])
+    check(lowest(nodes, T_DEVICES) is not None and lowest(nodes, T_PC) is None, "the tab PC is called Devices now")
     check(wait_for(has(chip_text(a.pc_name)), 45, "the chip after the update") is not None,
           "after the update the chip still says %s" % chip_text(a.pc_name))
     screenshot(a.out, "new-send")

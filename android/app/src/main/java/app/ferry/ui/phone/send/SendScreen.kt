@@ -391,7 +391,7 @@ private fun SelectionBar(count: Int, allPicked: Boolean, single: Boolean, onClea
 
 /** "7 picks cleared · Undo" (M233), 5 s. */
 @Composable
-private fun UndoBar(n: Int, modifier: Modifier, onUndo: () -> Unit) {
+internal fun UndoBar(n: Int, modifier: Modifier, onUndo: () -> Unit) {
     val ctx = LocalContext.current
     Surface(
         color = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface,

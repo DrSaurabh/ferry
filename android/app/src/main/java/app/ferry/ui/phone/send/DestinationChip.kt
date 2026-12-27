@@ -40,6 +40,7 @@ import app.ferry.core.device.DeviceKey
 import app.ferry.AppGraph
 import app.ferry.R
 import app.ferry.core.fs.FsEntry
+import app.ferry.core.fs.FsKind
 import app.ferry.core.fs.FsLoc
 import app.ferry.core.fs.FsRoot
 import app.ferry.core.fs.SendDest
@@ -57,6 +58,7 @@ import app.ferry.ui.common.LogDialog
 import app.ferry.ui.common.logDialog
 import app.ferry.ui.common.onClickLogged
 import app.ferry.ui.phone.pc.PcExplorer
+import app.ferry.ui.phone.pc.LookRule
 import app.ferry.ui.theme.FerryTokens
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -191,23 +193,46 @@ fun FolderChooser(api: FerryApi, pc: DeviceKey, pcName: String, start: FsLoc, pr
     var naming by remember { mutableStateOf(false) }
     var nameError by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableStateOf(0) }
+    // 2.3 (design §6): folders reached by a shortcut (where it leads, where it was): Back goes to the shortcut's folder
+    var via by remember { mutableStateOf<List<Pair<FsLoc, FsLoc>>>(emptyList()) }
+    var says by remember { mutableStateOf<String?>(null) }
     DestProbe.chooserOpen = true
     DestProbe.chooserAt = at
     LaunchedEffect(at, reload) {
         failed = false
         folders = null
+        says = null
         try {
             val loc = at
             if (loc == null) {
                 if (roots == null) roots = api.fsRoots().roots
             } else {
-                folders = PcExplorer.list(api, loc, PcExplorer.sort, 0).entries.filter { it.isFolder }
+                folders = PcExplorer.list(api, loc, PcExplorer.sort, 0).entries.filter { it.isFolder || it.isShortcut }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             AppGraph.log("send", "chooser list failed: $e")
             failed = true
+        }
+    }
+    /** A shortcut to a folder opens it; anything else says why not (the PC judges, `check_dest` again when sending). */
+    fun follow(from: FsLoc, e: FsEntry) {
+        scope.launch {
+            says = try {
+                val t = PcExplorer.follow(api, from.child(e))
+                if (t.kind == FsKind.FOLDER) {
+                    via = via + (t.loc to from)
+                    at = t.loc
+                    null
+                } else AppGraph.app.getString(R.string.shortcut_no_folder)
+            } catch (x: CancellationException) {
+                throw x
+            } catch (x: FerryException.Shortcut) {
+                AppGraph.app.getString(LookRule.shortcut(x.reason, x.drive), x.drive.orEmpty())
+            } catch (x: Exception) {
+                AppGraph.app.getString(R.string.dest_list_failed)
+            }
         }
     }
     fun close(choice: String) {
@@ -219,6 +244,7 @@ fun FolderChooser(api: FerryApi, pc: DeviceKey, pcName: String, start: FsLoc, pr
         when {
             naming -> naming = false
             at == null -> close("back")
+            via.lastOrNull()?.first == at -> { at = via.last().second; via = via.dropLast(1) }
             else -> at = at?.let { cur -> if (cur.parts.isEmpty()) null else cur.parent() }
         }
     }
@@ -237,6 +263,7 @@ fun FolderChooser(api: FerryApi, pc: DeviceKey, pcName: String, start: FsLoc, pr
             if (failed) {
                 Text(stringResource(R.string.dest_list_failed), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge)
             }
+            says?.let { Text(it, Modifier.padding(16.dp).testTag("chooser-says"), style = MaterialTheme.typography.bodyLarge) }
             LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val loc = at
                 if (loc == null) {
@@ -246,7 +273,7 @@ fun FolderChooser(api: FerryApi, pc: DeviceKey, pcName: String, start: FsLoc, pr
                     }
                 } else {
                     items(folders.orEmpty(), key = { "f" + it.name }) { f ->
-                        FerryListRow(f.name, icon = R.drawable.ic_folder, onClick = onClickLogged("chooser.folder") { at = loc.child(f) },
+                        FerryListRow(f.title, icon = PcExplorer.icon(f.kind), onClick = onClickLogged("chooser.folder") { if (f.isShortcut) follow(loc, f) else at = loc.child(f) },
                             modifier = Modifier.testTag("chooser-folder"))
                     }
                     if (folders?.isEmpty() == true) item(key = "empty") {

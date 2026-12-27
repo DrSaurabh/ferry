@@ -64,8 +64,10 @@ fun PhoneRoot(tabs: TabNavigator, onLeave: () -> Unit) {
     val castVm: CastViewModel = viewModel() // shared by the controller, Browse and the cast pickers
     // 2.3 Ph50 (design §1.5): a chosen phone or TV goes when Ferry was away for long, whatever tab is shown
     val sendTo: SendToViewModel = viewModel()
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { sendTo.left(SystemClock.elapsedRealtime()) }
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { sendTo.back(SystemClock.elapsedRealtime()) }
+    val look: app.ferry.ui.phone.pc.LookViewModel = viewModel()
+    val folders: app.ferry.ui.phone.pc.PcFolderStates = viewModel()
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { SystemClock.elapsedRealtime().let { sendTo.left(it); look.left(it) } }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { SystemClock.elapsedRealtime().let { sendTo.back(it); look.back(it, folders.picking) } }
     tabs.onLeave = onLeave
     // Back at a tab root (the screens' own handlers pop inside a tab): other tab → Send; Send root → leave Ferry.
     // Registered before the screens' handlers, so a screen that handles Back itself wins.
@@ -119,7 +121,7 @@ private fun TabScreen(tabs: TabNavigator, nav: Navigator, s: Screen, castVm: Cas
         Screen.FromPc -> FromPcScreen(nav)
         Screen.Received -> ReceivedScreen(nav, onLayer = { open -> tabs.setLayer(tabs.tabOfNav(nav), open) })
         Screen.PcRoot -> app.ferry.ui.phone.pc.PcRootScreen(nav)
-        is Screen.PcFolder -> app.ferry.ui.phone.pc.PcFolderScreen(nav, s.loc, onLayer = { open -> tabs.setLayer(tabs.tabOfNav(nav), open) },
+        is Screen.PcFolder -> app.ferry.ui.phone.pc.PcFolderScreen(nav, s.loc, s.device, onLayer = { open -> tabs.setLayer(tabs.tabOfNav(nav), open) },
             onTv = { p -> toTv(tabs, castVm, TvPending.Open(p)) })
         Screen.More -> MoreScreen(nav)
         Screen.Controller -> app.ferry.ui.phone.controller.ControllerScreen(nav, castVm)
@@ -149,7 +151,7 @@ private fun TabScreen(tabs: TabNavigator, nav: Navigator, s: Screen, castVm: Cas
     }
 }
 
-/** Send · PC · TV · More (N1, mockups `phone-send`, `phone-more`); a dot on More when an update is ready (§2.1). */
+/** Send · Devices · TV · More (N1; 2.3: "PC" is called Devices, mockups `phone-send`, `phone-more`); a dot on More when an update is ready (§2.1). */
 @Composable
 private fun BottomBar(tabs: TabNavigator) {
     val update by AppGraph.update.collectAsState()

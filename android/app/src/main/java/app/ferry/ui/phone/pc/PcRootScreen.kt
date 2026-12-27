@@ -45,10 +45,13 @@ import app.ferry.ui.common.statusText
 import app.ferry.ui.nav.Navigator
 import app.ferry.ui.nav.Screen
 import app.ferry.ui.phone.FromPcActions
+import app.ferry.ui.phone.send.UndoBar
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.CancellationException
 
 /**
- * The PC tab's root (Ph27a, design §4.1, mockup `phone-pc`): "Last folder" (X1), **Quick links** (Desktop, Downloads,
+ * The root of the tab **Devices** (2.3 Ph51, design §1.6; until 2.2 "PC"): the chip says which device; a phone or TV shows its
+ * places here in the same way. The PC's (Ph27a, design §4.1, mockup `phone-pc`): "Last folder" (X1), **Quick links** (Desktop, Downloads,
  * Pictures, Videos, Documents, Ferry inbox, Ferry outbox — what the PC offers), **Drives** with free space, and the
  * **Saved to phone** rows (design §4.2). Not connected: the connection status (2.1 From PC, N1); a 2.1 PC: the M223
  * words. Back at the root → Send (the tab rule, `PhoneRoot`).
@@ -60,35 +63,45 @@ fun PcRootScreen(nav: Navigator) {
     val conn by AppGraph.connection.state.collectAsState()
     val downloads by AppGraph.downloads.state.collectAsState()
     val installer = rememberInstallFlow()
-    val api = PcExplorer.api(conn)
-    var roots by remember { mutableStateOf<List<FsRoot>?>(null) }
+    val look: LookViewModel = viewModel()
+    val now = looked(look, conn, null, any = true)
+    val api = now.api
+    val received by AppGraph.received.items.collectAsState()
+    val undo by look.undo.collectAsState()
+    val states: PcFolderStates = viewModel()
+    var roots by remember(now.key?.key) { mutableStateOf<List<FsRoot>?>(null) } // never one device's places under another's name
+    var note by remember(now.key?.key) { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf(false) }
     LaunchedEffect(api) {
         if (api == null) return@LaunchedEffect
         failed = false
         roots = try {
-            api.fsRoots().roots
+            api.fsRoots().also { note = it.note }.roots
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             AppGraph.log("pc", "roots failed: $e")
             failed = true
+            look.failed(api, e)
             null
         }
     }
-    val device = PcExplorer.device(conn)
-    val last = remember(device) { PcExplorer.lastFolder(device) }
+    val last = remember(now.key) { if (now.isPc) PcExplorer.lastFolder(now.key) else null }
     // Every download of this run (Save to phone and the 2.1 outbox list), newest id first.
     val saves = downloads.keys.filter { AppGraph.downloads.file(it) != null }.sortedDescending()
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 16.dp).testTag("pc-root"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // The PC's name as the title when connected (which PC this is; M236(e) for the TV, CP243's update check).
-        val title = (conn as? ConnectionState.Connected)?.name ?: stringResource(R.string.tab_pc)
-        PhoneTopBar(title, showBack = nav.stack.size > 1, modifier = Modifier.padding(top = 4.dp))
-        app.ferry.ui.phone.PcChooserChip("pc") // M3 (Ph32): more than one PC at home → "PC: <name> ▾"
+        PhoneTopBar(stringResource(R.string.tab_pc), showBack = nav.stack.size > 1, modifier = Modifier.padding(top = 4.dp))
+        DeviceChip(nav, look, now, conn) // 2.3 Ph51 (design §1.6): whose places these are
+        if (!now.isPc) LookNote(note, null)
         when {
+            now.gone -> DeviceGone(nav, look, now, conn)
+            !now.isPc && api == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            now.isPc && now.device == null && now.key != null -> LinearProgressIndicator(Modifier.fillMaxWidth()) // a PC that was just picked
+            !now.isPc && failed -> Text(stringResource(R.string.look_cant_open), style = MaterialTheme.typography.bodyLarge)
+            !now.isPc -> if (roots == null) LinearProgressIndicator(Modifier.fillMaxWidth())
             conn !is ConnectionState.Connected -> {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     app.ferry.ui.common.StatusDot(conn)
@@ -119,6 +132,11 @@ fun PcRootScreen(nav: Navigator) {
             }
         }
         LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // 2.3 (H245): what other devices sent to this phone, whichever device is looked into
+            if (received.isNotEmpty()) item("received") {
+                FerryListRow(stringResource(R.string.received_title), Modifier.testTag("pc-received"), icon = R.drawable.ic_download,
+                    onClick = onClickLogged("pc.received") { nav.show(Screen.Received) })
+            }
             val r = roots
             if (api != null && r != null) {
                 if (last != null && r.any { it.id == last.root }) {
@@ -132,10 +150,10 @@ fun PcRootScreen(nav: Navigator) {
                     }
                 }
                 val links = r.filter { !it.isDrive }
-                if (links.isNotEmpty()) item("links-h") { Header(stringResource(R.string.pc_quick_links)) }
+                if (links.isNotEmpty() && now.isPc) item("links-h") { Header(stringResource(R.string.pc_quick_links)) }
                 items(links, key = { "l-" + it.id }) { root ->
                     FerryListRow(root.label, Modifier.testTag("pc-root-" + root.id), icon = linkIcon(root.id),
-                        onClick = onClickLogged("fs_root") { nav.push(Screen.PcFolder(FsLoc(root.id))) })
+                        onClick = onClickLogged("fs_root") { nav.push(Screen.PcFolder(FsLoc(root.id), now.key.takeIf { !now.isPc })) })
                 }
                 val drives = r.filter { it.isDrive }
                 if (drives.isNotEmpty()) item("drives-h") { Header(stringResource(R.string.pc_drives)) }
@@ -143,7 +161,7 @@ fun PcRootScreen(nav: Navigator) {
                     FerryListRow(root.label, Modifier.testTag("pc-root-" + root.id),
                         subtitle = root.free?.let { stringResource(R.string.pc_drive_free, Format.size(it)) },
                         icon = R.drawable.ic_sd_card,
-                        onClick = onClickLogged("fs_root") { nav.push(Screen.PcFolder(FsLoc(root.id))) })
+                        onClick = onClickLogged("fs_root") { nav.push(Screen.PcFolder(FsLoc(root.id), now.key.takeIf { !now.isPc })) })
                 }
             }
             if (saves.isNotEmpty()) item("saves-h") { Header(stringResource(R.string.pc_saved_to_phone)) }
@@ -164,6 +182,18 @@ fun PcRootScreen(nav: Navigator) {
                     })
             }
         }
+        undo?.let { u ->
+            UndoBar(u.names.size, Modifier) {
+                look.undo.value = null
+                states.restore(u.device.key, u.stack.last().loc, u.names)
+                look.choose(u.device)
+                u.stack.forEach { nav.push(it) }
+            }
+            LaunchedEffect(u) {
+                kotlinx.coroutines.delay(app.ferry.ui.phone.send.UndoTime.ms)
+                look.undo.value = null
+            }
+        }
     }
     installer.Overlay()
     DownloadsStep()
@@ -177,7 +207,7 @@ private fun Header(text: String) {
 private fun linkIcon(id: String): Int = when (id) {
     "desktop" -> R.drawable.ic_desktop_windows
     "downloads", "inbox" -> R.drawable.ic_download
-    "pictures" -> R.drawable.ic_photo
+    "pictures", "photos" -> R.drawable.ic_photo
     "videos" -> R.drawable.ic_movie
     "documents" -> R.drawable.ic_description
     "outbox" -> R.drawable.ic_send

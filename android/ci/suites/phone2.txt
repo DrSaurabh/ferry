@@ -21,4 +21,8 @@ app.ferry.SendToDeviceTest | peer_close_then_open 5 40 | peer_opened; check_peer
 # 2.3 Ph49b (rule 0): a broken-off Save to phone goes on from its own PC only, whoever answers at its address.
 app.ferry.SaveStaysWithItsPcTest | |
 # 2.3 RF2 (A2, H220): a PC video continues where it stopped, "Continued from" + Start over, two videos kept apart (PC-F).
+# 2.3 Ph51: also a video of another phone (PC-P).
 app.ferry.PreviewResumeTest | |
+# 2.3 Ph51 (B4, D1, H247): the tab Devices looks into PC-P; shortcuts of PC-F are followed or say why not.
+app.ferry.LookInsideTest | peer_start --test-note=own_files_only | peer_start
+app.ferry.ShortcutTest | |

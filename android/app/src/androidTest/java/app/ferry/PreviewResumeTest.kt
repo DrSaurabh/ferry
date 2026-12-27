@@ -155,4 +155,41 @@ class PreviewResumeTest {
             assertEquals(null, AppGraph.resume.get(one))
         }
     }
+
+    /** Ph51 (A2): a video of another phone (PC-P) in the tab Devices goes on where it stopped, too. */
+    @Test
+    fun aVideoOfAnotherPhoneContinues() {
+        val peer = HostPort.parse(Probe.arg("peerP", "10.0.2.2:18775"))!!
+        val album = FsLoc("photos", listOf("all"))
+        LaunchHelpers.cleanPrefs(welcomeDone = true)
+        try {
+            LaunchHelpers.launch().use { sc ->
+                SendHelpers.waitConnected()
+                PhoneNav.waitSend(sc)
+                AppGraph.debugPeers = listOf(peer)
+                PhoneNav.select(sc, Tab.Pc)
+                kotlinx.coroutines.runBlocking { AppGraph.devices.refresh() }
+                val phone = AppGraph.devices.list.value.single { it.address == peer }
+                sc.onActivity { a ->
+                    androidx.lifecycle.ViewModelProvider(a)[app.ferry.ui.phone.pc.LookViewModel::class.java].choose(phone)
+                    PcExplorer.openDeep(a.nav!!, album, phone.key)
+                }
+                SendHelpers.waitUntil("album listed", 20_000) { PcProbe.loc == album && PcProbe.listing?.entries?.any { it.name == "VID_0003.mp4" } == true }
+                val film = key("VID_0003.mp4")
+                SendHelpers.clickDesc("VID_0003.mp4")
+                SendHelpers.waitUntil("plays", 30_000) { PreviewProbe.open && PreviewProbe.videoPlaying }
+                watchFrom(sc, 45_000)
+                d.pressBack()
+                SendHelpers.waitUntil("closed", 10_000) { !PreviewProbe.open }
+                val left = AppGraph.resume.get(film)!!.posMs
+                SendHelpers.clickDesc("VID_0003.mp4")
+                SendHelpers.waitUntil("continued", 30_000) { PreviewProbe.continuedMs == left }
+                near("continues there", left, pos(sc), 5_000)
+                d.pressBack()
+                SendHelpers.waitUntil("closed again", 10_000) { !PreviewProbe.open }
+            }
+        } finally {
+            AppGraph.debugPeers = emptyList()
+        }
+    }
 }
