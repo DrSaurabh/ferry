@@ -1,5 +1,6 @@
 package app.ferry.core.cast
 
+import app.ferry.core.FerryJson
 import app.ferry.core.files.FreeNames
 import app.ferry.core.fs.FsHttp
 import app.ferry.core.fs.FsRefused
@@ -14,6 +15,7 @@ import app.ferry.core.fs.Work
 import app.ferry.core.http.HttpRequest
 import app.ferry.core.model.ControlRequest
 import app.ferry.core.model.ControlResult
+import app.ferry.core.model.CastItem
 import app.ferry.core.model.CastRequest
 import app.ferry.core.model.PcInfo
 import app.ferry.core.model.TvStateV2
@@ -173,7 +175,8 @@ class ReceivedPlaceTest {
         assertTrue(FsHttp.get(port, "/api/v1/fs/roots").text.contains("\"received\""))
         assertTrue(FsHttp.get(port, "/api/v1/fs/list?root=received").text.contains("a.jpg"))
         assertArrayEquals(b, FsHttp.get(port, "/api/v1/fs/file?root=received&p=a.jpg").body)
-        val cast = """{"kind":"photos","from":"x","items":[{"url":"http://1.2.3.4/a","name":"a"}]}""".toByteArray()
+        val request = CastRequest(CastRequest.PHOTOS, "x", 5_000, 0, listOf(CastItem("http://192.168.1.5:1/a", "a", "image/jpeg", 1)))
+        val cast = FerryJson.encodeToString(CastRequest.serializer(), request).toByteArray()
         assertEquals(409, FsHttp.raw(port, FsHttp.request("POST", "/api/v1/cast", listOf("Content-Type" to "application/json", "Content-Length" to "${cast.size}"), cast))!!.code)
         assertHolds(mapOf("a.jpg" to b))
     }

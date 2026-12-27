@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import app.ferry.service.TvStandbyServiceStarter
+import app.ferry.share.TvShare
 import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
 
@@ -125,7 +126,7 @@ class CastReceiverHost(activity: Activity) : DefaultLifecycleObserver {
                     CastSinkImpl, PORT, { log(it) },
                     peerFilter = home::decide, onRefused = home.refusedBy("tv"),
                     inFront = { inFront },
-                    routes = app.ferry.share.TvShare.routes(), // 2.3 Ph53: also in standby
+                    routes = TvShare.routes(), // 2.3 Ph53: also in standby
                 ).also { port = it.start() }
             } catch (e: Exception) {
                 log("can't listen for casts on TCP $PORT: $e")
@@ -170,7 +171,7 @@ class CastReceiverHost(activity: Activity) : DefaultLifecycleObserver {
         }
 
         private fun stopAll() {
-            if (serverUp) AppGraph.event("peer.serve", "event" to "closed", "why" to "left", "in_use" to if (app.ferry.share.TvShare.inUse) "yes" else "no")
+            if (serverUp) AppGraph.event("peer.serve", "event" to "closed", "why" to "left", "in_use" to if (TvShare.inUse) "yes" else "no")
             networkWatch?.cancel()
             networkWatch = null
             if (running) AppGraph.homeNetworks.release()
