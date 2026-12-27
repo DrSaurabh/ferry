@@ -48,7 +48,7 @@ class TvReaderKeysTest {
             val screen = Screen.TvBook("Pages.epub", "http://10.0.2.2:9/never-fetched.epub", key = key)
             t.push(screen)
             at("opened", 0, 0)
-            assertTrue("the first time: what OK does", AppGraph.prefs.readerHintSeen)
+            SendHelpers.waitUntil("the first time: what OK does", 5_000) { AppGraph.prefs.readerHintSeen } // a frame after "ready"
             Thread.sleep(500) // the picture shows the page faded in; the hint stays for 5 s
             Shots.take("tv-reader-hint")
 
