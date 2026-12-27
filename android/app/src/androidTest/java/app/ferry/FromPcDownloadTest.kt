@@ -116,7 +116,7 @@ class FromPcDownloadTest {
                 val save = ctx.getString(R.string.pc_save)
 
                 // 1st download
-                SendHelpers.tap("report.pdf")
+                PhoneNav.openSheet("report.pdf") // 2.3 Ph57: a tap shows it
                 SendHelpers.tap(save)
                 SendHelpers.waitUntil("first download done", 60_000) { status(id) is DownloadStatus.Done }
                 val d1 = status(id) as DownloadStatus.Done
@@ -128,7 +128,7 @@ class FromPcDownloadTest {
                 Shots.take("from-pc-downloaded")
 
                 // 2nd download of the same file: a new entry, the first is untouched
-                SendHelpers.tap("report.pdf")
+                PhoneNav.openSheet("report.pdf") // 2.3 Ph57: a tap shows it
                 SendHelpers.tap(save)
                 SendHelpers.waitUntil("second download done", 60_000) {
                     val s = status(id)

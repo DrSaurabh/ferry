@@ -196,7 +196,7 @@ class PhonePreviewTest {
             return d.findObjects(By.desc(Pattern.compile("IMG_\\d+\\.jpg"))).mapNotNull { runCatching { it.contentDescription }.getOrNull() }.sorted()
         }
         val more = ctx.getString(R.string.pc_show_more)
-        for (i in 1..60) { // by hand: the first thing that scrolls here is the row with the path
+        for (i in 1..160) { // by hand: the first thing that scrolls here is the row with the path
             d.swipe(d.displayWidth / 2, d.displayHeight * 3 / 4, d.displayWidth / 2, d.displayHeight / 4, 4)
             if (i % 4 == 0 && SendHelpers.hasFresh(By.text(more))) break
         }

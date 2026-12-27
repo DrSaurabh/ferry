@@ -124,6 +124,7 @@ class PhoneReaderTest {
         press(ctx.getString(R.string.reader_goto)) { PhoneReaderProbe.panel == ReaderPanel.GoTo }
         SendHelpers.settle()
         Shots.take("reader-goto")
+        SendHelpers.waitUntil("the slider", 10_000) { SendHelpers.hasFresh(By.clazz("android.widget.SeekBar")) }
         val slider = d.findObject(By.clazz("android.widget.SeekBar")).visibleBounds
         d.click(slider.left + slider.width() * 6 / 10, slider.centerY())
         SendHelpers.waitUntil("60 % is in chapter 3", 15_000) { r.part == 2 && r.ready }
