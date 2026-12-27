@@ -103,6 +103,13 @@ class TabNavigatorTest {
         t.nav.home() // "Done" → back to the tab it came from
         assertEquals(send, t.screen)
         assertTrue(t.barVisible)
+        for (s in listOf(Screen.Guide, Screen.GuideHelp)) { // 2.3 Ph58: full screen
+            t.nav.push(s)
+            assertFalse(t.barVisible)
+            t.nav.pop()
+            assertEquals(Tab.More, TabNavigator.tabOf(s))
+        }
+        assertTrue(t.barVisible)
         // Ph24a: the preview overlay is a layer over the Send tab's grid (design §3.3), not a screen.
         assertEquals(Tab.Send, t.tabOfNav(t.nav))
         t.setLayer(Tab.Send, true)

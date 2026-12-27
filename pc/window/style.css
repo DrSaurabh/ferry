@@ -9,9 +9,10 @@ body{display:flex}
 .side{width:210px;flex:none;background:var(--surface);padding:20px 12px;display:flex;flex-direction:column;gap:4px}
 .brand{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:600;margin:0 10px 18px}
 .nav{background:none;border:0;color:var(--on);text-align:left;padding:10px 16px;border-radius:22px;font:inherit;font-size:15px;cursor:pointer}
-.nav:hover{background:var(--container)}
+.nav:hover,.help:hover{background:var(--container)}
+.help{color:var(--on);text-decoration:none;padding:10px 16px;border-radius:22px;font-size:15px}
 .nav.on{background:var(--pcont);color:var(--onpcont);font-weight:600}
-.nav:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.nav:focus-visible,button:focus-visible,input:focus-visible,.help:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .foot{margin-top:auto;color:var(--onv);font-size:12.5px;padding:0 10px}
 main{flex:1;overflow:auto;padding:24px 28px}
 h1{font-size:26px;margin:0 0 4px}

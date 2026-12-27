@@ -46,7 +46,7 @@ class BackEverywhereTest {
             // ---- Settings, Transfer, From PC: top Back and system Back both land on the Send root.
             // Ph27a: a PC folder (PC-A's Ferry outbox) is on the Send tab's stack here, as the other screens.
             // Ph32 (M1): More › Set up another device (its setup server stops with the screen, SetupServerTest).
-            for (s in listOf(Screen.Settings, Screen.Transfer, Screen.FromPc, Screen.Received, Screen.PcFolder(app.ferry.core.fs.FsLoc("outbox")), Screen.SetupDevice)) {
+            for (s in listOf(Screen.Settings, Screen.Transfer, Screen.FromPc, Screen.Received, Screen.PcFolder(app.ferry.core.fs.FsLoc("outbox")), Screen.SetupDevice, Screen.GuideHelp)) {
                 for (how in listOf("top", "system")) {
                     sc.onActivity { it.nav!!.push(s) }
                     PhoneNav.waitScreen(sc, s)
@@ -131,6 +131,19 @@ class BackEverywhereTest {
                 }
                 PhoneNav.waitScreen(sc, PhoneNav.sendRoot, "$how Back from the reader → Send")
                 Probe.record("back_ok", "$how reader → send")
+            }
+
+            // ---- 2.3 Ph58: the guide: ✕ and the system Back lead to where it was opened.
+            for (how in listOf("top", "system")) {
+                sc.onActivity { it.nav!!.push(Screen.Guide) }
+                PhoneNav.waitScreen(sc, Screen.Guide)
+                SendHelpers.settle()
+                PhoneNav.waitOverflow("guide")
+                val close = ctx.getString(R.string.guide_close)
+                if (how == "top") SendHelpers.tapUntil("guide ✕", By.desc(close), UiSelector().description(close)) { PhoneNav.screen(sc) == PhoneNav.sendRoot }
+                else d.pressBack()
+                PhoneNav.waitScreen(sc, PhoneNav.sendRoot, "$how Back from the guide → Send")
+                Probe.record("back_ok", "$how guide → send")
             }
 
             // ---- 2.3 Ph50: the sheet "Send to": Back closes it and changes nothing.

@@ -123,7 +123,7 @@ def render(md, shots, allow_missing=False):
     missing, used = [], []
     lines = md.splitlines()
     body, toc, ids = [], [], set()
-    title = "Ferry guide"
+    title = "Ferry help"
     para, lst, lst_kind = [], [], None
 
     def flush():
@@ -190,7 +190,7 @@ def render(md, shots, allow_missing=False):
     page = ("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
             "<title>%s</title><style>%s</style></head><body><main>\n%s\n"
-            "<footer>Ferry guide · pictures from the automatic test runs (emulators), so a real phone or TV can look "
+            "<footer>Ferry help · pictures from the automatic test runs (emulators), so a real phone or TV can look "
             "slightly different.</footer></main></body></html>\n") % (html.escape(title), CSS, content)
     return page, missing, used
 

@@ -47,6 +47,7 @@ import app.ferry.ui.nav.logName
 import app.ferry.ui.nav.Screen
 import app.ferry.ui.nav.Tab
 import app.ferry.ui.nav.TabNavigator
+import app.ferry.ui.phone.guide.GuidePlace
 import app.ferry.ui.phone.more.MoreScreen
 import app.ferry.ui.phone.send.SendToViewModel
 import app.ferry.ui.tv.CastSinkImpl
@@ -107,16 +108,32 @@ private fun toTv(tabs: TabNavigator, castVm: CastViewModel, p: TvPending) {
     tabs.nav.popTo(Screen.Controller)
 }
 
+/** 2.3 Ph58: **Try it** in the guide: the first screen of the tab the card is about, or Settings. */
+private fun tryIt(tabs: TabNavigator, place: GuidePlace) {
+    val tab = when (place) {
+        GuidePlace.Send -> Tab.Send
+        GuidePlace.Devices -> Tab.Pc
+        GuidePlace.Tv -> Tab.Tv
+        GuidePlace.Settings -> Tab.More
+    }
+    if (tabs.current != tab) tabs.select(tab, from = "guide")
+    tabs.select(tab) // once more: down to its first screen
+    if (place == GuidePlace.Settings) tabs.nav.show(Screen.Settings)
+}
+
 @Composable
 private fun TabScreen(tabs: TabNavigator, nav: Navigator, s: Screen, castVm: CastViewModel, sendTo: SendToViewModel, ctx: android.content.Context) {
     when (s) {
-        Screen.Welcome -> WelcomeScreen(onDone = {
+        Screen.Welcome -> WelcomeScreen(onDone = { guide ->
             tabs.welcomeDone()
             (ctx as? app.ferry.MainActivity)?.startSharing()
+            if (guide) tabs.nav.push(Screen.Guide) // Back from it: the Send tab
         })
         Screen.Settings -> SettingsScreen(nav)
         Screen.About -> AboutScreen(nav)
         Screen.SetupDevice -> app.ferry.ui.phone.more.SetupDeviceScreen(nav)
+        Screen.Guide -> app.ferry.ui.phone.guide.GuideScreen(nav, onTry = { tryIt(tabs, it) })
+        Screen.GuideHelp -> app.ferry.ui.phone.guide.GuideHelpScreen(nav)
         Screen.Transfer -> TransferScreen(nav)
         Screen.FromPc -> FromPcScreen(nav)
         Screen.Received -> ReceivedScreen(nav, onLayer = { open -> tabs.setLayer(tabs.tabOfNav(nav), open) })

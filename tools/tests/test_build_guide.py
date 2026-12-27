@@ -1,6 +1,6 @@
 """tools/build_guide.py (A3, design §9, plan CP122/CP123 [PS18]): self-contained output, every shot: resolved or an
-error without --allow-missing, shots found recursively by file name with the later attempt winning; the real guide
-has the A3 sections incl. "Updating the TV" (D3) and the rare-items list."""
+error without --allow-missing, shots found recursively by file name with the later attempt winning; the real
+help page has its few sections (2.3 Ph58) incl. "Updating the TV" (D3)."""
 import base64
 import os
 import re
@@ -85,22 +85,23 @@ def test_command_line_and_exit_codes(tmp_path):
     assert r.returncode == 0 and "1 screenshots (0 missing" in r.stdout
 
 
-def test_the_real_guide_has_the_a3_sections_and_builds():
+def test_the_real_help_page_is_short_and_builds():
+    """2.3 Ph58 (design §10): the PC's page is only what the app's own guide doesn't say: the PC, installing, the pen drive,
+    updating, and what to do when something doesn't work. 2.2's texts that a person still needs are all there."""
     with open(GUIDE, encoding="utf-8") as fh:
         md = fh.read()
     heads = re.findall(r"^##+ (.+)$", md, re.M)
-    for must in ("Start Ferry on the PC", "Install on the phone", "Install on the Fire TV", "Send photos and videos",
-                 "Files from the PC", "Play on the TV and the phone as remote", "Watching on the TV",
-                 "Updating the TV", "Feedback and logs", "About", "Troubleshooting", "Rare items to check once"):
-        assert must in heads, must
+    assert heads == ["Start Ferry on the PC", "Install on the phone", "Install on the Fire TV", "Without this PC", "Updating",
+                     "Updating the TV", "If something doesn't work"]
+    assert len(re.sub(r"!\[[^\]]*\]\([^)]*\)", "", md).split()) < 1250, "short: the rest is in the app's guide"
+    assert "**More** > **Guide**" in md and "**Put Ferry on a pen drive**" in md and "**Install Ferry on this PC.bat**" in md
     # 2.2 (M207, Ph26c flip B333): no console - the logs zip is the window's "Zip logs to send for help" button; the
     # install is Ferry.bat with "click Run" (no Unblock, no Python to install).
-    assert "8765/tv" in md and "Zoom" in md and "PDF" in md and "**Zip logs to send for help**" in md
+    assert "8765/tv" in md and "8765/app" in md and "**Zip logs to send for help**" in md
     assert "If Windows asks whether to run Ferry.bat, click **Run**" in md and "Unblock" not in md
-    assert "python.org" not in md
-    rare = md.split("## Rare items to check once")[1]
-    for item in ("First TV install", "First update install", "Permission setup"):
-        assert item in rare, item
+    assert "python.org" not in md and "PC tab" not in md and "**PC** tab" not in md
+    for must in ("anyone on your home Wi-Fi with Ferry can look at and copy the files on this PC", "Private", "Couldn't send intact"):
+        assert must in md, must
     names = re.findall(r"shot:([^)\s]+)", md)
     assert len(names) == len(set(names)) and all(n.endswith(".png") for n in names)
     page, missing, used = bg.render(md, {}, allow_missing=True)

@@ -137,8 +137,11 @@ class SetupFlowTest {
             SendHelpers.waitUntil("updates result logged", 5_000) { SendHelpers.logged("perm name=updates result=") }
             shot("5-name")
 
-            // Name screen → Done → Home; setup is finished and forgotten.
-            SendHelpers.tap(ctx.getString(R.string.setup_done))
+            // Name screen → "See what Ferry can do" (2.3 Ph58; "Later": GuideTest) → the guide → Back → Home; setup is finished and forgotten.
+            SendHelpers.tap(ctx.getString(R.string.setup_guide))
+            PhoneNav.waitScreen(sc, Screen.Guide, "the guide after setup")
+            SendHelpers.settle()
+            d.pressBack()
             PhoneNav.waitSend(sc, "the Send tab after setup (Ph23)")
             assertTrue(AppGraph.prefs.welcomeDone)
             SendHelpers.waitUntil("other devices are answered from now on (2.3 Ph47)", 10_000) { AppGraph.share.state.value is app.ferry.share.ShareState.Open }

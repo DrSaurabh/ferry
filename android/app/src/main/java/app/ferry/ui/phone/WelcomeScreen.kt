@@ -60,6 +60,7 @@ import app.ferry.ui.common.mediaAccess
 import app.ferry.ui.common.onClickLogged
 import app.ferry.share.DownloadsAccess
 import app.ferry.ui.common.FerryButton
+import app.ferry.ui.common.FerryTonalButton
 
 /** What is granted now (setup skips those steps). */
 fun setupGranted(ctx: Context): SetupGranted {
@@ -102,12 +103,12 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 /**
  * First setup (U2, design §5.5, M23; replaces 2.0's Welcome): one screen per step with a big button and a small
  * **Skip** — photos & videos + location, Downloads for other devices (11+), notifications (13+), battery exemption, "Install unknown apps" (8+) — then
- * "This phone will appear on your PC as … · Change" and Home. Granted steps are skipped. Each result is logged
+ * "This phone will appear on your PC as … · Change", "See what Ferry can do" (2.3 Ph58: the guide) or "Later", and Home. Granted steps are skipped. Each result is logged
  * (`perm name= ask=1` / `result=`). Back = previous step; on step 1 Back leaves Ferry and setup resumes there at the
  * next start (H94). Afterwards Ferry never pops up a permission dialog by itself (H72).
  */
 @Composable
-fun WelcomeScreen(onDone: () -> Unit) {
+fun WelcomeScreen(onDone: (guide: Boolean) -> Unit) {
     val ctx = LocalContext.current
     val vm: SetupViewModel = viewModel()
     val step = vm.step
@@ -192,10 +193,10 @@ fun WelcomeScreen(onDone: () -> Unit) {
         }
         Column(Modifier.testTag("setup-${step.logName}"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (step) {
-                SetupStep.Name -> NameStep(onDone = {
+                SetupStep.Name -> NameStep(onDone = { guide ->
                     AppGraph.prefs.welcomeDone = true
                     AppGraph.prefs.firstSetupStep = null
-                    onDone()
+                    onDone(guide)
                 })
                 else -> {
                     val (title, text) = when (step) {
@@ -225,7 +226,7 @@ fun WelcomeScreen(onDone: () -> Unit) {
 
 /** "This phone will appear on your PC as **vivo V2413** · Change" (M23, H85): one optional text field. */
 @Composable
-private fun NameStep(onDone: () -> Unit) {
+private fun NameStep(onDone: (guide: Boolean) -> Unit) {
     var editing by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf(AppGraph.prefs.deviceNameOverride ?: AppGraph.deviceName) }
     fun save() {
@@ -234,7 +235,11 @@ private fun NameStep(onDone: () -> Unit) {
             AppGraph.prefs.deviceNameOverride = n
             AppGraph.names.refresh()
         }
-        onDone()
+        editing = false
+    }
+    fun finish(guide: Boolean) {
+        save()
+        onDone(guide)
     }
     Text(stringResource(R.string.setup_name_title), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
     if (editing) {
@@ -248,14 +253,18 @@ private fun NameStep(onDone: () -> Unit) {
             modifier = Modifier.fillMaxWidth().testTag("setup-name-field"),
         )
     } else {
-        Text(bold(stringResource(R.string.setup_name_text, AppGraph.deviceName)), style = MaterialTheme.typography.bodyLarge,
+        Text(bold(stringResource(R.string.setup_name_text, AppGraph.prefs.deviceNameOverride ?: AppGraph.deviceName)), style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.testTag("setup-name"))
         TextButton(onClick = onClickLogged("setup.name_change") { editing = true }, Modifier.testTag("setup-name-change")) {
             Text(stringResource(R.string.setup_name_change))
         }
     }
-    FerryButton(onClick = onClickLogged("setup.done") { save() }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("setup-done")) {
-        Text(stringResource(R.string.setup_done), style = MaterialTheme.typography.titleMedium)
+    // 2.3 Ph58 (design §10): two buttons of the same size; the guide never opens by itself.
+    FerryButton(onClick = onClickLogged("setup.guide") { finish(guide = true) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("setup-guide")) {
+        Text(stringResource(R.string.setup_guide), style = MaterialTheme.typography.titleMedium)
+    }
+    FerryTonalButton(onClick = onClickLogged("setup.done") { finish(guide = false) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("setup-done")) {
+        Text(stringResource(R.string.setup_later), style = MaterialTheme.typography.titleMedium)
     }
 }
 

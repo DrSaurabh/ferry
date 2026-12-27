@@ -148,6 +148,11 @@ class Prefs(ctx: Context) : PcStore {
         get() = sp.getBoolean(K_DOWNLOADS_SEEN, false)
         set(v) = sp.edit().putBoolean(K_DOWNLOADS_SEEN, v).apply()
 
+    /** 2.3 (Ph58): the card of the guide that is open next time; null = the first. */
+    var guideCard: String?
+        get() = sp.getString(K_GUIDE_CARD, null)
+        set(v) = sp.edit().putString(K_GUIDE_CARD, v).apply()
+
     /** "Trial logging" (L2, H55): Detailed while on (the 2.1 default), Normal when the user turns it off. */
     var logDetailed: Boolean
         get() = sp.getBoolean(K_LOG_DETAILED, true)
@@ -223,6 +228,7 @@ class Prefs(ctx: Context) : PcStore {
         const val K_NOTIF = "notifications_asked"
         const val K_MEDIA_DENIED = "media_denied"
         const val K_DOWNLOADS_SEEN = "downloads_step_seen" // 2.3 (Ph48), default false
+        const val K_GUIDE_CARD = "guide_card" // 2.3 (Ph58), default null
         const val K_LOG_DETAILED = "log_detailed"
         const val K_INSTALL_ID = "install_id"
         const val K_DEVICE_ID = "device_id" // 2.3 (Ph45)

@@ -13,6 +13,9 @@ sealed interface Screen {
     object About : Screen
     /** 2.2 (Ph32, M1, design §6.5): More › Set up another device; the setup server runs only while it shows. */
     object SetupDevice : Screen
+    /** 2.3 (Ph58, design §10): More › Guide: the cards, and "If something doesn't work" under them; without the bottom bar. */
+    object Guide : Screen
+    object GuideHelp : Screen
     object Transfer : Screen
     object FromPc : Screen
     /** 2.3 (Ph47, design §3.2): what other devices sent to this phone. */
@@ -79,6 +82,8 @@ val Screen.logName: String
         Screen.Settings -> "settings"
         Screen.About -> "about"
         Screen.SetupDevice -> "setup_device"
+        Screen.Guide -> "guide"
+        Screen.GuideHelp -> "guide_help"
         Screen.Transfer -> "transfer"
         Screen.FromPc -> "from_pc"
         Screen.Received -> "received"

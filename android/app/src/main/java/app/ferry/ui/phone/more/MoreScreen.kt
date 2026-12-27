@@ -1,7 +1,5 @@
 package app.ferry.ui.phone.more
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -21,7 +19,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -29,9 +26,7 @@ import androidx.compose.ui.unit.dp
 import app.ferry.AppGraph
 import app.ferry.BuildConfig
 import app.ferry.R
-import app.ferry.net.ConnectionState
 import app.ferry.ui.common.FerryListRow
-import app.ferry.ui.common.LogError
 import app.ferry.ui.common.UpdateBanner
 import app.ferry.ui.common.WrongDialog
 import app.ferry.ui.common.onClickLogged
@@ -40,16 +35,13 @@ import app.ferry.ui.nav.Screen
 
 /**
  * The More tab (N1, design §2.2, mockup `phone-more`): **Feedback** (top) · Update (when available, the
- * 2.1 update banner, with the dot on the tab) · Settings · Guide (CO9: the PC's `/guide` in the browser, or "Connect
- * to your PC to open the guide") · About. Ph32 (M1): "Set up another device" under Feedback.
+ * 2.1 update banner, with the dot on the tab) · Settings · Guide (2.3 Ph58: the app's own cards,
+ * without PC and internet) · About. Ph32 (M1): "Set up another device" under Feedback.
  */
 @Composable
 fun MoreScreen(nav: Navigator) {
-    val ctx = LocalContext.current
     val update by AppGraph.update.collectAsState()
-    val conn by AppGraph.connection.state.collectAsState()
     var wrong by remember { mutableStateOf(false) }
-    var guideOffline by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState())
             .padding(16.dp).testTag("more"),
@@ -83,25 +75,11 @@ fun MoreScreen(nav: Navigator) {
         FerryListRow(
             stringResource(R.string.more_guide),
             Modifier.testTag("more-guide"),
-            subtitle = stringResource(if (guideOffline) R.string.more_guide_offline else R.string.more_guide_sub),
+            subtitle = stringResource(R.string.more_guide_sub),
             icon = R.drawable.ic_help,
-            onClick = onClickLogged("more.guide") {
-                val pc = (conn as? ConnectionState.Connected)?.api?.base
-                if (pc == null) {
-                    guideOffline = true
-                    return@onClickLogged
-                }
-                guideOffline = false
-                try {
-                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("http://${pc.host}:${pc.port}/guide")))
-                } catch (e: Exception) { // no browser
-                    AppGraph.log("more", "guide not opened: $e")
-                    guideOffline = true
-                }
-            },
+            onClick = onClickLogged("more.guide") { nav.push(Screen.Guide) },
             trailing = { Chevron() },
         )
-        if (guideOffline) LogError(stringResource(R.string.more_guide_offline))
         FerryListRow(
             stringResource(R.string.about_title),
             Modifier.testTag("more-about"),

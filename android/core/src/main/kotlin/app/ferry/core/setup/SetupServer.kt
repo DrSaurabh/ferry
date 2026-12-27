@@ -93,7 +93,7 @@ class SetupServer(
 
 /** The setup server's page texts (plain words, no checksums: M225, rule 12). */
 object SetupPage {
-    const val NO_APK = "This phone's copy of Ferry can't be shared — get Ferry from the guide."
+    const val NO_APK = "This phone's copy of Ferry can't be shared. Get Ferry from your PC instead."
     const val NO_ZIP = "The phone doesn't have the PC program yet. On the phone, tap “Get the PC program”."
 
     fun html(apk: Boolean, zip: Boolean): String {

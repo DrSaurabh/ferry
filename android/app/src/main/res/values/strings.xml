@@ -256,7 +256,7 @@
     <string name="ctl_connecting">Connecting to the TV…</string>
     <string name="ctl_not_found">TV not found — is Ferry open on the TV?</string>
     <string name="ctl_not_foreground">Ferry isn\'t on the TV screen — open Ferry on the TV</string>
-    <string name="ctl_old_tv">Ferry on the TV is older than this phone. Update it on the TV (the guide\'s \'Updating the TV\' steps).</string>
+    <string name="ctl_old_tv">Ferry on the TV is older than this phone. Open Ferry on the TV and choose Update at the top.</string>
     <string name="ctl_status_home">Ferry home</string>
     <string name="ctl_status_playing">Playing %1$s</string>
     <string name="ctl_status_paused">Paused · %1$s</string>
@@ -348,7 +348,6 @@
     <string name="setup_name_text">This phone will appear on your PC as **%1$s**</string>
     <string name="setup_name_change">Change</string>
     <string name="setup_name_field">Name on the PC</string>
-    <string name="setup_done">Done</string>
     <string name="missing_media">Ferry isn\'t allowed to see your photos and videos.</string>
     <string name="missing_notifications">Notifications are off, so Ferry can\'t show how a send is going.</string>
     <string name="fix">Fix</string>
@@ -445,7 +444,6 @@
     <string name="more_settings_sub">Device name, location, logging</string>
     <string name="more_guide">Guide</string>
     <string name="more_guide_sub">How Ferry works, with pictures</string>
-    <string name="more_guide_offline">Connect to your PC to open the guide</string>
     <string name="more_setup_sub">A PC, a Fire TV or another phone</string>
     <string name="more_about_sub">Ferry %1$s · MIT licence</string>
     <!-- 2.2 (Ph24a, P21): Gallery-style Send tab and preview overlay (design §3, mockups phone-send/-select/-preview) -->
@@ -536,7 +534,7 @@
     <string name="setup_get_pc_zip">Get the PC program (40 MB)</string>
     <string name="setup_getting_pc_zip">Getting the PC program…</string>
     <string name="setup_pc_zip_offline">Connect to the internet once to get the PC program.</string>
-    <string name="setup_split_apk">This phone\'s copy of Ferry can\'t be shared — get Ferry from the guide.</string>
+    <string name="setup_split_apk">This phone\'s copy of Ferry can\'t be shared. Get Ferry from your PC instead.</string>
     <string name="setup_no_wifi">Connect this phone to your home Wi-Fi first.</string>
     <string name="setup_cant_start">Ferry couldn\'t start sharing. Close this screen and open it again.</string>
     <!-- Ph32 (M2): copy to the TV, Ferry update from the phone, From phones row -->
@@ -565,7 +563,7 @@
     <string name="tv_update_sending">Sending Ferry to the TV… %1$s</string>
     <string name="tv_update_press_ok">On the TV remote press ▶ OK to confirm the update.</string>
     <string name="tv_update_not_ferry">The TV didn\'t accept this copy of Ferry.</string>
-    <string name="tv_update_split">This phone\'s copy of Ferry can\'t be shared — get Ferry from the guide.</string>
+    <string name="tv_update_split">This phone\'s copy of Ferry can\'t be shared. Get Ferry from your PC instead.</string>
     <string name="choose_tv_chip">TV: %1$s</string>
     <string name="choose_tv_title">Which TV?</string>
     <string name="choose_current">In use now</string>

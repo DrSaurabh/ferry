@@ -1,4 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 2.3 (CP306): the guide. Filled by Ph58. -->
+<!-- 2.3 (CP306): the guide (Ph58, design §10): cards of a title and one or two sentences, and "If something doesn't work". -->
 <resources>
+    <string name="setup_guide">See what Ferry can do</string>
+    <string name="setup_later">Later</string>
+
+    <string name="guide_close">Close the guide</string>
+    <string name="guide_start">Start</string>
+    <string name="guide_try">Try it</string>
+    <string name="guide_done">Done</string>
+    <string name="guide_prev">Previous card</string>
+    <string name="guide_next">Next card</string>
+    <!-- For TalkBack -->
+    <string name="guide_place">Card %1$d of %2$d</string>
+
+    <string name="guide_hello">Hello from Ferry</string>
+    <string name="guide_hello_text">Your photos, videos and files move between phone, PC and TV on your own Wi-Fi.</string>
+    <string name="guide_pick">Pick photos</string>
+    <string name="guide_pick_text">Press and hold one photo, then slide over the others.</string>
+    <string name="guide_send">Send</string>
+    <string name="guide_send_text">Tap Send; every file is checked when it arrives. It goes on with the screen off, and waits if the PC is off.</string>
+    <string name="guide_any">To any device</string>
+    <string name="guide_any_text">Tap To: and choose a PC and its folder, another phone or the TV.</string>
+    <string name="guide_room">Make room</string>
+    <string name="guide_room_text">After a checked send you can move the photos to the phone\'s trash; nothing goes unless you tap.</string>
+    <string name="guide_look">Look inside other devices</string>
+    <string name="guide_look_text">Open folders on a PC, phone or TV and save what you need; Ferry never changes anything there.</string>
+    <string name="guide_play">Play on the TV</string>
+    <string name="guide_play_text">Tap Play on TV and the video starts on the big screen.</string>
+    <string name="guide_remote">Your phone is the remote</string>
+    <string name="guide_remote_text">Swipe on the pad to move, tap the middle for OK. In a video, step by frame, change the speed or repeat a part.</string>
+    <string name="guide_read">Read like a book</string>
+    <string name="guide_read_text">Tap a book, PDF or text to read it here or on the TV. On the TV, OK opens the text size.</string>
+    <string name="guide_who">Who sees your phone?</string>
+    <string name="guide_who_text">While Ferry is open, anyone on the same Wi-Fi with Ferry can look at your photos, videos and Downloads.</string>
+    <string name="guide_feedback">Feedback</string>
+    <string name="guide_feedback_text">Tap Feedback in More when something is odd or you have an idea.</string>
+
+    <string name="guide_help">If something doesn\'t work</string>
+    <string name="guide_help_pc">The PC isn\'t found</string>
+    <string name="guide_help_pc_text">Is Ferry running on the PC, with its icon near the clock? Phone and PC must be on the same Wi-Fi, not on the guest Wi-Fi. Then tap Try again in Devices. Ferry\'s window on the PC says under Status when Windows may be blocking it.</string>
+    <string name="guide_help_device">Another phone isn\'t found</string>
+    <string name="guide_help_device_text">Open Ferry on it and keep its screen on. Both phones must be on the same Wi-Fi.</string>
+    <string name="guide_help_tv">The TV isn\'t found</string>
+    <string name="guide_help_tv_text">Open Ferry on the TV and leave it on its first screen. TV and phone must be on the same Wi-Fi. Then tap Try again in TV.</string>
+    <string name="guide_help_stops">Sending stops when the screen goes off</string>
+    <string name="guide_help_stops_text">Go to More, Settings, Battery and let Ferry work with the screen off. Still stopping? shows the steps for your phone.</string>
+    <string name="guide_help_video">The TV can\'t play a video</string>
+    <string name="guide_help_video_text">It is too large for the TV stick (4K or 8K) or of a kind the TV doesn\'t know. Watch it on the PC, or convert it there to 1080p, for example with HandBrake.</string>
+    <string name="guide_help_delete">The delete button is gone</string>
+    <string name="guide_help_delete_text">Send the photos again to the same PC; Ferry sees they are there and offers it again.</string>
 </resources>

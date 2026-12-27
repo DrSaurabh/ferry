@@ -3,9 +3,9 @@ Move photos, videos and files between your phone, your Fire TV and this PC over 
 home Wi-Fi (home network only). Ferry for the PC needs Windows 10 or 11 (64-bit).
 Nothing else to install: Ferry brings its own copy of Python.
 
-THE FULL GUIDE WITH PICTURES: while Ferry runs, open http://localhost:8765/guide in
-any browser (phones and TVs can open http://<PC address>:8765/guide). The same page
-is the file Ferry-Guide.html in the app-2.3.x folder. This README is the short version.
+HELP WITH PICTURES: click Help in the Ferry window, or open http://localhost:8765/guide
+in any browser while Ferry runs. The same page is the file Ferry-Guide.html in the
+app-2.3.x folder. What Ferry can do is shown in the app: More > Guide on the phone.
 
 What is in this folder:
   Ferry.bat                installs Ferry on this PC and starts it (double-click it)
@@ -47,8 +47,9 @@ Where files go on the PC:
 2. Tap "Download Ferry for Android", open the downloaded Ferry.apk and install it.
    If the phone says Chrome isn't allowed to install apps: tap Settings, turn on
    "Allow from this source", then press Back and tap Install.
-3. Open Ferry. Four short setup steps ask for photos, notifications, battery and
-   updates; each says what to choose on the next screen. Ferry then finds the PC.
+3. Open Ferry. A few short setup steps ask for photos, Downloads, notifications,
+   battery and updates; each says what to choose on the next screen. Ferry then finds
+   the PC.
 
 ====================================================================================
 3. INSTALL THE APP ON THE FIRE TV (once)
@@ -79,11 +80,11 @@ Battery > Background power consumption > Ferry > Allow.
 ====================================================================================
 The phone app has four tabs:
   Send    Press and hold to pick photos and videos, then tap Send. Originals keep
-          their date and place. "To:" chooses the folder on the PC. (Or from the
-          Gallery or any app: Share > Ferry.)
-  PC      Look through the PC's folders and save files to the phone (Gallery
-          or Download/Ferry). Read only:
-          nothing on the PC can be deleted, moved or renamed.
+          their date and place. "To:" chooses a PC and its folder, another phone
+          or the TV. (Or from the Gallery or any app: Share > Ferry.)
+  Devices Look inside a PC, another phone or a TV, read and watch what is there, and
+          save files to the phone (Gallery or Download/Ferry). Read only:
+          nothing on another device can be deleted, moved or renamed.
   TV      The phone becomes the TV's remote: Browse what to play (from the phone or
           the PC), arrows, OK, zoom, volume, speed, loop, frame by frame.
   More    Feedback, Set up another device, Settings, Guide, About.
@@ -110,7 +111,7 @@ books open there. The Menu key shows Zoom, Feedback and About.
 "PC not found": is Ferry running (tray icon)? Same Wi-Fi (not a guest network)?
   Windows network profile Private? Firewall allows "Python" for Private networks
   (Ferry uses TCP and UDP 8765). The window's Status page says when Windows may be
-  blocking Ferry. Still not found: tap "Enter address" (phone: PC tab; TV: home) and
+  blocking Ferry. Still not found: tap "Enter address" (phone: Devices; TV: home) and
   type the PC's address once, e.g. 192.168.1.5.
 Something not right, or an idea: tap Feedback (phone: More; TV: Menu key). Ferry
   notes the moment in its log. For help with a problem: in the Ferry window > Logs
@@ -132,8 +133,9 @@ If you ever type the PC's address by hand, reserve it in your router once
 While Ferry runs on the PC, anyone on your Wi-Fi with Ferry can look at and copy the
 files on your PC (not Windows' own or hidden folders) and send new files to it. Nobody
 can delete, move, rename or overwrite anything, and Ferry never opens a file by
-itself. While Ferry is on the TV, anyone on your Wi-Fi can play things on it. Devices
-outside your home network are refused. Use Ferry at home only.
+itself. While Ferry is open on a phone, they can look at its photos, videos and
+Downloads and send files to it. While Ferry is on the TV, they can play things on it.
+Devices outside your home network are refused. Use Ferry at home only.
 
 ====================================================================================
 10. ADVANCED OPTIONS

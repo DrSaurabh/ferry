@@ -3132,7 +3132,7 @@ class FerryHandler(BaseHTTPRequestHandler):
             with open(path, "rb") as f:
                 body = f.read()
         except OSError:
-            return self.send_html_page(404, "No guide here", "This Ferry folder has no %s. Get the latest Ferry zip."
+            return self.send_html_page(404, "No help page here", "This Ferry folder has no %s. Get the latest Ferry zip."
                                        % GUIDE_NAME)
         self.send_bytes(200, body, "text/html; charset=utf-8", {"Cache-Control": "no-store"})
 
@@ -3730,7 +3730,7 @@ code{background:#1e293b}.warn{background:#451a03;color:#fde68a}}
 <h2>On Fire TV</h2>
 <p>In the Downloader app, enter <code>{{HOST}}/tv</code></p>
 <p class="small">(the full address is <code>http://{{HOST}}/app/{{APK}}</code>)</p>
-<p><a href="/guide">Ferry guide (with pictures)</a></p>
+<p><a href="/guide">Help with pictures</a></p>
 </main>
 <footer><p>{{ABOUT}}</p><p>{{NOTICES}}</p></footer>
 </body>

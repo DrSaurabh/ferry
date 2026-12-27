@@ -88,6 +88,9 @@ app.ferry.PagingShotsTest | |
 # Ph10: screenshot tour (states the other classes do not reach; dialogs drawn on their own).
 app.ferry.PhoneScreenshotTour | |
 app.ferry.PhoneDialogsTour | |
+# 2.3 Ph58 (F1): the guide's cards, drawn at fixed moments and with the largest letters; then the guide without a PC.
+app.ferry.GuideCardsTest | |
+app.ferry.GuideTest | |
 # Ph13 (CP142): the first setup on a fresh install — last before HostUpdateStep (new phone lines go above it). `fresh_install`
 # reinstalls the APK (no permissions, no exemptions) after saving the screenshots/probe results so far.
 app.ferry.SetupFlowTest | fresh_install | idle_whitelist off
