@@ -168,6 +168,8 @@ class TvShareTest {
             Shots.take("tv-received-" + name.substringAfterLast('.'))
             t.pop()
             SendHelpers.waitUntil("home again", 10_000) { t.screen() is Screen.TvHome }
+            Thread.sleep(1_500) // Home puts its focus back first; a key before that would be lost
+            t.waitFocus("the card has the focus again") { t.title == name }
         }
     }
 
@@ -181,6 +183,8 @@ class TvShareTest {
 
     /** B2: the TV's name counts at once, for the TV and for others. */
     @Test fun e_theTvsName() = open { t ->
+        // the API 25 image is a small phone held upright: seven lines of buttons don't fit there, and no TV looks like that
+        if (Probe.context.resources.displayMetrics.let { it.widthPixels < it.heightPixels }) return@open Probe.record("tv_name", "not on an upright screen")
         val before = AppGraph.deviceName
         t.waitFocus("a card focused", 20_000) { t.current != null }
         fun menu() {
