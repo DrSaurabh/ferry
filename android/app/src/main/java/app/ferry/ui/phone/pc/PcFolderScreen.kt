@@ -479,7 +479,9 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
                                 val status = if (gf != null) PcExplorer.statusText(ctx.resources, gst, gf) else null
                                 GridCell(api, loc, e, if (st.selected.isEmpty() || e.isFolder || e.isShortcut) null else e.id in st.selected, status,
                                     Modifier.combinedClickable(onClick = onClickLogged(if (e.isFolder && st.selected.isEmpty()) "fs_folder" else "pc.file") { tap(e) }, // tap-id: fs_folder|pc.file
-                                        onLongClick = onClickLogged("pc.select") { long(e) }))
+                                        onLongClick = onClickLogged("pc.select") { long(e) }),
+                                    // photos and videos have both buttons in their preview
+                                    onMore = if (st.selected.isNotEmpty() || e.isFolder || e.isShortcut || PcExplorer.isMedia(e)) null else ({ openSheet(e, loc.child(e)) }))
                             }
                             if (more) item(span = { GridItemSpan(maxLineSpan) }) { ShowMore { api?.let { scope.launch { load(it, more = true) } } } }
                         }
@@ -593,7 +595,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
 }
 
 @Composable
-private fun GridCell(api: FerryApi?, loc: FsLoc, e: FsEntry, selected: Boolean?, status: String?, click: Modifier) {
+private fun GridCell(api: FerryApi?, loc: FsLoc, e: FsEntry, selected: Boolean?, status: String?, click: Modifier, onMore: (() -> Unit)?) {
     Column(click.testTag("pc-entry-" + e.name)) {
         Thumb(Modifier.fillMaxWidth().aspectRatio(1f), selected = selected) {
             if (e.thumb && api != null) {
@@ -605,6 +607,7 @@ private fun GridCell(api: FerryApi?, loc: FsLoc, e: FsEntry, selected: Boolean?,
                 Icon(painterResource(PcExplorer.icon(e.kind)), contentDescription = e.name,
                     modifier = Modifier.align(Alignment.Center).size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (onMore != null) Box(Modifier.align(Alignment.TopEnd)) { RowMore(e.name, onMore) }
         }
         Text(e.title, Modifier.padding(4.dp), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         // A Save to phone of this file: its line (Saving… / Checking… / Saved on the phone as … / Couldn't …).
