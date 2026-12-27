@@ -516,6 +516,15 @@ def _job_block(text, name):
     return m.group(1) if m else ""
 
 
+def test_the_book_of_22_is_at_the_same_place():
+    old = ({"n": 2, "of": 3}, 45)
+    new = {"index": 1, "count": 3, "page": {"n": 6, "of": 16}, "book": {"percent": 45}}
+    assert upd.same_book_place(old, new)
+    for wrong in ({"index": 0}, {"count": 4}, {"book": {"percent": 46}}, {"book": None}, {"page": None}, {"page": {"n": 0, "of": 0}}):
+        assert not upd.same_book_place(old, dict(new, **wrong)), wrong
+    assert not upd.same_book_place(old, {})
+
+
 def test_gate_jobs_are_the_expected_list():
     jobs = set(_jobs(_yml()))
     gate = {j for j in jobs if j.startswith("emulator-")}

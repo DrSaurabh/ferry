@@ -200,6 +200,12 @@ def percent_read(text):
     return int(m.group(1)) if m else None
 
 
+def same_book_place(old, st):
+    """[old] = 2.2's (page, percent), its page being the chapter; [st] = the state of 2.3: same chapter, same percent, real pages."""
+    page = st.get("page") or {}
+    return ({"n": st.get("index", -1) + 1, "of": st.get("count")}, (st.get("book") or {}).get("percent")) == old and 1 <= page.get("n", 0) <= page.get("of", 0)
+
+
 def key_towards(nodes, name):
     """The D-pad key that brings the focus nearer to the card [name]; "ok" when it has the focus."""
     at, foc = find_text(nodes, name), [n for n in nodes if n["focused"]]
@@ -812,7 +818,8 @@ def tv_after(a, check, kept):
     screenshot(a.out, "new-tv-home")
 
     tv_open_card(BOOK[1])
-    want = lambda s: (s.get("page"), (s.get("book") or {}).get("percent")) == place  # noqa: E731
+    # 2.3 Ph56 (D§8.6): `page` is the page of the chapter now, the chapter is `index` of `count`; 2.2 had the chapter in `page`.
+    want = lambda s: same_book_place(place, s)  # noqa: E731
     check(tv_wait(want, 45, "the book at its place"), "the book opens at its place %s" % (place,))
     screenshot(a.out, "new-tv-book")
     tv_home()
