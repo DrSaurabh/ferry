@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import app.ferry.service.TvStandbyServiceStarter
+import app.ferry.share.TvShare
 import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
 
@@ -26,8 +27,8 @@ import java.util.concurrent.Executors
  * the UDP 8765 discovery responder as `device_type "tv"`, a `MulticastLock`) is held by its users ([hold] /
  * [release]): the activity between `onStart` and `onStop` [A10] [H14] (2.1), and — 2.2 Ph29c (M201) — the TV standby
  * listener `TvStandbyService`, which keeps it after Ferry leaves the screen so the phone can bring Ferry back to the
- * front. While Ferry is not in front ([inFront] false) the server answers only `state` (`foreground:false`) and
- * `front`; everything else → 409 `not_in_front`. If UDP 8765 can't be bound (another app has it), that is logged and
+ * front. While Ferry is not in front ([inFront] false) the server answers `state` (`foreground:false`), `front` and, from 2.3,
+ * `info`, `fs/…` and `upload` (`TvShare`); casts and other commands → 409 `not_in_front`. If UDP 8765 can't be bound (another app has it), that is logged and
  * the receiver still runs: the phone then finds the TV through its remembered address [A24].
  * Start and stop run in order on one background thread (sockets are not opened on the main thread).
  *
@@ -125,6 +126,7 @@ class CastReceiverHost(activity: Activity) : DefaultLifecycleObserver {
                     CastSinkImpl, PORT, { log(it) },
                     peerFilter = home::decide, onRefused = home.refusedBy("tv"),
                     inFront = { inFront },
+                    routes = TvShare.routes(), // 2.3 Ph53: also in standby
                 ).also { port = it.start() }
             } catch (e: Exception) {
                 log("can't listen for casts on TCP $PORT: $e")
@@ -133,6 +135,7 @@ class CastReceiverHost(activity: Activity) : DefaultLifecycleObserver {
             responder = startResponder()
             running = true
             serverUp = server != null
+            if (serverUp) AppGraph.event("peer.serve", "event" to "open")
             // Audit O9: the discovery socket is bound to the Wi-Fi network it was opened on. After the TV's Wi-Fi
             // reconnects (router restart) that binding is dead, so the responder is opened again on the new network;
             // otherwise the phone would not find this TV until Ferry is reopened.
@@ -148,7 +151,7 @@ class CastReceiverHost(activity: Activity) : DefaultLifecycleObserver {
             val answerPort = port
             DiscoveryResponder(
                 DatagramTransport(DiscoveryCodec.PORT, binder = AppGraph.network::bindDatagram),
-                identity = { DiscoveryReply(name = AppGraph.deviceName, deviceType = "tv", port = answerPort, version = BuildConfig.VERSION_NAME) },
+                identity = { DiscoveryReply(name = AppGraph.deviceName, deviceType = "tv", port = answerPort, version = BuildConfig.VERSION_NAME, id = AppGraph.prefs.deviceId) },
                 log = { log(it) },
                 peerFilter = AppGraph.homeNetworks::decide,
                 onRefused = AppGraph.homeNetworks.refusedBy("discovery"),
@@ -168,6 +171,7 @@ class CastReceiverHost(activity: Activity) : DefaultLifecycleObserver {
         }
 
         private fun stopAll() {
+            if (serverUp) AppGraph.event("peer.serve", "event" to "closed", "why" to "left", "in_use" to if (TvShare.inUse) "yes" else "no")
             networkWatch?.cancel()
             networkWatch = null
             if (running) AppGraph.homeNetworks.release()

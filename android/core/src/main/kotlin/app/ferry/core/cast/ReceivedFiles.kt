@@ -60,7 +60,7 @@ object ReceivedFiles {
         }
     }
 
-    /** A file in `files/received/` for the TV home's **From phones** row (design §6.6). */
+    /** A file in `files/received/` for the TV home's row **From other devices** (2.2: From phones) (design §6.6). */
     data class Entry(val file: File, val kind: String, val size: Long, val mtimeMs: Long)
 
     /** `apk` → the install flow (§7.4), `pdf` / `book` → open, `other` → shown, not opened. */
@@ -71,11 +71,11 @@ object ReceivedFiles {
         else -> "other"
     }
 
-    /** Received files, newest first; part files and hidden names are left out. */
-    fun list(dir: File): List<Entry> =
+    /** Received files, newest first ([arrived]: 2.3, a file that was sent keeps its own old date); part files and hidden names are left out. */
+    fun list(dir: File, arrived: (File) -> Long = { it.lastModified() }): List<Entry> =
         (dir.listFiles() ?: emptyArray()).filter { it.isFile && !it.name.startsWith(".") && !it.name.endsWith(".part") }
             .map { Entry(it, kindOf(it.name), it.length(), it.lastModified()) }
-            .sortedWith(compareByDescending<Entry> { it.mtimeMs }.thenBy { it.file.name })
+            .map { it to arrived(it.file) }.sortedWith(compareByDescending<Pair<Entry, Long>> { it.second }.thenBy { it.first.file.name }).map { it.first }
 
     /** [onProgress] (bytes written, the answer's length or −1) is called while the bytes arrive. */
     fun receive(

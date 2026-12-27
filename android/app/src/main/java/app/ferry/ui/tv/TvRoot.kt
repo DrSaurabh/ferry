@@ -78,6 +78,8 @@ fun TvRoot(nav: Navigator, vm: TvViewModel = viewModel()) {
             }
         }
         TvCopyOverlay() // Ph32 (M2): a copy / Ferry update from a phone, over whatever is showing
+        TvNameOverlay() // 2.3 Ph53
+        TvArrivedBar()
         TvMenu.Overlay() // Ph17a (M22): the Menu over whatever is showing; composed last, so its Back comes first
     }
 }

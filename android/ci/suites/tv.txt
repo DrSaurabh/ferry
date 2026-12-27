@@ -20,6 +20,8 @@ app.ferry.TvReachabilityTest | |
 app.ferry.StandbySwitchTest | |
 app.ferry.FrontOverlayPermTest | appops_overlay deny | front_check any
 app.ferry.FrontOverlayPermTest | appops_overlay allow | front_check ok
+# 2.3 Ph53 (rule 0, D§4.1): the TV receives, shares its copies, opens five kinds; its name; receives in standby.
+app.ferry.TvShareTest | |
 app.ferry.TvInstallTest | |
 app.ferry.TvInstallAllowedTest | allow_installs |
 app.ferry.TvPcNotFoundTest | |

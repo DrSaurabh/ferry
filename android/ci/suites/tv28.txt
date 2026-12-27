@@ -2,6 +2,8 @@
 # A real TV image (leanback), so no tv_mode override. Ph29c adds FrontFromBackgroundTest, Ph30 EpubReaderTest.
 # Ph21c (S4, M214): the APK signature check on API 28 archives.
 app.ferry.ApkSignatureTest | |
+# 2.3 Ph53: the TV receives and shares (date kept on this Android, too).
+app.ferry.TvShareTest | tv_mode |
 # Ph30 (T21, M211, M218 [uncertain] Fire OS 7 WebView level): the EPUB parser + reader, a PC-F book (S2).
 app.ferry.EpubReaderTest | |
 # 2.3 Ph55 (D§8.2): the reader's pages in this Android's WebView, judged by pictures: no line cut, no page empty.

@@ -188,6 +188,7 @@ private val PC_NOT_FOUND_STATE = app.ferry.core.model.TvStateV2(screen = app.fer
 fun TvIdentityLine() {
     val net by AppGraph.network.chosen.collectAsState()
     val ip = net?.ipv4?.hostAddress
+    TvName.changes.collectAsState().value // 2.3 Ph53: a new name counts at once
     Text(
         if (ip != null) stringResource(R.string.tv_this_tv, AppGraph.deviceName, ip) else AppGraph.deviceName,
         style = MaterialTheme.typography.bodyMedium,

@@ -72,6 +72,30 @@ class RefusedPeerTest {
         ShareClient.waitOff()
     }
 
+    /** 2.3 Ph53 (rule 0, clause 8): the TV's new routes, on the receiver's server. */
+    @Test
+    fun theTvsNewRoutesRefuseStrangers() {
+        LaunchHelpers.cleanPrefs(welcomeDone = true)
+        val dir = app.ferry.core.cast.ReceivedFiles.dir(Probe.context.filesDir)
+        dir.deleteRecursively()
+        CastHelpers.launchLoopback().use {
+            SendHelpers.waitUntil("the TV answers", 15_000) { app.ferry.ui.tv.CastReceiverHost.listening }
+            AppGraph.homeNetworks.treatLoopbackAsForeign = true
+            for (path in listOf("info", "fs/roots", "fs/list?root=received", "fs/file?root=received&p=a.jpg")) {
+                val a = ServerSafetyHelpers.raw("127.0.0.1", 8766, "GET /api/v1/$path HTTP/1.1\r\nHost: 127.0.0.1:8766\r\n\r\n")
+                assertEquals(path, 403, a.code)
+            }
+            val sent = ServerSafetyHelpers.raw("127.0.0.1", 8766, "POST /api/v1/upload?name=stranger.jpg&size=6000 HTTP/1.1\r\nHost: 127.0.0.1:8766\r\n" +
+                "X-Ferry-Sha256: trailer\r\nContent-Length: 6064\r\n\r\n", ByteArray(6064))
+            assertEquals(403, sent.code)
+            assertTrue("nothing kept", dir.list().isNullOrEmpty())
+            AppGraph.homeNetworks.treatLoopbackAsForeign = false
+            val page = ServerSafetyHelpers.raw("127.0.0.1", 8766, "GET /api/v1/fs/roots HTTP/1.1\r\nHost: 127.0.0.1:8766\r\nOrigin: http://evil.example\r\n\r\n")
+            assertEquals("a web page", 403, page.code)
+            assertEquals(200, ShareClient.get("fs/roots").code)
+        }
+    }
+
     @Test
     fun ipv6LoopbackIsRefused() {
         ServerSafetyHelpers.withFileServer { srv ->

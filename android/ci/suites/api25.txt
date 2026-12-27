@@ -14,6 +14,8 @@ app.ferry.SharePermissionTest | adb shell pm revoke app.ferry android.permission
 # D-pad focus, keep-screen-on; the cast receiver (discovery answer, TCP 8766) and the Media3 player on API 25.
 app.ferry.TvLaunchAndFocusTest | tv_mode |
 app.ferry.TvCastReceiveTest | tv_mode |
+# 2.3 Ph53: it receives and shares its copies.
+app.ferry.TvShareTest | tv_mode |
 # Ph16: injected keys land where the remote's do on Fire OS 6's level too (M6).
 app.ferry.KeyInjectionTest | tv_mode |
 # Ph21c (S4, M214): the APK signature check on API 25 archives (TV mode, as a Fire OS 6 stick).

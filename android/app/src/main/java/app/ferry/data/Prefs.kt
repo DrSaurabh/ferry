@@ -171,7 +171,7 @@ class Prefs(ctx: Context) : PcStore {
             sp.getString(K_DEVICE_ID, null)?.takeIf(DeviceId::ok) ?: DeviceId.new().also { sp.edit().putString(K_DEVICE_ID, it).commit() }
         }
 
-    /** The user's own name for this phone (Settings, H76); null/blank = the system name. */
+    /** The user's own name for this phone (Settings, H76) or, 2.3, this TV (TV Menu); null/blank = the system name. */
     var deviceNameOverride: String?
         get() = sp.getString(K_DEVICE_NAME, null)?.takeIf { it.isNotBlank() }
         set(v) = sp.edit().putString(K_DEVICE_NAME, v?.trim()?.takeIf { it.isNotEmpty() }).apply()

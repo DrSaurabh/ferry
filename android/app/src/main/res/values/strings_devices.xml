@@ -33,8 +33,8 @@
     <!-- a TV that still has 2.2 takes files one by one; %1$d of %2$d -->
     <string name="copy_running_n">Copying %1$d of %2$d to the TV: %3$s… %4$s</string>
     <plurals name="copy_done_n">
-        <item quantity="one">%1$d file is on the TV — in From phones on Ferry\'s home.</item>
-        <item quantity="other">%1$d files are on the TV — in From phones on Ferry\'s home.</item>
+        <item quantity="one">%1$d file is on the TV — in From other devices on Ferry\'s home.</item>
+        <item quantity="other">%1$d files are on the TV — in From other devices on Ferry\'s home.</item>
     </plurals>
     <plurals name="copy_left_out">
         <item quantity="one">%1$d file can\'t go to the TV: it can\'t be read or is over 2 GB.</item>
@@ -91,4 +91,17 @@
     <!-- size, sender, folder -->
     <string name="received_row">%1$s · from %2$s · in %3$s</string>
     <string name="received_gone">Not in this place any more</string>
+
+    <!-- 2.3 Ph53: files that arrive on the TV; the TV's name (design 4.1, 1.1) -->
+    <string name="tv_arrived">From %1$s: %2$s</string>
+    <string name="tv_arrived_unknown">another device</string>
+    <string name="tv_name_title">This TV\'s name</string>
+    <string name="tv_name_now">Now: %1$s. Other devices show this name.</string>
+    <string name="tv_name_living">Living room TV</string>
+    <string name="tv_name_bedroom">Bedroom TV</string>
+    <string name="tv_name_kitchen">Kitchen TV</string>
+    <string name="tv_name_kids">Kids\' room TV</string>
+    <string name="tv_name_type">Type a name…</string>
+    <string name="tv_name_default">Use the default</string>
+    <string name="tv_name_save">Save</string>
 </resources>
