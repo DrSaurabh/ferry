@@ -357,7 +357,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
             }
         } else {
             PhoneTopBar(title, showBack = nav.stack.size > 1, modifier = Modifier.padding(start = 8.dp, end = 4.dp, top = 4.dp), actions = {
-                // a phone or TV has no search: its lists are short, and it would have to look through everything
+                // a phone or TV has no route for a search (design §2.1)
                 if (now.isPc) FerryIconButton(onClickLogged("pc.search") { st.searching = true }, R.drawable.ic_search, stringResource(R.string.pc_search),
                     modifier = Modifier.testTag("pc-search"))
             })
