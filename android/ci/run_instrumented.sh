@@ -119,6 +119,7 @@ start_pc_tv() {
 # Steps for suite files:
 #   peer_start [flags]     start it, or start it again with these flags (--test-busy=2, --test-slow-hash=3, --test-note=partial …)
 #   peer_close_after N     start it again; it "closes Ferry" after N uploads
+#   peer_close_then_open N S  as above, and open again S s after the Nth; after the class: peer_opened
 #   peer_browse            in the background, as soon as the device answers: the PC's client lists the device under test and
 #                          fetches every file, with checksums
 #   peer_send N            the same, sends N made-up files to it
@@ -143,6 +144,26 @@ peer_start() {
   wait_pc_ready P "$PEER_PORT" && log "peer_start $*"
 }
 peer_close_after() { peer_start "--test-close-after=$1" || FAILED=1; }
+# 2.3 Ph50: closed after N uploads, and S s later open again, while the test class goes on (Retry). `peer_opened` (after the
+# class) takes the new process over.
+peer_close_then_open() {
+  peer_close_after "$1"
+  rm -f "$TMP/P/opened.pid"
+  (
+    for _ in $(seq 1 600); do [ "$(ls "$TMP/P/inbox" | wc -l)" -ge "$1" ] && break; sleep 0.5; done
+    sleep "${2:-30}"
+    kill "${PC_PID[P]}" 2>/dev/null
+    for _ in $(seq 1 100); do kill -0 "${PC_PID[P]}" 2>/dev/null || break; sleep 0.1; done
+    PC_PID[P]=""
+    peer_start && echo "${PC_PID[P]}" > "$TMP/P/opened.pid"
+  ) &
+}
+peer_opened() {
+  local pid
+  pid=$(cat "$TMP/P/opened.pid" 2>/dev/null)
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then PC_PID[P]=$pid; PIDS+=("$pid"); log "peer_opened: OK"
+  else log "peer_opened FAILED: PC-P wasn't opened again"; FAILED=1; peer_start; fi
+}
 peer_ci() { timeout 600 "$PY" "$ROOT/pc/tools/peer_ci.py" "$@"; }
 # At the start of every suite: the client and PC-P understand each other on this host; the emulator's way is only logged.
 peer_check() {

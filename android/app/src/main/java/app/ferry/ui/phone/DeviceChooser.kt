@@ -28,9 +28,9 @@ import app.ferry.ui.overlay.OverlayButton
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * Ph32 (M3, design §6.6, B389): several PCs at home. A quiet broadcast when the Send or PC tab shows (at most every
+ * Ph32 (M3, design §6.6, B389): several PCs at home. A quiet broadcast when the PC tab shows (at most every
  * [SCAN_MS]) keeps [found]; with more than one PC ([ChooserDefault.showsChooser]) a "PC: <name> ▾" chip opens the
- * chooser. The choice is the default from then on — remembered globally by id, name and address, not per network
+ * chooser (the Send tab has the sheet **Send to** since Ph50). The choice is the default from then on — remembered globally by id, name and address, not per network
  * (rule 12; the locator tries it first, `PcLocator`), as Settings' list of found PCs does.
  */
 object PcChoice {
@@ -47,13 +47,18 @@ object PcChoice {
 
     /** The person picked [p]: remembered (id, name, address; a typed address is dropped) and connected to. */
     fun choose(p: Peer) {
-        AppGraph.prefs.choosePc(DeviceKey.of(p.id, p.name), HostPort(p.host, p.port))
-        AppGraph.log("choose", "PC ${p.name} at ${p.host}:${p.port} is the default now")
+        remember(DeviceKey.of(p.id, p.name), HostPort(p.host, p.port))
         AppGraph.connection.refresh()
+    }
+
+    /** The default PC from now on; the caller connects to it. */
+    fun remember(pc: DeviceKey, at: HostPort) {
+        AppGraph.prefs.choosePc(pc, at)
+        AppGraph.log("choose", "PC ${pc.name} at $at is the default now")
     }
 }
 
-/** "PC: Home-PC ▾" (Send tab header, PC tab): only when more than one PC answered. [where] = `send` | `pc`. */
+/** "PC: Home-PC ▾" (PC tab): only when more than one PC answered. [where] = `pc`. */
 @Composable
 fun PcChooserChip(where: String) {
     LaunchedEffect(Unit) { PcChoice.scanIfStale() }

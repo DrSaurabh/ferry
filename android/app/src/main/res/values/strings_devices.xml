@@ -10,6 +10,38 @@
     <string name="row_failed_no_access">That phone doesn\'t allow Ferry to save files.</string>
     <string name="row_failed_too_big">Too big for the TV. It takes files of up to 2 GB.</string>
 
+    <!-- Ph50: Send to (design 1.5, 2.5); %1$s = the device -->
+    <string name="send_to_title">Send to</string>
+    <string name="send_to_pc">Folder: %1$s</string>
+    <string name="send_to_phone">Photos go to its gallery, other files to Downloads</string>
+    <string name="send_to_tv">Kept in Ferry on the TV</string>
+    <string name="send_to_folder">Choose a folder on this PC…</string>
+    <string name="send_to_phones_note">Phones show up here while Ferry is open on their screen.</string>
+    <string name="look_again">Look again</string>
+    <string name="picker_send_to">Send to %1$s</string>
+    <string name="picker_send_n_to">Send %1$d to %2$s</string>
+    <string name="transfer_title_to">Sending to %1$s</string>
+    <string name="cancel_confirm_text_on">Files already sent stay on %1$s.</string>
+    <string name="done_already_there">· %1$d already there</string>
+    <string name="device_full">%1$s is full. Free some space on it, then tap Retry.</string>
+    <string name="row_not_sent_device_full">Not sent: %1$s is full</string>
+    <string name="row_failed_device">%1$s answered with an error (%2$s). Close Ferry on it, open it again and tap Retry.</string>
+    <plurals name="arrived_without_date">
+        <item quantity="one">%1$d file arrived without its file date.</item>
+        <item quantity="other">%1$d files arrived without their file date.</item>
+    </plurals>
+    <!-- a TV that still has 2.2 takes files one by one; %1$d of %2$d -->
+    <string name="copy_running_n">Copying %1$d of %2$d to the TV: %3$s… %4$s</string>
+    <plurals name="copy_done_n">
+        <item quantity="one">%1$d file is on the TV — in From phones on Ferry\'s home.</item>
+        <item quantity="other">%1$d files are on the TV — in From phones on Ferry\'s home.</item>
+    </plurals>
+    <plurals name="copy_left_out">
+        <item quantity="one">%1$d file can\'t go to the TV: it can\'t be read or is over 2 GB.</item>
+        <item quantity="other">%1$d files can\'t go to the TV: they can\'t be read or are over 2 GB.</item>
+    </plurals>
+    <string name="copy_part">%1$d of %2$d files are on the TV.</string>
+
     <!-- Ph49a: a send in line behind the running one (design 1.7); %2$s = the device it goes to -->
     <plurals name="next_files">
         <item quantity="one">Next: %1$d file to %2$s</item>

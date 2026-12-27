@@ -90,4 +90,15 @@ class TransferTextTest {
             "· %1\$d without location", "Photos shared from other apps can lose their location. Send from Ferry to keep it.",
         )) assertTrue("strings.xml has \"$w\"", strings.contains(w))
     }
+
+    /** 2.3 Ph50 (design §1.5, §2.5, H240): a phone or TV is called by its name, and nothing on it is called "the PC". */
+    @Test fun wordingForPhonesAndTvs() {
+        for (w in listOf(
+            ">Send to<", "Photos go to its gallery, other files to Downloads", "Kept in Ferry on the TV", "Choose a folder on this PC…",
+            "Phones show up here while Ferry is open on their screen.", "Send %1\$d to %2\$s",
+            "%1\$s doesn\\'t answer any more. %2\$d of %3\$d sent. Open Ferry on it, then tap Retry.",
+            "Ferry was closed on %1\$s. %2\$d of %3\$d sent. Open Ferry on it, then tap Retry.",
+            "%1\$d files arrived without their file date.", "Saved on %1\$s", "· %1\$d already there",
+        )) assertTrue("strings has \"$w\"", strings.contains(w))
+    }
 }

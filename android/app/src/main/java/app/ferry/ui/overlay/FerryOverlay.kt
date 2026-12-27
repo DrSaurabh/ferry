@@ -166,11 +166,12 @@ private fun OverlayButtonView(e: OverlayEntry, i: Int, b: OverlayButton, m: Modi
 
 /** "Cancel sending?" (A7, CO18): Yes deletes the waiting copies, so No / Back keeps everything. Transfer and Home. */
 @Composable
-fun CancelConfirmOverlay(onYes: () -> Unit, onClose: () -> Unit) {
+fun CancelConfirmOverlay(onYes: () -> Unit, onClose: () -> Unit, /** 2.3: the phone or TV it goes to; null = a PC. */ device: String? = null) {
     FerryOverlay(
         name = "cancel_confirm",
         title = androidx.compose.ui.res.stringResource(app.ferry.R.string.cancel_confirm_title),
-        body = androidx.compose.ui.res.stringResource(app.ferry.R.string.cancel_confirm_text),
+        body = if (device == null) androidx.compose.ui.res.stringResource(app.ferry.R.string.cancel_confirm_text)
+        else androidx.compose.ui.res.stringResource(app.ferry.R.string.cancel_confirm_text_on, device),
         buttons = listOf(
             OverlayButton("cancel_confirm.yes", androidx.compose.ui.res.stringResource(app.ferry.R.string.cancel_confirm_yes), choice = "yes", tag = "cancel-confirm") { onClose(); onYes() },
             OverlayButton("cancel_confirm.no", androidx.compose.ui.res.stringResource(app.ferry.R.string.cancel_confirm_no), choice = "no", tag = "cancel-confirm-no") { onClose() },

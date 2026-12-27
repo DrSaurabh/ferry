@@ -82,7 +82,7 @@ class TransferWords(private val r: Resources) {
         Phase.Checking -> r.getString(R.string.transfer_checking, pcName(s))
         Phase.Sending -> TransferMath.position(s.items).let { (n, total) -> r.getString(R.string.transfer_sending, n, total) }
         Phase.WaitingForPc -> r.getString(R.string.waiting_for_pc, pcName(s))
-        Phase.Finished -> s.summary?.let { summary(it, pcName(s)) } ?: ""
+        Phase.Finished -> s.summary?.let { summary(it, pcName(s), s.deviceType) } ?: ""
         Phase.Queued -> r.getString(R.string.queued_title, pcName(s))
     }
 
@@ -104,11 +104,11 @@ class TransferWords(private val r: Resources) {
      * U3: "Done — 4 sent to Home-PC · 3 already on the PC" (screen title and notification); A7 (CO8): "Not all
      * sent — 4 sent to Home-PC, 2 not sent" when files are left over.
      */
-    fun summary(s: Summary, pcName: String): String {
+    fun summary(s: Summary, pcName: String, deviceType: String = Device.PC): String {
         val (n, already) = TransferText.doneCounts(s)
         val title = if (TransferText.allDone(s)) r.getQuantityString(R.plurals.done_title, n, n, pcName)
         else r.getString(R.string.not_all_title, n, pcName, s.failed + s.notSent)
-        val withAlready = if (already > 0) title + " " + r.getString(R.string.done_already, already) else title
+        val withAlready = if (already > 0) title + " " + r.getString(if (deviceType == Device.PC) R.string.done_already else R.string.done_already_there, already) else title
         // 2.2 (B12, design §6.2): "Done — 12 sent to Home-PC · 2 without location".
         return if (s.savedWithoutLocation > 0) withAlready + " " + r.getString(R.string.done_without_location, s.savedWithoutLocation)
         else withAlready
@@ -120,12 +120,14 @@ class TransferWords(private val r: Resources) {
      */
     fun summaryExtras(s: Summary, pcName: String, deviceType: String = Device.PC): List<String> = listOfNotNull(
         if (TransferText.sharedHint(s)) r.getString(R.string.shared_location_hint) else null,
+        // 2.3 Ph50 (H240): the files are whole, only their date isn't the one they had here
+        if (s.savedWithoutDate > 0) r.getQuantityString(R.plurals.arrived_without_date, s.savedWithoutDate, s.savedWithoutDate) else null,
         stopLine(s, pcName, deviceType),
         if (TransferMath.retryable(s) > 0) r.getString(R.string.summary_failed, TransferMath.retryable(s)) else null,
     )
 
     private fun stopLine(s: Summary, pcName: String, deviceType: String): String? = when (val stop = s.stop) {
-        is StopReason.DiskFull -> stop.missingBytes?.takeIf { it > 0 }
+        is StopReason.DiskFull -> if (deviceType != Device.PC) r.getString(R.string.device_full, pcName) else stop.missingBytes?.takeIf { it > 0 }
             ?.let { r.getString(R.string.pc_disk_full_need, Format.size(it)) } ?: r.getString(R.string.pc_disk_full)
         StopReason.PcNotFound -> if (deviceType == Device.PC) r.getQuantityString(R.plurals.gave_up_waiting, s.notSent, pcName, s.notSent)
         else r.getString(R.string.device_gave_up, pcName, TransferText.arrived(s), TransferText.all(s))
@@ -146,6 +148,8 @@ class TransferWords(private val r: Resources) {
             st is ItemStatus.Saved && TransferText.saved(row, st).let { it != TransferText.Saved.WithoutLocation && it != TransferText.Saved.Renamed } ->
                 r.getString(R.string.row_saved_on, name)
             st is ItemStatus.AlreadyOnPc -> r.getString(R.string.row_already_on, name)
+            st is ItemStatus.NotSent && st.reason is StopReason.DiskFull -> r.getString(R.string.row_not_sent_device_full, name)
+            st is ItemStatus.Failed && (st.reason == FailReason.PcError || st.reason == FailReason.BadRequest) -> r.getString(R.string.row_failed_device, name, st.detail ?: "500")
             st is ItemStatus.NotSent && (st.reason == StopReason.PcNotFound || st.reason == StopReason.Closed) -> r.getString(R.string.row_not_sent_device, name)
             else -> null
         }

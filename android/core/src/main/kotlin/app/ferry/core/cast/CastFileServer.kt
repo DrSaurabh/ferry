@@ -22,7 +22,12 @@ data class CastFile(
     val source: RangeSource,
     val takenMs: Long? = null,
     val sha256: String? = null,
+    /** 2.3 Ph50: works [sha256] out when it is needed: many large files are hashed one by one, each before its own copy. */
+    val hash: (() -> String?)? = null,
 ) {
+    /** The checksum, worked out on the first call (reads the whole file: not on the main thread). */
+    val checked: String? by lazy { sha256 ?: hash?.invoke() }
+
     companion object {
         const val HASH_HEADER = "X-Ferry-Sha256"
     }
@@ -56,7 +61,7 @@ class CastFileServer(
             if (item == null) {
                 res.json(404, """{"result":"error","message":"Not Found"}""")
             } else {
-                val extra = item.sha256?.let { listOf(CastFile.HASH_HEADER to it) } ?: emptyList()
+                val extra = item.checked?.let { listOf(CastFile.HASH_HEADER to it) } ?: emptyList()
                 res.file(req, item.source, item.name, item.mime, extra)
             }
         }

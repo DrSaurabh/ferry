@@ -167,6 +167,32 @@ object CastFiles {
         null
     }
 
+    /**
+     * 2.3 Ph50: a file prepared for sending (location question answered) for a TV that still has 2.2; hashed right before its
+     * own copy ([CastFile.checked]). null if unreadable or too big.
+     */
+    fun copy(cr: ContentResolver, p: PreparedItem): CastFile? {
+        if (p.unreadable) return null
+        return try {
+            val uri = if (p.requireOriginal && Build.VERSION.SDK_INT >= 29) MediaStore.setRequireOriginal(p.uri) else p.uri
+            val size = cr.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L
+            if (size < 0 || size > app.ferry.core.cast.ReceivedFiles.MAX_BYTES) return null
+            val src = ContentRangeSource(cr, uri, size, "$size-copy")
+            val mime = cr.getType(p.uri)?.takeIf { it.contains('/') } ?: "application/octet-stream"
+            CastFile(p.name, mime, src, hash = {
+                try {
+                    sha256(src)
+                } catch (e: IOException) {
+                    AppGraph.log("cast", "can't read the file to copy: $e")
+                    null
+                }
+            })
+        } catch (e: Exception) {
+            AppGraph.log("cast", "can't offer the copy: $e")
+            null
+        }
+    }
+
     fun document(cr: ContentResolver, uri: android.net.Uri): CastFile? = try {
         var name = "document"
         var size = -1L

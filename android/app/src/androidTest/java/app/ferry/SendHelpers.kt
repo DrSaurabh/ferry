@@ -250,7 +250,7 @@ object SendHelpers {
     fun doneTitle(): String {
         val s = AppGraph.transfers.state.value!!
         val w = app.ferry.ui.common.TransferWords(Probe.context.resources)
-        return w.summary(s.summary!!, w.pcName(s))
+        return w.summary(s.summary!!, w.pcName(s), s.deviceType)
     }
 
     /** Long-press on a picker cell (2.2: selects it, P21); stale nodes are looked up again. */

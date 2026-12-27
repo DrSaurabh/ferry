@@ -160,6 +160,46 @@ class CopyToTvTest {
         }
     }
 
+    /**
+     * 2.3 Ph50 (design §1.5, §2.4): a TV that still has 2.2 (it answers no `info`) behind the same button: "Send 2 to Loopback
+     * TV" copies both photos, one after the other, as they are. The Send tab's target, not the controller's TV, says where.
+     */
+    @Test
+    fun theSendButtonCopiesToATvWith22() {
+        if (AppGraph.isTv) return
+        launch().use { sc ->
+            dir.deleteRecursively()
+            TvCopy.resetForTest()
+            PhoneNav.waitSend(sc)
+            val names = listOf("CAST_1.jpg", "CAST_2.jpg")
+            val picks = names.map { CastHelpers.pick(it, false) }
+            val tv = app.ferry.core.device.Device(app.ferry.core.device.DeviceKey(null, "Loopback TV"), "tv", CastHelpers.loopback.host, CastHelpers.loopback.port, "2.2.371", emptyList())
+            assertTrue(tv.byCopy)
+            val vm = PhoneNav.picker(sc)
+            SendHelpers.waitUntil("the photos are in the grid", 30_000) { picks.all { it.id in vm.library.value.byId } }
+            sc.onActivity { a ->
+                androidx.lifecycle.ViewModelProvider(a)[app.ferry.ui.phone.send.SendToViewModel::class.java].choose(tv)
+                vm.selectAll(picks.map { it.id }, true, "test")
+            }
+            PhoneNav.waitSelection(sc, *names.toTypedArray())
+            val send = ctx.getString(app.ferry.R.string.picker_send_n_to, 2, "Loopback TV")
+            SendHelpers.waitText(send, 10_000)
+            SendHelpers.tapUntil(send, androidx.test.uiautomator.By.text(send), androidx.test.uiautomator.UiSelector().text(send)) { AppGraph.casting.session.value?.count == 2 }
+            SendHelpers.waitUntil("both copied", 60_000) { AppGraph.casting.session.value?.phase == CastPhase.Ended }
+            val s = AppGraph.casting.session.value!!
+            Probe.record("copy_send_button", "problem=${s.problem} copied=${s.copied} of ${s.count}")
+            assertEquals(null, s.problem)
+            assertEquals(2, s.copied)
+            for ((n, p) in names.zip(picks)) {
+                val uri = android.content.ContentUris.withAppendedId(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, p.id)
+                assertArrayEquals(n, ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }, File(dir, n).readBytes())
+            }
+            assertEquals("the TV tab shows how it went", app.ferry.ui.nav.Tab.Tv, PhoneNav.tab(sc))
+            SendHelpers.waitText(ctx.resources.getQuantityString(app.ferry.R.plurals.copy_done_n, 2, 2), 10_000)
+            assertEquals("no run", 0, AppGraph.transfers.runs.value.size)
+        }
+    }
+
     /** B7 (CS209, CO204): while a copy runs, a cast asks first; "Keep copying" keeps it, "Stop the copy" starts the cast. */
     @Test
     fun aRunningCopyIsNotEndedWithoutAsking() {

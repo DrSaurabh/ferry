@@ -152,17 +152,26 @@ object SendTarget {
     }
 }
 
-/** "To: Home-PC › Ferry inbox ▾" (design §3 top row); hidden for a 2.1 PC or without a PC. */
+/**
+ * "To: Home-PC › Ferry inbox ▾" (design §3 top row). 2.3 Ph50 (design §1.5): always there, it opens **Send to**. [away] = the
+ * name of the phone or TV that is chosen, or of a PC that is being connected to; else the PC in use with its folder (a 2.1 PC
+ * takes none), or the one that is being looked for.
+ */
 @Composable
-fun DestinationChip(conn: ConnectionState, chosen: FsLoc, onOpen: () -> Unit) {
-    val c = conn as? ConnectionState.Connected ?: return
-    if (SendTarget.api(conn) == null) return
+fun DestinationChip(conn: ConnectionState, chosen: FsLoc, away: String?, modifier: Modifier = Modifier, onOpen: () -> Unit) {
+    val pc = conn as? ConnectionState.Connected
     val label = SendTarget.label(chosen, stringResource(R.string.dest_inbox), stringResource(R.string.dest_outbox))
+    val to = when {
+        away != null -> away
+        pc == null -> (AppGraph.prefs.chosenName ?: AppGraph.prefs.lastPcName)?.ifBlank { null } ?: stringResource(R.string.your_pc)
+        SendTarget.api(conn) == null -> pc.name
+        else -> SendDest.chipText(pc.name, chosen, label)
+    }
     FerryChip(
-        selected = !SendDest.isInbox(chosen),
+        selected = away != null || (pc != null && !SendDest.isInbox(chosen)),
         onClick = onClickLogged("send.dest") { onOpen() },
-        label = stringResource(R.string.dest_chip, SendDest.chipText(c.name, chosen, label)) + " ▾",
-        modifier = Modifier.testTag("dest-chip"),
+        label = stringResource(R.string.dest_chip, to) + " ▾",
+        modifier = modifier.testTag("dest-chip"),
     )
 }
 

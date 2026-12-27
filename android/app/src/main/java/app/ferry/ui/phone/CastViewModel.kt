@@ -10,7 +10,9 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ferry.core.device.DeviceKey
+import app.ferry.core.device.Device
 import app.ferry.core.device.DeviceId
+import app.ferry.media.Prepared
 import app.ferry.AppGraph
 import app.ferry.R
 import app.ferry.cast.CastPhase
@@ -348,6 +350,24 @@ class CastViewModel : ViewModel() {
                 return@launch
             }
             begin(ctx, CastPlan(tv.hp, tv.name, CastRequest.COPY, listOf(f), 5_000, tv.id)) { }
+        }
+    }
+
+    /**
+     * 2.3 Ph50 (design §2.4): Send to a TV that still has 2.2: today's copy for each file, one after the other (it takes no
+     * more at once), each with its checksum. [onStarted] is not called when a running copy goes on instead.
+     */
+    fun startCopies(ctx: Context, tv: Device, p: Prepared, onStarted: () -> Unit) {
+        val app = ctx.applicationContext
+        viewModelScope.launch {
+            val files = withContext(Dispatchers.IO) { p.items.mapNotNull { CastFiles.copy(app.contentResolver, it) } }
+            if (files.size < p.items.size) Toast.makeText(app, app.resources.getQuantityString(R.plurals.copy_left_out, p.items.size - files.size, p.items.size - files.size), Toast.LENGTH_LONG).show()
+            if (files.isEmpty()) return@launch
+            val at = TvChoice(tv.address, tv.key.name.ifBlank { tv.host }, tv.key.id)
+            begin(ctx, CastPlan(at.hp, at.name, CastRequest.COPY, files, 5_000, at.id)) {
+                chosen.value = at // the controller is this TV's
+                onStarted()
+            }
         }
     }
 

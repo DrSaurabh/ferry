@@ -135,7 +135,7 @@ class CastService : Service() {
                 val ip = client.localAddressTowardsTv()
                 val all = plan.files.mapIndexed { i, f -> CastItem(srv.urlFor(i, ip), f.name, f.mime, f.source.length, f.takenMs) }
                 // B7 (CO201): a TV takes 64 KB of JSON (about 340 photos): the first part goes, and the phone says so.
-                val (items, _) = app.ferry.core.cast.TvOpen.window(all, 0)
+                val items = if (plan.kind == CastRequest.COPY) all else app.ferry.core.cast.TvOpen.window(all, 0).first
                 if (items.size < all.size) c.update(id) { it.copy(count = items.size, cut = true) }
                 AppGraph.log("cast", "casting ${plan.kind} ×${items.size} of ${all.size} to ${plan.tvName} at ${plan.tv}, served from $ip:$port")
                 app.ferry.cast.FrontFirst.ensure(client)?.let { AppGraph.log("cast", "Ferry was not in front on the TV: front=$it") } // M201
@@ -151,8 +151,12 @@ class CastService : Service() {
                         return@launch
                     }
                 } else {
-                    if (plan.kind == CastRequest.COPY) copyAfter = (try { client.stateV2().copy?.id } catch (e: IOException) { null }) ?: 0
-                    client.cast(CastRequest(plan.kind, AppGraph.deviceName, plan.intervalMs, 0, items))
+                    if (plan.kind == CastRequest.COPY) {
+                        if (!hashed(id, plan, 0)) return@launch
+                        copyAfter = (try { client.stateV2().copy?.id } catch (e: IOException) { null }) ?: 0
+                    }
+                    // 2.3 Ph50: a TV takes one file to keep at a time; the others follow when it has this one
+                    client.cast(CastRequest(plan.kind, AppGraph.deviceName, plan.intervalMs, 0, if (plan.kind == CastRequest.COPY) items.take(1) else items))
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -173,7 +177,36 @@ class CastService : Service() {
             AppGraph.prefs.rememberTv(plan.tv, plan.tvName, plan.tvId) // for next time [A24]
             c.update(id) { it.copy(phase = CastPhase.Playing) }
             refreshNotification()
-            if (plan.kind == CastRequest.COPY || plan.kind == CopyInfo.INSTALL) followCopy(id, client, copyAfter) else follow(id, client)
+            if (plan.kind == CastRequest.COPY) copyRest(id, plan, client, srv)
+            else if (plan.kind == CopyInfo.INSTALL) followCopy(id, client, copyAfter) else follow(id, client)
+        }
+    }
+
+    /** The checksum of file [n]: a TV keeps a copy only with it. false = it can't be read any more, the session has ended. */
+    private suspend fun hashed(id: Int, plan: CastPlan, n: Int): Boolean {
+        if (plan.files[n].checked != null) return true
+        end(id, CastProblem.CantServe, "copy_failed")
+        return false
+    }
+
+    /** 2.3 Ph50: follows the first copy, then sends and follows the others, one by one. The first that fails ends it. */
+    private suspend fun copyRest(id: Int, plan: CastPlan, client: CastClient, srv: CastFileServer) {
+        for (n in plan.files.indices) {
+            val last = n == plan.files.lastIndex
+            if (!followCopy(id, client, copyAfter, last) || last) return
+            c.update(id) { it.copy(copied = n + 1) }
+            copyAfter = c.session.value?.copy?.id ?: copyAfter
+            if (!hashed(id, plan, n + 1)) return
+            val f = plan.files[n + 1]
+            try {
+                client.cast(CastRequest(plan.kind, AppGraph.deviceName, plan.intervalMs, 0, listOf(CastItem(srv.urlFor(n + 1, client.localAddressTowardsTv()), f.name, f.mime, f.source.length, f.takenMs))))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) { // it was there a second ago: refused, or gone
+                AppGraph.log("cast", "copy ${n + 2} of ${plan.files.size} not taken: $e")
+                end(id, if (e is FerryException.Http) CastProblem.TvRefused else CastProblem.LostTv, "copy_lost")
+                return
+            }
         }
     }
 
@@ -183,8 +216,9 @@ class CastService : Service() {
     /**
      * Ph32 (M2): a copy / Ferry update runs until the TV reports it done (state `copy`, every second); the file server
      * and the Wi-Fi lock stay meanwhile. A TV silent for 30 s → lost; no report of it within 20 s → refused.
+     * true = kept; the session ends with the [last] one.
      */
-    private suspend fun followCopy(id: Int, client: CastClient, after: Int) {
+    private suspend fun followCopy(id: Int, client: CastClient, after: Int, last: Boolean = true): Boolean {
         val t0 = SystemClock.elapsedRealtime()
         val reach = Reachability(t0, LOST_TV_MS)
         locks.acquire(c.scope)
@@ -200,7 +234,7 @@ class CastService : Service() {
                 if (reach.failed(now)) {
                     AppGraph.log("cast", "the TV has not answered for ${LOST_TV_MS / 1000} s during a copy: $e")
                     end(id, CastProblem.LostTv, "lost_tv")
-                    return
+                    return false
                 }
                 continue
             }
@@ -210,7 +244,7 @@ class CastService : Service() {
                 if (now - t0 > COPY_REPORT_MS) {
                     AppGraph.log("cast", "the TV never reported the copy")
                     end(id, CastProblem.TvRefused, "copy_lost")
-                    return
+                    return false
                 }
                 continue
             }
@@ -224,8 +258,11 @@ class CastService : Service() {
                 // M242: the TV's installer waits for the remote's OK (the phone says so).
                 if (cp.state == CopyInfo.INSTALLER) AppGraph.event("remote_needed", "reason" to "installer")
                 val ok = cp.state == CopyInfo.OK || cp.state == CopyInfo.INSTALLER
-                end(id, if (ok) null else CastProblem.CopyFailed, if (ok) "copied" else "copy_failed")
-                return
+                if (!ok || last) {
+                    if (ok) c.update(id) { it.copy(copied = it.count) }
+                    end(id, if (ok) null else CastProblem.CopyFailed, if (ok) "copied" else "copy_failed")
+                }
+                return ok
             }
         }
     }
