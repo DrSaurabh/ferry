@@ -33,6 +33,9 @@ object PageFixtures {
     /** Long enough that the page limit of WebView 69 (2000 pages) is met on the smallest view. */
     fun huge(): String = Text(5).let { t -> doc("<h1>Huge</h1>" + t.ps(5_200)) }
 
+    /** Below 404 pages at 200 % on a TV: the page limit of WebViews 60 to 68 (B628). */
+    fun medium(): String = Text(7).let { t -> doc("<h1>Medium</h1>" + t.ps(120)) }
+
     val names = listOf("chapter", "plain", "short", "longwords", "images", "tables", "rtl", "hostile", "nested", "viewport")
 
     private fun chapters(): Map<String, String> {

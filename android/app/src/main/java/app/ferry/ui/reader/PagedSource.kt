@@ -74,6 +74,7 @@ object ReaderPages {
         " -webkit-column-count: auto !important; column-count: auto !important; -webkit-column-width: auto !important; column-width: auto !important; }\n" +
         "h1, h2, h3, h4, h5, h6 { line-height: 1.25 !important; break-after: avoid; -webkit-column-break-after: avoid; break-inside: avoid; -webkit-column-break-inside: avoid; }\n" +
         "img, svg, video { max-width: 100% !important; max-height: 88vh !important; height: auto !important; object-fit: contain; break-inside: avoid; -webkit-column-break-inside: avoid; }\n" +
+        "video, audio, iframe, embed { display: none !important; }\n" + // never loaded (CSP): no empty boxes (B629)
         "pre, code { white-space: pre-wrap !important; }\n" +
         "tr { break-inside: avoid; -webkit-column-break-inside: avoid; }\n" +
         "a { color: #3DDCFF !important; }\n" +

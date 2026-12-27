@@ -194,8 +194,8 @@ class BarTexts(
 fun BoxScope.ReaderBarView(bar: ReaderBar, t: BarTexts, footer: @Composable () -> Unit) {
     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
         if (bar.open) {
-            Column(Modifier.fillMaxWidth().background(FerryTokens.surfaceContainer).testTag("reader-bar")) {
-                Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outline))
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).testTag("reader-bar")) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
                 Box(Modifier.fillMaxWidth().height(84.dp).padding(horizontal = 48.dp), contentAlignment = Alignment.CenterStart) {
                     if (bar.shown == ReaderBar.Shown.GoTo) GoToSlider(bar, t) else Buttons(bar, t)
                 }
@@ -232,7 +232,7 @@ private fun BarKey(text: String, on: Boolean, tag: String) = Text(
     text, fontSize = 22.sp, fontWeight = FontWeight.Medium, maxLines = 1,
     color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
     modifier = Modifier.scale(if (on) 1.12f else 1f)
-        .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(26.dp))
+        .background(if (on) MaterialTheme.colorScheme.primary else FerryTokens.surfaceContainerHigh, RoundedCornerShape(26.dp))
         .padding(horizontal = 26.dp, vertical = 11.dp).testTag("reader-$tag"),
 )
 
@@ -241,7 +241,7 @@ private fun GoToSlider(bar: ReaderBar, t: BarTexts) {
     val max = remember(bar.shown) { bar.goLimit() }
     Row(Modifier.fillMaxWidth().testTag("reader-slider"), verticalAlignment = Alignment.CenterVertically) {
         Text(t.goTo(bar.goAt), fontSize = 22.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(210.dp))
-        Box(Modifier.weight(1f).height(14.dp).background(MaterialTheme.colorScheme.surfaceVariant, FerryTokens.shapeXl)) {
+        Box(Modifier.weight(1f).height(14.dp).background(FerryTokens.surfaceContainerHigh, FerryTokens.shapeXl)) {
             Box(Modifier.fillMaxWidth(if (max > 0) bar.goAt.toFloat() / max else 0f).fillMaxHeight().background(MaterialTheme.colorScheme.primary, FerryTokens.shapeXl))
         }
         Text(stringResource(R.string.reader_goto_hint), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 24.dp))
@@ -282,7 +282,7 @@ fun PlaceLine(text: String, percent: Int) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, fontSize = 20.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
-        Box(Modifier.weight(1f).padding(horizontal = 20.dp).height(7.dp).background(MaterialTheme.colorScheme.surfaceVariant, FerryTokens.shapeXl)) {
+        Box(Modifier.weight(1f).padding(horizontal = 20.dp).height(7.dp).background(FerryTokens.surfaceContainerHigh, FerryTokens.shapeXl)) {
             Box(Modifier.fillMaxWidth(percent / 100f).fillMaxHeight().background(MaterialTheme.colorScheme.primary, FerryTokens.shapeXl))
         }
         Text("$percent %", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface)

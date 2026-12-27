@@ -49,6 +49,7 @@ class TvReaderKeysTest {
             t.push(screen)
             at("opened", 0, 0)
             assertTrue("the first time: what OK does", AppGraph.prefs.readerHintSeen)
+            Thread.sleep(500) // the picture shows the page faded in; the hint stays for 5 s
             Shots.take("tv-reader-hint")
 
             // Reading: Right, Down, Fast-forward = next; Left, Up, Rewind = previous.

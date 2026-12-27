@@ -261,9 +261,11 @@ class PagingShotsTest {
 
     @Test
     fun largerTextAndBackIsTheSamePicture() {
-        val r = open(session(PageFixtures.book()))
+        // WebViews 60 to 68 put at most min(500, height of the view in CSS px) pages into a chapter (B628): a shorter one there.
+        val book = if (webViewVersion() in 60..68) PageFixtures.book(linkedMapOf("one" to "<html><head/><body><p>one</p></body></html>", "medium" to PageFixtures.medium())) else PageFixtures.book()
+        val r = open(session(book))
         main { r.chapter(1, "test") }
-        ready("plain")
+        ready("the long chapter")
         val n = main { r.pages }
         go(n * 2 / 5)
         val page = main { r.page }
@@ -298,10 +300,12 @@ class PagingShotsTest {
         assertTrue("everything else 404: $served", served.filter { it.second != 200 }.all { it.second == 404 })
     }
 
+    private fun webViewVersion(): Int = main { WebView(frame.context).run { settings.userAgentString.also { destroy() } } }.let { Regex("Chrome/(\\d+)").find(it)!!.groupValues[1].toInt() }
+
     /** WebView 69 (API 28, Fire OS 7's level) stops at 2000 pages in a chapter: it is then scrolled as in 2.2. */
     @Test
     fun aChapterBeyondThePageLimitIsScrolled() {
-        val version = main { WebView(frame.context).run { settings.userAgentString.also { destroy() } } }.let { Regex("Chrome/(\\d+)").find(it)!!.groupValues[1].toInt() }
+        val version = webViewVersion()
         if (version !in 60..79) return Probe.record("paging_limit", "not tried on WebView $version")
         val r = open(session(PageFixtures.book(linkedMapOf("huge" to PageFixtures.huge(), "two" to "<html><head/><body><p>two</p></body></html>"))))
         main { r.setZoom(200, "test") }
