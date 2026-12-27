@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.ferry.ui.nav.Screen
-import app.ferry.ui.reader.DocRef
+import app.ferry.core.reader.DocRef
 import app.ferry.AppGraph
 import app.ferry.R
 import app.ferry.core.files.FileTypes

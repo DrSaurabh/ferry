@@ -38,7 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
-import app.ferry.ui.reader.DocRef
+import app.ferry.core.reader.DocRef
 import app.ferry.ui.theme.FerryTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

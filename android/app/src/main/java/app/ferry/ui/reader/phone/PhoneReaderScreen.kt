@@ -78,7 +78,7 @@ import app.ferry.ui.phone.pc.LookViewModel
 import app.ferry.ui.phone.pc.PcExplorer
 import app.ferry.ui.phone.pc.looked
 import app.ferry.ui.reader.BookLoader
-import app.ferry.ui.reader.DocRef
+import app.ferry.core.reader.DocRef
 import app.ferry.ui.reader.PagedReader
 import app.ferry.ui.reader.PagedSource
 import app.ferry.ui.reader.PagedUi

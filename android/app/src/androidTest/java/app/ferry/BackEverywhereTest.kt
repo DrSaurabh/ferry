@@ -100,7 +100,7 @@ class BackEverywhereTest {
 
             // ---- 2.3 Ph57: the reader (a text that is in the cache): ← and the system Back lead to where it was opened.
             val part = AppGraph.docs.newPart().apply { writeText("Ferry reads this.\n") }
-            val doc = AppGraph.docs.keep(part, app.ferry.ui.reader.DocRef("back.txt", part.length(), key = Probe.sha256(part.readBytes())))
+            val doc = AppGraph.docs.keep(part, app.ferry.core.reader.DocRef("back.txt", part.length(), key = Probe.sha256(part.readBytes())))
             for (how in listOf("top", "system")) {
                 sc.onActivity { it.nav!!.push(Screen.Reader(doc)) }
                 SendHelpers.waitUntil("the text is shown", 30_000) { app.ferry.ui.reader.phone.PhoneReaderProbe.ready }

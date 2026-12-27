@@ -4,7 +4,7 @@ import app.ferry.core.device.DeviceKey
 import app.ferry.core.fs.FsLoc
 import app.ferry.ui.reader.DocCache
 import app.ferry.ui.reader.DocCacheRule
-import app.ferry.ui.reader.DocRef
+import app.ferry.core.reader.DocRef
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

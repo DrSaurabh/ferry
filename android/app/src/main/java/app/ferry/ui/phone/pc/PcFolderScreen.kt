@@ -55,7 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.ferry.core.device.DeviceKey
 import app.ferry.core.files.FileTypes
-import app.ferry.ui.reader.DocRef
+import app.ferry.core.reader.DocRef
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.ferry.AppGraph

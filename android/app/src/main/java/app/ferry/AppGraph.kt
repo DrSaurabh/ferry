@@ -57,6 +57,7 @@ import app.ferry.core.model.OutboxList
 import app.ferry.install.ApkCheck
 import app.ferry.install.AppUpdater
 import app.ferry.media.DownloadSinks
+import app.ferry.ui.reader.DocCache
 import kotlinx.coroutines.CancellationException
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -369,7 +370,7 @@ object AppGraph {
             // B7 (CO206, CS210): copies and books that a killed Ferry or a power cut left half done.
             val parts = StaleFiles.deleteParts(ReceivedFiles.dir(app.filesDir), ".copy-", now) +
                 StaleFiles.deleteParts(File(app.cacheDir, "books"), "download-", now) +
-                StaleFiles.deleteParts(docs.dir, app.ferry.ui.reader.DocCache.PART, now)
+                StaleFiles.deleteParts(docs.dir, DocCache.PART, now)
             if (parts > 0) log("cleanup", "deleted $parts unfinished download(s)")
             Unit
         }
@@ -378,7 +379,7 @@ object AppGraph {
     /** TV video positions (Ph8b, design §5.2). */
     val resume: ResumeStore by lazy { ResumeStore(app) }
     /** 2.3 (Ph57, design §9): the documents this phone has looked at last. */
-    val docs: app.ferry.ui.reader.DocCache by lazy { app.ferry.ui.reader.DocCache(File(app.cacheDir, "reading")) { log("reader", it) } }
+    val docs: DocCache by lazy { DocCache(File(app.cacheDir, "reading")) { log("reader", it) } }
     /** Reading places (Ph30: EPUB on the TV; 2.3: all documents, the phone's too). */
     val books: BookStore by lazy { BookStore(app) }
 

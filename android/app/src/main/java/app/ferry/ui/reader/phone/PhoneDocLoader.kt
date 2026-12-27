@@ -16,7 +16,7 @@ import app.ferry.core.net.FerryException
 import app.ferry.core.net.HashWait
 import app.ferry.ui.reader.BookLoader
 import app.ferry.ui.reader.DocCache
-import app.ferry.ui.reader.DocRef
+import app.ferry.core.reader.DocRef
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
