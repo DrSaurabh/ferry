@@ -1,4 +1,4 @@
-Status: open
+Status: done
 
 # Ph49b · Choices by id, Save to phone bound
 
@@ -50,3 +50,8 @@ Started 2026-12-26 08:25 UTC; the first agent was cut off at about 09:30, taken 
 | Run | Commit | Result |
 |---|---|---|
 | android 51923679750 | ff61d1e | green (attempt 2; `SaveStaysWithItsPcTest`, `SendStaysWithItsPcTest`, `SendRunsTest`, update walk) |
+| android 51954462463 `[emu]`, pc 51954462483 | 71cdfed (with Ph43) | all six emulator suites and pc green, first attempt; `core-jvm (windows-latest)` red: `twentyAtOnceNothingMixed` (the test's own connect timed out) and `silentStallIsNoticedAndRecovered` |
+| wincheck 51955687382 | throw-away branch `ph49b-wincheck` | seven times this tree: all green; seven times the tree before this phase: 3 red, each time another test. So the Windows runner, not this phase |
+| android 51957533761 `[emu]` | 80d308e (with Ph48) | green, all jobs |
+
+**Checkpoint §6.1 / CP304 (coordinator, 27 Dec):** yes. `SendStaysWithItsPcTest`, `SaveStaysWithItsPcTest` green in 51923679750, 51954462463 and 51957533761; the three photos waiting in 2.2.371 arrive after the update (`update_from_22` PASS on the phone, 51957533761).
