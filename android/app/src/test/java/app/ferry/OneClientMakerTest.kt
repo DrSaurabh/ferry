@@ -16,7 +16,12 @@ class OneClientMakerTest {
     @Test fun clientsAreMadeInAppGraphOnly() = assertEquals(listOf("AppGraph.kt"), places("FerryClient"))
 
     @Test fun enginesAreMadeForATarget() {
-        assertEquals(listOf("SendRuns.kt"), places("UploadEngine"))
+        // 2.3 Ph54: the TV sends one file of its own; no queue, no background, so not through SendRuns
+        assertEquals(setOf("SendRuns.kt", "TvSend.kt"), places("UploadEngine").toSet())
+        assertEquals(2, places("UploadEngine").size)
+        val tv = files.first { it.name == "TvSend.kt" }.readText()
+        assertTrue("to the device that was picked, by its key", tv.contains("target = UploadTarget(to.key, ") && tv.contains("AppGraph.devices.bind(to.key, ") && tv.contains("AppGraph.devices.find(to.key)"))
+        assertTrue("never to the chosen PC", !tv.contains("connection.api") && !tv.contains("pcTarget"))
         assertTrue(files.first { it.name == "SendRuns.kt" }.readText().contains("target = to)"))
     }
 
