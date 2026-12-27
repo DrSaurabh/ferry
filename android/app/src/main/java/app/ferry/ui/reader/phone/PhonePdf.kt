@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -153,7 +154,9 @@ fun PhonePdf(st: PdfState, spoken: Modifier, onTap: (Float) -> Unit) {
         }
     }
     Box(Modifier.fillMaxSize().then(spoken).testTag("reader-pdf")) {
-        HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1, key = { it }) { i ->
+        // As in a book (PhonePages): a fifth of the page is enough. The pager's own rule is half a page unless the finger is quick.
+        val fling = PagerDefaults.flingBehavior(pager, snapPositionalThreshold = FAR)
+        HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1, flingBehavior = fling, key = { it }) { i ->
             PdfSheet(st, i, i == pager.settledPage, onTap)
         }
     }

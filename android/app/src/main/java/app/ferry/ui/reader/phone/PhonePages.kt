@@ -49,8 +49,8 @@ private const val LINK_MS = 90L
 /** Longer than this is no tap. */
 private const val HOLD_MS = 600L
 
-/** What a drag does when the finger leaves: a fifth of the page, or a quick one. */
-private const val FAR = 0.2f
+/** What a drag does when the finger leaves: a fifth of the page (a PDF's, too), or a quick one. */
+internal const val FAR = 0.2f
 private val QUICK = 400.dp
 
 /**

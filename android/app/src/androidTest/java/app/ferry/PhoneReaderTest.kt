@@ -200,6 +200,13 @@ class PhoneReaderTest {
         }
         Thread.sleep(1_000)
         assertEquals(5, p.page)
+        // as in a book: a slow finger turns after a fifth of the page, and not after less
+        d.swipe(d.displayWidth * 4 / 5, y, d.displayWidth / 2, y, 100)
+        SendHelpers.waitUntil("a slow swipe: page 6", 10_000) { p.page == 6 }
+        SendHelpers.settle()
+        d.swipe(d.displayWidth * 4 / 5, y, d.displayWidth * 7 / 10, y, 100)
+        Thread.sleep(1_000)
+        assertEquals("a tenth of the page turns nothing", 6, p.page)
         sc.onActivity { p.goTo(2, "test") }
         SendHelpers.waitUntil("page 2 again", 10_000) { p.page == 2 }
         tapAt(0.15f)
