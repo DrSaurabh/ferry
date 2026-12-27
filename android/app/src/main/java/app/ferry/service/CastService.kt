@@ -170,8 +170,7 @@ class CastService : Service() {
                 return@launch
             }
             c.client = client
-            AppGraph.prefs.lastTv = plan.tv // remembered for next time [A24]
-            AppGraph.prefs.lastTvName = plan.tvName
+            AppGraph.prefs.rememberTv(plan.tv, plan.tvName, plan.tvId) // for next time [A24]
             c.update(id) { it.copy(phase = CastPhase.Playing) }
             refreshNotification()
             if (plan.kind == CastRequest.COPY || plan.kind == CopyInfo.INSTALL) followCopy(id, client, copyAfter) else follow(id, client)

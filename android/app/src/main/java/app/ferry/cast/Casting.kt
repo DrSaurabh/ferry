@@ -42,7 +42,9 @@ data class CastSession(
 )
 
 /** What the picker hands to CastService (in-process, like the send hand-over [CP8]). */
-class CastPlan(val tv: HostPort, val tvName: String, val kind: String, val files: List<CastFile>, val intervalMs: Long)
+class CastPlan(val tv: HostPort, val tvName: String, val kind: String, val files: List<CastFile>, val intervalMs: Long,
+    /** 2.3: the TV's id, if it has told one (remembered with its name and address). */
+    val tvId: String? = null)
 
 /**
  * The process-wide cast state (`AppGraph.cast` of the plan, `AppGraph.casting` here): the current [session] for the

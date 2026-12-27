@@ -60,7 +60,11 @@ class PhoneShareTest {
             cr.query(base, arrayOf("_id", "_display_name", "_size", "date_modified"), null, null, null)?.use { c ->
                 while (c.moveToNext()) {
                     val uri = android.content.ContentUris.withAppendedId(base, c.getLong(0))
-                    val sha = cr.openInputStream(uri)!!.use { app.ferry.core.files.FreeNames.sha256(it) }
+                    val sha = try {
+                        cr.openInputStream(uri)!!.use { app.ferry.core.files.FreeNames.sha256(it) }
+                    } catch (e: java.io.FileNotFoundException) {
+                        throw AssertionError("an earlier class left a row without a file in the gallery: ${c.getString(1)}", e)
+                    }
                     out["$uri"] = "${c.getString(1)} ${c.getLong(2)} ${c.getLong(3)} $sha"
                 }
             }
@@ -100,7 +104,7 @@ class PhoneShareTest {
             assertTrue(info.freeBytes!! > 0)
             AppGraph.network.chosen.value?.ipv4?.hostAddress?.let { own -> assertEquals(200, ShareClient.get("info", own).code) }
             val roots = FerryJson.decodeFromString(FsRoots.serializer(), ShareClient.get("fs/roots").body)
-            assertEquals("only what works is offered", listOf("photos"), roots.roots.map { it.id })
+            assertEquals("only what works is offered", listOf("photos", "downloads"), roots.roots.map { it.id })
 
             // H242: the screen stays on while somebody uses the phone, and not longer
             val on = AtomicReference<Boolean>()

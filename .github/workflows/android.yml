@@ -1,10 +1,10 @@
 # Ferry Android CI (plan §5.2). NEVER rename this file: versionCode = 20000 + its run number [H26].
 # Branch pushes run the fast jobs only; emulator suites run on main, on a manual run, or on a branch
-# when the head commit message carries [emu] / [emu:phone] / [emu:tv] / [emu:api25] / [emu:tv28] / [emu:phone36] / [emu:api29] [H28] [CP18].
+# when the head commit message carries [emu] / [emu:phone] (both halves) / [emu:phone2] / [emu:tv] / [emu:api25] / [emu:tv28] / [emu:phone36] / [emu:api29] [H28] [CP18].
 # Ph21d: the phone and TV suites end with the 2.2.371 → 2.3 update job (Ph37, CP314; needs the release Ferry.apk and
 # the branch snapshot/dist-2.2.371); `emulator-tv28` (API 28 TV, CP208) counts for the verified zip (CP232).
-# On main, `package` builds the PC zip with the APK (artifact Ferry-2.3.<n>, or -UNVERIFIED unless all four
-# emulator suites passed [CP19, CP232]) and `dist` commits a verified zip + APK to the orphan branch `dist` (B38).
+# On main, `package` builds the PC zip with the APK (artifact Ferry-2.3.<n>, or -UNVERIFIED unless all gating
+# emulator suites passed [CP19, CP232, CP323]) and `dist` commits a verified zip + APK to the orphan branch `dist` (B38).
 # B441 (Ph37): every attempt of an emulator job has a limit of its own (`timeout` inside the emulator, a little more for
 # the whole step), so a hanging adb costs one attempt and not the job.
 # B440 (Ph37): `[only:update]` next to an emulator tag runs only the update step of that suite, for work on it; branches
@@ -214,6 +214,95 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: screenshots-phone, path: ci-out/*/screenshots/, if-no-files-found: ignore }
+
+  emulator-phone2:
+    # Ph48 (CP323): the second half of the phone suite (suites/phone2.txt: this phone and other devices, two targets), because one
+    # attempt had come to 34 of its 36 minutes. Gates like the first; starts with it.
+    needs: app-build
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+      || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","phone"]'), inputs.emulators))
+      || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[emu]')
+          || contains(github.event.head_commit.message, '[emu:phone]') || contains(github.event.head_commit.message, '[emu:phone2]')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: ferry-test-apks, path: apks }
+      - name: Free disk space
+        run: |
+          df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/local/share/powershell /usr/share/swift /opt/hostedtoolcache/CodeQL
+          df -h / | tail -1
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-34-google_apis-x86_64-v2
+      - name: Create AVD snapshot
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2.33.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: sleep 45 && echo "AVD snapshot created (after 45 s to settle)"
+      - name: Phone suite, second half (attempt 1)
+        id: try1
+        continue-on-error: true
+        timeout-minutes: 30
+        uses: reactivecircus/android-emulator-runner@v2.33.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save
+          script: timeout -k 30 24m bash android/ci/run_instrumented.sh phone2 1
+      - name: Clear the way for attempt 2
+        if: steps.try1.outcome == 'failure'
+        run: set +e; pkill -9 qemu-system; pkill -9 crashpad; pkill -9 -x adb; pkill -9 -f 'ferry.py --no-open'; true
+      - name: Phone suite, second half (attempt 2)
+        id: try2
+        if: steps.try1.outcome == 'failure'
+        continue-on-error: true
+        timeout-minutes: 30
+        uses: reactivecircus/android-emulator-runner@v2.33.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save -no-snapshot-load
+          script: timeout -k 30 24m bash android/ci/run_instrumented.sh phone2 2
+      - name: Result
+        if: steps.try1.outcome == 'failure' && steps.try2.outcome != 'success'
+        run: exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: instrumented-phone2, path: ci-out/, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots-phone2, path: ci-out/*/screenshots/, if-no-files-found: ignore }
 
   emulator-tv:
     needs: app-build
@@ -622,7 +711,7 @@ jobs:
 
   package:
     # The user zip (plan §5.2, §5.3) [B25] [CP7] [CP19]: main only; waits for every job and reads their results.
-    needs: [core-jvm, app-build, emulator-phone, emulator-tv, emulator-api25, emulator-tv28]
+    needs: [core-jvm, app-build, emulator-phone, emulator-phone2, emulator-tv, emulator-api25, emulator-tv28]
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.core-jvm.result == 'success' && needs.app-build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -651,13 +740,14 @@ jobs:
       - name: Build Ferry-Guide.html
         env:
           PHONE: ${{ needs.emulator-phone.result }}
+          PHONE2: ${{ needs.emulator-phone2.result }}
           TV: ${{ needs.emulator-tv.result }}
           API25: ${{ needs.emulator-api25.result }}
           TV28: ${{ needs.emulator-tv28.result }}
         run: |
           mkdir -p shots
           ALLOW=""
-          if [ "$PHONE" != success ] || [ "$TV" != success ] || [ "$API25" != success ] || [ "$TV28" != success ]; then ALLOW="--allow-missing"; fi
+          if [ "$PHONE" != success ] || [ "$PHONE2" != success ] || [ "$TV" != success ] || [ "$API25" != success ] || [ "$TV28" != success ]; then ALLOW="--allow-missing"; fi
           python tools/build_guide.py docs/guide/guide.md --shots shots --out pc/Ferry-Guide.html $ALLOW
       # 2.2 (CP211, CP231): the user zip is the 2.2 layout since Ph26c (B333): embeddable Python pinned by SHA-256,
       # cached by it; package-win installs it on Windows before dist may publish it.
@@ -670,6 +760,7 @@ jobs:
         id: zip
         env:
           PHONE: ${{ needs.emulator-phone.result }}
+          PHONE2: ${{ needs.emulator-phone2.result }}
           TV: ${{ needs.emulator-tv.result }}
           API25: ${{ needs.emulator-api25.result }}
           TV28: ${{ needs.emulator-tv28.result }}
@@ -678,7 +769,7 @@ jobs:
           python pc/tools/package.py --app-dir pc/app --out dist --guide pc/Ferry-Guide.html
           ZIP=$(ls dist/Ferry-*.zip)
           VER=${ZIP#dist/Ferry-}; VER=${VER%.zip}
-          if [ "$PHONE" = success ] && [ "$TV" = success ] && [ "$API25" = success ] && [ "$TV28" = success ]; then
+          if [ "$PHONE" = success ] && [ "$PHONE2" = success ] && [ "$TV" = success ] && [ "$API25" = success ] && [ "$TV28" = success ]; then
             SUFFIX=""; VERIFIED=true
           else
             SUFFIX="-UNVERIFIED"; VERIFIED=false
@@ -688,7 +779,7 @@ jobs:
           unzip -l "$ZIP" | grep -v "/runtime/"
           {
             echo "### Ferry-$VER$SUFFIX"
-            echo "emulator-phone: $PHONE · emulator-tv: $TV · emulator-api25: $API25 · emulator-tv28: $TV28"
+            echo "emulator-phone: $PHONE · emulator-phone2: $PHONE2 · emulator-tv: $TV · emulator-api25: $API25 · emulator-tv28: $TV28"
             if [ -n "$SUFFIX" ]; then echo "**Not verified: do not give this zip to the user [H29].**"; fi
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4

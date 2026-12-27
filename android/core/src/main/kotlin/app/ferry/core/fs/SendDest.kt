@@ -1,5 +1,8 @@
 package app.ferry.core.fs
 
+import app.ferry.core.device.Choices
+import app.ferry.core.device.DeviceId
+import app.ferry.core.device.DeviceKey
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -8,7 +11,7 @@ import java.util.TimeZone
 
 /**
  * 2.2 Ph27b (X3, M3, M234; design §3.4, §8.3): the Send tab's destination, pure so `DestPrefsTest` covers it.
- * The phone remembers the last used folder **per PC** (prefs value = JSON map PC name → [FsLoc]); initially and for
+ * The phone remembers the last used folder **per PC** (prefs value = JSON map PC id, in 2.2 its name → [FsLoc]); initially and for
  * an unknown PC it is the Ferry inbox (`root: "inbox"`, no parts). A 2.1 PC (no `dest` capability, M223) always gets
  * the inbox (the request carries no `root`).
  */
@@ -32,8 +35,27 @@ object SendDest {
 
     fun encode(map: Map<String, FsLoc>): String = json.encodeToString(mapSer, map)
 
-    /** The remembered folder for [pc] (its name), else the inbox. */
+    /** The remembered folder for [pc] (its id, or the name of a 2.2 PC), else the inbox. */
     fun remembered(stored: String?, pc: String?): FsLoc = pc?.let { decode(stored)[it] } ?: INBOX
+
+    /** 2.3 (design §1.4): the folder of the PC [pc]: under its id, or still under its name (2.2; [moved] comes a moment later). */
+    fun remembered(stored: String?, pc: DeviceKey?): FsLoc {
+        val map = decode(stored)
+        if (pc?.id != null) return Choices.migrateDest(map, pc)[pc.id] ?: INBOX
+        return map.entries.firstOrNull { pc != null && isName(it.key, pc) }?.value ?: INBOX
+    }
+
+    /** As [remember], under the PC's id; a 2.2 PC has only its name. */
+    fun remember(stored: String?, pc: DeviceKey, loc: FsLoc): String =
+        remember(encode(Choices.migrateDest(decode(stored), pc).filterKeys { pc.id != null || !isName(it, pc) }), pc.id ?: pc.name, loc)
+
+    /** The new prefs value when [pc] has answered and its folder was kept under its name so far; null = nothing to move. */
+    fun moved(stored: String?, pc: DeviceKey): String? {
+        val map = decode(stored)
+        return Choices.migrateDest(map, pc).takeIf { it != map }?.let(::encode)
+    }
+
+    private fun isName(key: String, pc: DeviceKey) = !DeviceId.ok(key) && pc.fits(null, key)
 
     /** The new prefs value after sending to [loc] on [pc]; the most recent PC goes last, oldest dropped past [MAX_PCS]. */
     fun remember(stored: String?, pc: String, loc: FsLoc): String {

@@ -67,7 +67,7 @@ class SendToFolderTest {
             SendHelpers.waitConnected()
             PhoneNav.waitSend(sc)
             val pcName = (AppGraph.connection.state.value as ConnectionState.Connected).name
-            assertEquals(SendDest.INBOX, SendTarget.chosen(pcName))
+            assertEquals(SendDest.INBOX, SendTarget.chosen((AppGraph.connection.state.value as ConnectionState.Connected).key))
             val chip = ctx.getString(R.string.dest_chip, "$pcName › " + ctx.getString(R.string.dest_inbox)) + " ▾"
             SendHelpers.waitText(chip, 15_000)
             SendHelpers.settle()
@@ -102,7 +102,7 @@ class SendToFolderTest {
             // ---- Send here (the button): chip + memory per PC; the chooser closes.
             val button = ctx.getString(R.string.dest_send_here)
             tapNth(button, upper = false) { !DestProbe.chooserOpen }
-            assertEquals(made, SendTarget.chosen(pcName))
+            assertEquals(made, SendTarget.chosen((AppGraph.connection.state.value as ConnectionState.Connected).key))
             assertTrue(SendHelpers.logged("dest root=T depth=2 result=chosen"))
             SendHelpers.waitText(ctx.getString(R.string.dest_chip, "$pcName › $today") + " ▾", 10_000)
 
@@ -153,13 +153,14 @@ class SendToFolderTest {
             PhoneNav.waitSend(sc)
             (AppGraph.connection.state.value as ConnectionState.Connected).name
         }
+        // as 2.2 kept it, by the PC's name: the first answer moves it to the id (2.3, design §1.4)
         AppGraph.prefs.sendDest = SendDest.remember(null, pcName, FsLoc("T", listOf("Gone folder")))
         LaunchHelpers.launch().use { sc ->
             SendHelpers.waitConnected()
             PhoneNav.waitSend(sc)
             SendHelpers.waitText(ctx.getString(R.string.dest_fallback_note), 20_000)
             SendHelpers.waitText(ctx.getString(R.string.dest_chip, "$pcName › " + ctx.getString(R.string.dest_inbox)) + " ▾", 10_000)
-            assertEquals(SendDest.INBOX, SendTarget.chosen(pcName))
+            assertEquals(SendDest.INBOX, SendTarget.chosen((AppGraph.connection.state.value as ConnectionState.Connected).key))
             assertTrue(SendHelpers.logged("dest root=T depth=1 result=fallback fallback=inbox reason=gone"))
         }
     }

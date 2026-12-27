@@ -27,6 +27,11 @@ import java.util.concurrent.atomic.AtomicInteger
 class FakeDownloadApi(private val content: (String) -> ByteArray) : FerryApi {
     override val base = HostPort("10.0.0.9")
 
+    /** 2.3: what its `info` says it is. */
+    @Volatile var id: String? = null
+    @Volatile var name = "FAKE-PC"
+    @Volatile var type = "pc"
+
     /** One attempt's behaviour. */
     class Plan(
         /** Content-Length the "PC" announces (null = the right one). */
@@ -56,7 +61,7 @@ class FakeDownloadApi(private val content: (String) -> ByteArray) : FerryApi {
         infoCalls.incrementAndGet()
         delay(5)
         if (!reachable) throw FerryException.Unreachable(ConnectException("fake: unreachable"))
-        return PcInfo(app = "ferry", protocol = 2, name = "FAKE-PC")
+        return PcInfo(app = "ferry", protocol = 2, name = name, deviceType = type, id = id)
     }
 
     override suspend fun download(urlPath: String, expectedSize: Long, sink: DownloadSink, onProgress: (Long) -> Unit): String {
@@ -124,6 +129,10 @@ class FakeDownloadApi(private val content: (String) -> ByteArray) : FerryApi {
         return fsHash?.invoke(loc)
     }
 }
+
+/** The device of a fake that says nothing about itself. */
+val FAKE_PC = app.ferry.core.device.DeviceKey(null, "FAKE-PC")
+val FROM_OUTBOX = DownloadQueue.Source.Outbox(FAKE_PC)
 
 /** Records every call in order; checks the contract [PB17] on the way. */
 class RecordingSink(val label: String, private val events: MutableList<String>) : DownloadSink {

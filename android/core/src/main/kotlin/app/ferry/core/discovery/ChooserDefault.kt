@@ -13,6 +13,11 @@ object ChooserDefault {
         return found.firstOrNull { key(it) == remembered }
     }
 
+    /** 2.3 (design §1.1): equal names are allowed; only then the end of the address tells the rows apart. */
+    fun <T> labels(found: List<T>, name: (T) -> String, host: (T) -> String): List<String> = found.map { t ->
+        if (found.count { name(it) == name(t) } < 2) name(t) else "${name(t)} · .${host(t).substringAfterLast('.')}"
+    }
+
     /** The chip shows "▾" and opens the chooser on tap only when there is something to choose. */
     fun <T> showsChooser(found: List<T>): Boolean = found.size > 1
 

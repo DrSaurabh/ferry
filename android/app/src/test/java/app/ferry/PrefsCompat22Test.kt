@@ -81,6 +81,21 @@ class PrefsCompat22Test {
         assertEquals(8765, app.ferry.core.HostPort.parse(value("last_pc"))?.port)
     }
 
+    /** Ph49b (design §1.4): the folder 2.2 kept by the PC's name is the one of its id from the first answer on. */
+    @Test fun theChoicesOf22MoveToTheId() {
+        val pc = DeviceKey("0123456789abcdef", value("chosen_pc_name"))
+        val photos = FsLoc("pictures", listOf("Urlaub 2026", "Tag 1"))
+        val moved = SendDest.moved(value("send_dest"), pc)!!
+        assertEquals(mapOf("OFFICE" to SendDest.INBOX, pc.id!! to photos), SendDest.decode(moved))
+        assertEquals("the PC gets another name", photos, SendDest.remembered(moved, pc.copy(name = "Study")))
+        // new keys beside 2.2's, which keep their meaning; 2.2 wrote none of them
+        val prefs = src("data/Prefs.kt")
+        for (k in listOf("chosen_pc_id", "last_tv_id", "fs_last_device")) {
+            assertTrue(k, prefs.contains("= \"$k\"") && prefs22.none { it.jsonObject.text("key") == k })
+        }
+        assertTrue("moved when the PC answers", src("AppGraph.kt").substringAfter("onConnected = {").substringBefore("open = open").contains("SendDest.moved(prefs.sendDest, pc)"))
+    }
+
     /** Ph45: the id is new, made once, and survives `clear()` like the install id; 2.2 wrote none, so nothing can clash. */
     @Test fun theDeviceIdIsNewAndKept() {
         val prefs = src("data/Prefs.kt")

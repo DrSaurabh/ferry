@@ -62,7 +62,7 @@ class VerifiedDownloadTest {
         val env = Env(this)
         val f = env.file(1, "a.jpg")
         env.fake.hash = { env.good(f) }
-        env.queue.enqueue(f, env.factory)
+        env.queue.enqueue(f, FROM_OUTBOX, env.factory)
         assertEquals(DownloadStatus.Done("saved-a.jpg#1", "uri-a.jpg#1"), env.awaitEnd(1))
         assertArrayEquals(env.bytes.getValue(f.url), env.sinks.single().data.toByteArray())
         assertEquals(listOf("a.jpg#1:open", "a.jpg#1:close", "a.jpg#1:commit"), env.sinkEvents)
@@ -75,7 +75,7 @@ class VerifiedDownloadTest {
         val f = env.file(1, "b.mp4")
         var n = 0
         env.fake.hash = { if (n++ == 0) env.good(f).copy(sha256 = "0".repeat(64)) else env.good(f) }
-        env.queue.enqueue(f, env.factory)
+        env.queue.enqueue(f, FROM_OUTBOX, env.factory)
         assertEquals(DownloadStatus.Done("saved-b.mp4#2", "uri-b.mp4#2"), env.awaitEnd(1))
         val (first, second) = env.sinks
         assertTrue(first.aborted)
@@ -90,7 +90,7 @@ class VerifiedDownloadTest {
         val env = Env(this)
         val f = env.file(1, "c.pdf")
         env.fake.hash = { env.good(f).copy(sha256 = "f".repeat(64)) }
-        env.queue.enqueue(f, env.factory)
+        env.queue.enqueue(f, FROM_OUTBOX, env.factory)
         assertEquals(DownloadStatus.Failed(DownloadFail.NOT_INTACT), env.awaitEnd(1))
         assertEquals(2, env.sinks.size)
         assertTrue(env.sinks.all { it.aborted && !it.committed })
@@ -109,7 +109,7 @@ class VerifiedDownloadTest {
         val env = Env(this)
         val f = env.file(1, "d.txt")
         env.fake.hash = { HashAnswer("1".repeat(64), f.size + 5, f.mtime!! * 1_000_000 + 9_000_000_000) }
-        env.queue.enqueue(f, env.factory)
+        env.queue.enqueue(f, FROM_OUTBOX, env.factory)
         assertEquals(DownloadStatus.Failed(DownloadFail.CHANGED_ON_PC), env.awaitEnd(1))
         assertTrue(env.sinks.single().aborted)
         assertEquals(1, env.fake.calls.get()) // not downloaded again
@@ -123,7 +123,7 @@ class VerifiedDownloadTest {
             delay(10_000)
             throw IOException("fake: no answer")
         }
-        env.queue.enqueue(f, env.factory)
+        env.queue.enqueue(f, FROM_OUTBOX, env.factory)
         env.queue.state.first { it[1] == DownloadStatus.Checking }
         val st = env.awaitEnd(1)
         assertEquals(DownloadStatus.Failed(DownloadFail.NOT_CHECKED), st)
@@ -139,7 +139,7 @@ class VerifiedDownloadTest {
         val env = Env(this)
         val f = env.file(1, "hash")
         env.fake.hash = { throw NoHashAnswer("HTTP 404") }
-        env.queue.enqueue(f, env.factory)
+        env.queue.enqueue(f, FROM_OUTBOX, env.factory)
         assertEquals(DownloadStatus.Failed(DownloadFail.NOT_CHECKED), env.awaitEnd(1))
         assertTrue(testScheduler.currentTime < 10_000)
         assertEquals(1, env.fake.hashCalls.get())
@@ -149,7 +149,7 @@ class VerifiedDownloadTest {
     fun aPcWithoutHashCheckKeepsTheFileUnverifiedAsIn21() = runTest { // M223
         val env = Env(this)
         val f = env.file(1, "old.jpg")
-        env.queue.enqueue(f, env.factory) // fake.hash = null: a 2.1 PC
+        env.queue.enqueue(f, FROM_OUTBOX, env.factory) // fake.hash = null: a 2.1 PC
         assertEquals(DownloadStatus.Done("saved-old.jpg#1", "uri-old.jpg#1"), env.awaitEnd(1))
         assertTrue(env.lines.isEmpty())
     }

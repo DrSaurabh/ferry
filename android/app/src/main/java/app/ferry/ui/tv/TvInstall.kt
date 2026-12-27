@@ -57,7 +57,7 @@ fun TvInstallDialog(file: OutFile, installer: InstallFlow, onClose: () -> Unit) 
     LaunchedEffect(file.id) {
         if (!FromPcActions.active(initial)) {
             AppGraph.log("tv", "install: downloading ${file.name} (${file.size} B, id ${file.id})")
-            FromPcActions.download(ctx, listOf(file))
+            FromPcActions.download(ctx, listOf(file), AppGraph.outbox.value?.from)
         }
     }
     val st = all[file.id].takeIf { it !== initial } ?: initial.takeIf { FromPcActions.active(it) }

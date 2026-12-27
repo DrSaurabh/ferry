@@ -313,6 +313,10 @@ def test_g10_permission_refused(tmp_path):
     dev = Dev().at(5, "perm name=media ask=1").at(8, "perm name=media result=denied").at(9, "perm name=battery result=skipped")
     _, sigs = run(tmp_path, {"vivo (a3f9)": dev})
     assert rules(sigs) == ["G10"]
+    # 2.3 Ph48: "All files access" refused is the same; asked by the step, by Settings or by the question after an update
+    dev = Dev().at(5, "perm name=all_files ask=1").at(20, "perm name=all_files result=denied").at(60, "perm name=all_files result=skipped")
+    report, sigs = run(tmp_path / "files", {"vivo (a3f9)": dev})
+    assert rules(sigs) == ["G10"] and "all_files" in report
 
 
 def test_g11_every_marker_with_30_s_context(tmp_path):

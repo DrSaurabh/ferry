@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import app.ferry.core.device.DeviceKey
 import app.ferry.AppGraph
 import app.ferry.R
 import app.ferry.core.fs.FsEntry
@@ -68,7 +69,7 @@ object DestProbe {
 }
 
 /**
- * 2.2 Ph27b (X3, M3; design §3.4, §8.3): the Send tab's destination. Remembered per PC name ([SendDest]); a 2.1 PC
+ * 2.2 Ph27b (X3, M3; design §3.4, §8.3): the Send tab's destination. Remembered per PC ([SendDest], 2.3: by its id); a 2.1 PC
  * (no `dest` capability, M223) has no chip and every send goes to the inbox. Logged fields never hold names or paths
  * (root id and depth only, B20).
  */
@@ -77,10 +78,10 @@ object SendTarget {
     fun api(conn: ConnectionState): FerryApi? =
         (conn as? ConnectionState.Connected)?.takeIf { PcCaps.dest(it.info) && PcCaps.fs(it.info) }?.api
 
-    fun chosen(pcName: String?): FsLoc = SendDest.remembered(AppGraph.prefs.sendDest, pcName)
+    fun chosen(pc: DeviceKey?): FsLoc = SendDest.remembered(AppGraph.prefs.sendDest, pc)
 
-    fun choose(pcName: String, loc: FsLoc) {
-        AppGraph.prefs.sendDest = SendDest.remember(AppGraph.prefs.sendDest, pcName, loc)
+    fun choose(pc: DeviceKey, loc: FsLoc) {
+        AppGraph.prefs.sendDest = SendDest.remember(AppGraph.prefs.sendDest, pc, loc)
         DestProbe.chosen = loc
     }
 
@@ -117,7 +118,7 @@ object SendTarget {
     suspend fun checked(conn: ConnectionState, onFallback: () -> Unit = {}): FsLoc? {
         val c = conn as? ConnectionState.Connected ?: return null
         val api = api(conn) ?: return null
-        val chosen = chosen(c.name)
+        val chosen = chosen(c.key)
         if (SendDest.isInbox(chosen)) return chosen
         return try {
             api.fsList(chosen, limit = 1)
@@ -126,15 +127,15 @@ object SendTarget {
             throw e
         } catch (e: FerryException.Http) {
             if (e.code != 404 && e.code != 403 && e.code != 409) return chosen // the PC had a problem: keep the choice
-            fallBack(c.name, chosen, e, onFallback)
+            fallBack(c.key, chosen, e, onFallback)
         } catch (e: FerryException.BadDestination) {
-            fallBack(c.name, chosen, e, onFallback)
+            fallBack(c.key, chosen, e, onFallback)
         } catch (e: Exception) {
             chosen // no answer now: the send itself reports it (no silent redirect)
         }
     }
 
-    private fun fallBack(pc: String, chosen: FsLoc, e: Exception, onFallback: () -> Unit): FsLoc {
+    private fun fallBack(pc: DeviceKey, chosen: FsLoc, e: Exception, onFallback: () -> Unit): FsLoc {
         AppGraph.log("send", "destination not usable: $e")
         AppGraph.event("dest", "root" to chosen.root, "depth" to chosen.parts.size, "result" to "fallback",
             "fallback" to "inbox", "reason" to "gone")
@@ -171,7 +172,7 @@ fun DestinationChip(conn: ConnectionState, chosen: FsLoc, onOpen: () -> Unit) {
  * the first pick (M234). Back = up one folder; at the roots = close (M233); ✕ = close.
  */
 @Composable
-fun FolderChooser(api: FerryApi, pcName: String, start: FsLoc, prefill: String, onChosen: (FsLoc) -> Unit, onClose: () -> Unit) {
+fun FolderChooser(api: FerryApi, pc: DeviceKey, pcName: String, start: FsLoc, prefill: String, onChosen: (FsLoc) -> Unit, onClose: () -> Unit) {
     LogDialog("folder_chooser")
     val scope = rememberCoroutineScope()
     var at by remember { mutableStateOf<FsLoc?>(start.takeUnless { SendDest.isInbox(it) }) }
@@ -253,7 +254,7 @@ fun FolderChooser(api: FerryApi, pcName: String, start: FsLoc, prefill: String, 
                     }
                     FerryButton(onClick = onClickLogged("send_here") {
                         AppGraph.event("dest", "root" to loc.root, "depth" to loc.parts.size, "result" to "chosen")
-                        SendTarget.choose(pcName, loc)
+                        SendTarget.choose(pc, loc)
                         DestProbe.chooserOpen = false
                         logDialog("folder_chooser", "send_here")
                         onChosen(loc)

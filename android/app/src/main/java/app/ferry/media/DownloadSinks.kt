@@ -148,7 +148,8 @@ object DownloadSinks {
     }
 
     /**
-     * Deletes Ferry's own leftover `IS_PENDING = 1` rows in `Download/Ferry` (a download cut off by a process death)
+     * Deletes Ferry's **own** leftover `IS_PENDING = 1` rows (2.3: named by their owner; with "All files access" Android would
+     * let Ferry delete other apps' files, too, rule 0) in `Download/Ferry` (a download cut off by a process death)
      * [B7]. Pending rows are only visible with `QUERY_ARG_MATCH_PENDING` (API 30+) or `setIncludePending` (API 29)
      * [PR4]. Returns how many were deleted.
      */
@@ -160,7 +161,7 @@ object DownloadSinks {
         var total = 0
         for (place in Place.values()) { // 2.2: also the gallery folders of Save to phone
             val ids = try {
-                pendingIds(cr, place)
+                pendingIds(ctx, cr, place)
             } catch (e: Exception) {
                 AppGraph.log("download", "leftover query failed (${place.relativePath}): $e")
                 continue
@@ -180,9 +181,9 @@ object DownloadSinks {
     }
 
     @RequiresApi(29)
-    private fun pendingIds(cr: ContentResolver, place: Place): List<Long> {
-        val sel = "${MediaStore.MediaColumns.IS_PENDING} = 1 AND ${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?"
-        val args = arrayOf("${place.relativePath}/%")
+    private fun pendingIds(ctx: Context, cr: ContentResolver, place: Place): List<Long> {
+        val sel = "${MediaStore.MediaColumns.IS_PENDING} = 1 AND ${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?"
+        val args = arrayOf("${place.relativePath}/%", ctx.packageName)
         val proj = arrayOf(MediaStore.MediaColumns._ID)
         val c = if (Build.VERSION.SDK_INT >= 30) {
             cr.query(

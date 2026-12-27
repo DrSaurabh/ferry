@@ -1,5 +1,6 @@
 package app.ferry.core.fs
 
+import app.ferry.core.device.DeviceKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -18,7 +19,7 @@ class DestPrefsTest {
         var s = SendDest.remember(null, "PC-A", photos)
         assertEquals(photos, SendDest.remembered(s, "PC-A"))
         assertEquals(SendDest.INBOX, SendDest.remembered(s, "PC-B"))
-        assertEquals(SendDest.INBOX, SendDest.remembered(s, null))
+        assertEquals(SendDest.INBOX, SendDest.remembered(s, null as String?))
         s = SendDest.remember(s, "PC-B", FsLoc("outbox"))
         s = SendDest.remember(s, "PC-A", FsLoc("T", listOf("Send here")))
         assertEquals(FsLoc("T", listOf("Send here")), SendDest.remembered(s, "PC-A"))
@@ -56,5 +57,29 @@ class DestPrefsTest {
         assertEquals("3 Dec 2026", SendDest.newFolderName(dec3, 0L, utc))
         assertEquals("3 Dec 2026", SendDest.newFolderName(null, dec3 + 3_600_000L, utc))
         assertEquals("1 Jan 1970", SendDest.newFolderName(null, 0L, utc))
+    }
+
+    /** 2.3 Ph49b (design §1.4): by the PC's id; what 2.2 kept by the name moves with the first answer. */
+    @Test
+    fun theFolderMovesFromTheNameToTheId() {
+        val home = DeviceKey("aaaaaaaaaaaaaaaa", "Home PC")
+        val twin = DeviceKey("bbbbbbbbbbbbbbbb", "Home PC")
+        val of22 = SendDest.remember(SendDest.remember(null, "OFFICE", FsLoc("D")), "Home  PC", photos) // 2.2 kept the raw name
+        assertEquals("before it has moved", photos, SendDest.remembered(of22, home))
+        assertEquals("the PC is still 2.2", photos, SendDest.remembered(of22, DeviceKey.of(null, "Home  PC")))
+        val moved = SendDest.moved(of22, home)!!
+        assertEquals(mapOf("OFFICE" to FsLoc("D"), home.id!! to photos), SendDest.decode(moved))
+        assertNull("once", SendDest.moved(moved, home))
+        assertEquals("renamed", photos, SendDest.remembered(moved, home.copy(name = "Study")))
+        assertEquals("another PC of the same name has its own", SendDest.INBOX, SendDest.remembered(moved, twin))
+        assertNull(SendDest.moved(moved, twin))
+        assertNull(SendDest.moved(null, home))
+        val both = SendDest.remember(moved, twin, FsLoc("C"))
+        assertEquals(listOf(photos, FsLoc("C")), listOf(SendDest.remembered(both, home), SendDest.remembered(both, twin)))
+        assertEquals("chosen before the move was written", mapOf("OFFICE" to FsLoc("D"), home.id!! to FsLoc("E")),
+            SendDest.decode(SendDest.remember(of22, home, FsLoc("E"))))
+        val old = DeviceKey.of(null, "Home  PC")
+        assertEquals("one entry per 2.2 PC", mapOf("OFFICE" to FsLoc("D"), "Home PC" to FsLoc("E")), SendDest.decode(SendDest.remember(of22, old, FsLoc("E"))))
+        assertEquals(SendDest.INBOX, SendDest.remembered(of22, null as DeviceKey?))
     }
 }

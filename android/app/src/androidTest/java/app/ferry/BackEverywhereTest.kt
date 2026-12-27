@@ -72,6 +72,19 @@ class BackEverywhereTest {
             d.pressBack()
             PhoneNav.waitScreen(sc, PhoneNav.sendRoot, "Back from settings → Send")
 
+            // ---- 2.3 Ph48: the question about Downloads over the PC tab (updated phones, once): Back closes it, then → Send.
+            if (app.ferry.share.DownloadsAccess.canAsk() && !app.ferry.share.DownloadsAccess.full(ctx)) {
+                AppGraph.prefs.downloadsStepSeen = false
+                PhoneNav.select(sc, app.ferry.ui.nav.Tab.Pc)
+                SendHelpers.waitText(ctx.getString(R.string.setup_downloads_title))
+                d.pressBack()
+                SendHelpers.waitUntil("Back closed the question", 10_000) { AppGraph.prefs.downloadsStepSeen }
+                PhoneNav.waitScreen(sc, Screen.PcRoot, "still on the PC tab")
+                d.pressBack()
+                PhoneNav.waitSend(sc, "Back from the PC tab → Send")
+                Probe.record("back_ok", "system downloads_step → pc → send")
+            }
+
             // ---- The picker (the Send tab's root). 2.2 (Ph24a, M233; adapted): Back in selection mode clears the
             // picks with Undo, then an album → All photos, then Ferry is left. Albums come from the chip (design §3.1).
             val picker = Screen.Picker(PickerMode.Send)

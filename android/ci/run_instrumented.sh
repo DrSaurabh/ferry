@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Host side of an emulator suite (plan CP6, §5.2). Runs inside reactivecircus/android-emulator-runner.
-#   run_instrumented.sh <phone|tv|api25|tv28|phone36|api29> [attempt]
+#   run_instrumented.sh <phone|phone2|tv|api25|tv28|phone36|api29> [attempt]
 # Starts ferry.py 2.0 from a temp copy of pc/ (--no-open --port --discovery-port off --inbox --outbox
 # --data-dir) and waits for its FERRY_READY line (Ph1); installs the debug + androidTest APKs (no -g); runs the classes of
 # suites/<suite>.txt in order; pulls screenshots, probe results, logcat. Exit 1 if anything failed.
@@ -10,7 +10,7 @@
 #      Ferry.apk for the update step, default ./release-apk/Ferry.apk).
 set -uo pipefail
 
-suite=${1:?usage: run_instrumented.sh <phone|tv|api25|tv28|phone36|api29> [attempt]}
+suite=${1:?usage: run_instrumented.sh <phone|phone2|tv|api25|tv28|phone36|api29> [attempt]}
 attempt=${2:-1}
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 CI=$ROOT/android/ci
@@ -208,6 +208,33 @@ grant() {
   local err
   if err=$(adb shell pm grant "$PKG" "android.permission.$1" 2>&1 | tr -d '\r') && [ -z "$err" ]; then log "granted $1"
   else log "grant $1 refused: $(echo "$err" | grep -m1 -i exception)"; fi
+}
+# 2.3 Ph48: a PDF and a photo that belong to the shell in Download/ferry-ci, indexed (what others see of Downloads).
+download_docs() {
+  adbs mkdir -p /sdcard/Download/ferry-ci > /dev/null 2>&1
+  push_media report.pdf /sdcard/Download/ferry-ci/other.pdf
+  push_media photo1.jpg /sdcard/Download/ferry-ci/other.jpg
+  scan_media /sdcard/Download/ferry-ci/other.jpg
+}
+# 2.3 Ph48: "All files access" (Android 11+): allow | default (= refused). Android ends Ferry when it is taken back.
+all_files() { adbs appops set "$PKG" MANAGE_EXTERNAL_STORAGE "$1" > /dev/null 2>&1; log "all_files: $(adbs appops get "$PKG" MANAGE_EXTERNAL_STORAGE | tr '\n' ' ')"; }
+# After DownloadsAccessTest, which leaves it allowed: Ferry runs and shows everything, then it is taken back. From that moment the
+# PDF must be nowhere: Ferry is ended by Android, or answers without it; opened again it says what is missing.
+all_files_withdrawn() {
+  local url="http://127.0.0.1:$PEER_FORWARD/api/v1/fs" before="" now="" after="" pdf=""
+  adb forward "tcp:$PEER_FORWARD" tcp:8766 > /dev/null 2>&1
+  adbs am start -n "$PKG/.MainActivity" > /dev/null 2>&1
+  for _ in $(seq 1 30); do before=$(curl -sf -m 3 "$url/list?root=downloads&p=ferry-ci") && break; sleep 1; done
+  all_files default
+  sleep 2
+  now=$(curl -s -m 5 "$url/list?root=downloads&p=ferry-ci") || now="(Ferry was ended)"
+  pdf=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "$url/file?root=downloads&p=ferry-ci&p=other.pdf")
+  adbs am start -n "$PKG/.MainActivity" > /dev/null 2>&1
+  for _ in $(seq 1 30); do after=$(curl -sf -m 3 "$url/list?root=downloads&p=ferry-ci") && break; sleep 1; done
+  adb forward --remove "tcp:$PEER_FORWARD" > /dev/null 2>&1
+  if [[ $before == *other.pdf* && $now != *other.pdf* && $pdf != 200 && $after == *own_files_only* && $after == *other.jpg* && $after != *other.pdf* ]]; then
+    log "all_files_withdrawn: OK (at once: $now, the PDF $pdf)"
+  else log "all_files_withdrawn FAILED: before: $before; at once: $now, the PDF $pdf; opened again: $after"; FAILED=1; fi
 }
 # Ph8a (B72): what the user does in "Install unknown apps"; on API 30 it kills the app, so it runs between classes.
 allow_installs() { adbs appops set "$PKG" REQUEST_INSTALL_PACKAGES allow > /dev/null 2>&1; log "allow_installs: $(adbs appops get "$PKG" REQUEST_INSTALL_PACKAGES)"; }
@@ -556,7 +583,7 @@ case $suite in
         start_pc D 18770 "$CI/fixtures/portrait.mp4" "$CI/fixtures/report.pdf" "$CI/fixtures/three-pages.pdf" \
           "$CI/fixtures/notes-long.txt" "$CI/fixtures/broken.pdf" "$CI/fixtures/frame-counter.mp4"; } || exit 1 ;;   # PC-D (Ph17a/b, CP135; Ph29a frame-counter.mp4): the new TV fixtures
 
-  phone|phone36|api29) { start_pc A 18765 &&
+  phone|phone2|phone36|api29) { start_pc A 18765 &&
            start_pc B 18766 "$CI/fixtures/report.pdf" "$CI/fixtures/small.mp4" "$CI/fixtures/photo1.jpg" &&
            start_pc_update && start_pc_fs &&
            FLIP=1 start_pc I1 18772 && FLIP=2 start_pc I2 18773; } || exit 1 ;;   # Ph21c: PC-I1/PC-I2 flip 1/2 trailers
@@ -598,7 +625,7 @@ if [ "$suite" = phone ]; then
   adb install -r "$APKS/sharehelper-debug.apk" || exit 1
 fi
 if [ "$SDK" -ge 33 ]; then grant POST_NOTIFICATIONS; fi
-case $suite in phone|phone36|api29) wait_wifi_route ;; esac
+case $suite in phone|phone2|phone36|api29) wait_wifi_route ;; esac
 # Ph7 B67: no ANR/crash dialogs of other apps (System UI on a cold boot) on top of the screen under test.
 adbs settings put global hide_error_dialogs 1 > /dev/null 2>&1
 log "hide_error_dialogs=$(adbs settings get global hide_error_dialogs)"

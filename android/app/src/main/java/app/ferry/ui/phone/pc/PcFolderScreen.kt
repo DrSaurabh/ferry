@@ -52,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.ferry.core.device.DeviceKey
 import app.ferry.AppGraph
 import app.ferry.R
 import app.ferry.core.cast.TvOpen
@@ -109,17 +110,19 @@ class PcFolderState {
     var truncated by mutableStateOf(false)
 }
 
+private val NOBODY = DeviceKey(null, "")
+
 class PcFolderStates : androidx.lifecycle.ViewModel() {
     private val open = HashMap<FsLoc, PcFolderState>()
-    private var pc: String? = null
+    private var pc: DeviceKey? = null
 
     /** R207: another PC than before → nothing is kept (its folders only have the same names). null = not connected now. */
-    fun pc(name: String?): String? {
-        if (name != null && name != pc) {
-            if (pc != null) open.clear()
-            pc = name
+    fun pc(now: DeviceKey?): String? {
+        if (now != null && now != pc) {
+            if (pc?.fits(now.id, now.name) == false) open.clear()
+            pc = now
         }
-        return pc
+        return pc?.key
     }
     fun of(loc: FsLoc, stack: List<Screen>): PcFolderState {
         open.keys.retainAll { Screen.PcFolder(it) in stack } // folders left while another tab was shown
@@ -139,14 +142,16 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
     val scope = rememberCoroutineScope()
     var sort by remember { mutableStateOf(PcExplorer.sort) }
     val states: PcFolderStates = androidx.lifecycle.viewmodel.compose.viewModel()
-    val pc = states.pc((conn as? app.ferry.net.ConnectionState.Connected)?.name)
+    val device = PcExplorer.device(conn)
+    val pc = states.pc(device)
     val st = remember(loc, pc) { states.of(loc, nav.stack) }
     DisposableEffect(loc) { onDispose { if (Screen.PcFolder(loc) !in nav.stack) states.forget(loc) } } // left with Back
     var failed by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
-    var sheet by remember { mutableStateOf<FsEntry?>(null) }
-    var preview by remember { mutableIntStateOf(-1) }
-    var sheetLoc by remember { mutableStateOf<FsLoc?>(null) }
+    // 2.3 (rule 0): what is open belongs to one PC; its Save must not reach for the same place on the next one
+    var sheet by remember(pc) { mutableStateOf<FsEntry?>(null) }
+    var preview by remember(pc) { mutableIntStateOf(-1) }
+    var sheetLoc by remember(pc) { mutableStateOf<FsLoc?>(null) }
     var sheetNote by remember { mutableStateOf<String?>(null) }
     var tvBusy by remember { mutableStateOf(false) }
 
@@ -168,7 +173,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
             st.listing = l
             st.selected = st.selected.intersect(all.mapTo(HashSet()) { it.name }) // only files gone from the PC drop out
             failed = false
-            PcExplorer.lastFolder = loc
+            device?.let { PcExplorer.rememberFolder(it, loc) }
             PcProbe.grid = FsRules.gridView(entries) // before `loc`: tests wait for `loc`, then read `grid`
             PcProbe.loc = loc
             PcProbe.listing = l.copy(entries = entries)
@@ -352,7 +357,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
                         LazyVerticalGrid(GridCells.Adaptive(104.dp), Modifier.fillMaxSize().padding(horizontal = 8.dp).testTag("pc-grid"),
                             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             items(st.entries, key = { it.name }) { e ->
-                                val gid = app.ferry.service.Downloads.fsId(loc.child(e))
+                                val gid = app.ferry.service.Downloads.fsId(device ?: NOBODY, loc.child(e))
                                 val gst = downloads[gid] // read always: it is what recomposes the cell when a save starts
                                 val gf = AppGraph.downloads.file(gid)
                                 val status = if (gf != null) PcExplorer.statusText(ctx.resources, gst, gf) else null
@@ -365,7 +370,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
                     } else {
                         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("pc-list"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(st.entries, key = { it.name }) { e ->
-                                val id = app.ferry.service.Downloads.fsId(loc.child(e))
+                                val id = app.ferry.service.Downloads.fsId(device ?: NOBODY, loc.child(e))
                                 val f = AppGraph.downloads.file(id)
                                 val dl = downloads[id]
                                 val sub = (if (f != null) PcExplorer.statusText(ctx.resources, dl, f) else null) ?: subtitle(e)
@@ -381,14 +386,14 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
                 }
             }
         }
-        if (st.selected.isNotEmpty() && api != null) {
+        if (st.selected.isNotEmpty() && api != null && device != null) {
             val chosen = st.entries.filter { it.name in st.selected }
             val picks = TvOpen.picks(chosen.map { it.kind })
             if (picks == TvOpen.Picks.Mixed) Text(stringResource(R.string.tv_pick_one_kind), Modifier.padding(horizontal = 16.dp).testTag("pc-tv-mixed"),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("pc-bar"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FerryButton(onClick = onClickLogged("pc.save") {
-                    PcExplorer.save(ctx, api, st.entries.filter { it.name in st.selected }.map { loc.child(it) to it })
+                    PcExplorer.save(ctx, api, device, st.entries.filter { it.name in st.selected }.map { loc.child(it) to it })
                     st.selected = emptySet()
                 }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
                     Text(stringResource(R.string.pc_save_n, st.selected.size), style = MaterialTheme.typography.titleMedium)
@@ -406,7 +411,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
 
     // The action sheet for documents and folders (M236(b)): Show on TV (Ph35, X2) and Save to phone (files).
     val s = sheet
-    if (s != null && api != null) {
+    if (s != null && api != null && device != null) {
         PcProbe.sheetFor = s.name
         val at = sheetLoc ?: loc.child(s)
         FerryOverlay(
@@ -415,7 +420,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
                 OverlayButton("pc.tv", stringResource(when { s.isFolder -> R.string.slideshow_on_tv; s.kind == FsKind.VIDEO -> R.string.picker_play; else -> R.string.show_on_tv }),
                     choice = "tv", tag = "pc-sheet-tv") { showOnTv(api, s, at) }.takeIf { s.isFolder || TvOpen.castKind(s.kind) != null },
                 OverlayButton("pc.save", stringResource(R.string.pc_save), choice = "save", tag = "pc-sheet-save") {
-                    PcExplorer.save(ctx, api, listOf(at to s))
+                    PcExplorer.save(ctx, api, device, listOf(at to s))
                     sheet = null
                 }.takeIf { !s.isFolder },
                 OverlayButton("pc.sheet_cancel", stringResource(R.string.cancel), choice = "cancel") { sheet = null },
@@ -428,7 +433,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
     }
 
     // The preview overlay over the folder (design §3.3 viewer from the PC URL, M236(b)).
-    if (preview >= 0 && api != null && media.isNotEmpty()) {
+    if (preview >= 0 && api != null && device != null && media.isNotEmpty()) {
         val items = remember(media) {
             media.mapIndexed { i, e -> MediaItem(i.toLong(), e.kind == "video", e.name, e.size, e.mtimeMs / 1000, null, null) }
         }
@@ -440,7 +445,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, onLayer: (Boolean) -> Unit, onTv:
             onToggle = {},
             actionLabel = { ctx.getString(R.string.pc_save) },
             actionTap = "pc.save",
-            onAction = { m -> media.getOrNull(m.id.toInt())?.let { e -> PcExplorer.save(ctx, api, listOf(loc.child(e) to e)) } },
+            onAction = { m -> media.getOrNull(m.id.toInt())?.let { e -> PcExplorer.save(ctx, api, device, listOf(loc.child(e) to e)) } },
             onClose = { preview = -1 },
             remote = { m -> api.absoluteUrl(api.fsFileUrl(media.getOrNull(m.id.toInt())?.let { loc.child(it) } ?: loc.child(m.name))) },
             // RF2: the same key as the TV's (TvExplorerScreen), from the entry itself: MediaItem has whole seconds only.

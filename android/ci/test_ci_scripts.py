@@ -211,6 +211,8 @@ def test_manifest_each_rule_can_fail():
          '<uses-permission android:name="android.permission.INTERNET" />'
          '<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />', "ACCESS_LOCAL_NETWORK"),
         ('android:maxSdkVersion="28"', 'android:maxSdkVersion="29"', "maxSdkVersion 28"),   # 2.3 Ph46
+        ('<uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />', "", "MANAGE_EXTERNAL_STORAGE"),   # 2.3 Ph48
+        ('android.permission.MANAGE_EXTERNAL_STORAGE" />', 'android.permission.MANAGE_EXTERNAL_STORAGE" android:maxSdkVersion="33" />', "no maxSdkVersion"),
         ('android:maxSdkVersion="32"', 'android:maxSdkVersion="28"', "maxSdkVersion 32"),
         ('android:minSdkVersion="25"', 'android:minSdkVersion="26"', "minSdkVersion"),
         ('<category android:name="android.intent.category.LEANBACK_LAUNCHER" />', "", "LEANBACK_LAUNCHER"),
@@ -492,7 +494,7 @@ YML = os.path.join(HERE, "..", "..", ".github", "workflows", "android.yml")
 SUITES = os.path.join(HERE, "suites")
 # Every emulator job must gate the verified zip (package-win gates dist, test_package_win_gates_dist); the M211 fallback (CP248) removes
 # emulator-tv28 from this list in the same commit that removes the job.
-EXPECTED_GATE_JOBS = {"emulator-phone", "emulator-tv", "emulator-api25", "emulator-tv28"}
+EXPECTED_GATE_JOBS = {"emulator-phone", "emulator-phone2", "emulator-tv", "emulator-api25", "emulator-tv28"}
 # Ph37 (CP315, CP316): green for the delivery, but they gate no push.
 EXPECTED_OTHER_JOBS = {"emulator-phone36", "emulator-api29"}
 
@@ -583,12 +585,26 @@ def test_jobs_that_gate_no_push():
 
 
 def test_suites_of_phone36_and_api29():
-    phone = {r[0].strip() for r in _suite("phone.txt")}
+    phone = {r[0].strip() for n in ("phone.txt", "phone2.txt") for r in _suite(n)}
     p36, a29 = ([r[0].strip().rsplit(".", 1)[1] for r in _suite(n)] for n in ("phone36.txt", "api29.txt"))
     assert {"app.ferry." + c for c in p36 + a29} <= phone
     assert {"PhoneLaunchTest", "TabsBackTest", "PartialAccessBannerTest", "PickerAcrossAlbumsTest", "SaveToPhoneTest",
             "BackEverywhereTest"} <= set(p36) and len(p36) >= 10 and p36[-1] == "SetupFlowTest"
     assert {"PhoneLaunchTest", "SaveToPhoneTest"} <= set(a29)
+
+
+def test_the_two_halves_of_the_phone_suite():
+    """CP323 (Ph48): together they are the phone suite: no class twice, none lost in between, and one tag starts both."""
+    one, two = ([r[0].strip().rsplit(".", 1)[1] for r in _suite(n)] for n in ("phone.txt", "phone2.txt"))
+    assert len(one + two) == len(set(one + two))
+    assert {"PhoneShareTest", "ReceiveNoticeTest", "DevicesPeersTest", "SendStaysWithItsPcTest", "SaveStaysWithItsPcTest", "IntegrityTest",
+            "ReceiverContractTest", "PhoneSourcesTest", "DownloadsAccessTest", "PreviewResumeTest"} <= set(two)
+    assert len(one) >= 49, len(one)
+    text = _yml()
+    for job, suite in (("emulator-phone", "phone"), ("emulator-phone2", "phone2")):
+        b = _job_block(text, job)
+        assert "api-level: 34\n" in b and "github.ref == 'refs/heads/main'" in b and "'[emu]'" in b and "'[emu:phone]'" in b, job
+        assert b.count("run_instrumented.sh %s " % suite) == 2, job
 
 
 def test_tv28_job_shape():
@@ -828,6 +844,8 @@ def test_the_walk_uses_the_words_of_strings_xml():
         xml = f.read()
     for t in (upd.T_SAVE_TO_PHONE, upd.T_SEND_HERE, upd.T_SAVED_AS + "%1$s", upd.T_TV_CONTINUE, upd.T_TV_PHONES, upd.T_SEND, upd.T_PC, upd.T_MORE):
         assert ">%s</string>" % t in xml, t
+    with open(os.path.join(HERE, "..", "app", "src", "main", "res", "values", "strings_devices.xml"), encoding="utf-8") as f:
+        assert ">%s</string>" % upd.T_DOWNLOADS in f.read()
 
 
 def test_every_pc_of_a_suite_has_an_id_of_its_own():

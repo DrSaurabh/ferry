@@ -148,7 +148,7 @@ class PcExplorerTest {
             // ---- Root: "Last folder" (X1), then Back at the root → Send.
             d.pressBack()
             PhoneNav.waitScreen(sc, Screen.PcRoot)
-            assertEquals(t, PcExplorer.lastFolder)
+            assertEquals(t, PcExplorer.lastFolder((AppGraph.connection.state.value as app.ferry.net.ConnectionState.Connected).key))
             SendHelpers.waitText(ctx.getString(R.string.pc_last_folder, "T:"))
             d.pressBack()
             PhoneNav.waitSend(sc, "Back at the PC root → Send")

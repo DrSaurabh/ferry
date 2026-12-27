@@ -134,7 +134,7 @@ class FsClientTest {
             event = { n, kv -> events += n + " " + kv.joinToString(" ") { "${it.first}=${it.second}" } })
         val file = OutFile(-1, entry.name, entry.size, entry.mtimeMs, entry.kind, api.fsFileUrl(loc))
         val target = File(out, entry.name)
-        q.enqueue(file, DownloadQueue.Source.Fs(loc)) { FileSink(target) }
+        q.enqueue(file, DownloadQueue.Source.Fs(app.ferry.core.device.DeviceKey(pcs.last().testId, ""), loc)) { FileSink(target) }
         val end = runBlocking {
             withTimeout(60_000) {
                 q.state.first { val s = it[-1]; s is DownloadStatus.Done || s is DownloadStatus.Failed }[-1]

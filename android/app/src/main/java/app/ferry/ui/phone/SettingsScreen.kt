@@ -1,5 +1,8 @@
 package app.ferry.ui.phone
 
+import app.ferry.core.device.DeviceKey
+import app.ferry.share.DownloadsAccess
+import app.ferry.ui.common.FerryListRow
 import app.ferry.ui.common.PhoneTopBar
 import android.content.ClipData
 import android.content.Context
@@ -114,11 +117,9 @@ class SettingsViewModel : ViewModel() {
         }
     }
 
-    /** The user picked one of several PCs: remembered by name and address. */
+    /** The user picked one of several PCs: remembered by id, name and address. */
     fun choose(p: Peer) {
-        prefs.chosenName = p.name
-        prefs.lastKnown = HostPort(p.host, p.port)
-        prefs.manual = null
+        prefs.choosePc(DeviceKey.of(p.id, p.name), HostPort(p.host, p.port))
         address = ""
         AppGraph.log("settings", "chose ${p.name} at ${p.host}:${p.port}")
         AppGraph.connection.refresh()
@@ -288,8 +289,9 @@ private fun LoggingSettings() {
         }),
         modifier = Modifier.fillMaxWidth().testTag("device-name-field").onFocusChanged { if (!it.isFocused) saveName() },
     )
-    // 2.3 (design §3.1): no switch, one line. Ph48 adds Downloads to it.
+    // 2.3 (design §3.1): no switch, one line.
     Text(stringResource(R.string.share_note), Modifier.testTag("share-note"), style = MaterialTheme.typography.bodyMedium)
+    DownloadsSetting()
     // 2.2 (M3, design §3.4): the per-phone folder in the Ferry inbox (named after the name above).
     var perPhone by remember { mutableStateOf(prefs.perPhoneFolder) }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -307,4 +309,27 @@ private fun LoggingSettings() {
             modifier = Modifier.testTag("per-phone-folder"),
         )
     }
+}
+
+/** 2.3 (design §3.4): **Downloads for other devices**: On / Off as Android has it, a tap opens Android's page. Android 11+. */
+@Composable
+private fun DownloadsSetting() {
+    if (!DownloadsAccess.canAsk()) return
+    val ctx = LocalContext.current
+    var on by remember { mutableStateOf(DownloadsAccess.full(ctx)) }
+    var asked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        on = DownloadsAccess.full(ctx)
+        if (asked) AppGraph.event("perm", "name" to "all_files", "result" to if (on) "granted" else "denied")
+        asked = false
+    }
+    FerryListRow(
+        stringResource(R.string.settings_downloads),
+        Modifier.testTag("settings-downloads"),
+        subtitle = stringResource(if (on) R.string.settings_downloads_on else R.string.settings_downloads_off),
+        onClick = onClickLogged("settings.downloads") {
+            AppGraph.event("perm", "name" to "all_files", "ask" to 1)
+            asked = DownloadsAccess.openPage(ctx)
+        },
+    )
 }

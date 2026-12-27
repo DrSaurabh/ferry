@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicInteger
 /** `PcLocator` with a fake PC per address and a fake LAN for the broadcast (plan §3.7, [PB22] [H35]). */
 class PcLocatorTest {
     private sealed interface Pc
-    private data class Alive(val name: String, val protocol: Int = 2) : Pc
+    private data class Alive(val name: String, val protocol: Int = 2, val id: String? = null, val type: String = "pc") : Pc
     private object Dead : Pc
 
     /** Which address answers how; anything not listed is dead. */
@@ -43,6 +43,8 @@ class PcLocatorTest {
         override var lastKnown: HostPort? = null,
         override var manual: HostPort? = null,
         override var chosenName: String? = null,
+        override var chosenId: String? = null,
+        override var lastName: String? = null,
     ) : PcStore
 
     private inner class Api(override val base: HostPort) : FerryApi {
@@ -51,7 +53,7 @@ class PcLocatorTest {
             return when (val p = pcs[base] ?: Dead) {
                 Dead -> throw FerryException.Unreachable(ConnectException("fake: nobody at $base"))
                 is Alive -> if (p.protocol < 2) throw FerryException.OldPc(p.protocol) else
-                    PcInfo(app = "ferry", protocol = p.protocol, version = "2.0.0", name = p.name)
+                    PcInfo(app = "ferry", protocol = p.protocol, version = "2.0.0", name = p.name, id = p.id, deviceType = p.type)
             }
         }
 
@@ -65,8 +67,8 @@ class PcLocatorTest {
         override fun absoluteUrl(urlPath: String): String = "http://$base$urlPath"
     }
 
-    private fun onLan(host: String, name: String, type: String = "pc", port: Int = 8765) {
-        val r = DiscoveryReply(name = name, deviceType = type, port = port, version = "2.0.0")
+    private fun onLan(host: String, name: String, type: String = "pc", port: Int = 8765, id: String? = null) {
+        val r = DiscoveryReply(name = name, deviceType = type, port = port, version = "2.0.0", id = id)
         lan += r
         lanHosts[r] = host
     }
@@ -217,5 +219,122 @@ class PcLocatorTest {
         assertTrue(r is LocateResult.Found)
         assertNull(store.lastKnown)
         assertEquals(LocateResult.NotFound(emptyList()), locator(store).verify(HostPort("192.168.1.99")))
+    }
+
+    // ------------------------------------------------------------------ 2.3 Ph49b (design §1.4): choices by id
+
+    private val idA = "aaaaaaaaaaaaaaaa"
+    private val idB = "bbbbbbbbbbbbbbbb"
+    private val away = HostPort("192.168.1.77")
+
+    private fun find(store: Store, withNetwork: Boolean = true) = runBlocking { locator(store, withNetwork).locate() } as LocateResult.Found
+
+    @Test
+    fun aChoiceOf22GetsItsIdAtTheFirstAnswer() {
+        pcs[home] = Alive("Home PC", id = idA)
+        val byName = Store(lastKnown = home, chosenName = "Home PC", lastName = "Home PC")
+        assertEquals("Home PC", find(byName).info.name)
+        assertEquals(idA to "Home PC", byName.chosenId to byName.chosenName)
+        assertEquals("nothing else is asked", 0, transports.get())
+        // renamed while the phone didn't know the id yet: the same address, the PC chosen was the one there
+        pcs[home] = Alive("Study", id = idA)
+        val renamed = Store(lastKnown = home, chosenName = "Home PC", lastName = "Home PC")
+        find(renamed)
+        assertEquals(idA to "Study", renamed.chosenId to renamed.chosenName)
+        // never picked one: the PC used last
+        val none = Store(lastKnown = home)
+        find(none)
+        assertEquals(idA to null, none.chosenId to none.chosenName)
+        // still 2.2
+        pcs[home] = Alive("Home PC")
+        val old = Store(lastKnown = home, chosenName = "Home PC", lastName = "Home PC")
+        find(old)
+        assertEquals(null to "Home PC", old.chosenId to old.chosenName)
+    }
+
+    /** 2.2 had fallen back to another PC when the update came: its address says nothing about the chosen one. */
+    @Test
+    fun theAddressOfAnotherPcIsNotTheChoice() {
+        pcs[home] = Alive("Office", id = idB)
+        val store = Store(lastKnown = home, chosenName = "Home PC", lastName = "Office")
+        assertEquals("used, as nothing else is there", "Office", find(store).info.name)
+        assertEquals("but not chosen", null to "Home PC", store.chosenId to store.chosenName)
+        pcs[away] = Alive("Home PC", id = idA)
+        onLan("192.168.1.77", "Home PC", id = idA)
+        assertEquals(away, find(store).api.base)
+        assertEquals(idA to "Home PC", store.chosenId to store.chosenName)
+    }
+
+    @Test
+    fun twoPcsOfOneNameAreToldApartByTheId() {
+        pcs[home] = Alive("Home PC", id = idB)
+        pcs[away] = Alive("Home PC", id = idA)
+        onLan("192.168.1.5", "Home PC", id = idB)
+        onLan("192.168.1.77", "Home PC", id = idA)
+        val store = Store(lastKnown = home, chosenName = "Home PC", chosenId = idA, lastName = "Home PC")
+        assertEquals("the router gave its address to the other one", away, find(store).api.base)
+        assertEquals(away, store.lastKnown)
+        assertEquals(idA, store.chosenId)
+    }
+
+    @Test
+    fun aChosenPcIsKnownByItsIdWhateverItsNameAndAddress() {
+        pcs[away] = Alive("Study", id = idA)
+        pcs[home] = Alive("Home PC", id = idB)
+        onLan("192.168.1.5", "Home PC", id = idB)
+        onLan("192.168.1.77", "Study", id = idA)
+        val store = Store(chosenName = "Home PC", chosenId = idA)
+        assertEquals(away, find(store).api.base)
+        assertEquals("the name for \"Looking for …\" follows", "Study", store.chosenName)
+    }
+
+    @Test
+    fun aPickedPcThatIsOffStaysPicked() {
+        pcs[home] = Alive("Office", id = idB)
+        onLan("192.168.1.5", "Office", id = idB)
+        val store = Store(lastKnown = home, chosenName = "Home PC", chosenId = idA, lastName = "Office")
+        assertEquals("Office", find(store).info.name)
+        assertEquals("Office", find(store, withNetwork = false).info.name)
+        assertEquals(idA to "Home PC", store.chosenId to store.chosenName)
+        pcs[away] = Alive("Home PC", id = idA)
+        onLan("192.168.1.77", "Home PC", id = idA)
+        assertEquals("and is used again when it is back", away, find(store).api.base)
+    }
+
+    /** Nobody picked one: a new PC is asked about once and is then the one used last. */
+    @Test
+    fun withoutAPickThePcUsedLastCounts() {
+        pcs[home] = Alive("New PC", id = idB)
+        val store = Store(lastKnown = home, chosenId = idA, lastName = "Old PC")
+        assertEquals("New PC", find(store).info.name)
+        assertEquals("the old one was looked for", 1, transports.get())
+        assertEquals(idB, store.chosenId)
+        find(store)
+        assertEquals("once", 1, transports.get())
+    }
+
+    /** Typing drops the choice (`Prefs.manual`): whoever answers there is it; later only that one is. */
+    @Test
+    fun aTypedAddressIsAChoice() {
+        val typed = HostPort("192.168.1.9", 8800)
+        pcs[typed] = Alive("Typed", id = idA)
+        pcs[home] = Alive("Office", id = idB)
+        val store = Store(lastKnown = home, manual = typed, chosenName = "Office", lastName = "Office") // from 2.2, typed later
+        assertEquals("Typed", find(store).info.name)
+        assertEquals(idA to null, store.chosenId to store.chosenName)
+        // its address goes to another PC, it is found elsewhere: the typed address is forgotten
+        pcs[typed] = Alive("Office", id = idB)
+        pcs[away] = Alive("Typed", id = idA)
+        onLan("192.168.1.77", "Typed", id = idA)
+        assertEquals(away, find(store).api.base)
+        assertNull(store.manual)
+    }
+
+    @Test
+    fun aPhoneAtTheAddressIsNoPc() {
+        pcs[home] = Alive("Mia's phone", id = idB, type = "phone")
+        val store = Store(lastKnown = home)
+        assertEquals(LocateResult.NoNetwork, runBlocking { locator(store, withNetwork = false).locate() })
+        assertNull(store.chosenId)
     }
 }

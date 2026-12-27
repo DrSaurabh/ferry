@@ -11,6 +11,7 @@ import androidx.core.app.ServiceCompat
 import app.ferry.AppGraph
 import app.ferry.BuildConfig
 import app.ferry.core.device.Device
+import app.ferry.core.device.DeviceKey
 import app.ferry.queue.HandOver
 import app.ferry.queue.ResumeScheduler
 import app.ferry.core.FerryJson
@@ -109,7 +110,8 @@ class TransferService : Service() {
                     AppGraph.log("transfer", "bad download list: $e")
                     emptyList()
                 }
-                d.enqueue(files)
+                val from = i.getStringExtra(EXTRA_DEVICE)?.let { runCatching { FerryJson.decodeFromString(DeviceKey.serializer(), it) }.getOrNull() }
+                if (from == null) AppGraph.log("transfer", "download without a device: ignored") else d.enqueue(files, from)
             }
             ACTION_SAVE_FS -> { // 2.2 Save to phone from the PC explorer (Ph27a): files + their PC locations
                 val list = try {
@@ -118,7 +120,7 @@ class TransferService : Service() {
                     AppGraph.log("transfer", "bad save list: $e")
                     emptyList()
                 }
-                d.enqueueFs(list.map { it.file to it.loc })
+                d.enqueueFs(list)
             }
             ACTION_CANCEL_DOWNLOADS -> {
                 val id = i.getIntExtra(EXTRA_FILE_ID, -1)
@@ -247,7 +249,7 @@ class TransferService : Service() {
 
     /** Upload progress while uploads run, else the download progress (Ph7). */
     private fun currentNotification() =
-        if (!t.busy && d.busy) Notifications.downloadProgress(this, d.state.value, d.waitingForPc.value)
+        if (!t.busy && d.busy) Notifications.downloadProgress(this, d.state.value, d.device.takeIf { d.waitingForPc.value })
         else if (!t.busy && share.busy) Notifications.sharing(this, share.notices.value.lastOrNull { it.receiving })
         else SendRuns.front(t.runs.value).let { Notifications.progress(this, it?.engine, it?.id ?: 0) }
 
@@ -262,6 +264,8 @@ class TransferService : Service() {
         const val ACTION_CANCEL_DOWNLOADS = "app.ferry.action.CANCEL_DOWNLOADS"
         /** JSON list of `OutFile`s (plan §4.4). */
         const val EXTRA_FILES = "app.ferry.extra.FILES"
+        /** 2.3 (rule 0): whose files they are, JSON `DeviceKey` (in [ACTION_SAVE_FS] every file says it itself). */
+        const val EXTRA_DEVICE = "app.ferry.extra.DEVICE"
         /** One outbox id to cancel; absent = all. */
         const val EXTRA_FILE_ID = "app.ferry.extra.FILE_ID"
         const val ACTION_SEND_PICKS = "app.ferry.action.SEND_PICKS"

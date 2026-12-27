@@ -1,5 +1,7 @@
 package app.ferry.core.files
 
+import app.ferry.core.fs.FsKind
+
 /**
  * 2.3 (design §9): what a tap on a file opens, on the phone, on the TV and in Received. Only the ending decides, never the
  * `kind` another device sends. Vectors: `testdata/v2.3/file-types.json`.
@@ -22,5 +24,15 @@ object FileTypes {
         val ending = StringBuilder(name.length - dot)
         for (c in name.substring(dot + 1)) ending.append(if (c in 'A'..'Z') c + 32 else c)
         return types[ending.toString()] ?: Open.Sheet
+    }
+
+    /** The `kind` this device writes into its own lists (design §8.4 of 2.2): for the icon, never for a decision. */
+    fun kind(name: String): String = when (of(name)) {
+        Open.Photo -> FsKind.PHOTO
+        Open.Video -> FsKind.VIDEO
+        Open.Pdf -> FsKind.PDF
+        Open.Text -> FsKind.TEXT
+        Open.Book -> FsKind.BOOK
+        Open.Sheet -> if (name.endsWith(".apk", ignoreCase = true)) FsKind.APK else FsKind.OTHER
     }
 }

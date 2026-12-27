@@ -18,7 +18,7 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `EngineAgainstFsServerTest`: another device at the old address gets nothing | 45 | android 51861326839 |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `SendStaysWithItsPcTest` (emulator): the PC is changed while sending; each PC has only its own files | 45 | android 51861326839 |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `SendRunsTest`: two targets by content, queues, Retry after the default changed | 49a | android 51914152971 |
-| 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `ChoicesTest` + a broken-off download never goes on from another device | 49b |  |
+| 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `ChoicesTest` + a broken-off download never goes on from another device | 49b | android 51923679750 |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `SendToDeviceTest`: the phone-peer as target; the share sheet still sends to the chosen PC | 50 |  |
 | 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | `test_peer.py`: name and date of a window send | 39 | pc 51860726555 |
 | 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | date tests of the receiver on API 25, 29, 34, 36 | 46 | android 51867719877 |
@@ -35,7 +35,7 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | `fs-contract.json`: no route that deletes, renames or writes, on the PC (`test_fs_contract.py`) | 36 | pc 51830450217 |
 | 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | `FsContractTest`: the same list against `FsRoutes` | 44 | android 51843146598 |
 | 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | source test: only `DeleteOriginals.kt` may name `createTrashRequest` | 52 |  |
-| 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | `DownloadsSourceReadOnlyTest` | 48 |  |
+| 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | `DownloadsSourceReadOnlyTest` | 48 | android 51957533761 |
 | 7 The phone deletes only its own, verified, by Android's question | D§7: both files read now, looked at again before each question | `test_hash_fresh.py`: `fresh=1` reads the file, not the memory | 38 | pc 51853984951 |
 | 7 The phone deletes only its own, verified, by Android's question | D§7: both files read now, looked at again before each question | `DeleteRuleTest`: every reason once; every id asked for was compared equal in the last look | 52 |  |
 | 7 The phone deletes only its own, verified, by Android's question | D§7: both files read now, looked at again before each question | `DeleteOriginalsTest`: 1, 1000, 1500, Deny, Undo; photo or PC file changed in between | 52 |  |
@@ -50,7 +50,7 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `test_lnk.py`, `test_shortcut.py`: 18,000 damaged files, blocked and hidden targets | 42 | pc 51906837748 |
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `FsContractTest` and `FsFuzzTest` against `FsRoutes` | 44 | android 51843146598 |
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `PhoneSourcesTest`: trashed, pending, foreign ids → 404 | 46 | android 51867719877 |
-| 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `PhoneSourcesTest` for Downloads: `..`, links, hidden names | 48 |  |
+| 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `PhoneSourcesTest` for Downloads: `..`, links, hidden names | 48 | android 51957533761 |
 | 11 Browsing is read-only | as 6 and 10 | `test_fs_contract.py`: a listed and read tree is byte for byte the same afterwards | 36 | pc 51830450217 |
 | 11 Browsing is read-only | as 6 and 10 | `PhoneShareTest`: the host lists and fetches; the photos are unchanged | 47 | android 51896725111 |
 | 11 Browsing is read-only | as 6 and 10 | `TvShareTest`: only the copied files are listed, nothing changes | 53 |  |

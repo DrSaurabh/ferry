@@ -17,7 +17,7 @@ import app.ferry.cast.CastStateMapper
 import app.ferry.core.model.ControlRequest
 import app.ferry.core.download.DownloadStatus
 import app.ferry.core.upload.EngineState
-import app.ferry.net.ConnectionState
+import app.ferry.core.device.DeviceKey
 import app.ferry.share.ReceiveNotices
 import app.ferry.ui.phone.ReceiveText
 import app.ferry.core.upload.Phase
@@ -200,9 +200,9 @@ object Notifications {
 
     /**
      * The same ongoing notification while only outbox downloads run (Ph7): "Downloading report.pdf" + "45 % · 2 more
-     * waiting", or "Waiting for <PC>…"; Cancel stops all downloads; a tap opens From PC.
+     * waiting", or "Waiting for <PC>…" ([waitingFor] = the device whose file it is); Cancel stops all downloads; a tap opens From PC.
      */
-    fun downloadProgress(ctx: Context, st: Map<Int, DownloadStatus>, waiting: Boolean): Notification {
+    fun downloadProgress(ctx: Context, st: Map<Int, DownloadStatus>, waitingFor: DeviceKey?): Notification {
         val b = NotificationCompat.Builder(ctx, FerryApp.CH_TRANSFERS)
             .setSmallIcon(R.drawable.ic_stat_ferry)
             .setOngoing(true)
@@ -214,9 +214,8 @@ object Notifications {
             .addAction(0, ctx.getString(R.string.cancel), serviceAction(ctx, TransferService.ACTION_CANCEL_DOWNLOADS, 4))
         val running = st.entries.firstOrNull { it.value is DownloadStatus.Running }
         val queued = st.values.count { it is DownloadStatus.Queued }
-        val pc = (AppGraph.connection.state.value as? ConnectionState.Connected)?.name ?: ctx.getString(R.string.your_pc)
-        if (waiting) {
-            b.setContentTitle(ctx.getString(R.string.waiting_for_pc, pc)).setProgress(0, 0, true)
+        if (waitingFor != null) {
+            b.setContentTitle(ctx.getString(R.string.waiting_for_pc, waitingFor.name.ifBlank { ctx.getString(R.string.your_pc) })).setProgress(0, 0, true)
         } else if (running != null) {
             val r = running.value as DownloadStatus.Running
             val name = AppGraph.downloads.file(running.key)?.name ?: ""

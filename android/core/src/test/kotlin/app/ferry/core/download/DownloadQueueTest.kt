@@ -1,6 +1,7 @@
 package app.ferry.core.download
 
 import app.ferry.core.Clock
+import app.ferry.core.device.DeviceKey
 import app.ferry.core.model.OutFile
 import app.ferry.core.net.FerryApi
 import app.ferry.core.net.FerryException
@@ -78,7 +79,7 @@ class DownloadQueueTest {
     fun oneAtATimeInOrder() = runTest {
         val env = Env(this)
         val files = (1..3).map { env.file(it, "f$it.jpg") }
-        for (f in files) env.queue.enqueue(f, env.factory)
+        for (f in files) env.queue.enqueue(f, FROM_OUTBOX, env.factory)
         for (f in files) {
             val st = env.awaitEnd(f.id)
             assertEquals(DownloadStatus.Done("saved-${f.name}#1", "uri-${f.name}#1"), st)
@@ -99,7 +100,7 @@ class DownloadQueueTest {
         val digest = java.security.MessageDigest.getInstance("SHA-256").digest(env.bytes.getValue(f.url))
             .joinToString("") { "%02x".format(it) }
         env.fake.fsHash = { HashAnswer(digest, f.size, 0) }
-        env.queue.enqueue(f, DownloadQueue.Source.Fs(loc), env.factory)
+        env.queue.enqueue(f, DownloadQueue.Source.Fs(FAKE_PC, loc), env.factory)
         assertEquals(DownloadStatus.Done("saved-Beach 1.jpg#1", "uri-Beach 1.jpg#1"), env.awaitEnd(7))
         assertEquals(listOf(loc), env.fake.fsHashAsked.toList())
         assertEquals(0, env.fake.hashCalls.get())
@@ -107,7 +108,7 @@ class DownloadQueueTest {
         // M209(2): the PC's file is now another size → "changed on the PC", nothing kept.
         val g = env.file(8, "clip.mp4")
         env.fake.fsHash = { HashAnswer("0".repeat(64), g.size + 1, 0) }
-        env.queue.enqueue(g, DownloadQueue.Source.Fs(loc.parent()!!.child("clip.mp4")), env.factory)
+        env.queue.enqueue(g, DownloadQueue.Source.Fs(FAKE_PC, loc.parent()!!.child("clip.mp4")), env.factory)
         assertEquals(DownloadStatus.Failed(DownloadFail.CHANGED_ON_PC), env.awaitEnd(8))
         assertTrue(env.sinksOf("clip.mp4").all { it.aborted && !it.committed })
         env.assertContract()
@@ -119,12 +120,12 @@ class DownloadQueueTest {
         val env = Env(this)
         val f = env.file(1, "a.mp4")
         env.fake.plans += listOf(FerryException.Closed(), FerryException.Busy(), FerryException.WrongDevice()).map { FakeDownloadApi.Plan(refusal = it) }
-        env.queue.enqueue(f, env.factory)
+        env.queue.enqueue(f, FROM_OUTBOX, env.factory)
         assertEquals(DownloadStatus.Done("saved-a.mp4#4", "uri-a.mp4#4"), env.awaitEnd(1))
         val g = env.file(2, "b.mp4")
         env.fake.plans += List(2_000) { FakeDownloadApi.Plan(refusal = FerryException.Closed()) }
         val from = testScheduler.currentTime
-        env.queue.enqueue(g, env.factory)
+        env.queue.enqueue(g, FROM_OUTBOX, env.factory)
         assertEquals(DownloadStatus.Failed(DownloadFail.PC_NOT_FOUND), env.awaitEnd(2))
         assertTrue(testScheduler.currentTime - from in 30 * 60_000L..31 * 60_000L)
         env.assertContract()
@@ -134,8 +135,8 @@ class DownloadQueueTest {
     fun enqueueTwiceIsOneDownload() = runTest {
         val env = Env(this)
         val f = env.file(1, "a.jpg")
-        env.queue.enqueue(f, env.factory)
-        env.queue.enqueue(f, env.factory)
+        env.queue.enqueue(f, FROM_OUTBOX, env.factory)
+        env.queue.enqueue(f, FROM_OUTBOX, env.factory)
         env.awaitEnd(1)
         assertEquals(1, env.fake.calls.get())
     }
@@ -145,7 +146,7 @@ class DownloadQueueTest {
         val env = Env(this)
         val f = env.file(1, "short.mp4")
         env.fake.plans += FakeDownloadApi.Plan(deliver = f.size - 10)
-        env.queue.enqueue(f, env.factory)
+        env.queue.enqueue(f, FROM_OUTBOX, env.factory)
         assertEquals(DownloadStatus.Failed(DownloadFail.CHANGED_ON_PC), env.awaitEnd(1))
         val s = env.sinksOf("short.mp4").single()
         assertTrue(s.aborted)
@@ -159,7 +160,7 @@ class DownloadQueueTest {
         val env = Env(this)
         val f = env.file(1, "x.mp4")
         env.fake.plans += FakeDownloadApi.Plan(contentLength = f.size + 1)
-        env.queue.enqueue(f, env.factory)
+        env.queue.enqueue(f, FROM_OUTBOX, env.factory)
         assertEquals(DownloadStatus.Failed(DownloadFail.CHANGED_ON_PC), env.awaitEnd(1))
         val s = env.sinksOf("x.mp4").single()
         assertTrue(s.aborted)
@@ -172,7 +173,7 @@ class DownloadQueueTest {
         val env = Env(this)
         val f = env.file(1, "big.mp4", 1_000_000)
         env.fake.plans += FakeDownloadApi.Plan(dropAt = 256 * 1024, reachableAfterDrop = false)
-        env.queue.enqueue(f, env.factory)
+        env.queue.enqueue(f, FROM_OUTBOX, env.factory)
         env.queue.waitingForPc.first { it }
         testScheduler.advanceTimeBy(10_000)
         assertEquals(DownloadStatus.Queued, env.queue.state.value[1])
@@ -193,7 +194,7 @@ class DownloadQueueTest {
         val env = Env(this)
         val f = env.file(1, "a.mp4")
         repeat(3) { env.fake.plans += FakeDownloadApi.Plan(dropAt = 64 * 1024) }
-        env.queue.enqueue(f, env.factory)
+        env.queue.enqueue(f, FROM_OUTBOX, env.factory)
         assertEquals(DownloadStatus.Failed(DownloadFail.KEPT_DROPPING), env.awaitEnd(1))
         assertEquals(3, env.fake.calls.get())
         assertTrue(env.sinksOf("a.mp4").all { it.aborted && !it.committed })
@@ -206,7 +207,7 @@ class DownloadQueueTest {
         val env = Env(this)
         val f = env.file(1, "a.mp4")
         env.fake.plans += FakeDownloadApi.Plan(dropAt = 64 * 1024)
-        env.queue.enqueue(f, env.factory)
+        env.queue.enqueue(f, FROM_OUTBOX, env.factory)
         assertEquals(DownloadStatus.Done("saved-a.mp4#2", "uri-a.mp4#2"), env.awaitEnd(1))
     }
 
@@ -215,7 +216,7 @@ class DownloadQueueTest {
         val env = Env(this)
         val f = env.file(1, "a.mp4")
         env.fake.plans += FakeDownloadApi.Plan(dropAt = 64 * 1024, reachableAfterDrop = false)
-        env.queue.enqueue(f, env.factory)
+        env.queue.enqueue(f, FROM_OUTBOX, env.factory)
         val t0 = testScheduler.currentTime
         assertEquals(DownloadStatus.Failed(DownloadFail.PC_NOT_FOUND), env.awaitEnd(1))
         val waited = testScheduler.currentTime - t0
@@ -230,7 +231,7 @@ class DownloadQueueTest {
         val env = Env(this)
         val f = env.file(1, "a.mp4")
         env.fake.plans += FakeDownloadApi.Plan(dropAt = 64 * 1024, reachableAfterDrop = false)
-        env.queue.enqueue(f, env.factory)
+        env.queue.enqueue(f, FROM_OUTBOX, env.factory)
         launch {
             delay(30 * 60_000L - 1_000)
             env.fake.reachable = true
@@ -245,7 +246,7 @@ class DownloadQueueTest {
         val f = env.file(1, "a.mp4")
         moved = FakeDownloadApi { env.bytes.getValue(it) }
         env.fake.plans += FakeDownloadApi.Plan(dropAt = 64 * 1024, reachableAfterDrop = false)
-        env.queue.enqueue(f, env.factory)
+        env.queue.enqueue(f, FROM_OUTBOX, env.factory)
         assertEquals(DownloadStatus.Done("saved-a.mp4#2", "uri-a.mp4#2"), env.awaitEnd(1))
         assertEquals(1, moved.calls.get())
         assertEquals(1, env.fake.calls.get())
@@ -259,8 +260,8 @@ class DownloadQueueTest {
         val b = env.file(2, "b.mp4")
         val hold = FakeDownloadApi.Plan(holdAt = 128 * 1024)
         env.fake.plans += hold
-        env.queue.enqueue(a, env.factory)
-        env.queue.enqueue(b, env.factory)
+        env.queue.enqueue(a, FROM_OUTBOX, env.factory)
+        env.queue.enqueue(b, FROM_OUTBOX, env.factory)
         env.await(1) { it is DownloadStatus.Running && it.got > 0 } // body started (progress is throttled to 250 ms)
         env.queue.cancel(1)
         assertEquals(DownloadStatus.Cancelled, env.awaitEnd(1))
@@ -277,7 +278,7 @@ class DownloadQueueTest {
         val files = (1..4).map { env.file(it, "f$it.jpg") }
         val hold = FakeDownloadApi.Plan(holdAt = 64 * 1024)
         env.fake.plans += hold
-        for (f in files) env.queue.enqueue(f, env.factory)
+        for (f in files) env.queue.enqueue(f, FROM_OUTBOX, env.factory)
         env.await(1) { it is DownloadStatus.Running && it.got > 0 } // the fake has taken the "hold" plan
         env.queue.cancel(2)
         assertEquals(DownloadStatus.Cancelled, env.queue.state.value[2])
@@ -288,7 +289,7 @@ class DownloadQueueTest {
         env.assertContract()
         // the queue still works afterwards
         val f5 = env.file(5, "f5.jpg")
-        env.queue.enqueue(f5, env.factory)
+        env.queue.enqueue(f5, FROM_OUTBOX, env.factory)
         assertEquals(DownloadStatus.Done("saved-f5.jpg#1", "uri-f5.jpg#1"), env.awaitEnd(5))
     }
 
@@ -297,8 +298,8 @@ class DownloadQueueTest {
         val env = Env(this)
         val a = env.file(1, "a.mp4")
         val b = env.file(2, "b.mp4")
-        env.queue.enqueue(a) { throw FerryException.NotEnoughSpace(it.size, 10) }
-        env.queue.enqueue(b, env.factory)
+        env.queue.enqueue(a, FROM_OUTBOX) { throw FerryException.NotEnoughSpace(it.size, 10) }
+        env.queue.enqueue(b, FROM_OUTBOX, env.factory)
         assertEquals(DownloadStatus.Failed(DownloadFail.NOT_ENOUGH_SPACE), env.awaitEnd(1))
         assertEquals(DownloadStatus.Done("saved-b.mp4#1", "uri-b.mp4#1"), env.awaitEnd(2))
     }
@@ -307,7 +308,7 @@ class DownloadQueueTest {
     fun goneFromPcIs404() = runTest {
         val env = Env(this)
         env.fake.plans += FakeDownloadApi.Plan(httpCode = 404)
-        env.queue.enqueue(env.file(1, "a.mp4"), env.factory)
+        env.queue.enqueue(env.file(1, "a.mp4"), FROM_OUTBOX, env.factory)
         assertEquals(DownloadStatus.Failed(DownloadFail.GONE_FROM_PC), env.awaitEnd(1))
         assertTrue(env.sinks.single().aborted)
     }
@@ -318,7 +319,7 @@ class DownloadQueueTest {
         val f = env.file(1, "big.mp4", 5_000_000)
         val seen = Collections.synchronizedList(mutableListOf<DownloadStatus?>())
         backgroundScope.launch { env.queue.state.collect { seen += it[1] } }
-        env.queue.enqueue(f, env.factory)
+        env.queue.enqueue(f, FROM_OUTBOX, env.factory)
         env.awaitEnd(1)
         val running = seen.filterIsInstance<DownloadStatus.Running>()
         assertTrue("progress updates: ${running.size}", running.size >= 3)
@@ -355,7 +356,7 @@ class DownloadQueueTest {
         val env = Env(this)
         val f = env.file(1, "a.mp4", 1_000_000)
         val sinks = mutableListOf<FailingSink>()
-        env.queue.enqueue(f) { FailingSink(200_000, "write failed: EIO (I/O error)").also { sinks += it } }
+        env.queue.enqueue(f, FROM_OUTBOX) { FailingSink(200_000, "write failed: EIO (I/O error)").also { sinks += it } }
         assertEquals(DownloadStatus.Failed(DownloadFail.CANT_SAVE), env.awaitEnd(1))
         assertEquals(1, env.fake.calls.get())
         assertEquals(1, sinks.size)
@@ -368,7 +369,7 @@ class DownloadQueueTest {
         val env = Env(this)
         val f = env.file(1, "a.mp4", 1_000_000)
         val sinks = mutableListOf<FailingSink>()
-        env.queue.enqueue(f) { FailingSink(300_000, "write failed: ENOSPC (No space left on device)").also { sinks += it } }
+        env.queue.enqueue(f, FROM_OUTBOX) { FailingSink(300_000, "write failed: ENOSPC (No space left on device)").also { sinks += it } }
         assertEquals(DownloadStatus.Failed(DownloadFail.NOT_ENOUGH_SPACE), env.awaitEnd(1))
         assertEquals(1, env.fake.calls.get())
         assertTrue(sinks.single().aborted)
@@ -378,5 +379,141 @@ class DownloadQueueTest {
     fun noSpaceIsFoundInTheCauseChain() {
         assertTrue(SinkWriter.isNoSpace(java.io.IOException("x", java.io.IOException("No space left on device"))))
         assertFalse(SinkWriter.isNoSpace(java.io.IOException("Broken pipe")))
+    }
+
+    // ------------------------------------------------------------------ 2.3 Ph49b (rule 0): a download belongs to one device
+
+    private val a = DeviceKey("aaaaaaaaaaaaaaaa", "Home PC")
+    private val b = DeviceKey("bbbbbbbbbbbbbbbb", "Home PC") // the same name, another PC
+
+    /** Two PCs with the same places and names, but other bytes in them. [at] = who answers at the address the app has for a device. */
+    private inner class Two(scope: TestScope) {
+        val clock = Clock { scope.testScheduler.currentTime }
+        val pcA = FakeDownloadApi { Random(1).nextBytes(300_000) }.also { it.id = a.id; it.name = a.name }
+        val pcB = FakeDownloadApi { Random(2).nextBytes(300_000) }.also { it.id = b.id; it.name = b.name }
+        val at = HashMap<DeviceKey, FakeDownloadApi>()
+        val asked = mutableListOf<DeviceKey>()
+        var find: (DeviceKey) -> FerryApi? = { null }
+        val sinks = mutableListOf<RecordingSink>()
+        val queue = DownloadQueue(scope.backgroundScope, { at[it] }, { asked += it; find(it) }, clock, log = { println("[${clock.nowMs()}] $it") })
+
+        fun file(id: Int) = OutFile(id, "film.mp4", 300_000, url = "/api/v1/fs/file?root=D&p=film.mp4")
+        fun save(id: Int, from: DeviceKey) = queue.enqueue(file(id), DownloadQueue.Source.Fs(from, app.ferry.core.fs.FsLoc("D", listOf("film.mp4")))) {
+            RecordingSink("$id#${sinks.count { s -> s.label.startsWith("$id#") } + 1}", Collections.synchronizedList(mutableListOf())).also { s -> sinks += s }
+        }
+        suspend fun end(id: Int) = queue.state.first { val s = it[id]; s is DownloadStatus.Done || s is DownloadStatus.Failed || s is DownloadStatus.Cancelled }[id]
+        fun kept(id: Int) = sinks.single { it.label.startsWith("$id#") && it.committed }.data.toByteArray()
+    }
+
+    @Test
+    fun aBrokenOffDownloadNeverGoesOnFromAnotherDevice() = runTest {
+        val t = Two(this)
+        t.at[a] = t.pcA
+        t.pcA.plans += FakeDownloadApi.Plan(dropAt = 128 * 1024, reachableAfterDrop = false)
+        t.save(1, a)
+        t.queue.waitingForPc.first { it }
+        t.at[a] = t.pcB // B has A's address now; and whatever is found by a careless search is B, too
+        t.find = { t.pcB }
+        testScheduler.advanceTimeBy(20 * 60_000L)
+        assertEquals(DownloadStatus.Queued, t.queue.state.value[1])
+        assertEquals("nothing is asked of the other PC", 0, t.pcB.calls.get())
+        assertTrue("it is looked for by its own key", t.asked.isNotEmpty() && t.asked.all { it == a })
+        t.pcA.reachable = true
+        t.find = { t.pcA } // A is back at another address
+        assertEquals(DownloadStatus.Done("saved-1#2", "uri-1#2"), t.end(1))
+        assertArrayEquals(Random(1).nextBytes(300_000), t.kept(1))
+        assertEquals(0, t.pcB.calls.get())
+    }
+
+    @Test
+    fun aDeviceThatNeverComesBackEndsNotFound() = runTest {
+        val t = Two(this)
+        t.at[a] = t.pcB
+        t.save(1, a)
+        assertEquals(DownloadStatus.Failed(DownloadFail.PC_NOT_FOUND), t.end(1))
+        assertEquals(0, t.pcB.calls.get())
+        assertTrue("no file was begun", t.sinks.isEmpty())
+    }
+
+    @Test
+    fun aPhoneIsNotThePcOfThatName() = runTest {
+        val t = Two(this)
+        val old = DeviceKey(null, "Home PC") // a 2.2 PC: a name is all there is
+        t.at[old] = t.pcB.also { it.type = "phone" }
+        t.save(1, old)
+        assertEquals(DownloadStatus.Failed(DownloadFail.PC_NOT_FOUND), t.end(1))
+        assertEquals(0, t.pcB.calls.get())
+    }
+
+    /** A 2.2 PC is known by its name; the first answer with an id binds the download to that one. */
+    @Test
+    fun aNameBecomesTheIdAtTheFirstAnswer() = runTest {
+        val t = Two(this)
+        val old = DeviceKey(null, "Home PC")
+        t.at[old] = t.pcA
+        t.pcA.plans += FakeDownloadApi.Plan(dropAt = 128 * 1024, reachableAfterDrop = false)
+        t.save(1, old)
+        t.queue.waitingForPc.first { it }
+        t.at[old] = t.pcB // the other PC of the same name
+        t.find = { t.pcB }
+        testScheduler.advanceTimeBy(10 * 60_000L)
+        assertEquals(0, t.pcB.calls.get())
+        assertEquals(a, t.queue.device)
+        t.pcA.reachable = true
+        t.find = { t.pcA }
+        assertTrue(t.end(1) is DownloadStatus.Done)
+        assertArrayEquals(Random(1).nextBytes(300_000), t.kept(1))
+    }
+
+    @Test
+    fun aSilentDeviceDoesNotHoldUpTheFilesOfAnotherOne() = runTest {
+        val t = Two(this)
+        t.pcA.reachable = false
+        t.at[a] = t.pcA
+        t.at[b] = t.pcB
+        t.save(1, a)
+        t.save(2, a)
+        t.save(3, b)
+        assertTrue(t.end(3) is DownloadStatus.Done)
+        assertTrue("both of A let it go first: ${testScheduler.currentTime}", testScheduler.currentTime in 120_000L..130_000L)
+        assertArrayEquals(Random(2).nextBytes(300_000), t.kept(3))
+        assertEquals(DownloadStatus.Queued, t.queue.state.value[2])
+        t.pcA.reachable = true
+        assertTrue(t.end(1) is DownloadStatus.Done && t.end(2) is DownloadStatus.Done)
+        for (id in 1..2) assertArrayEquals(Random(1).nextBytes(300_000), t.kept(id))
+        assertEquals(1, t.pcB.calls.get())
+    }
+
+    /** Two silent devices take turns, and still nobody waits longer than the limit in all. */
+    @Test
+    fun turnsEndToo() = runTest {
+        val t = Two(this)
+        t.at[a] = t.pcA.also { it.reachable = false }
+        t.at[b] = t.pcB.also { it.reachable = false }
+        t.save(1, a)
+        t.save(2, b)
+        assertEquals(DownloadStatus.Failed(DownloadFail.PC_NOT_FOUND), t.end(1))
+        assertEquals(DownloadStatus.Failed(DownloadFail.PC_NOT_FOUND), t.end(2))
+        assertTrue("${testScheduler.currentTime}", testScheduler.currentTime in 59 * 60_000L..63 * 60_000L)
+    }
+
+    @Test
+    fun cancelWhileItLetsOthersGoFirst() = runTest {
+        val t = Two(this)
+        t.at[a] = t.pcA.also { it.reachable = false }
+        val hold = FakeDownloadApi.Plan(holdAt = 64 * 1024)
+        t.pcB.plans += hold
+        t.at[b] = t.pcB
+        t.save(1, a)
+        t.save(2, b)
+        t.queue.state.first { it[2] is DownloadStatus.Running }
+        assertEquals(DownloadStatus.Queued, t.queue.state.value[1])
+        t.queue.cancel(1)
+        assertEquals(DownloadStatus.Cancelled, t.queue.state.value[1])
+        hold.gate.complete(Unit)
+        assertTrue(t.end(2) is DownloadStatus.Done)
+        t.pcA.reachable = true
+        testScheduler.advanceTimeBy(120_000)
+        assertEquals(0, t.pcA.calls.get())
     }
 }
