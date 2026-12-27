@@ -192,6 +192,16 @@ class PhoneReaderTest {
         SendHelpers.waitUntil("next page", 10_000) { p.page == 1 }
         d.swipe(d.displayWidth * 4 / 5, y, d.displayWidth / 5, y, 15)
         SendHelpers.waitUntil("a swipe", 10_000) { p.page == 2 }
+        for (to in listOf(3, 4, 5)) { // a swipe turns one page, never two (it once counted as a tap as well)
+            Thread.sleep(1_000)
+            assertEquals("still there", to - 1, p.page)
+            d.swipe(d.displayWidth * 4 / 5, y, d.displayWidth / 2, y, 6 + to * 2)
+            SendHelpers.waitUntil("page $to", 10_000) { p.page == to }
+        }
+        Thread.sleep(1_000)
+        assertEquals(5, p.page)
+        sc.onActivity { p.goTo(2, "test") }
+        SendHelpers.waitUntil("page 2 again", 10_000) { p.page == 2 }
         tapAt(0.15f)
         SendHelpers.waitUntil("back", 10_000) { p.page == 1 }
         SendHelpers.settle()

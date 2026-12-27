@@ -31,7 +31,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
 import app.ferry.AppGraph
@@ -261,12 +263,16 @@ private fun PdfSheet(st: PdfState, i: Int, current: Boolean, onTap: (Float) -> U
             sharp = draw(w, h, zoom.scale, zoom.offsetX, zoom.offsetY) // no room for it: the page stays as it is
         }
 
+        // The page itself moves with the finger when the pager turns it: only on the screen does one see that it was a swipe.
+        val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
+        fun onScreen(p: Offset) = place[0]?.takeIf { it.isAttached }?.localToRoot(p) ?: p
         Box(
-            Modifier.fillMaxSize().pointerInput(vw, vh) {
+            Modifier.fillMaxSize().onGloballyPositioned { place[0] = it }.pointerInput(vw, vh) {
                 var single: Job? = null
                 var tappedAt = 0L
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    val from = onScreen(down.position)
                     var fingers = 1
                     var moved = false
                     var total = Offset.Zero
@@ -292,7 +298,7 @@ private fun PdfSheet(st: PdfState, i: Int, current: Boolean, onTap: (Float) -> U
                                 ev.changes.forEach { if (it.positionChanged()) it.consume() }
                             }
                         }
-                        if (ev.changes.any { (it.position - down.position).getDistance() > viewConfiguration.touchSlop }) moved = true
+                        if (ev.changes.any { (onScreen(it.position) - from).getDistance() > viewConfiguration.touchSlop }) moved = true
                         up = ev.changes.first().uptimeMillis
                     } while (ev.changes.any { it.pressed })
                     if (moved || fingers > 1 || up - down.uptimeMillis > viewConfiguration.longPressTimeoutMillis) return@awaitEachGesture
