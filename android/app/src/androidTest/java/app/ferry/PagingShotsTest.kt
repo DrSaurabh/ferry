@@ -95,7 +95,7 @@ class PagingShotsTest {
             r.onServed = { u, s -> served += u to s }
             val w = PagedWebView(frame.context)
             r.attach(w, area)
-            frame.addView(w, FrameLayout.LayoutParams(area.width, area.height, Gravity.CENTER))
+            frame.addView(w, FrameLayout.LayoutParams(w.layoutParams).apply { gravity = Gravity.CENTER }) // the size is the reader's own
             r
         }.also { ready("opened ${source.title}") }
     }
@@ -128,7 +128,9 @@ class PagingShotsTest {
         return Shot(p, area.width, area.height, b)
     }
 
-    private fun ink(c: Int) = abs(Color.red(c) - 0x0E) > 40 || abs(Color.green(c) - 0x11) > 40 || abs(Color.blue(c) - 0x16) > 40
+    /** Anything drawn but the magenta ruler of the chapter "plain": a paragraph's border runs over the page's edge by right. */
+    private fun ink(c: Int) = !magenta(c) && differs(c)
+    private fun differs(c: Int) = abs(Color.red(c) - 0x0E) > 40 || abs(Color.green(c) - 0x11) > 40 || abs(Color.blue(c) - 0x16) > 40
     private fun magenta(c: Int) = Color.red(c) > 200 && Color.green(c) < 80 && Color.blue(c) > 200
     private fun hasInk(s: Shot) = s.px.any { ink(it) }
     private fun edge(s: Shot) = listOf(0, 1, s.h - 1, s.h - 2).sumOf { y -> (0 until s.w).count { ink(s.px[y * s.w + it]) } }
@@ -271,7 +273,8 @@ class PagingShotsTest {
             ready("$z %")
             Thread.sleep(500)
             val s = shot()
-            assertEquals("nothing cut at $z %", 0, edge(s))
+            if (edge(s) > 0) save(s, "paging-cut-zoom-$z")
+            assertEquals("nothing cut at $z % (page ${main { r.page }} of ${main { r.pages }})", 0, edge(s))
             if (z == 100) {
                 assertEquals(listOf(n, page), main { listOf(r.pages, r.page) })
                 assertTrue("the same picture", s.px.contentEquals(before.px))

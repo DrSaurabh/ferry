@@ -560,6 +560,7 @@ run_class() {
   else
     log "FAIL $cls"; FAILED=1
     grep -E -A45 'INSTRUMENTATION_STATUS: stack=|Process crashed' "$raw" | grep -vE 'at android\.view\.(View|ViewGroup)\.' | head -70
+    grep -qE 'INSTRUMENTATION_CODE|Process crashed' "$raw" || log "broke off in: $(grep 'INSTRUMENTATION_STATUS: test=' "$raw" | tail -1)"
   fi
   CLASS_ARGS=()
   if [ -n "$after" ]; then eval "$after"; fi

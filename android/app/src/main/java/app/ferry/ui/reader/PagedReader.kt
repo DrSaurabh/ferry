@@ -134,6 +134,8 @@ class PagedReader(val source: PagedSource, private val item: ResumeRule.Item?, p
     /** [w] is the text area [a]; the document opens as soon as the view has that size. */
     fun attach(w: PagedWebView, a: PageMath.Area) {
         w.lock(textZoom)
+        // Exact, also inside Compose: with its default WRAP_CONTENT the WebView takes 100vh as 0 and no page has columns (B626).
+        w.layoutParams = ViewGroup.LayoutParams(a.width, a.height)
         w.webViewClient = client
         web = w
         area = a
