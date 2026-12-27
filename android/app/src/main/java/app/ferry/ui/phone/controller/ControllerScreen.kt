@@ -554,7 +554,7 @@ private fun DocCard(st: TvStateV2, send: (ControlRequest) -> Unit, v3: Boolean) 
         PageBtn("controller.page_next", R.string.ctl_doc_page_next, R.string.ctl_page_next, Modifier.weight(1f)) { turn(true) }
     }
     if (v3) {
-        FerryTonalButton(onClick = onClickLogged("controller.reading_menu") { send(ControlRequest(ControlRequest.KEY, key = "ok")) }, modifier = Modifier.fillMaxWidth().testTag("ctl-reading-menu")) {
+        OutlinedButton(onClick = onClickLogged("controller.reading_menu") { send(ControlRequest(ControlRequest.KEY, key = "ok")) }, modifier = Modifier.fillMaxWidth().testTag("ctl-reading-menu")) {
             Text(stringResource(R.string.ctl_doc_menu))
         }
     }
