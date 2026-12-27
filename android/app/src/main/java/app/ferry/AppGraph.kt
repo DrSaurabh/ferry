@@ -2,7 +2,12 @@ package app.ferry
 
 import app.ferry.core.cast.ReceivedFiles
 import app.ferry.core.HostPort
+import app.ferry.delete.DeleteFlow
+import app.ferry.delete.DeleteOriginals
+import app.ferry.delete.NoDeleting
+import app.ferry.delete.PcCopies
 import app.ferry.core.device.Device
+import app.ferry.core.device.BoundApi
 import app.ferry.core.device.DeviceKey
 import app.ferry.core.device.Devices
 import app.ferry.core.fs.SendDest
@@ -147,6 +152,10 @@ object AppGraph {
         return if (k.unknown) null else devices.find(k)?.api
     }
 
+    /** The device [k] where the PC in use is, if it proves there to be that device (its id, asked now); saves a search of seconds. */
+    private suspend fun atHand(k: DeviceKey): BoundApi? =
+        (connection.state.value as? Connected)?.takeIf { it.isFor(k) }?.let { devices.bind(k, it.api.base) }
+
     /** What the background check learns about the PC of one waiting queue; [name] = as it is called now. */
     class Look(val found: Boolean, val name: String, val noWifi: Boolean)
 
@@ -180,6 +189,10 @@ object AppGraph {
 
     /** Ph15 (M1, M5), 2.3: one `files/send-queue-<key>.json` per PC + `files/pending/` copies. */
     lateinit var sendQueues: SendQueues
+        private set
+
+    /** 2.3 Ph52 (rule 0): "Delete from this phone…" of a finished send. */
+    lateinit var deletes: DeleteFlow
         private set
 
     /** Outbox downloads (Ph7), driven by TransferService (`ACTION_DOWNLOAD`). */
@@ -345,6 +358,13 @@ object AppGraph {
                 sendQueues.waits.arm(file, System.currentTimeMillis())
                 ResumeScheduler.schedule(app)
             },
+        )
+        deletes = DeleteFlow(
+            CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            phone = if (Build.VERSION.SDK_INT >= 30) DeleteOriginals(app) else NoDeleting,
+            copies = { key -> PcCopies(key) { atHand(it) ?: devices.find(it) } }, // the PC of the send by its id, whichever is chosen now
+            sdk = Build.VERSION.SDK_INT,
+            event = { name, kv -> event(name, *kv) },
         )
         downloads = Downloads(
             api = ::apiFor,

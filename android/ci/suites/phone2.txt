@@ -30,3 +30,8 @@ app.ferry.ShortcutTest | |
 # checked (PC-P answers late); then books, text and PDF in the phone's reader (PC-F).
 app.ferry.PhonePreviewTest | peer_start --test-slow-hash=8 | peer_start
 app.ferry.PhoneReaderTest | |
+# 2.3 Ph52 (rule 0, design §7): Delete from this phone, with Android's own question and trash, against PC-X (delete_pc.py), whose
+# files change while the phone checks them; 1500 photos of the shell. Then with selected photos only; then where no button may be.
+app.ferry.DeleteOriginalsTest | delete_pc; push_photos Del 30 del; push_photos Many 1500 many | all_files default
+app.ferry.NoDeleteButtonTest | | check_peer_got 1
+app.ferry.DeletePartialAccessTest | delete_pc; revoke READ_MEDIA_IMAGES; revoke READ_MEDIA_VIDEO; grant READ_MEDIA_VISUAL_USER_SELECTED | grant READ_MEDIA_IMAGES; grant READ_MEDIA_VIDEO

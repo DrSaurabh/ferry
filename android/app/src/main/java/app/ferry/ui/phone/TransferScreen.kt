@@ -72,6 +72,10 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import app.ferry.ui.common.TransferWords
 import app.ferry.ui.nav.Navigator
+import app.ferry.ui.phone.send.DeleteOffer
+import app.ferry.ui.phone.send.DeleteOverlays
+import app.ferry.ui.phone.send.DeleteSection
+import app.ferry.ui.phone.send.deleteOffer
 import app.ferry.ui.common.FerryButton
 import app.ferry.ui.common.FerryTonalButton
 import app.ferry.ui.theme.FerryTokens
@@ -120,11 +124,13 @@ fun TransferScreen(nav: Navigator, vm: TransferViewModel = viewModel()) {
             TransferBody(front.id, st, words, runs, onCancel = { confirmCancel = it }, onDone = {
                 nav.home()
                 AppGraph.transfers.done(front.id)
+                AppGraph.deletes.forget(front.id)
             })
         }
     }
     val wrongAsked by AppGraph.wrongFromNotification.collectAsState()
     if (wrongAsked) WrongDialog("send_notification") { AppGraph.wrongFromNotification.value = false }
+    DeleteOverlays() // 2.3 Ph52
     confirmCancel?.let { run ->
         val to = runs.firstOrNull { it.id == run }?.target
         app.ferry.ui.overlay.CancelConfirmOverlay(onYes = { SendCoordinator.cancel(ctx, run) }, onClose = { confirmCancel = null },
@@ -144,14 +150,14 @@ private fun androidx.compose.foundation.layout.ColumnScope.TransferBody(run: Lon
     } else {
         // U3: a primary Done button back to Home.
         FerryButton(onClick = onClickLogged("transfer.done", onDone), Modifier.testTag("transfer-done")) { Text(stringResource(R.string.done)) }
-        SummaryCard(run, st, words)
+        SummaryCard(run, st, words, runs.firstOrNull { it.id == run }?.let { deleteOffer(it, runs) })
     }
     for (r in runs) if (r.state == RunState.InLine || r.state == RunState.Parked) NextLine(r) { onCancel(r.id) }
     HorizontalDivider()
     LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(st.items, key = { it.id }) { row -> RowLine(run, row, words, st, finished = !running) }
         // Older sends stand below the files of this one: above them they looked like the heading of these files.
-        items(runs.filter { it.state == RunState.Finished && it.id != run }.sortedByDescending { it.ended }, key = { "run-${it.id}" }) { r -> FinishedCard(r, words) }
+        items(runs.filter { it.state == RunState.Finished && it.id != run }.sortedByDescending { it.ended }, key = { "run-${it.id}" }) { r -> FinishedCard(r, words, deleteOffer(r, runs)) }
     }
 }
 
@@ -167,7 +173,7 @@ private fun NextLine(r: Run, onCancel: () -> Unit) {
 
 /** An older send of this session: it stays until its Done, so that Retry never goes to another device. */
 @Composable
-private fun FinishedCard(r: Run, words: TransferWords) {
+private fun FinishedCard(r: Run, words: TransferWords, delete: DeleteOffer?) {
     val st = r.engine ?: return
     val ctx = LocalContext.current
     val already = st.items.filter { TransferText.offersSendAnyway(it) }.map { it.id }
@@ -176,7 +182,7 @@ private fun FinishedCard(r: Run, words: TransferWords) {
             Text(words.headline(st), style = MaterialTheme.typography.titleSmall)
             st.summary?.let { sum -> for (line in words.summaryExtras(sum, words.pcName(st), st.deviceType)) Text(line, style = MaterialTheme.typography.bodyMedium) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onClickLogged("transfer.run_done") { AppGraph.transfers.done(r.id) }, Modifier.testTag("run-done-${r.id}")) { Text(stringResource(R.string.done)) }
+                TextButton(onClick = onClickLogged("transfer.run_done") { AppGraph.transfers.done(r.id); AppGraph.deletes.forget(r.id) }, Modifier.testTag("run-done-${r.id}")) { Text(stringResource(R.string.done)) }
                 if (st.summary?.let { TransferMath.retryable(it) > 0 } == true) {
                     TextButton(onClick = onClickLogged("transfer.run_retry") { SendCoordinator.retry(ctx, r.id) }, Modifier.testTag("run-retry-${r.id}")) { Text(stringResource(R.string.retry)) }
                 }
@@ -184,22 +190,24 @@ private fun FinishedCard(r: Run, words: TransferWords) {
                     TextButton(onClick = onClickLogged("transfer.run_send_anyway") { SendCoordinator.sendAnyway(ctx, r.id, already) }, Modifier.testTag("run-send-anyway-${r.id}")) { Text(stringResource(R.string.send_anyway)) }
                 }
             }
+            delete?.let { DeleteSection(it, "transfer.run_delete") }
         }
     }
 }
 
 @Composable
-private fun SummaryCard(run: Long, st: EngineState, words: TransferWords) {
+private fun SummaryCard(run: Long, st: EngineState, words: TransferWords, delete: DeleteOffer?) {
     val sum = st.summary ?: return
     val ctx = LocalContext.current
     // The summary line itself is the headline above; the card holds the extras and the actions.
     val extras = words.summaryExtras(sum, words.pcName(st), st.deviceType)
     val already = st.items.filter { TransferText.offersSendAnyway(it) }.map { it.id }
-    if (extras.isEmpty() && already.isEmpty() && TransferMath.retryable(sum) == 0) return
+    val actions = already.isNotEmpty() || TransferMath.retryable(sum) > 0
+    if (extras.isEmpty() && !actions && delete == null) return
     Card(Modifier.fillMaxWidth().testTag("transfer-summary")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (line in extras) Text(line, style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (actions) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (TransferMath.retryable(sum) > 0) {
                     FerryButton(onClick = onClickLogged("transfer.retry") { SendCoordinator.retry(ctx, run) }, Modifier.testTag("transfer-retry")) { Text(stringResource(R.string.retry)) }
                 }
@@ -209,6 +217,7 @@ private fun SummaryCard(run: Long, st: EngineState, words: TransferWords) {
                     }
                 }
             }
+            delete?.let { DeleteSection(it) }
         }
     }
 }

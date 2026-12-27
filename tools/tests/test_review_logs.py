@@ -1108,6 +1108,20 @@ def test_every_intent_of_part_2_without_an_outcome_is_reported(tmp_path):
         assert any(s.rule == want and s.what.startswith(o.id + ":") for s in sigs), (o.id, text, [(s.rule, s.what) for s in sigs])
 
 
+def test_delete_check_needs_an_end(tmp_path):
+    """2.3 Ph52 (O19): a finished check without Android's question, a cancel or a result is a G1; a long one isn't."""
+    check = "delete event=check n=240 equal=238 left_out=no_location:1,changed:1 ms=900000 timeout=0"
+    good = (Dev().at(1, "dialog name=delete_check shown=1").at(901, check).at(902, "dialog name=delete_confirm shown=1")
+            .at(910, "dialog name=delete_confirm choice=move").at(911, "delete event=last_look n=238 dropped=0")
+            .at(912, "delete event=ask n=238").at(915, "delete event=result n=238 dropped=0 result=done").restart(2000, "9f9f", "user"))
+    report, sigs = run(tmp_path / "good", {"vivo (a3f9)": good}, [])
+    assert sigs == []
+    assert "photos moved to the phone's trash" in report and "238" in report
+    bad = Dev().at(1, check).restart(2000, "9f9f", "user")
+    _, sigs = run(tmp_path / "bad", {"vivo (a3f9)": bad}, [])
+    assert [(s.rule, s.what[:3]) for s in sigs] == [("G1", "O19")]
+
+
 def test_copy_checks_and_pc_program_in_facts(tmp_path):
     """Ph34: the handoff's "what CI does not prove" lines a person reads: copy checks (S2) and the PC program's steps."""
     dev = Dev().at(1, "verify dir=up result=ok name=a.jpg").at(2, "verify dir=up result=ok name=b.jpg")

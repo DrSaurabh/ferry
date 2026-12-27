@@ -58,6 +58,23 @@ class BackEverywhereTest {
                 }
             }
 
+            // ---- 2.3 Ph52: the overlay of "Delete from this phone…" (Android 11 on): Back is Cancel, the Done screen stays.
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                sc.onActivity { it.nav!!.push(Screen.Transfer) }
+                PhoneNav.waitScreen(sc, Screen.Transfer)
+                val run = DeleteHelpers.send(sc, DeleteHelpers.prepare(listOf(SendHelpers.findImage("PICK_A3.jpg").let { DeleteHelpers.Photo(it.id, "PICK_A3.jpg", it.uri, 0, 0) })))
+                DeleteHelpers.tapDelete()
+                DeleteHelpers.waitReady(1)
+                d.pressBack()
+                SendHelpers.waitUntil("Back closed the delete overlay", 10_000) { DeleteHelpers.flow.active.value == null }
+                PhoneNav.waitScreen(sc, Screen.Transfer, "still on the Done screen")
+                assertTrue("nothing was deleted", SendHelpers.findImage("PICK_A3.jpg").id > 0)
+                d.pressBack()
+                PhoneNav.waitScreen(sc, PhoneNav.sendRoot, "Back from the Done screen → Send")
+                sc.onActivity { AppGraph.transfers.done(run.id) }
+                Probe.record("back_ok", "system delete_confirm → transfer → send")
+            }
+
             // ---- Ph19 [PO9]: Settings › About; top Back and system Back both return to Settings, then Home.
             sc.onActivity { it.nav!!.push(Screen.Settings) }
             PhoneNav.waitScreen(sc, Screen.Settings)

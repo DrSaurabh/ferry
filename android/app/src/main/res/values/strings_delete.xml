@@ -1,4 +1,63 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 2.3 (CP306): deleting from this phone after sending. Filled by Ph52. -->
+<!-- 2.3 (CP306): deleting from this phone after sending (Ph52, design §7). -->
 <resources>
+    <string name="delete_line">Ferry first checks that each copy on %1$s is complete.</string>
+    <string name="delete_button">Delete from this phone…</string>
+
+    <string name="delete_checking">Checking the copies on %1$s…</string>
+    <string name="delete_progress">%1$d of %2$d</string>
+    <string name="delete_looking">Looking at the copies on %1$s once more…</string>
+
+    <string name="delete_title">Delete from this phone?</string>
+    <plurals name="delete_can">
+        <item quantity="one">%1$d can be moved to this phone\'s trash.</item>
+        <item quantity="other">%1$d can be moved to this phone\'s trash.</item>
+    </plurals>
+    <string name="delete_none">Nothing can be moved to this phone\'s trash.</string>
+    <!-- %2$s: the reasons below, with commas -->
+    <plurals name="delete_stay">
+        <item quantity="one">%1$d stays on the phone: %2$s.</item>
+        <item quantity="other">%1$d stay on the phone: %2$s.</item>
+    </plurals>
+    <plurals name="delete_no_location">
+        <item quantity="one">%1$d was sent without its location</item>
+        <item quantity="other">%1$d were sent without their location</item>
+    </plurals>
+    <plurals name="delete_changed">
+        <item quantity="one">%1$d changed after sending</item>
+        <item quantity="other">%1$d changed after sending</item>
+    </plurals>
+    <plurals name="delete_not_confirmed">
+        <item quantity="one">%1$d has no confirmed copy</item>
+        <item quantity="other">%1$d have no confirmed copy</item>
+    </plurals>
+    <plurals name="delete_too_slow">
+        <item quantity="one">%2$s took too long to check %1$d</item>
+        <item quantity="other">%2$s took too long to check %1$d</item>
+    </plurals>
+    <plurals name="delete_not_in_gallery">
+        <item quantity="one">%1$d isn\'t from this phone\'s gallery</item>
+        <item quantity="other">%1$d aren\'t from this phone\'s gallery</item>
+    </plurals>
+    <string name="delete_trash_note">Android empties the trash after about 30 days; the space is free after that.</string>
+    <string name="delete_asks">Android asks %1$d times.</string>
+    <string name="delete_move">Move %1$d to trash</string>
+
+    <plurals name="delete_done">
+        <item quantity="one">%1$d moved to this phone\'s trash. Android deletes it for good after about 30 days; the space is free after that.</item>
+        <item quantity="other">%1$d moved to this phone\'s trash. Android deletes them for good after about 30 days; the space is free after that.</item>
+    </plurals>
+    <plurals name="delete_partly">
+        <item quantity="one">%1$d moved to the trash. %2$d stays on the phone.</item>
+        <item quantity="other">%1$d moved to the trash. %2$d stay on the phone.</item>
+    </plurals>
+    <string name="delete_confirmed">Android confirmed the delete.</string>
+    <string name="delete_nothing">Nothing was deleted.</string>
+    <string name="delete_pc_off">%1$s must be on to check the copies. Nothing was deleted.</string>
+    <string name="delete_pc_off_more">%1$s must be on to check the copies. Nothing more was deleted.</string>
+    <string name="delete_cant_show">Android couldn\'t show its question. Nothing more was deleted.</string>
+    <plurals name="delete_back">
+        <item quantity="one">%1$d is back on this phone.</item>
+        <item quantity="other">%1$d are back on this phone.</item>
+    </plurals>
 </resources>

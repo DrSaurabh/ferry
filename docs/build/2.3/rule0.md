@@ -35,12 +35,12 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 5 No partial files | pending rows, `.part` files, cleaned at start | `test_drive.py`: drive pulled out leaves no half file under a real name | 43 | pc 51924716044 |
 | 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | `fs-contract.json`: no route that deletes, renames or writes, on the PC (`test_fs_contract.py`) | 36 | pc 51830450217 |
 | 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | `FsContractTest`: the same list against `FsRoutes` | 44 | android 51843146598 |
-| 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | source test: only `DeleteOriginals.kt` may name `createTrashRequest` | 52 |  |
+| 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | source test: only `DeleteOriginals.kt` may name `createTrashRequest` | 52 | android 52154440634 |
 | 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | `DownloadsSourceReadOnlyTest` | 48 | android 51957533761 |
 | 7 The phone deletes only its own, verified, by Android's question | D§7: both files read now, looked at again before each question | `test_hash_fresh.py`: `fresh=1` reads the file, not the memory | 38 | pc 51853984951 |
-| 7 The phone deletes only its own, verified, by Android's question | D§7: both files read now, looked at again before each question | `DeleteRuleTest`: every reason once; every id asked for was compared equal in the last look | 52 |  |
-| 7 The phone deletes only its own, verified, by Android's question | D§7: both files read now, looked at again before each question | `DeleteOriginalsTest`: 1, 1000, 1500, Deny, Undo; photo or PC file changed in between | 52 |  |
-| 7 The phone deletes only its own, verified, by Android's question | D§7: both files read now, looked at again before each question | `NoDeleteButtonTest` on API 25; none after a send to a phone or without `loc` | 52 |  |
+| 7 The phone deletes only its own, verified, by Android's question | D§7: both files read now, looked at again before each question | `DeleteRuleTest`: every reason once; every id asked for was compared equal in the last look | 52 | android 52154440634 |
+| 7 The phone deletes only its own, verified, by Android's question | D§7: both files read now, looked at again before each question | `DeleteOriginalsTest`: 1, 1000, 1500, Deny, Undo; photo or PC file changed in between | 52 | android 52154440634 |
+| 7 The phone deletes only its own, verified, by Android's question | D§7: both files read now, looked at again before each question | `NoDeleteButtonTest` on API 25; none after a send to a phone or without `loc` | 52 | android 52154440634 |
 | 8 Only the home network | same rules in every new server and client | `test_peer.py`: foreign address and redirect refused | 39 | pc 51860726555 |
 | 8 Only the home network | same rules in every new server and client | `RefusedPeerTest` for the phone's server | 47 | android 51896725111 |
 | 8 Only the home network | same rules in every new server and client | `RefusedPeerTest` for the TV's new routes | 53 |  |

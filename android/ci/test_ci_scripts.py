@@ -210,6 +210,9 @@ def test_manifest_each_rule_can_fail():
         ('<uses-permission android:name="android.permission.INTERNET" />',
          '<uses-permission android:name="android.permission.INTERNET" />'
          '<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />', "ACCESS_LOCAL_NETWORK"),
+        ('<uses-permission android:name="android.permission.INTERNET" />',
+         '<uses-permission android:name="android.permission.INTERNET" />'
+         '<uses-permission android:name="android.permission.MANAGE_MEDIA" />', "MANAGE_MEDIA"),   # 2.3 Ph52, rule 0
         ('android:maxSdkVersion="28"', 'android:maxSdkVersion="29"', "maxSdkVersion 28"),   # 2.3 Ph46
         ('<uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />', "", "MANAGE_EXTERNAL_STORAGE"),   # 2.3 Ph48
         ('android.permission.MANAGE_EXTERNAL_STORAGE" />', 'android.permission.MANAGE_EXTERNAL_STORAGE" android:maxSdkVersion="33" />', "no maxSdkVersion"),
@@ -872,5 +875,5 @@ def test_every_pc_of_a_suite_has_an_id_of_its_own():
     with open(os.path.join(HERE, "run_instrumented.sh"), encoding="utf-8") as f:
         sh = f.read()
     starts = [b for b in sh.split('(cd "$d/pc" && ')[1:]]
-    assert len(starts) == 3 and all(b.startswith("FERRY_CI=1 exec") for b in starts)      # the third: PC-P (Ph39)
+    assert len(starts) == 4 and all(b.startswith("FERRY_CI=1 exec") for b in starts)      # the third: PC-P (Ph39), the fourth: PC-X (Ph52)
     assert sh.count('--test-id "$(pc_test_id "$name")"') == 2 and sh.count('--test-id "$(pc_test_id P)"') == 1

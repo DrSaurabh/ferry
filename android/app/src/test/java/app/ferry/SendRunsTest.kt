@@ -237,8 +237,12 @@ class SendRunsTest {
         has(phoneB, "b1", "b2")
         assertEquals("both cards stay until Done", listOf(one, two), a.runs.runs.value.map { it.id })
         assertEquals("the last one is in front", two, SendRuns.front(a.runs.runs.value)!!.id)
+        // Ph52: what the delete check starts from lives as long as the card, each send its own
+        assertEquals(a.run(one)!!.engine!!.items.map { QueueItem.MEDIA + "content of " + it.name }, a.run(one)!!.engine!!.items.map { a.runs.refs(one)[it.id] })
+        assertTrue(a.runs.refs(two).keys.none { it in a.runs.refs(one) })
         a.runs.done(two)
         a.runs.done(one)
+        assertTrue("gone with Done", a.runs.refs(one).isEmpty() && a.runs.refs(two).isEmpty())
         assertTrue(a.runs.runs.value.isEmpty())
         nothingLeft()
     }
