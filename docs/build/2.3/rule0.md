@@ -12,6 +12,7 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `ReceiverContractTest`: flipped byte (API 25, 29, 34, 36) | 46 | android 51867719877 |
 | 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `IntegrityTest` phone→phone: flipped byte | 47 | android 51896725111 |
 | 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `IntegrityTest` phone→TV: flipped byte | 53 | android 52163478247 |
+| 1 Originals arrive identical, verified | hash trailer required on phone and TV; peer downloads compared with `fs/hash` before placing | `TvSendTest`: a copy from the TV is compared by the phone that takes it; the TV keeps its own | 54 |  |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `test_wrong_device.py`: another id → 409 before the body | 38 | pc 51853984951 |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `test_peer.py`: wrong id at the old address gets nothing | 39 | pc 51860726555 |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `FsServerTest`: wrong `X-Ferry-To` → 409 before a byte is read | 44 | android 51843146598 |
@@ -20,6 +21,7 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `SendRunsTest`: two targets by content, queues, Retry after the default changed | 49a | android 51914152971 |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `ChoicesTest` + a broken-off download never goes on from another device | 49b | android 51923679750 |
 | 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `SendToDeviceTest`: the phone-peer as target; the share sheet still sends to the chosen PC | 50 | android 52082137369 |
+| 2 Files reach only the device that was shown | D§1.7: id fixed at Send; `/info` and `X-Ferry-To` checked | `TvSendTest`: from the TV to the picked device only; another device at its address gets nothing (the host counts) | 54 |  |
 | 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | `test_peer.py`: name and date of a window send | 39 | pc 51860726555 |
 | 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | date tests of the receiver on API 25, 29, 34, 36 | 46 | android 51867719877 |
 | 3 Name, dates, location are kept | D§3.2 date; `setRequireOriginal` | `IntegrityTest`: photo with location, phone→phone, byte for byte | 47 | android 51896725111 |
@@ -51,6 +53,7 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `FsContractTest` and `FsFuzzTest` against `FsRoutes` | 44 | android 51843146598 |
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `PhoneSourcesTest`: trashed, pending, foreign ids → 404 | 46 | android 51867719877 |
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `PhoneSourcesTest` for Downloads: `..`, links, hidden names | 48 | android 51957533761 |
+| 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `TvLookInsideTest`: on the TV a shortcut to a program, a missing drive or a web page is only a sentence | 54 |  |
 | 11 Browsing is read-only | as 6 and 10 | `test_fs_contract.py`: a listed and read tree is byte for byte the same afterwards | 36 | pc 51830450217 |
 | 11 Browsing is read-only | as 6 and 10 | `PhoneShareTest`: the host lists and fetches; the photos are unchanged | 47 | android 51896725111 |
 | 11 Browsing is read-only | as 6 and 10 | `TvShareTest`: only the copied files are listed, nothing changes | 53 | android 52163478247 |

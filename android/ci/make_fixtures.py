@@ -361,6 +361,8 @@ if __name__ == "__main__":
         import phone_peer
         with open(os.path.join(OUT, "film-one.mp4"), "rb") as f:
             phone_peer.phone_tree(sys.argv[2], lambda n: fs_photo(3000 + n), f.read())
+        with open(os.path.join(sys.argv[2], "downloads", "table.csv"), "w", newline="") as f:     # 2.3 Ph54: opens as text on the TV
+            f.write("day,steps\n" + "".join("%d,%d\n" % (n, n * 100) for n in range(1, 41)))
     elif "--frame-counter" in sys.argv:  # Ph29a: only the new clip (the others stay byte-identical)
         frame_counter_mp4(os.path.join(OUT, "frame-counter.mp4"))
     elif "--films" in sys.argv:

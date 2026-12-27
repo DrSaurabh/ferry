@@ -104,4 +104,22 @@
     <string name="tv_name_type">Type a name…</string>
     <string name="tv_name_default">Use the default</string>
     <string name="tv_name_save">Save</string>
+
+    <!-- 2.3 Ph54: the TV looks into any device and sends its copies (design 4.2, 4.3); %1$s, %2$s = devices unless said otherwise -->
+    <string name="tv_look_pc">PC</string>
+    <string name="tv_look_phone">Phone</string>
+    <string name="tv_look_tv">TV</string>
+    <string name="tv_look_back">Back</string>
+    <string name="tv_send_menu">Send this file to…</string>
+    <string name="tv_send_title">Send this file to</string>
+    <string name="tv_send_hint">Menu ☰: send to another device</string>
+    <!-- %1$s = the file, %2$s = the device -->
+    <string name="tv_send_running">Sending %1$s to %2$s… %3$d %%</string>
+    <!-- %2$s = the name it got there -->
+    <string name="tv_send_saved_as">Saved on %1$s as %2$s</string>
+    <string name="tv_send_full">%1$s is full.</string>
+    <string name="tv_send_failed">Couldn\'t send it to %1$s. Try again.</string>
+    <string name="tv_send_busy">One file at a time: the last one is still on its way.</string>
+    <!-- design 4.1: a TV\'s room is taken by the copies in it -->
+    <string name="device_full_tv">%1$s is full. Files sent to it earlier take up room there.</string>
 </resources>

@@ -58,7 +58,7 @@ import app.ferry.ui.theme.FerryTokens
  * "Enter the TV's address" when the phone can't find the TV by itself.
  */
 @Composable
-fun TvPcNotFound(vm: TvViewModel, conn: ConnectionState) {
+fun TvPcNotFound(vm: TvViewModel, conn: ConnectionState, takeFocus: Boolean = true) {
     val first = remember { FocusRequester() }
     var editing by remember { mutableStateOf(false) }
     var field by remember { mutableStateOf(TextFieldValue("")) }
@@ -101,9 +101,9 @@ fun TvPcNotFound(vm: TvViewModel, conn: ConnectionState) {
             keyboard?.show()
         }
     }
-    LaunchedEffect(Unit) { requestFocusSoon(first) { vm.pcNotFoundFocus == "try" } }
+    LaunchedEffect(Unit) { if (takeFocus) requestFocusSoon(first) { vm.pcNotFoundFocus == "try" } }
     TvStates.Publish("pc_not_found", PC_NOT_FOUND_STATE) // state v2 (design §1.3)
-    TvMenu.Items("tv_pc_not_found", TvMenuKind.PC_NOT_FOUND) // M22: Feedback
+    TvMenu.Items("tv_pc_not_found", TvMenuKind.PC_NOT_FOUND, first = { TvMenuItem.SEND.takeIf { TvSend.focused != null } }) // M22: Feedback
     // The phone can type the address (design §1.4, `text` action) while the field is shown.
     if (editing) {
         val label = stringResource(R.string.tv_text_pc_address)

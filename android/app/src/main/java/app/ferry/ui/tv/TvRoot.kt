@@ -55,8 +55,11 @@ fun TvRoot(nav: Navigator, vm: TvViewModel = viewModel()) {
             is Screen.TvBook -> app.ferry.ui.reader.tv.TvBookScreen(s) { nav.pop() }
             Screen.TvExplorer -> {
                 val c = conn
-                if (c is ConnectionState.Connected) {
-                    app.ferry.ui.tv.explorer.TvExplorerScreen(c, nav)
+                val o = TvLook.other.collectAsState().value
+                if (o != null) { // 2.3 Ph54: another device; it needs no PC
+                    app.ferry.ui.tv.explorer.TvExplorerScreen(app.ferry.ui.tv.explorer.TvLooked(o.device.key.name, o.api, false, o.gone), nav)
+                } else if (c is ConnectionState.Connected) {
+                    app.ferry.ui.tv.explorer.TvExplorerScreen(app.ferry.ui.tv.explorer.TvLooked(c.name, app.ferry.ui.phone.pc.PcExplorer.api(c), true), nav)
                 } else { // the PC went away: back to the home, which says so (B19 rules there)
                     androidx.compose.runtime.LaunchedEffect(Unit) { nav.pop() }
                 }
@@ -70,15 +73,14 @@ fun TvRoot(nav: Navigator, vm: TvViewModel = viewModel()) {
                 when (val c = conn) {
                     is ConnectionState.Connected -> TvHomeScreen(vm, c, nav)
                     ConnectionState.Looking -> Text(statusText(c), style = MaterialTheme.typography.titleLarge)
-                    else -> {
-                        TvPcNotFound(vm, c)
-                        TvFromPhonesRow(nav) // Ph32 (M2): copies from phones need no PC
-                    }
+                    else -> TvNoPcHome(vm, c, nav)
                 }
             }
         }
         TvCopyOverlay() // Ph32 (M2): a copy / Ferry update from a phone, over whatever is showing
         TvNameOverlay() // 2.3 Ph53
+        TvSendOverlay() // 2.3 Ph54
+        TvSendBar()
         TvArrivedBar()
         TvMenu.Overlay() // Ph17a (M22): the Menu over whatever is showing; composed last, so its Back comes first
     }

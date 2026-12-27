@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -170,11 +171,11 @@ object TvReceived {
 }
 
 /**
- * The From phones row on the TV home without a PC (the home with a PC has it among its rows, `TvHomeScreen`).
- * Hidden when nothing was copied.
+ * The row From other devices on the TV home without a PC (the home with a PC has it among its rows, `TvHomeScreen`).
+ * Hidden when nothing was copied. [card] = the modifier of the card with that key ([TvNoPcHome]'s focus).
  */
 @Composable
-fun TvFromPhonesRow(nav: Navigator) {
+fun TvFromPhonesRow(nav: Navigator, card: (String) -> Modifier, onOpen: (String) -> Unit) {
     val ctx = LocalContext.current
     val kept by TvCopy.kept.collectAsState()
     val items = remember(kept) { TvReceived.entries(ctx) }
@@ -189,17 +190,28 @@ fun TvFromPhonesRow(nav: Navigator) {
             modifier = Modifier.testTag("row-phones"),
         ) {
             itemsIndexed(items, key = { _, e -> e.file.name }) { i, e ->
-                TvReceivedCard(Modifier.testTag("card-phones-$i"), e, {}) { TvReceived.open(ctx, scope, e, nav, installer) }
+                val key = "r:" + e.file.name
+                TvReceivedCard(card(key).testTag("card-phones-$i"), e, {}) {
+                    onOpen(key)
+                    TvReceived.open(ctx, scope, e, nav, installer)
+                }
             }
         }
+        Text(stringResource(R.string.tv_send_hint), style = MaterialTheme.typography.bodySmall)
     }
     installer.Overlay()
 }
 
 /** A card of that row: a photo or video with its picture, anything else with its size. */
 @Composable
-fun TvReceivedCard(modifier: Modifier, e: ReceivedFiles.Entry, onFocus: (Boolean) -> Unit, onClick: () -> Unit) {
+fun TvReceivedCard(modifier: Modifier, e: ReceivedFiles.Entry, onFocused: (Boolean) -> Unit, onClick: () -> Unit) {
     val name = e.file.name
+    fun left() { if (TvSend.focused == e.file) TvSend.focused = null }
+    val onFocus = { has: Boolean -> // 2.3 Ph54: Menu › Send this file to… is for this one
+        if (has) TvSend.focused = e.file else left()
+        onFocused(has)
+    }
+    DisposableEffect(e.file) { onDispose { left() } }
     if (!TvPictures.has(name)) return TvCard("tv_home.received", modifier, name, Format.size(e.size), onFocus, onClick)
     val picture by produceState<android.graphics.Bitmap?>(null, name, e.size, e.mtimeMs) { value = withContext(Dispatchers.IO) { TvPictures.of(e.file, TvThumbnails.SIZE_PX) } }
     Surface(

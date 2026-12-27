@@ -93,7 +93,7 @@ object DocLoader {
         }
     }
 
-    private fun fromConnectedPc(url: String): Boolean = AppGraph.connection.api()?.base?.isHostOf(url) == true
+    private fun fromADeviceInUse(url: String): Boolean = app.ferry.ui.tv.TvLook.owner(url) != null // 2.3 Ph54: or from a device the TV looks into
 
     /**
      * true = show it. Unlike a book (kept in the cache) a document is only looked at, so "couldn't check" (a 2.1 phone or
@@ -103,7 +103,7 @@ object DocLoader {
         val v = when {
             cast -> if (phoneHash == null) Verdict.Unverified else if (phoneHash == hex) Verdict.Ok else Verdict.Mismatch
             // R205: only the PC that sent it can say (a phone may show a file of another PC than this TV is connected to).
-            !fromConnectedPc(s.url) -> Verdict.Unverified
+            !fromADeviceInUse(s.url) -> Verdict.Unverified
             else -> BookLoader.askPc(hex, s.name, size, null, s.kind, s.url, BookLoader.fsLocOf(s.url), BookLoader.outboxIdOf(s.url), limitMs = 10_000)
         }
         val result = when (v) {

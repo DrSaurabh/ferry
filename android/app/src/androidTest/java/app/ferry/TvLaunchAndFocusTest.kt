@@ -58,9 +58,9 @@ class TvLaunchAndFocusTest {
             assertEquals("video", t.vm.outbox.value!!.files.first { it.name == "old.avi" }.kind)
             assertEquals("text", t.vm.outbox.value!!.files.first { it.name == "notes.txt" }.kind) // Ph17b [E1]
 
-            // First visit: the first card of the first row has focus — 2.2 (Ph28a, CO19): "Browse PC" in the PC row.
-            t.waitFocus("Browse PC focused", 20_000) { t.current == RowFocus("pc", 0) }
-            assertEquals(ctx.getString(R.string.tv_browse_pc), t.title)
+            // First visit: the first card of the first row has focus — 2.3 (Ph54): the PC in use, first card of Look inside.
+            t.waitFocus("the PC focused", 20_000) { t.current == RowFocus("pc", 0) }
+            assertEquals((AppGraph.connection.state.value as app.ferry.net.ConnectionState.Connected).name, t.title)
             SendHelpers.waitUntil("update offered", 30_000) { AppGraph.update.value is UpdateState.Available }
             val info = (AppGraph.update.value as UpdateState.Available).info
             val bannerText = ctx.getString(R.string.update_available, info.versionName)

@@ -127,7 +127,7 @@ class TransferWords(private val r: Resources) {
     )
 
     private fun stopLine(s: Summary, pcName: String, deviceType: String): String? = when (val stop = s.stop) {
-        is StopReason.DiskFull -> if (deviceType != Device.PC) r.getString(R.string.device_full, pcName) else stop.missingBytes?.takeIf { it > 0 }
+        is StopReason.DiskFull -> if (deviceType != Device.PC) r.getString(if (deviceType == Device.TV) R.string.device_full_tv else R.string.device_full, pcName) else stop.missingBytes?.takeIf { it > 0 }
             ?.let { r.getString(R.string.pc_disk_full_need, Format.size(it)) } ?: r.getString(R.string.pc_disk_full)
         StopReason.PcNotFound -> if (deviceType == Device.PC) r.getQuantityString(R.plurals.gave_up_waiting, s.notSent, pcName, s.notSent)
         else r.getString(R.string.device_gave_up, pcName, TransferText.arrived(s), TransferText.all(s))

@@ -67,7 +67,7 @@ enum class CardKind { Continue, Browse, Video, Slideshow, Photo, Doc, Apk, Other
 /** One card of a TV home row; [key] keeps the list diff stable across the 5 s refresh (outbox id). */
 class TvCardData(val key: Any, val kind: CardKind, val title: String, val sub: String, val file: OutFile?)
 
-class TvRowData(val key: String, val title: String, val note: String?, val cards: List<TvCardData>)
+class TvRowData(val key: String, val title: String, val note: String?, val cards: List<TvCardData>, /** Below the cards. */ val hint: String? = null)
 
 /**
  * TV home (design §5.1, plan §4.9) [T1] [T4]: update banner (focusable), idle line + this TV's name [A10], then the
@@ -92,8 +92,8 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
             }
         }
     }
-    // Ph28a (CO19, M236(e)): the PC row, titled with the PC's name, starts with "Browse PC" (a PC with the explorer).
-    val browse = if (app.ferry.ui.phone.pc.PcExplorer.api(conn) != null) conn.name else null
+    // 2.3 Ph54 (design §4.2): the PC row of 2.2 is **Look inside**: a card for every device that shows its files, the PC in use first.
+    val look = tvLookCards(conn, ctx.resources)
     val outboxRows = remember(outbox) { buildRows(outbox?.files.orEmpty(), ctx) }
     // Ph28b (B319, design §5.1): the Continue row first — videos with a saved position, newest first; hidden when
     // empty. Read each time Home is shown (back from the player); the PC row stays as in Ph28a.
@@ -117,12 +117,12 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
     val phonesRow = remember(received) {
         if (received.isEmpty()) emptyList()
         else listOf(TvRowData("phones", ctx.getString(R.string.tv_row_from_phones), null,
-            received.map { TvCardData("r:" + it.file.name, CardKind.Received, it.file.name, Format.size(it.size), null) }))
+            received.map { TvCardData("r:" + it.file.name, CardKind.Received, it.file.name, Format.size(it.size), null) }, ctx.getString(R.string.tv_send_hint)))
     }
-    val rows = remember(outboxRows, browse, continueRow, phonesRow) {
-        // Continue · PC · From phones · Apps … (design §5.1): From phones goes before the outbox's Apps row.
-        val pcRows = if (browse == null) outboxRows
-        else listOf(TvRowData("pc", browse, null, listOf(TvCardData("browse", CardKind.Browse, ctx.getString(R.string.tv_browse_pc), "", null)))) + outboxRows
+    val rows = remember(outboxRows, look, continueRow, phonesRow) {
+        // Continue · Look inside · From other devices · Apps … (design §5.1): From other devices goes before the outbox's Apps row.
+        val pcRows = if (look.isEmpty()) outboxRows
+        else listOf(TvRowData("pc", ctx.getString(R.string.look_inside_title), null, look.map { TvCardData(it.key, CardKind.Browse, it.title, it.sub, null) })) + outboxRows
         val at = pcRows.indexOfFirst { it.key == "apps" }.let { if (it < 0) pcRows.size else it }
         continueRow + pcRows.take(at) + phonesRow + pcRows.drop(at)
     }
@@ -132,6 +132,13 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
             .map { TvPhoto(it.name, conn.api.absoluteUrl(it.url), ResumeRule.key(it.name, it.size, it.mtime), dateMs = it.mtime) }
     }
     val counts = rows.map { it.key to it.cards.size }
+    val rowsNow = androidx.compose.runtime.rememberUpdatedState(rows)
+
+    /** The remembered card, wherever it stands in its row by now; else its old place. */
+    fun target(): RowFocus? = TvFocusLogic.target(vm.focus, rowsNow.value.map { it.key to it.cards.size })?.let { t ->
+        val i = rowsNow.value.first { it.key == t.row }.cards.indexOfFirst { it.key == vm.focusKey }
+        if (i >= 0) RowFocus(t.row, i) else t
+    }
     val empty = outbox != null && outboxRows.isEmpty() && phonesRow.isEmpty()
 
     // LazyColumn items: [empty state], then one item per row.
@@ -143,7 +150,7 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
 
     LaunchedEffect(counts) {
         if (placed && TvFocusLogic.exists(vm.focus, counts)) return@LaunchedEffect
-        val t = TvFocusLogic.target(vm.focus, counts) ?: return@LaunchedEffect
+        val t = target() ?: return@LaunchedEffect
         val rowIndex = rows.indexOfFirst { it.key == t.row }
         column.scrollToItem(firstRowItem + rowIndex)
         withFrameNanos {}
@@ -162,8 +169,6 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
 
     // 2.2 (M215 (2)): an overlay over Home (download, "allow installs") closed: the focus goes back to the
     // remembered card, as after the player.
-    val countsNow = androidx.compose.runtime.rememberUpdatedState(counts)
-    val rowKeysNow = androidx.compose.runtime.rememberUpdatedState(rows.map { it.key })
     val firstRowItemNow = androidx.compose.runtime.rememberUpdatedState(firstRowItem)
     LaunchedEffect(vm) {
         val startTick = app.ferry.ui.overlay.OverlayHost.closedTick
@@ -172,7 +177,7 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
                 // The first value is the old count (Home just came back, e.g. after the player's Resume?): the
                 // placement above handles that; the memory follows the user again.
                 if (tick == startTick) { app.ferry.ui.overlay.OverlayHost.releaseFocusMemory(); return@collect }
-                val t = TvFocusLogic.target(vm.focus, countsNow.value)
+                val t = target()
                 if (!placed || t == null) {
                     AppGraph.log("tv", "overlay closed: focus not placed (placed=$placed target=$t)")
                     app.ferry.ui.overlay.OverlayHost.releaseFocusMemory()
@@ -189,7 +194,7 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
                         // B252: while the overlays swapped, Compose's default focus visited the first card and the
                         // list scrolled to it, so the remembered card may be scrolled out (requester detached):
                         // scroll it back in, as the placement above does after the player.
-                        val ri = rowKeysNow.value.indexOf(t.row)
+                        val ri = rowsNow.value.indexOfFirst { it.key == t.row }
                         if (ri >= 0) runCatching { column.scrollToItem(firstRowItemNow.value + ri) }
                         withFrameNanos {}
                         runCatching { rowStates[t.row]?.scrollToItem(t.index) }
@@ -241,7 +246,8 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
                 nav.push(Screen.TvPlayer(item.name, conn.api.absoluteUrl(item.path), key))
             }
             CardKind.Browse -> {
-                app.ferry.ui.tv.explorer.TvExplorer.reset()
+                val d = look.firstOrNull { it.key == c.key }?.device ?: return
+                TvLook.choose(d, inUse = conn.key)
                 nav.push(Screen.TvExplorer)
             }
             CardKind.Video -> if (f != null) { // B17 (Ph28a): the Videos row is the playlist (⏮/⏭)
@@ -272,7 +278,7 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
     }
 
     TvStates.Publish("home", HOME_STATE) // state v2 (design §1.3)
-    TvMenu.Items("tv_home", TvMenuKind.HOME) // M22: Feedback
+    TvMenu.Items("tv_home", TvMenuKind.HOME, first = { TvMenuItem.SEND.takeIf { TvSend.focused != null } }) // M22: Feedback
     // The banner sits above the list, so it is on screen whenever it exists (it may arrive after focus was placed).
     UpdateBanner(update, Modifier.onFocusChanged { vm.bannerFocused = it.isFocused })
     // The idle line stays on screen too [A10]: a focused lower row scrolling the list must not hide it (Ph8a run 2).
@@ -286,7 +292,7 @@ fun TvHomeScreen(vm: TvViewModel, conn: ConnectionState.Connected, nav: Navigato
             item(key = "row-${r.key}") {
                 val state = rowStates.getOrPut(r.key) { LazyListState() }
                 TvRow(r, state, conn, received, { i -> requesters.getOrPut(RowFocus(r.key, i)) { FocusRequester() } },
-                    onFocus = { i, c, has -> vm.onCardFocus(RowFocus(r.key, i), c.title, has) }, onClick = { i, c -> onCard(r.key, i, c) }) // tap-id: tv_home.<kind> (TvCard)
+                    onFocus = { i, c, has -> vm.onCardFocus(RowFocus(r.key, i), c.key, c.title, has) }, onClick = { i, c -> onCard(r.key, i, c) }) // tap-id: tv_home.<kind> (TvCard)
             }
         }
     }
@@ -379,6 +385,7 @@ private fun TvRow(
                 }
             }
         }
+        if (r.hint != null) Text(r.hint, style = MaterialTheme.typography.bodySmall)
     }
 }
 

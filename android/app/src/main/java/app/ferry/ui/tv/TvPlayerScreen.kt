@@ -142,7 +142,7 @@ fun TvPlayerScreen(
             if (AppGraph.resume.get(key) != null) AppGraph.detailed("play", "event" to "resume_cleared", "why" to why)
             AppGraph.resume.remove(key)
         } else if (p.playbackState != Player.STATE_IDLE || pos > 0) {
-            AppGraph.resume.save(key, pos, dur, item = if (s.url.startsWith("file:")) null else ResumeRule.Item(s.name, ResumeRule.pathOf(s.url))) // 2.3 Ph53: a file of the TV's own isn't in the Continue row
+            AppGraph.resume.save(key, pos, dur, item = if (s.url.startsWith("file:") || TvLook.fromAnother(s.url)) null else ResumeRule.Item(s.name, ResumeRule.pathOf(s.url))) // 2.3 Ph53: a file of the TV's own isn't in the Continue row
             AppGraph.detailed("play", "event" to "resume_saved", "why" to why, "pos" to pos)
         }
     }

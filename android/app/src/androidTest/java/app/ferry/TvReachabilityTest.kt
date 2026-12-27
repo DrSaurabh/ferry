@@ -109,6 +109,40 @@ class TvReachabilityTest {
             backDone = { c -> onHome(c) },
         ),
         Row(
+            // 2.3 Ph53, noted there: This TV's name, the last item of the Home menu.
+            "tv_name", "tv_name", listOf("down", "up"), setOf("tv_name.default", "tv_name.type"),
+            reached = { OverlayHost.focusedButton }, backResult = "names closed, home",
+            open = { c ->
+                c.phone.key("menu"); SendHelpers.waitUntil("menu", 5_000) { TvMenu.open.value != null }
+                repeat(TvMenu.openItems.indexOf("name")) { c.phone.key("down") }
+                c.phone.key("ok")
+                SendHelpers.waitUntil("the names", 5_000) { c.phone.top() == "tv_name" && OverlayHost.focusedButton == "tv_name.type" }
+            },
+            backDone = { c -> onHome(c) && app.ferry.ui.tv.TvName.shown.value == app.ferry.ui.tv.TvName.Shown.No },
+        ),
+        Row(
+            // 2.3 Ph54: Menu on a card of From other devices, "Send this file to…": the devices, then Cancel.
+            "tv_send", "tv_send", listOf("down", "down", "down", "down", "up"), setOf("tv_send.cancel", "tv_send.device"),
+            reached = { OverlayHost.focusedButton }, backResult = "list closed, nothing sent, home",
+            open = { c ->
+                val dir = app.ferry.core.cast.ReceivedFiles.dir(Probe.context.filesDir).apply { mkdirs() }
+                java.io.File(dir, "reach.txt").writeText("A copy on this TV\n")
+                app.ferry.ui.tv.TvCopy.kept.value++
+                SendHelpers.waitUntil("the row is there", 10_000) { app.ferry.ui.tv.TvReceived.entries(Probe.context).isNotEmpty() }
+                SendHelpers.settle()
+                toRow(c, "phones")
+                c.phone.key("menu"); SendHelpers.waitUntil("menu", 5_000) { TvMenu.open.value != null }
+                check(TvMenu.openItems.first() == "send_file") { "${TvMenu.openItems}" }
+                c.phone.key("ok")
+                SendHelpers.waitUntil("the devices", 10_000) { c.phone.top() == "tv_send" && OverlayHost.focusedButton == "tv_send.device" }
+            },
+            backDone = { c -> onHome(c) && app.ferry.ui.tv.TvSend.bar.value == null && c.t.current?.row == "phones" },
+            leave = {
+                app.ferry.core.cast.ReceivedFiles.dir(Probe.context.filesDir).deleteRecursively()
+                app.ferry.ui.tv.TvCopy.kept.value++
+            },
+        ),
+        Row(
             "tv_about", "tv_about", listOf("right", "down"), setOf("about"),
             reached = { if (TvMenu.about.value) "about" else null }, backResult = "About closed, home",
             open = { c ->

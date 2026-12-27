@@ -45,6 +45,8 @@ enum class TvMenuItem(val id: String) {
     STANDBY("standby"),
     // 2.3 Ph53 (B2): "This TV's name" (Home, also without a PC).
     NAME("name"),
+    // 2.3 Ph54 (design §4.3): Home, on a card of From other devices; always first.
+    SEND("send_file"),
     // Ph30 (design §5.5): the book reader's text size (80–200 %, ←/→ or OK); 2.3 Ph56: its chapter list.
     TEXT_SIZE("text_size"), CHAPTERS("chapters"),
 }
@@ -94,8 +96,13 @@ object TvMenu {
         val onPick: (TvMenuItem) -> Unit,
         /** ←/→ on a row (Speed, R23): true = taken. */
         val adjust: (TvMenuItem, Int) -> Boolean = { _, _ -> false },
+        /** An item for what has the focus now, before the others; asked when the menu opens. */
+        val first: () -> TvMenuItem? = { null },
     ) {
-        val items = TvMenuItems.forScreen(kind)
+        var items = TvMenuItems.forScreen(kind)
+            private set
+
+        fun refresh() { items = listOfNotNull(first()) + TvMenuItems.forScreen(kind) }
     }
 
     private val regs = CopyOnWriteArrayList<Reg>()
@@ -123,13 +130,14 @@ object TvMenu {
         kind: TvMenuKind,
         label: (TvMenuItem) -> String? = { null },
         adjust: (TvMenuItem, Int) -> Boolean = { _, _ -> false },
+        first: () -> TvMenuItem? = { null },
         onPick: (TvMenuItem) -> Unit = {},
     ) {
         val pick by rememberUpdatedState(onPick)
         val lab by rememberUpdatedState(label)
         val adj by rememberUpdatedState(adjust)
         DisposableEffect(screen, kind) {
-            val r = Reg(screen, kind, { lab(it) }, { pick(it) }, { i, d -> adj(i, d) })
+            val r = Reg(screen, kind, { lab(it) }, { pick(it) }, { i, d -> adj(i, d) }, first)
             regs += r
             onDispose {
                 regs -= r
@@ -147,6 +155,7 @@ object TvMenu {
     }
 
     private fun show(r: Reg) {
+        r.refresh()
         selected.value = 0 // Zoom (or the only item) first and focused (M22)
         standbyOn.value = AppGraph.prefs.tvStandby
         open.value = r
@@ -208,6 +217,10 @@ object TvMenu {
             TvMenuItem.NAME -> {
                 close(item.id)
                 TvName.shown.value = TvName.Shown.Names
+            }
+            TvMenuItem.SEND -> {
+                close(item.id)
+                TvSend.choose()
             }
             TvMenuItem.STANDBY -> { // M243: the menu stays open showing the new value
                 val on = !AppGraph.prefs.tvStandby
@@ -339,6 +352,7 @@ object TvMenu {
         TvMenuItem.LOOP_CLEAR -> R.string.tv_menu_loop_clear
         TvMenuItem.STANDBY -> R.string.tv_menu_standby
         TvMenuItem.NAME -> R.string.tv_name_title
+        TvMenuItem.SEND -> R.string.tv_send_menu
         TvMenuItem.TEXT_SIZE -> R.string.tv_menu_text_size_plain
         TvMenuItem.CHAPTERS -> R.string.reader_chapters
     }
