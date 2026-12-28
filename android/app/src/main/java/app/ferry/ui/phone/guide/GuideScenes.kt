@@ -58,7 +58,7 @@ internal fun DrawScope.scenePick(t: Float) = scene {
     val down = seg(t, .52f, .74f)
     // everything between the first photo and the finger is picked
     val upTo = if (t < .16f) 2 else if (down > .5f) 7 else if (down > .1f) 6 else 3 + (along * 2 + .4f).toInt()
-    for (i in 0..11) tile(grid(s, i), i, if (i in 3..upTo) 1f else 0f)
+    for (i in 0..17) tile(grid(s, i), i, if (i in 3..upTo) 1f else 0f)
     val at = if (t < .52f) Offset(mix(first.x, end.x, along), first.y) else Offset(mix(end.x, last.x, down), mix(end.y, last.y, down))
     finger(at, seg(t, .06f, .14f) * (1 - seg(t, .84f, .9f)), seg(t, 0f, .06f) * (1 - seg(t, .9f, .98f)))
 }
@@ -181,9 +181,8 @@ internal fun DrawScope.scenePlay(t: Float) = scene {
     if (t in .22f..<.42f) photo(mix(film, tv, on), 7)
     if (t >= .42f) {
         photo(tv, 7)
-        // it plays: the sun of the film wanders, the bar grows
+        // it plays: the bar grows
         val run = ((t - .42f) / .58f).coerceIn(0f, 1f)
-        drawCircle(FerryTokens.warning, 12f, tv.at(.2f + .6f * run, .34f - .12f * pulse(run, 0f, 1f)))
         val bar = Rect(tv.left + 14, tv.bottom - 16, tv.right - 14, tv.bottom - 10)
         fill(bar, Color.Black, 3f, .5f)
         fill(Rect(bar.left, bar.top, mix(bar.left + 6, bar.right, run), bar.bottom), cyan, 3f)

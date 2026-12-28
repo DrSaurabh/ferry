@@ -226,7 +226,7 @@ private fun Picture(card: GuideCard, t: State<Float>, modifier: Modifier) {
 
 @Composable
 private fun Words(card: GuideCard, modifier: Modifier) {
-    Column(modifier.verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(FerryTokens.space8)) {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(start = 8.dp, top = 16.dp, end = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(FerryTokens.space8)) {
         Text(stringResource(card.title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() }.testTag("guide-title"))
         Text(stringResource(card.text), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag("guide-text"))

@@ -84,11 +84,18 @@ class GuideCardsTest {
                 val out = mutableListOf<TextLayoutResult>()
                 val n = node.fetchSemanticsNode()
                 n.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(out)
-                assertFalse("${c.name} $tag is cut", out.single().hasVisualOverflow)
+                // Measured, not hasVisualOverflow: that only says yes or no, and the box here is as high as the text wants (it scrolls).
+                val l = out.single()
+                val last = l.lineCount - 1
+                val said = "${c.name} $tag: ${l.lineCount} lines, ${l.getLineBottom(last)} px high, box ${n.size}, last letter ${l.getLineEnd(last)} of ${l.layoutInput.text.length}"
+                assertEquals("cut: $said", l.layoutInput.text.length, l.getLineEnd(last))
+                assertFalse("shortened: $said", (0..last).any { l.isLineEllipsized(it) })
+                assertTrue("too low a box: $said", l.getLineBottom(last) <= n.size.height + 1f)
+                assertTrue("too narrow a box: $said", (0..last).all { l.getLineRight(it) - l.getLineLeft(it) <= n.size.width + 1f })
                 // scrolled to, all of it is inside what is shown
                 assertEquals("${c.name} $tag: its height on the screen", n.size.height.toFloat(), n.boundsInRoot.height, 1f)
             }
-            if (c == GuideCard.Remote) Shots.take("guide-largest-letters")
+            if (c == GuideCard.Remote || c == GuideCard.Hello) Shots.take("guide-largest-" + c.name.lowercase())
         }
     }
 }

@@ -92,7 +92,8 @@ class GuideTest {
             GuideProbe.animations = false
 
             // ---- If something doesn't work: rows that open, without a PC
-            press(R.string.guide_help) { PhoneNav.screen(sc) == Screen.GuideHelp }
+            val help = text(R.string.guide_help) + " ›"
+            SendHelpers.tapUntil(help, By.text(help), UiSelector().text(help)) { PhoneNav.screen(sc) == Screen.GuideHelp }
             press(R.string.guide_help_stops) { SendHelpers.hasFresh(By.text(text(R.string.guide_help_stops_text))) }
             SendHelpers.settle()
             Shots.take("guide-help")
