@@ -7,6 +7,7 @@ drive's .bat, the real Edge window, the runner's own profile. Not in the zip. Ca
 3. a write-protected disk; 4. a PC where a Ferry runs already.
 """
 import base64
+import ctypes
 import faulthandler
 import http.client
 import json
@@ -56,6 +57,26 @@ def answers():
         return False
 
 
+class Process:
+    """A handle taken while it runs: the name of its .exe can't be asked for once the disk is gone, so that says nothing
+    about whether it still runs."""
+
+    def __init__(self, pid):
+        self.k = ctypes.WinDLL("kernel32", use_last_error=True)
+        self.k.OpenProcess.restype = ctypes.c_void_p
+        self.h = ctypes.c_void_p(self.k.OpenProcess(0x00100000 | 0x1000, False, pid))      # SYNCHRONIZE, QUERY_LIMITED
+        if not self.h.value:
+            fail("OpenProcess %s: %s" % (pid, ctypes.get_last_error()))
+
+    def runs(self):
+        return self.k.WaitForSingleObject(self.h, 0) == 0x102                              # WAIT_TIMEOUT
+
+    def code(self):
+        n = ctypes.c_ulong()
+        self.k.GetExitCodeProcess(self.h, ctypes.byref(n))
+        return n.value
+
+
 class Stick:
     def __init__(self, disk, wins):
         self.disk, self.wins = disk, wins
@@ -80,6 +101,7 @@ class Stick:
                 self.pid = int(f.read())
         else:
             self.pid = self.pids()[0]
+        self.process = Process(self.pid)
         image = setup_win.win_image(self.pid) or ""
         if not image.lower().startswith(self.disk.root.lower()):
             fail("runs from %r" % image)
@@ -122,8 +144,10 @@ class Stick:
 
     def ended(self, secs, what):
         t0 = time.monotonic()
-        W.wait(lambda: not setup_win.win_image(self.pid), secs, what)
-        note("%s: the process ended after %.1f s" % (what, time.monotonic() - t0))
+        W.wait(lambda: not self.process.runs(), secs, what)
+        note("%s: the process ended after %.1f s, exit code %#x" % (what, time.monotonic() - t0, self.process.code()))
+        if self.process.code():
+            fail("it didn't end by itself")
 
 
 def snapshot(folder):
@@ -220,7 +244,7 @@ def visit(stick, inbox, work, print_png):
         pass
     started[0].wait(20)
     time.sleep(14)
-    if not setup_win.win_image(stick.pid):
+    if not stick.process.runs():
         fail("ended although its first window is open")
     stick.close_window()
     stick.ended(40, "the window closed")
@@ -253,7 +277,7 @@ def visit(stick, inbox, work, print_png):
         fail("%LOCALAPPDATA%\\Ferry")
     traces = []
     for p in new:
-        if os.path.normcase(p).startswith(edge) and after[p]:
+        if p not in ours and after[p]:
             try:
                 with open(p, "rb") as f:
                     data = f.read(64 << 20)
@@ -261,9 +285,9 @@ def visit(stick, inbox, work, print_png):
                 continue
             if b"127.0.0.1:%d/local" % PORT in data or ("127.0.0.1:%d/local" % PORT).encode("utf-16-le") in data:
                 traces.append(p)
-    note("the window's address in Edge's own files: %r" % traces)
-    if [p for p in traces if os.path.basename(p).startswith("History")]:
-        fail("Edge's history knows Ferry's window")
+    note("the window's address in any of these or Edge's own files: %r" % traces)
+    if traces:
+        fail("the PC remembers Ferry's window")
     on_drive = snapshot(stick.root)
     if [p for p in on_drive if p.endswith(".pyc") or os.path.basename(p) == "thumbs"]:
         fail(".pyc or pictures on the drive")
