@@ -227,6 +227,34 @@ class PagingShotsTest {
         assertEquals(emptyList<String>(), bad + judge("text-end", 6))
     }
 
+    /** 2.3 Ph59 (D3, rule 0): Markdown has real pages, too, and what a hostile file writes into it is only text. */
+    @Test
+    fun aMarkdownFileHasPagesAndReachesNothing() {
+        val f = File.createTempFile("pages", ".md", AppGraph.app.cacheDir).apply { writeText(PageFixtures.markdown()) }
+        val r = open(TextSession("test-markdown", f, "Notes.md"))
+        assertTrue("${main { r.source.parts }} parts", main { r.source.parts } > 1)
+        val html = String(r.source.respond(ReaderPages.ORIGIN + r.source.path(0)).data.readBytes())
+        assertTrue(html, html.contains("<h2>Part 1</h2>") && html.contains("&lt;script&gt;") && !html.contains("<script"))
+        val bad = judge("markdown", 8)
+        main { r.goTo(100, "test") }
+        ready("last part")
+        assertEquals(emptyList<String>(), bad + judge("markdown-end", 6))
+        assertEquals("text", main { r.web!!.title })
+        Probe.record("paging_markdown_asked", served)
+        assertTrue("only the parts and our style sheet: $served", served.all { it.first.startsWith(ReaderPages.ORIGIN) })
+        assertEquals("plain text above 5 MB", true, plainAboveTheLimit())
+    }
+
+    private fun plainAboveTheLimit(): Boolean {
+        val f = File.createTempFile("big", ".md", AppGraph.app.cacheDir)
+        try {
+            f.outputStream().use { o -> val line = "# a line\n".toByteArray(); repeat(5 * 1024 * 1024 / line.size + 1) { o.write(line) } }
+            return TextSession("test-big", f, "Big.md").use { String(it.respond(ReaderPages.ORIGIN + it.path(0)).data.readBytes()).contains("ferry-text") }
+        } finally {
+            f.delete()
+        }
+    }
+
     @Test
     fun jumpsShowTheirTarget() {
         val marks = "#p300,#p20,#p399{background-color:#FF00FF!important}"

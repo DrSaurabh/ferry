@@ -280,9 +280,43 @@ def fs_tree(dest, photos=600):
     # 2.3 Ph57: what the phone's reader opens, in a folder of its own (PhonePreviewTest, PhoneReaderTest)
     write("Documents/Reader/Long book.epub", long_book())
     write("Documents/Reader/Long notes.txt", "".join("Line %d of the notes: the ferry leaves at dawn.\n" % n for n in range(1, 3001)).encode())
+    write("Documents/Reader/Read me.md", READ_ME.encode())   # 2.3 Ph59
     write("Documents/Reader/Damaged.pdf", b"%PDF-1.4\nnothing else\n")
     write("Documents/Reader/Page.html", b"<html><body>Hello</body></html>")
     return dest
+
+
+# 2.3 Ph59: every kind of Markdown Ferry shows, and two things it only shows as text
+READ_ME = """# Trip notes
+
+Pack **light**, bring *snacks*, and run `ferry --help` once.
+
+## What to bring
+
+- Passports
+- Tickets
+  - printed
+  - on the phone
+- A good book
+
+1. Leave at seven
+2. Park at pier 3
+
+> The last boat leaves at dusk.
+
+```
+07:15  boat to the island
+18:40  boat back
+```
+
+| Day | Boat  |
+|-----|-------|
+| Mon | 07:15 |
+
+---
+
+<script>document.title = "ran"</script> ![map](https://tracker.invalid/map.png)
+"""
 
 
 def long_book():

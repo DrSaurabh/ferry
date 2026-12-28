@@ -183,6 +183,16 @@ class PhoneReaderTest {
         SendHelpers.waitUntil("closed", 10_000) { PhoneReaderProbe.name == null }
     }
 
+    /** 2.3 Ph59 (D3): Markdown with its headings and lists. */
+    @Test fun aMarkdownFile() = start(dir) {
+        open("Read me.md")
+        SendHelpers.settle()
+        Shots.take("reader-markdown")
+        assertEquals(listOf(0, 0), listOf(r.part, r.page))
+        d.pressBack()
+        SendHelpers.waitUntil("closed", 10_000) { PhoneReaderProbe.name == null }
+    }
+
     @Test fun aPdf() = start(docs) { sc ->
         open("report.pdf")
         val p = PhoneReaderProbe.pdf!!

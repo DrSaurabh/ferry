@@ -2,6 +2,7 @@ package app.ferry.ui.reader
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Build
 import android.webkit.WebSettings
 import android.webkit.WebView
 
@@ -45,6 +46,7 @@ class PagedWebView(c: Context) : WebView(c) {
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             cacheMode = WebSettings.LOAD_NO_CACHE
             textZoom = zoom
+            if (Build.VERSION.SDK_INT >= 26) safeBrowsingEnabled = false // it may ask Google about an address; ours are made up
         }
         isFocusable = false
         isFocusableInTouchMode = false
