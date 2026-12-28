@@ -290,3 +290,5 @@ User-given permissions: use GitHub Actions minutes freely; self-approve stages; 
 | H246 | 2.3 design (25 Dec) | Guide with 11 cards instead of 15 | Same content, less to swipe (Claude, to review) |
 | H247 | 2.3 design (25 Dec) | Shortcuts can be opened but not ticked; a shortcut to a shortcut isn't followed | Simple and safe (Claude, to review) |
 | H248 | 2.3 plan audit (25 Dec) | A PC's id is computed from the machine and the Windows account, then stored | A PC whose id changes would never be found again, and its waiting sends would stay (Claude, to review) |
+| H249 | 2.3 checkpoint after Ph58 (28 Dec) | Both items that may slip are built after all: Ph60 (run from the drive) beside Ph59 (Markdown, music, web pages), one slot; what isn't green and finished at its end is left out | They were asked for, use two free lanes, and Ph61 has to wait for one slot only (Claude, to review) |
+| H250 | 2.3 checkpoint after Ph58 (28 Dec) | The guide gets one line saying that the TV can look inside and send, too (with Ph59); one word each for "location", "Try again", "too large" (Ph61) | Found in the read-through; the guide should tell what is built (Claude, to review) |
