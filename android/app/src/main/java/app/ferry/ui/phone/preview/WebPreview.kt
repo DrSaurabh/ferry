@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -36,6 +37,8 @@ import java.util.concurrent.CopyOnWriteArrayList
 object WebProbe {
     @Volatile var web: WebView? = null
     val asked = CopyOnWriteArrayList<Pair<String, Int>>()
+    /** Where a tapped link, or the page itself, wanted to go. */
+    val refused = CopyOnWriteArrayList<String>()
 }
 
 /** One web page from the cache, made ready by [WebPage]; on the main thread but [answer]. */
@@ -65,6 +68,8 @@ class WebDoc(private val page: ByteArray) {
     @SuppressLint("ClickableViewAccessibility")
     fun view(c: Context): WebView = PagedWebView(c).apply {
         lock(100)
+        // "As high as its content" (what Compose gives otherwise) makes a WebView count the height of the screen as 0 (`vh`, `height: 100%`).
+        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         with(settings) {
             useWideViewPort = true
             loadWithOverviewMode = true
@@ -78,6 +83,7 @@ class WebDoc(private val page: ByteArray) {
         setOnLongClickListener { true } // no menu that searches the web for a word
         webViewClient = client
         WebProbe.asked.clear()
+        WebProbe.refused.clear()
         WebProbe.web = this
         loadUrl(ADDRESS)
     }
@@ -86,7 +92,10 @@ class WebDoc(private val page: ByteArray) {
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse = answer(request.url.toString())
 
         /** A tapped link, or a page that wants to go on by itself: nothing happens. */
-        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            WebProbe.refused += request.url.toString()
+            return true
+        }
 
         override fun onPageFinished(view: WebView, url: String) {
             if (failed == null) shown = true

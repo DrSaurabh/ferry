@@ -243,11 +243,12 @@ fun PhoneReaderScreen(nav: Navigator, doc: DocRef, onTv: (TvOpen.Plan) -> Unit) 
     }
     val percent = reader?.percent ?: pdf?.percent ?: 0
     val shows = message == null && (reader != null || pdf != null)
+    val ready = message == null && (reader?.ready ?: pdf?.shown ?: web?.shown ?: false) // read here: a SideEffect alone isn't run again when it changes
     SideEffect {
         PhoneReaderProbe.message = message
         PhoneReaderProbe.place = place
         PhoneReaderProbe.panel = panel
-        PhoneReaderProbe.ready = message == null && (reader?.ready ?: pdf?.shown ?: web?.shown ?: false)
+        PhoneReaderProbe.ready = ready
     }
 
     fun turnPage(dir: Int, how: String) {
@@ -337,7 +338,7 @@ fun PhoneReaderScreen(nav: Navigator, doc: DocRef, onTv: (TvOpen.Plan) -> Unit) 
             onGoTo = { v -> TapLog.tap("reader.goto_ok"); if (pdf != null) pdf.goTo(v, "touch") else reader?.goTo(v, "touch") },
         )
         if (panel == ReaderPanel.Chapters && reader != null) Chapters(reader) { panel = ReaderPanel.None }
-        if (shows && (reader?.ready ?: pdf?.shown ?: false)) FirstHint(panel != ReaderPanel.None)
+        if (shows && ready) FirstHint(panel != ReaderPanel.None)
     }
 }
 

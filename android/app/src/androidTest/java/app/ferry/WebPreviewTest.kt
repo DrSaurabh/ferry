@@ -106,7 +106,8 @@ ${(1..60).joinToString("") { "<p>Line $it</p>" }}</body></html>"""
 
                 // ---- a tap on the link, a long press on it, a scroll: nothing opens, nothing is asked
                 d.click(d.displayWidth / 2, d.displayHeight * 2 / 5)
-                Thread.sleep(1_500)
+                SendHelpers.waitUntil("the tap was on the link", 5_000) { WebProbe.refused.any { it == "$at/tapped" } }
+                Thread.sleep(1_000)
                 d.swipe(d.displayWidth / 2, d.displayHeight * 2 / 5, d.displayWidth / 2, d.displayHeight * 2 / 5, 200)
                 Thread.sleep(1_000)
                 assertEquals("app.ferry", d.currentPackageName)
@@ -116,6 +117,7 @@ ${(1..60).joinToString("") { "<p>Line $it</p>" }}</body></html>"""
                 assertEquals("no script ran", "clean", web(sc) { it.title })
                 assertEquals("still the page", WebDoc.ADDRESS, web(sc) { it.url })
                 assertEquals("and nothing to go back to", false, web(sc) { it.canGoBack() })
+                assertEquals("only the tapped link wanted to go anywhere", setOf("$at/tapped"), WebProbe.refused.toSet())
                 Probe.record("web_asked", WebProbe.asked.toList())
                 assertTrue("only the page itself was answered: ${WebProbe.asked}", WebProbe.asked.filter { it.second == 200 }.map { it.first }.toSet() == setOf(WebDoc.ADDRESS))
                 d.pressBack()
@@ -131,11 +133,46 @@ ${(1..60).joinToString("") { "<p>Line $it</p>" }}</body></html>"""
                     a.addContentView(plain, FrameLayout.LayoutParams(-1, -1))
                     plain!!.loadDataWithBaseURL("$at/", hostile(at), "text/html", "utf-8", null)
                 }
-                Thread.sleep(5_000)
+                Thread.sleep(8_000)
             }
             sc.onActivity { (plain!!.parent as android.view.ViewGroup).removeView(plain); plain!!.destroy() }
             Probe.record("web_control_asked", seen)
             assertTrue("the control asked: $seen", seen.any { it.contains("/a.png") } && seen.any { it.contains("/js") } && seen.any { it.contains("/refresh") })
+        }
+    }
+
+    /** Every kind of address behind a link (and a form) that fills the page: a tap opens nothing, here or in another app. */
+    @Test fun noLinkLeadsOut() {
+        LaunchHelpers.cleanPrefs(welcomeDone = true)
+        LaunchHelpers.launch().use { sc ->
+            PhoneNav.waitSend(sc)
+            val out = asked { at ->
+                val full = "style=\"position:fixed;top:0;left:0;width:100%;height:100%;background:#cde\""
+                val ways = listOf(
+                    "$at/a", "file:///system/etc/hosts", "content://media/external/images/media/1", "intent:$at/i#Intent;action=android.intent.action.VIEW;end",
+                    "tel:123", "market://details?id=app.ferry", "javascript:document.title='ran'", "data:text/html,out",
+                ).map { it to "<a href=\"$it\" $full>go</a>" } +
+                    ("_blank" to "<a target=\"_blank\" href=\"$at/b\" $full>go</a>") +
+                    listOf("get", "post").map { "form $it" to "<form action=\"$at/form\" method=\"$it\"><input name=\"a\" value=\"b\"><button $full>go</button></form>" }
+                for ((way, body) in ways) {
+                    val part = AppGraph.docs.newPart().apply { writeText("<!DOCTYPE html><title>clean</title><body>$body") }
+                    val doc = AppGraph.docs.keep(part, DocRef("Way.html", part.length(), key = Probe.sha256(part.readBytes())))
+                    sc.onActivity { it.nav!!.push(Screen.Reader(doc)) }
+                    shown(way)
+                    SendHelpers.settle()
+                    d.click(d.displayWidth / 2, d.displayHeight / 2)
+                    if (!way.startsWith("form")) SendHelpers.waitUntil("$way: the tap was on the link", 5_000) { web(sc) { it.hitTestResult.type } != WebView.HitTestResult.UNKNOWN_TYPE }
+                    Thread.sleep(1_000)
+                    assertEquals("$way: still Ferry", "app.ferry", d.currentPackageName)
+                    assertEquals("$way: still here", Screen.Reader(doc), PhoneNav.screen(sc))
+                    assertEquals("$way: still the page", listOf(WebDoc.ADDRESS, "clean", false), web(sc) { listOf(it.url, it.title, it.canGoBack()) })
+                    assertEquals("$way: nothing else was answered", listOf(WebDoc.ADDRESS), WebProbe.asked.filter { it.second == 200 }.map { it.first })
+                    Probe.record("web_way", "$way: wanted ${WebProbe.refused.toList()}")
+                    d.pressBack()
+                    PhoneNav.waitScreen(sc, PhoneNav.sendRoot, "Back from $way → Send")
+                }
+            }
+            assertEquals("nobody was asked anything", emptyList<String>(), out)
         }
     }
 
