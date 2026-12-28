@@ -7,7 +7,7 @@ import app.ferry.core.fs.FsKind
  * `kind` another device sends. Vectors: `testdata/v2.3/file-types.json`.
  */
 object FileTypes {
-    enum class Open { Photo, Video, Pdf, Text, Book, Sheet }
+    enum class Open { Photo, Video, Pdf, Text, Book, Music, Web, Sheet }
 
     private val types: Map<String, Open> = listOf(
         Open.Photo to "jpg jpeg png gif webp heic heif dng bmp",
@@ -15,6 +15,8 @@ object FileTypes {
         Open.Pdf to "pdf",
         Open.Text to "txt log csv tsv json xml ini srt yaml md",
         Open.Book to "epub",
+        Open.Music to "mp3 m4a aac flac ogg opus wav amr", // Ph59, on the phone
+        Open.Web to "html htm", // Ph59, on the phone
     ).flatMap { (open, endings) -> endings.split(' ').map { it to open } }.toMap()
 
     /** Everything that isn't listed gets the sheet with Save to phone. */
@@ -33,6 +35,7 @@ object FileTypes {
         Open.Pdf -> FsKind.PDF
         Open.Text -> FsKind.TEXT
         Open.Book -> FsKind.BOOK
+        Open.Music, Open.Web -> FsKind.OTHER // as every version of Ferry calls it
         Open.Sheet -> if (name.endsWith(".apk", ignoreCase = true)) FsKind.APK else FsKind.OTHER
     }
 }

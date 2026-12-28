@@ -99,6 +99,16 @@ object PageFixtures {
         ),
     )
 
+    /** 2.3 Ph59: a Markdown file of several parts with everything Ferry shows, and things that want to reach out. */
+    fun markdown(): String = Text(11).let { t ->
+        "# The ferry\n\n![pixel](https://tracker.invalid/p.png) <img src=\"https://tracker.invalid/q.png\"> <script>document.title='ran'</script>\n" +
+            "<link rel=\"stylesheet\" href=\"https://tracker.invalid/s.css\"> <meta http-equiv=\"refresh\" content=\"0;url=https://tracker.invalid/\">\n\n" +
+            (1..60).joinToString("\n") { n ->
+                "## Part $n\n\n${t.para()} **${t.sentence()}** and *${t.sentence()}* with `code $n`.\n\n- ${t.sentence()}\n  1. ${t.sentence()}\n  2. ${t.sentence()}\n- ${t.sentence()}\n\n" +
+                    "> ${t.para()}\n\n```\nif (a < b) {\n    ${t.sentence()}\n}\n```\n\n| Day | Time |\n|-----|------|\n| Mon | 7:15 |\n"
+            }
+    }
+
     /** A log file as a text: 5000 lines, some longer than the view. */
     fun log(): String = Text(9).let { t -> (0 until 2_000).joinToString("") { "%07d 2026-01-01 12:00:%02d INFO worker %s\n".format(java.util.Locale.US, it, it % 60, t.sentence(2 + t.r.nextInt(38))) } }
 }

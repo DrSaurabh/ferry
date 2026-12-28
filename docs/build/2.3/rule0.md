@@ -48,9 +48,11 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 8 Only the home network | same rules in every new server and client | `test_peer.py`: foreign address and redirect refused | 39 | pc 51860726555 |
 | 8 Only the home network | same rules in every new server and client | `RefusedPeerTest` for the phone's server | 47 | android 51896725111 |
 | 8 Only the home network | same rules in every new server and client | `RefusedPeerTest` for the TV's new routes | 53 | android 52163478247 |
+| 8 Only the home network | same rules in every new server and client | `WebPreviewTest`: a hostile saved web page asks nobody and leads nowhere; `MusicPreviewTest`: a list of addresses under a music name is not followed | 59 | android 52264629940 |
 | 9 Nothing received is run or installed | no open or install action for received files; TV: Ferry only | `ReceiveNoticeTest`: an APK and an EXE have no open button | 47 | android 51896725111 |
 | 9 Nothing received is run or installed | no open or install action for received files; TV: Ferry only | `TvShareTest`: an EXE and a foreign APK stay files | 53 | android 52163478247 |
 | 9 Nothing received is run or installed | no open or install action for received files; TV: Ferry only | `test_local_peer.py`: an APK and an EXE saved to the PC are only files | 41 | pc 51892838601 |
+| 9 Nothing received is run or installed | no open or install action for received files; TV: Ferry only | `WebPreviewTest`: no script of a saved web page runs; `MarkdownTest`: hostile Markdown is only text | 59 | android 52264629940 |
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `fs-contract.json`: `..`, absolute paths, separators, hidden names on the PC (`test_fs_contract.py`) | 36 | pc 51830450217 |
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `test_lnk.py`, `test_shortcut.py`: 18,000 damaged files, blocked and hidden targets | 42 | pc 51906837748 |
 | 10 Paths can't get out | keys looked up in the listing's own query (D§3.3); canonical path under `Download`; `lnk.py` text through the guard | `FsContractTest` and `FsFuzzTest` against `FsRoutes` | 44 | android 51843146598 |

@@ -133,6 +133,22 @@ class BackEverywhereTest {
                 Probe.record("back_ok", "$how reader → send")
             }
 
+            // ---- 2.3 Ph59: music (a silent WAV of this phone).
+            val wav = java.io.File(ctx.cacheDir, "back.wav").apply {
+                val n = 16_000 * 20
+                writeBytes(java.nio.ByteBuffer.allocate(44 + n).order(java.nio.ByteOrder.LITTLE_ENDIAN).put("RIFF".toByteArray()).putInt(36 + n).put("WAVEfmt ".toByteArray())
+                    .putInt(16).putShort(1).putShort(1).putInt(8_000).putInt(16_000).putShort(2).putShort(16).put("data".toByteArray()).putInt(n).array())
+            }
+            for (how in listOf("top", "system")) {
+                sc.onActivity { it.nav!!.push(Screen.Music(app.ferry.core.reader.DocRef("back.wav", wav.length(), uri = android.net.Uri.fromFile(wav).toString()))) }
+                SendHelpers.waitUntil("the sound is there", 30_000) { app.ferry.ui.phone.preview.MusicProbe.lengthMs > 0 }
+                val back = ctx.getString(R.string.back)
+                if (how == "top") SendHelpers.tapUntil("music ←", By.desc(back), UiSelector().description(back)) { app.ferry.ui.phone.preview.MusicProbe.name == null } else d.pressBack()
+                PhoneNav.waitScreen(sc, PhoneNav.sendRoot, "$how Back from music → Send")
+                Probe.record("back_ok", "$how music → send")
+            }
+            wav.delete()
+
             // ---- 2.3 Ph58: the guide: ✕ and the system Back lead to where it was opened.
             for (how in listOf("top", "system")) {
                 sc.onActivity { it.nav!!.push(Screen.Guide) }

@@ -42,7 +42,7 @@ class CastIdleTest {
             SendHelpers.waitUntil("TV got stop and went home", 10_000) {
                 CastSinkImpl.received.any { it == "control stop" } && CastSinkImpl.show.value == null && CastHelpers.tv.kind == CastState.IDLE
             }
-            SendHelpers.waitUntil("CastService gone", 15_000) { !CastHelpers.serviceRunning() }
+            CastHelpers.waitServiceGone(15_000)
             SendHelpers.waitUntil("svc.stop reason=idle logged", 5_000) { SendHelpers.logged("svc.stop name=cast reason=idle") }
             assertTrue("ctl.ack for the pause", SendHelpers.logged("ctl.ack") && SendHelpers.logged("result=applied"))
             Probe.record("cast_received", CastSinkImpl.received.toList())

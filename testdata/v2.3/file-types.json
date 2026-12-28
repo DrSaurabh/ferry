@@ -5,8 +5,10 @@
   "pdf": ["pdf"],
   "text": ["txt", "log", "csv", "tsv", "json", "xml", "ini", "srt", "yaml", "md"],
   "book": ["epub"],
-  "sheet": ["mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "amr", "html", "htm", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "zip", "rar", "7z", "apk", "exe", "msi", "bat", "lnk", "url", "svg"],
-  "later": "Ph59 may move them: md to its own converter, music and web pages from the sheet to their previews. If Ph59 slips this file is already right (plan 5).",
+  "music": ["mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "amr"],
+  "web": ["html", "htm"],
+  "sheet": ["doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "zip", "rar", "7z", "apk", "exe", "msi", "bat", "lnk", "url", "svg"],
+  "later": "md is text that the reader shows with its headings. Music and web pages open on the phone only; on the TV they have the message for a file it does not show.",
   "names": [
     {"name": "a.jpg", "open": "photo"},
     {"name": "A.JPG", "open": "photo"},
@@ -26,8 +28,11 @@
     {"name": "a.unknown", "open": "sheet"},
     {"name": "Ferry.apk", "open": "sheet"},
     {"name": "notes.md", "open": "text"},
-    {"name": "page.html", "open": "sheet"},
-    {"name": "song.mp3", "open": "sheet"},
+    {"name": "page.html", "open": "web"},
+    {"name": "a.html.zip", "open": "sheet"},
+    {"name": "song.mp3", "open": "music"},
+    {"name": "song.mp3.exe", "open": "sheet"},
+    {"name": "Voice.AMR", "open": "music"},
     {"name": "a.ｐｄｆ", "open": "sheet"},
     {"name": "a.İni", "open": "sheet"}
   ]

@@ -280,9 +280,70 @@ def fs_tree(dest, photos=600):
     # 2.3 Ph57: what the phone's reader opens, in a folder of its own (PhonePreviewTest, PhoneReaderTest)
     write("Documents/Reader/Long book.epub", long_book())
     write("Documents/Reader/Long notes.txt", "".join("Line %d of the notes: the ferry leaves at dawn.\n" % n for n in range(1, 3001)).encode())
+    write("Documents/Reader/Read me.md", READ_ME.encode())   # 2.3 Ph59
     write("Documents/Reader/Damaged.pdf", b"%PDF-1.4\nnothing else\n")
-    write("Documents/Reader/Page.html", b"<html><body>Hello</body></html>")
+    write("Documents/Reader/Letter.docx", b"PK\x03\x04 not a real letter")
+    write("Documents/Reader/Page.html", WEB_PAGE.encode())   # 2.3 Ph59
+    # 2.3 Ph59: sounds: a film's own sound under a music name (its picture is ignored), a WAV, words, and a list of addresses
+    os.makedirs(j(dest, "Documents", "Sounds"), exist_ok=True)
+    shutil.copyfile(j(OUT, "film-one.mp4"), j(dest, "Documents", "Sounds", "Long tone.m4a"))
+    write("Documents/Sounds/Short tone.wav", tone_wav(4))
+    write("Documents/Sounds/Only words.mp3", b"These are only words.\n" * 50)
+    write("Documents/Sounds/List.mp3", b"#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:5\n#EXTINF:5,\nhttp://127.0.0.1:18790/next.ts\n#EXT-X-ENDLIST\n")
     return dest
+
+
+def tone_wav(seconds, rate=16000):
+    import io
+    import math
+    import wave
+    b = io.BytesIO()
+    with wave.open(b, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(b"".join(int(6000 * math.sin(n * 440 * 2 * math.pi / rate)).to_bytes(2, "little", signed=True) for n in range(rate * seconds)))
+    return b.getvalue()
+
+
+# 2.3 Ph59: every kind of Markdown Ferry shows, and two things it only shows as text
+READ_ME = """# Trip notes
+
+Pack **light**, bring *snacks*, and run `ferry --help` once.
+
+## What to bring
+
+- Passports
+- Tickets
+  - printed
+  - on the phone
+- A good book
+
+1. Leave at seven
+2. Park at pier 3
+
+> The last boat leaves at dusk.
+
+```
+07:15  boat to the island
+18:40  boat back
+```
+
+| Day | Boat  |
+|-----|-------|
+| Mon | 07:15 |
+
+---
+
+<script>document.title = "ran"</script> ![map](https://tracker.invalid/map.png)
+"""
+
+
+WEB_PAGE = """<!DOCTYPE html><html><head><meta charset="utf-8"><title>Timetable</title><style>
+body { font-family: sans-serif; margin: 16px } h1 { color: #0a5 } table { border-collapse: collapse } td, th { border: 1px solid #999; padding: 6px 12px }
+</style><script>document.title = "ran"</script></head><body><h1>Boats this week</h1><p>A page with its own colours. <a href="https://tracker.invalid/">A link that does nothing.</a></p>
+<table><tr><th>Day</th><th>Out</th><th>Back</th></tr>%s</table><p><img src="https://tracker.invalid/map.png" alt="Map (from the internet)"></p></body></html>
+""" % "".join("<tr><td>Day %d</td><td>07:%02d</td><td>18:%02d</td></tr>" % (n, n, n) for n in range(1, 41))
 
 
 def long_book():

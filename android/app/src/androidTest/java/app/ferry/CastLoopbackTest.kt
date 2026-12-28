@@ -157,9 +157,7 @@ class CastLoopbackTest {
             SendHelpers.waitUntil("phone session ended", 10_000) { phone?.phase == CastPhase.Ended }
             assertEquals("stopped with Stop: no problem", null, phone?.problem)
             assertTrue(CastSinkImpl.received.any { it == "control stop" })
-            SendHelpers.waitUntil("CastService gone", 10_000) {
-                !SendHelpers.shell("dumpsys activity services app.ferry/.service.CastService").contains("ServiceRecord")
-            }
+            CastHelpers.waitServiceGone(10_000)
             assertEquals("the TV is remembered", loopback, AppGraph.prefs.lastTv)
             record("stopped")
 

@@ -63,6 +63,19 @@ object CastHelpers {
     fun serviceRunning(): Boolean =
         SendHelpers.shell("dumpsys activity services app.ferry/.service.CastService").contains("ServiceRecord")
 
+    /**
+     * Waits until Android has let go of the service. At times it still lists it although Ferry has stopped it (cause
+     * unknown, three classes in a row): then what Android says about it goes to the job log.
+     */
+    fun waitServiceGone(timeoutMs: Long) {
+        try {
+            SendHelpers.waitUntil("CastService gone", timeoutMs) { !serviceRunning() }
+        } catch (e: AssertionError) {
+            for (line in SendHelpers.shell("dumpsys activity services app.ferry").lines()) Probe.record("services", line)
+            throw e
+        }
+    }
+
     /** Ferry's casting notification as posted (own notifications are readable from the app, API 23+), or null. */
     fun castNotification(): Notification? =
         (Probe.context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).activeNotifications

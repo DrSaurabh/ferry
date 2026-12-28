@@ -52,7 +52,7 @@ import java.util.Locale
 
 /**
  * 2.3 (design §3.2): **Received**: the newest 100 files other devices sent: name, size, sender, folder. Photos and videos open
- * in the preview, books, PDF and text in the reader (Ph57). Everything else is only listed: an arrived APK or program has
+ * in the preview, books, PDF and text in the reader (Ph57), music in its player (Ph59). Everything else is only listed: an arrived APK or program has
  * nothing here that opens or installs it (rule 0). Back closes it.
  */
 @Composable
@@ -86,6 +86,7 @@ fun ReceivedScreen(nav: Navigator, onLayer: (Boolean) -> Unit) {
                     val missing = f.uri in gone
                     val opens = !missing && f.uri.isNotEmpty() && isMedia(f)
                     val reads = !missing && f.uri.isNotEmpty() && isDoc(f)
+                    val plays = !missing && f.uri.isNotEmpty() && FileTypes.of(f.name) == FileTypes.Open.Music
                     val about = stringResource(R.string.received_row, Format.size(f.size), ReceiveText.from(ctx.resources, f.from), f.place)
                     FerryListRow(
                         f.name, Modifier.testTag("received-$i"),
@@ -94,13 +95,15 @@ fun ReceivedScreen(nav: Navigator, onLayer: (Boolean) -> Unit) {
                             FileTypes.Open.Photo -> R.drawable.ic_photo
                             FileTypes.Open.Video -> R.drawable.ic_movie
                             FileTypes.Open.Pdf -> R.drawable.ic_picture_as_pdf
-                            FileTypes.Open.Text -> R.drawable.ic_description
+                            FileTypes.Open.Text, FileTypes.Open.Web -> R.drawable.ic_description
                             FileTypes.Open.Book -> R.drawable.ic_menu_book
+                            FileTypes.Open.Music -> R.drawable.ic_music_note
                             FileTypes.Open.Sheet -> R.drawable.ic_draft
                         },
-                        onClick = when { // tap-id: received.open, received.read
+                        onClick = when { // tap-id: received.open, received.read, received.play
                             opens -> onClickLogged("received.open") { preview = f }
                             reads -> onClickLogged("received.read") { nav.push(Screen.Reader(DocRef(f.name, f.size, f.atMs, uri = f.uri))) }
+                            plays -> onClickLogged("received.play") { nav.push(Screen.Music(DocRef(f.name, f.size, f.atMs, uri = f.uri))) }
                             else -> null
                         },
                     )
@@ -127,7 +130,7 @@ fun ReceivedScreen(nav: Navigator, onLayer: (Boolean) -> Unit) {
 
 private fun isMedia(f: ReceivedItem) = FileTypes.of(f.name).let { it == FileTypes.Open.Photo || it == FileTypes.Open.Video }
 
-private fun isDoc(f: ReceivedItem) = FileTypes.of(f.name).let { it == FileTypes.Open.Pdf || it == FileTypes.Open.Text || it == FileTypes.Open.Book }
+private fun isDoc(f: ReceivedItem) = FileTypes.of(f.name).let { it == FileTypes.Open.Pdf || it == FileTypes.Open.Text || it == FileTypes.Open.Book || it == FileTypes.Open.Web }
 
 private fun isThere(ctx: Context, f: ReceivedItem): Boolean = try {
     ctx.contentResolver.openFileDescriptor(Uri.parse(f.uri), "r")?.use { true } ?: false
