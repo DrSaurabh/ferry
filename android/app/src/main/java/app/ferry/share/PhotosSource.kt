@@ -8,7 +8,6 @@ import android.database.Cursor
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.provider.MediaStore
 import android.util.Size
 import app.ferry.core.fs.FsEntry
@@ -42,7 +41,7 @@ class PhotosSource(
     private val cr: ContentResolver = ctx.contentResolver,
     private val allowed: () -> MediaAccess = { mediaAccess(ctx) },
     /** "All files access": with it Android leaves out no photo, whatever was chosen. */
-    private val seesAll: () -> Boolean = { Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager() },
+    private val seesAll: () -> Boolean = { Build.VERSION.SDK_INT >= 30 && DownloadsAccess.full(ctx) },
 ) : FsSource {
     /**
      * CO303: "selected photos" is kept only as long as Android leaves out the others. With "All files access" the list would hold

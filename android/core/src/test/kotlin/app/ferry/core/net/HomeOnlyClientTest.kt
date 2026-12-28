@@ -2,7 +2,7 @@ package app.ferry.core.net
 
 import app.ferry.core.discovery.DiscoveryClient
 import app.ferry.core.discovery.DiscoveryCodec
-import app.ferry.core.discovery.DiscoveryReply
+import app.ferry.core.model.DiscoveryReply
 import app.ferry.core.discovery.FakeUdp
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
