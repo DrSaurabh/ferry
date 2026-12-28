@@ -68,3 +68,22 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 13 Pages from other devices can't act in the window | D§5.3 headers and inline list | `test_inline_headers.py`: `nosniff` and `sandbox` on `fs/file` and outbox | 38 | pc 51853984951 |
 | 13 Pages from other devices can't act in the window | D§5.3 headers and inline list | `test_local_peer.py`: hostile device name is only text | 40 | pc 51891687669 |
 | 13 Pages from other devices can't act in the window | D§5.3 headers and inline list | `test_local_peer.py`: `.html` and `.svg` from a peer stay attachments | 41 | pc 51892838601 |
+
+## Checked in Ph61 (28 Dec 2026)
+
+- **61 lines, none empty.** Every one of the 21 runs named above was asked for at GitHub: all ended green (51923679750 on its second
+  attempt, for a test of another clause, `ph49b.md`). Every test class or file named exists, and the emulator classes are in a suite.
+- **Final tree:** the runs above are those of the phases, each on its own tree. The tests aren't taken out since, so an `[emu]` run and
+  a pc run of the final tree repeat all lines. That run is named here when it is green: *open* (see `ph61.md`).
+
+**Gaps, honestly:**
+
+| Clause | Not shown |
+|---|---|
+| 1 to 5 | everything between two **real** devices; our own Python program or the app itself is always one of the two sides (plan §4.3) |
+| 1 | the flipped byte from the TV **to a PC or another TV** (from the TV to a phone it is; the engine is the same) |
+| 2 | two waiting queues, and Android stopping the service while something is in line: JVM tests only (`ph49a.md`). A send that stood in line for ever (`ph60.md`) lost and misdirected nothing, but didn't arrive: branch `sendruns` |
+| 3 | the date and place of photos on Android 12, 13 and 17 (no CI job) |
+| 5 | a real pen drive pulled out (a virtual disk was); a stick without power |
+| 7 | vivo's own trash question; Android 12, 13 and 17 |
+| 8 | a real foreign network; the tests use made-up addresses |
