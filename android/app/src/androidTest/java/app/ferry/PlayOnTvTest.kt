@@ -283,4 +283,26 @@ class PlayOnTvTest {
             SendHelpers.waitUntil("cast over", 15_000) { AppGraph.casting.session.value?.phase == app.ferry.cast.CastPhase.Ended }
         }
     }
+
+    /** B688: Browse opens by itself for an idle TV; when a cast starts right after, it goes and the controller is seen. */
+    @Test
+    fun browseThatOpenedByItselfGoesWhenACastStarts() {
+        prefs(CastHelpers.loopback)
+        val one = app.ferry.media.CastFiles.build(ctx.contentResolver, listOf(CastHelpers.pick("CAST_1.jpg", false)))
+        CastHelpers.launchLoopback().use { sc ->
+            PhoneNav.waitSend(sc)
+            PhoneNav.select(sc, Tab.Tv)
+            SendHelpers.waitText(str(R.string.browse_from_phone), 20_000)
+            sc.onActivity {
+                val id = AppGraph.casting.handOver(app.ferry.cast.CastPlan(CastHelpers.loopback, "Loopback TV", "photos", one, 5_000))
+                app.ferry.service.CastService.start(it, id)
+            }
+            SendHelpers.waitUntil("slideshow on the TV", 20_000) { CastHelpers.tv.let { it.kind == "photos" && it.playing } }
+            SendHelpers.waitUntil("Browse is gone", 10_000) {
+                !SendHelpers.hasFresh(androidx.test.uiautomator.By.textContains(str(R.string.browse_from_phone)))
+            }
+            sc.onActivity { app.ferry.service.CastService.stop(it) }
+            SendHelpers.waitUntil("cast over", 15_000) { AppGraph.casting.session.value?.phase == app.ferry.cast.CastPhase.Ended }
+        }
+    }
 }

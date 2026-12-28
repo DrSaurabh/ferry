@@ -150,6 +150,7 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
 
     val view = ControllerStateMap.map(st, lost = lost && !casting)
     var browse by rememberSaveable { mutableStateOf(false) }
+    var browseByItself by rememberSaveable { mutableStateOf(false) }
     // M21: the TV is idle on its home screen → Browse opens at once (once per visit).
     // Only on a fresh answer of this visit (a remembered idle state from before a cast must not open it) and never
     // while a phone cast starts or runs (back from the picker).
@@ -184,9 +185,16 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
     LaunchedEffect(view.idle, fresh, casting) {
         // 2.3 Ph50: Send to a TV that still has 2.2 ends here; Browse must not cover the line that says how it went
         if (casting && session?.kind.let { it == app.ferry.core.model.CastRequest.COPY || it == app.ferry.core.model.CopyInfo.INSTALL }) vm.browseAutoShown = true
+        // 2.3 Ph61 (B688): Browse opened by itself for an idle TV and then something started: it must not lie over it.
+        // One the user opened stays.
+        if (casting && browseByItself) {
+            browse = false
+            browseByItself = false
+        }
         if (view.idle && fresh && !casting && !vm.browseAutoShown) {
             vm.browseAutoShown = true
             browse = true
+            browseByItself = true
         }
     }
     val send: (ControlRequest) -> Unit = { vm.send(it) }
@@ -331,13 +339,13 @@ fun ControllerScreen(nav: Navigator, castVm: CastViewModel, vm: ControllerViewMo
         view.textField?.let { TextFieldRow(it, send) }
         if (!v3 && !view.cardOnTop && view.volume && st?.volume != null) VolumeRow(st, send)
         FerryButton(
-            onClick = onClickLogged("controller.browse") { browse = true },
+            onClick = onClickLogged("controller.browse") { browse = true; browseByItself = false },
             enabled = tv != null,
             modifier = Modifier.fillMaxWidth().heightIn(min = if (v3 && view.card == CardKind.Video) 48.dp else 52.dp).testTag("ctl-browse"), // B365
         ) { Text(stringResource(R.string.ctl_browse), style = MaterialTheme.typography.titleMedium) }
     }
     if (browse && tv != null) {
-        BrowseSheet(nav, castVm, tv, onOpen = { vm.open(it, st) }, onDismiss = { browse = false }, st = st)
+        BrowseSheet(nav, castVm, tv, onOpen = { vm.open(it, st) }, onDismiss = { browse = false; browseByItself = false }, st = st)
     }
 }
 
