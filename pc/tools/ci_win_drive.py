@@ -24,10 +24,11 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 import ci_win_devices as W  # noqa: E402
 import desktop  # noqa: E402
+import ci_win_portable  # noqa: E402  (2.3 Ph60)
 import drive  # noqa: E402
 import setup_win  # noqa: E402
 
-BAT = drive.TOP[-1]
+BAT = drive.TOP[-1]                             # "Install Ferry on this PC.bat"
 SIZE_MB = 600
 COPY = ("import sys, time; sys.path.insert(0, sys.argv[1]); import drive\n"
         "def say(done, total):\n    print(done, total, flush=True); time.sleep(0.5 if done >= float(sys.argv[5]) * total else 0)\n"
@@ -305,6 +306,7 @@ def check(work, root, app, print_png):
         install(work, app, disk)
         disk.plug()
         os.remove(disk.root + "Ferry\\data\\ferry-config.json")
+        ci_win_portable.check(work, disk, print_png)       # 2.3 Ph60: run from this disk; it is plugged in afterwards
         for share in (0.1, 0.5, 0.8):
             pulled_out(src, app, disk, want, mine, share)
     finally:

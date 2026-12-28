@@ -4712,6 +4712,7 @@ def portable_cut(app: AppContext, server: FerryServer) -> None:
     for job in app.peer_jobs.status():
         app.peer_jobs.cancel(job["device"])
     end = time.monotonic() + CUT_WAIT_S
+    time.sleep(0.3)                              # the answer to /local/quit is on its way
     while True:
         server.cut()
         if app.tracker.active <= 0 or time.monotonic() >= end:
