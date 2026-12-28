@@ -231,8 +231,8 @@ class PlayerHost(ctx: Context, val url: String, val title: String) {
         player.playWhenReady = autoPlay
         player.prepare()
         preparedAt = System.currentTimeMillis()
-        AppGraph.log("player", "open $title at ${startMs / 1000} s")
-        AppGraph.event("play", "event" to "start", "pos" to startMs, "name" to title) // A7 (CO6)
+        AppGraph.log("player", "open ${TvLook.logName(title, url) ?: "a video"} at ${startMs / 1000} s")
+        AppGraph.event("play", "event" to "start", "pos" to startMs, "name" to TvLook.logName(title, url)) // A7 (CO6)
     }
 
     /** OK / Play-Pause. */

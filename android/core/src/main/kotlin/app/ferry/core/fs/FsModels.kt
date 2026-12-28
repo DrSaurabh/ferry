@@ -118,7 +118,9 @@ data class FsMkdirRequest(val root: String, val parts: List<String>, val name: S
 
 /** One Save-to-phone item (Ph27a, `TransferService.ACTION_SAVE_FS` as JSON): the download row, whose file it is (2.3) and its place there. */
 @Serializable
-data class FsSaveItem(val file: app.ferry.core.model.OutFile, val device: app.ferry.core.device.DeviceKey, val loc: FsLoc)
+data class FsSaveItem(val file: app.ferry.core.model.OutFile, val device: app.ferry.core.device.DeviceKey, val loc: FsLoc,
+    /** The device is a phone or a TV, not a PC: its name stands in the messages, the file's name not in the log. */
+    val other: Boolean = false)
 
 /** Sort of `fs/list` (design §4.1, M236(g): two chips, Name ↑ / Date ↓). */
 enum class FsSort(val query: String) { Name("name"), Date("date") }

@@ -15,6 +15,8 @@ enum class Keep(val code: String) {
     NotConfirmed("not_confirmed"),
     TooSlow("too_slow"),
     NotInGallery("not_in_gallery"),
+    /** Another PC's waiting queue still needs it (CS302). */
+    Waiting("waiting"),
 }
 
 /**
@@ -86,20 +88,21 @@ object DeleteRule {
         else -> null
     }
 
-    /** What the check starts with. The same photo picked twice counts once; if one of its rows is good, that one counts. */
-    fun plan(rows: List<ItemRow>, refs: Map<Long, String>, target: UploadTarget, sdk: Int): Plan {
+    /** What the check starts with. The same photo picked twice counts once; if one of its rows is good, that one counts.
+     * [waiting] = the gallery ids that a queue for another PC still has to send. */
+    fun plan(rows: List<ItemRow>, refs: Map<Long, String>, target: UploadTarget, sdk: Int, waiting: Set<Long> = emptySet()): Plan {
         if (!mayOffer(target, sdk)) return Plan(emptyList(), emptyMap())
         val media = rows.filter(::isMedia)
         val good = LinkedHashMap<Long, Candidate>()
         for (r in media) {
             val ref = refs[r.id]
-            if (candidate(r, ref, target, sdk)) mediaId(ref)!!.let { id -> good.getOrPut(id) { Candidate(id, ref!!.removePrefix("media:"), r.size, locOf(r)!!) } }
+            if (candidate(r, ref, target, sdk)) mediaId(ref)!!.let { id -> if (id !in waiting) good.getOrPut(id) { Candidate(id, ref!!.removePrefix("media:"), r.size, locOf(r)!!) } }
         }
         val left = LinkedHashMap<Any, Keep>()
         for (r in media) {
             val id = mediaId(refs[r.id])
             if (id != null && id in good) continue
-            reason(r, refs[r.id])?.let { left.putIfAbsent(id ?: "row ${r.id}", it) }
+            (reason(r, refs[r.id]) ?: Keep.Waiting.takeIf { id in waiting })?.let { left.putIfAbsent(id ?: "row ${r.id}", it) }
         }
         return Plan(good.values.toList(), left.values.groupingBy { it }.eachCount())
     }

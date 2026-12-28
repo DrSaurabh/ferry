@@ -68,6 +68,7 @@ import app.ferry.core.model.OutFile
 import app.ferry.install.ApkInstaller
 import app.ferry.media.DownloadSinks
 import app.ferry.net.ConnectionState
+import app.ferry.service.Downloads
 import app.ferry.service.TransferService
 import app.ferry.ui.common.Format
 import app.ferry.ui.common.InstallFlow
@@ -195,6 +196,7 @@ fun FromPcScreen(nav: Navigator, vm: OutboxViewModel = viewModel()) {
     }
     val shown = outbox?.takeIf { it.from == connected?.key } // the last list may be another PC's
     val files = if (connected != null) shown?.files.orEmpty() else emptyList()
+    val row = { f: OutFile -> shown?.from?.let { Downloads.outId(it, f.id) } ?: -1 } // the files of this PC only (CS301)
     val start = { list: List<OutFile> ->
         FromPcActions.download(ctx, list, shown?.from)
     }
@@ -229,16 +231,16 @@ fun FromPcScreen(nav: Navigator, vm: OutboxViewModel = viewModel()) {
             Text(stringResource(R.string.from_pc_empty), style = MaterialTheme.typography.bodyLarge)
         }
         if (files.size > 1) {
-            FerryButton(onClick = onClickLogged("from_pc.download_all") { start(files.filter { !FromPcActions.active(downloads[it.id]) }) }, Modifier.testTag("download-all")) {
+            FerryButton(onClick = onClickLogged("from_pc.download_all") { start(files.filter { !FromPcActions.active(downloads[row(it)]) }) }, Modifier.testTag("download-all")) {
                 Text(stringResource(R.string.download_all))
             }
         }
         HorizontalDivider()
         LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(files, key = { it.id }) { f ->
-                OutboxRow(f, downloads[f.id],
+                OutboxRow(f, downloads[row(f)],
                     onDownload = { start(listOf(f)) },
-                    onCancel = { FromPcActions.cancel(ctx, f.id) },
+                    onCancel = { FromPcActions.cancel(ctx, row(f)) },
                     onOpen = { uri -> FromPcActions.open(ctx, f, uri, installer) })
             }
         }
@@ -299,8 +301,8 @@ private fun KindBadge(f: OutFile) {
     }
 }
 
-/** The row's download line (plan §4.12 + Ph7 strings); null when it was never downloaded. */
-fun downloadText(res: Resources, st: DownloadStatus?, f: OutFile): String? = when (st) {
+/** The row's download line (plan §4.12 + Ph7 strings); null when it was never downloaded. [other] = the phone or TV it comes from (CO310). */
+fun downloadText(res: Resources, st: DownloadStatus?, f: OutFile, other: String? = null): String? = when (st) {
     null -> null
     DownloadStatus.Queued -> res.getString(R.string.row_waiting)
     is DownloadStatus.Running -> res.getString(R.string.dl_downloading, if (st.total > 0) (st.got * 100 / st.total).toInt() else 0)
@@ -309,10 +311,10 @@ fun downloadText(res: Resources, st: DownloadStatus?, f: OutFile): String? = whe
     DownloadStatus.Cancelled -> res.getString(R.string.row_cancelled)
     is DownloadStatus.Failed -> when (st.message) {
         DownloadFail.NOT_ENOUGH_SPACE -> res.getString(R.string.phone_storage_full, Format.size(f.size))
-        DownloadFail.PC_NOT_FOUND -> res.getString(R.string.dl_failed_pc)
+        DownloadFail.PC_NOT_FOUND -> if (other != null) res.getString(R.string.save_failed_away, other) else res.getString(R.string.dl_failed_pc)
         DownloadFail.KEPT_DROPPING -> res.getString(R.string.row_failed_drops)
-        DownloadFail.GONE_FROM_PC -> res.getString(R.string.dl_failed_gone)
-        DownloadFail.CHANGED_ON_PC -> res.getString(R.string.dl_failed_changed)
+        DownloadFail.GONE_FROM_PC -> if (other != null) res.getString(R.string.save_failed_gone, other) else res.getString(R.string.dl_failed_gone)
+        DownloadFail.CHANGED_ON_PC -> if (other != null) res.getString(R.string.save_failed_changed, other) else res.getString(R.string.dl_failed_changed)
         DownloadFail.NOT_INTACT -> res.getString(R.string.dl_failed_intact)
         DownloadFail.NOT_CHECKED -> res.getString(R.string.dl_failed_not_checked, f.name)
         else -> res.getString(R.string.download_failed)

@@ -114,6 +114,43 @@ class DownloadQueueTest {
         env.assertContract()
     }
 
+    /** CS301: every PC numbers its outbox from 1; the row has its own id, the PC is asked for its own number. */
+    @Test
+    fun aRowIsNotTheNumberInTheOutbox() = runTest {
+        val env = Env(this)
+        val asked = Collections.synchronizedList(mutableListOf<Int>())
+        val f = env.file(1, "a.jpg")
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(env.bytes.getValue(f.url)).joinToString("") { "%02x".format(it) }
+        env.fake.hash = { id -> asked += id; HashAnswer(digest, f.size, 0) }
+        env.queue.enqueue(f.copy(id = 7001), DownloadQueue.Source.Outbox(FAKE_PC, 1), env.factory)
+        assertTrue(env.awaitEnd(7001) is DownloadStatus.Done)
+        assertEquals(listOf(1), asked)
+        assertEquals("the same number of another PC has no status", null, env.queue.state.value[1])
+    }
+
+    /** CO311: the name of a phone's or TV's file stands in no log line, whatever happens to it. */
+    @Test
+    fun filesOfOtherDevicesAreNotNamedInTheLog() = runTest {
+        val lines = Collections.synchronizedList(mutableListOf<String>())
+        val fake = FakeDownloadApi { Random(1).nextBytes(100_000) }
+        val queue = DownloadQueue(backgroundScope, { fake }, { null }, Clock { testScheduler.currentTime }, log = { lines += it },
+            event = { n, kv -> lines += n + kv.joinToString { " ${it.first}=${it.second}" } })
+        val loc = app.ferry.core.fs.FsLoc("downloads", listOf("secret.pdf"))
+        val f = OutFile(9, "secret.pdf", 100_000, url = "/api/v1/fs/file?p=x")
+        fun save(id: Int) = queue.enqueue(f.copy(id = id), DownloadQueue.Source.Fs(FAKE_PC, loc, quiet = true)) { RecordingSink("s", Collections.synchronizedList(mutableListOf())) }
+        suspend fun end(id: Int) = queue.state.first { val s = it[id]; s is DownloadStatus.Done || s is DownloadStatus.Failed }[id]
+        fake.fsHash = { HashAnswer("0".repeat(64), f.size, 0) }
+        save(1)
+        assertEquals(DownloadStatus.Failed(DownloadFail.NOT_INTACT), end(1))
+        fake.plans += FakeDownloadApi.Plan(httpCode = 404)
+        save(2)
+        assertEquals(DownloadStatus.Failed(DownloadFail.GONE_FROM_PC), end(2))
+        fake.fsHash = null
+        save(3)
+        assertTrue(end(3) is DownloadStatus.Done)
+        assertTrue("$lines", lines.size >= 5 && lines.none { "secret" in it })
+    }
+
     /** 2.3 Ph45 (design §2.5): 503 and another device at the address are not failures; but nobody waits for ever. */
     @Test
     fun refusedForNowIsTriedAgain() = runTest {

@@ -315,6 +315,51 @@ class PagingShotsTest {
         assertEquals(page, PageMath.pageOf(kept.fraction, n))
     }
 
+    /** CO301: one part that can't be shown; the parts before and after it can still be read, and the place kept is one that was on show. */
+    @Test
+    fun aPartThatCantBeShownLocksNothing() {
+        val f = File.createTempFile("parts", ".txt", AppGraph.app.cacheDir).apply { writeText((1..9_000).joinToString("\n") { "Line $it of a long text" }) }
+        val text = TextSession("test-damaged-${f.name}", f, "long.txt")
+        assertTrue("${text.parts} parts", text.parts >= 4)
+        val bad = object : PagedSource by text {
+            override fun check(i: Int) { if (i == 1) throw java.io.IOException("damaged") else text.check(i) }
+        }
+        val r = open(bad)
+        /** As the screens do: after a message the text area is made anew. */
+        fun anew(n: Int) {
+            SendHelpers.waitUntil("a new text area", 5_000) { main { r.view == n } }
+            main {
+                frame.removeAllViews()
+                val w = PagedWebView(frame.context)
+                r.attach(w, area)
+                frame.addView(w, FrameLayout.LayoutParams(w.layoutParams).apply { gravity = Gravity.CENTER })
+            }
+        }
+        fun stuck(what: String) = SendHelpers.waitUntil(what, 20_000) { main { r.failed == R.string.reader_part_broken && r.part == 1 } }
+        while (main { r.page < r.pages - 1 }) { val p = main { r.page }; main { r.next("test", held = true) }; SendHelpers.waitUntil("turned", 5_000) { main { r.page > p } } }
+        main { r.next("test") }
+        stuck("the damaged part says so")
+        main { r.save("stop") }
+        assertEquals("the kept place was on show", 0, AppGraph.books.get(bad.key)!!.spine)
+        main { r.next("test") }
+        anew(1)
+        ready("the part after it")
+        assertEquals(2, main { r.part })
+        assertEquals(2, AppGraph.books.get(bad.key)!!.spine)
+        main { r.prev("test") }
+        stuck("back at it")
+        main { r.prev("test") }
+        anew(2)
+        ready("the part before it, at its end")
+        assertEquals(listOf(0, true), main { listOf(r.part, r.page == r.pages - 1) })
+        main { r.open(1, 0f, null, "test") }
+        stuck("by Go to")
+        main { r.goTo(100, "test") }
+        anew(3)
+        ready("Go to leads on")
+        assertEquals(text.parts - 1, main { r.part })
+    }
+
     @Test
     fun anUnsafeBookReachesNothing() {
         val r = open(session(PageFixtures.unsafe()))

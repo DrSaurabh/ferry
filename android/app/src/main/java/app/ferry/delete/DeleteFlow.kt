@@ -49,6 +49,8 @@ class DeleteFlow(
     private val sdk: Int,
     private val event: (String, Array<out Pair<String, Any?>>) -> Unit,
     private val now: () -> Long = System::currentTimeMillis,
+    /** What still waits to be sent to another PC than this one (`QueueItem.ref`). */
+    private val waiting: (DeviceKey) -> List<String> = { emptyList() },
 ) {
     sealed interface Step {
         data class Checking(val done: Int, val total: Int) : Step
@@ -107,7 +109,7 @@ class DeleteFlow(
     fun candidates(run: Long, rows: List<ItemRow>, refs: Map<Long, String>, target: UploadTarget): List<Candidate> = plan(run, rows, refs, target).candidates
 
     private fun plan(run: Long, rows: List<ItemRow>, refs: Map<Long, String>, target: UploadTarget): DeleteRule.Plan {
-        val p = DeleteRule.plan(rows, refs, target, sdk)
+        val p = DeleteRule.plan(rows, refs, target, sdk, waiting(target.key).mapNotNullTo(HashSet(), DeleteRule::mediaId))
         val gone = _outcomes.value[run]?.undo?.mapTo(HashSet()) { it.id } ?: return p
         return DeleteRule.Plan(p.candidates.filter { it.id !in gone }, p.left)
     }

@@ -34,6 +34,9 @@ object HomePeerRule {
         return if (nets.any { it.contains(ip) }) null else Refusal.NotHome
     }
 
+    /** May Ferry itself call [a] (CO306)? The home networks' private addresses and this device, nothing on the internet. */
+    fun mayCall(a: InetAddress): Boolean = a.isLoopbackAddress || a is Inet4Address && isPrivate(toInt(a))
+
     /** Only loopback is home: the default of every server that was given no network list (tests, probes). */
     val loopbackOnly: (InetAddress) -> Refusal? = { decide(it, emptyList()) }
 

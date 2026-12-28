@@ -243,6 +243,7 @@ fun PhoneReaderScreen(nav: Navigator, doc: DocRef, onTv: (TvOpen.Plan) -> Unit) 
     }
     val percent = reader?.percent ?: pdf?.percent ?: 0
     val shows = message == null && (reader != null || pdf != null)
+    val stuck = message != null && ((reader?.parts ?: 0) > 1 || (pdf?.count ?: 0) > 1) // one part or page: the others can still be read (CO301, CO304)
     val ready = message == null && (reader?.ready ?: pdf?.shown ?: web?.shown ?: false) // read here: a SideEffect alone isn't run again when it changes
     SideEffect {
         PhoneReaderProbe.message = message
@@ -284,7 +285,7 @@ fun PhoneReaderScreen(nav: Navigator, doc: DocRef, onTv: (TvOpen.Plan) -> Unit) 
                 Unit
             }) else null,
             onSave = if (api != null && device != null && loc != null) ({
-                PcExplorer.save(ctx, api, device, listOf(loc to FsEntry(doc.name, doc.kind, doc.size, doc.mtimeMs)))
+                PcExplorer.save(ctx, api, device, listOf(loc to FsEntry(doc.name, doc.kind, doc.size, doc.mtimeMs)), !doc.pc)
             }) else null,
             status = saveText(doc),
             modifier = m,
@@ -318,20 +319,24 @@ fun PhoneReaderScreen(nav: Navigator, doc: DocRef, onTv: (TvOpen.Plan) -> Unit) 
                 val words = stringResource(message, whose, Format.size(PhoneDocLoader.max(doc.open)))
                 LogError(words)
                 Text(words, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag("reader-message"))
+                if (stuck) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FerryTonalButton(onClick = onClickLogged("reader.prev") { turnPage(-1, "button") }, Modifier.testTag("reader-stuck-prev")) { Text(prev) }
+                    FerryTonalButton(onClick = onClickLogged("reader.next") { turnPage(1, "button") }, Modifier.testTag("reader-stuck-next")) { Text(next) }
+                }
                 if (message in AGAIN) FerryButton(onClick = onClickLogged("reader.again") { turn++ }) { Text(stringResource(R.string.try_again)) }
             }
         }
 
         val bar = panel != ReaderPanel.None
         if ((web == null || message != null) && (bar || !shows)) topBar(Modifier.align(Alignment.TopCenter))
-        if (bar && shows) BottomBar(
+        if (bar && shows || stuck) BottomBar(
             panel, { panel = it }, place, percent,
-            size = reader?.textZoom,
+            size = reader?.textZoom?.takeIf { !stuck },
             onSize = { z -> TapLog.tap("reader.size_$z"); reader?.setZoom(z, "touch") },
             chapters = reader?.let(::chapterLines) ?: 0,
-            full = pdf?.takeIf { it.canFill }?.full,
+            full = pdf?.takeIf { it.canFill && !stuck }?.full,
             onFull = { pdf?.let { it.full = !it.full; TapLog.tap(if (it.full) "reader.full_width" else "reader.whole_page"); it.save() } },
-            onZoom = pdf?.let { p -> { TapLog.tap("reader.zoom"); p.zoomAsk++ } },
+            onZoom = pdf?.takeIf { !stuck }?.let { p -> { TapLog.tap("reader.zoom"); p.zoomAsk++ } },
             goMax = pdf?.let { it.count - 1 } ?: 100,
             goNow = pdf?.page ?: percent,
             goText = { v -> if (pdf != null) ctx.getString(R.string.reader_goto_page, v + 1) else ctx.getString(R.string.reader_goto_percent, v) },
@@ -362,7 +367,7 @@ private val AGAIN = setOf(R.string.doc_no_device, R.string.doc_not_checked, R.st
 private fun phoneWords(text: Int): Int = when (text) {
     R.string.tv_book_locked -> R.string.tv_book_locked
     R.string.tv_book_too_big, R.string.tv_book_page_too_big -> R.string.doc_too_big_inside
-    R.string.reader_cant_show -> R.string.reader_cant_show
+    R.string.reader_cant_show, R.string.reader_part_broken -> text
     else -> R.string.doc_broken
 }
 

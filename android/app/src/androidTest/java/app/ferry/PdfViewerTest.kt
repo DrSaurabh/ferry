@@ -123,6 +123,39 @@ class PdfViewerTest {
     }
 }
 
+/** Code audit CO304: one damaged page of three says so in its place; the others are shown, back and forth. */
+@RunWith(AndroidJUnit4::class)
+class DamagedPageTvTest {
+    @Test
+    fun theOtherPagesAreShown() {
+        val dir = app.ferry.core.cast.ReceivedFiles.dir(Probe.context.filesDir).apply { mkdirs() }
+        val f = java.io.File(dir, "damaged.pdf").apply { writeBytes(DamagedPdf.bytes()) }
+        val t = DocHelpers.launchOnPcD("three-pages.pdf") ?: return
+        try {
+            val said = Probe.context.getString(R.string.reader_page_broken)
+            fun drawn(page: Int, before: Int) = SendHelpers.waitUntil("page $page drawn (${TvDocState.page}, ${TvDocState.message})", 15_000) {
+                TvDocState.page == page && TvDocState.renders > before && TvDocState.message == null }
+            t.push(Screen.TvDoc(f.name, f.toURI().toString(), Screen.TvDoc.PDF))
+            drawn(1, 0)
+            t.key(KeyEvent.KEYCODE_DPAD_RIGHT)
+            SendHelpers.waitUntil("page 2 says so", 15_000) { TvDocState.page == 2 && TvDocState.message == said }
+            SendHelpers.waitText(said)
+            Shots.take("tv-pdf-damaged-page")
+            var n = TvDocState.renders
+            t.key(KeyEvent.KEYCODE_DPAD_RIGHT)
+            drawn(3, n)
+            t.key(KeyEvent.KEYCODE_DPAD_LEFT)
+            SendHelpers.waitUntil("page 2 again", 15_000) { TvDocState.page == 2 && TvDocState.message == said }
+            n = TvDocState.renders
+            t.key(KeyEvent.KEYCODE_DPAD_LEFT)
+            drawn(1, n)
+        } finally {
+            DocHelpers.close()
+            f.delete()
+        }
+    }
+}
+
 /** Ph17b: PC-D's Documents row (PC-D serves portrait.mp4 + the documents, CP135). */
 object DocHelpers {
     private var scenario: androidx.test.core.app.ActivityScenario<MainActivity>? = null

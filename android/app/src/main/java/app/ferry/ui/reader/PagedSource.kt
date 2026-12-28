@@ -77,7 +77,7 @@ object ReaderPages {
         "video, audio, iframe, embed { display: none !important; }\n" + // never loaded (CSP): no empty boxes (B629)
         "pre, code { white-space: pre-wrap !important; }\n" +
         "tr { break-inside: avoid; -webkit-column-break-inside: avoid; }\n" +
-        "a { color: #3DDCFF !important; }\n" +
+        "a[href] { color: #3DDCFF !important; }\n" + // not the anchors of page numbers and notes
         "body img { background-color: #FFFFFF !important; }\n" + // black line art with a see-through background
         "html, body, body * { -webkit-writing-mode: horizontal-tb !important; writing-mode: horizontal-tb !important; }\n" +
         ".ferry-text { white-space: pre-wrap; tab-size: 4; } .ferry-mono { font-family: monospace; font-size: 18px; }\n"
@@ -97,12 +97,17 @@ object ReaderPages {
     }?.let { ok("text/css", ByteArrayInputStream(it.toByteArray())) }
 
     private val RTL_MARK = Regex("""<(html|body)\b[^>]*\b(dir\s*=\s*["']?rtl|(xml:)?lang\s*=\s*["']?(ar|he|iw|fa|ur|yi)\b)""", RegexOption.IGNORE_CASE)
-    private val EMPTY_TITLE = Regex("<title\\s*/>", RegexOption.IGNORE_CASE)
+    private val CLOSES_ITSELF = Regex("""<([A-Za-z][\w:.-]*)((?:\s[^<>]*)?)/>""")
+    private val EMPTY_TAGS = setOf("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr")
 
     /** Our lines just before `</head>` (at the start when there is none), after everything of the book's own; its bytes stay. */
     fun inject(raw: ByteArray, plain: Boolean): ByteArray {
-        // XHTML is shown as HTML: an empty <title/> would swallow the whole chapter there.
-        val s = EMPTY_TITLE.replaceFirst(String(raw, Charsets.ISO_8859_1), "")
+        // XHTML is shown as HTML, where only a few tags may close themselves: an empty <title/> or <script/> would swallow the
+        // whole chapter there, an <a id=""/> would stay open to its end (CO302).
+        val s = CLOSES_ITSELF.replace(String(raw, Charsets.ISO_8859_1)) { m ->
+            val (tag, rest) = m.destructured
+            if (tag.lowercase() in EMPTY_TAGS) m.value else "<$tag$rest></$tag>"
+        }
         val rtl = RTL_MARK.containsMatchIn(s.take(8_192))
         val css = "ferry/" + (if (plain) "plain" else "reader") + (if (rtl) "-rtl" else "") + ".css"
         val ours = "$VIEWPORT<link rel=\"stylesheet\" type=\"text/css\" href=\"$ORIGIN$css\"/>"

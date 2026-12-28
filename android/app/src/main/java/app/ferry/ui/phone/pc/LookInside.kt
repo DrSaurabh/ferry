@@ -234,6 +234,17 @@ fun DeviceGone(nav: Navigator, look: LookViewModel, now: Looked, conn: Connectio
     }
 }
 
+/** A place that couldn't be listed, with **Try again** (CO309): the device answers, but was busy or has moved the folder. */
+@Composable
+fun CantOpen(text: Int, modifier: Modifier = Modifier, again: () -> Unit) {
+    val words = stringResource(text)
+    LogError(words)
+    Column(modifier.fillMaxWidth().testTag("pc-cant-open"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(words, style = MaterialTheme.typography.bodyLarge)
+        FerryTonalButton(onClick = onClickLogged("pc.open_again", again), modifier = Modifier.testTag("pc-open-again")) { Text(stringResource(R.string.try_again)) }
+    }
+}
+
 /** What the other device can't show, and why (design §3.4). */
 @Composable
 fun LookNote(code: String?, root: String?, modifier: Modifier = Modifier) {

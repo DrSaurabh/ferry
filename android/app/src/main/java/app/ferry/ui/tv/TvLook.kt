@@ -91,6 +91,9 @@ object TvLook {
     /** A file of another device than the PC in use: it has no card in **Continue**, which opens the PC's files. */
     fun fromAnother(url: String): Boolean = AppGraph.connection.api()?.base?.isHostOf(url) != true && ways.any { it.base.isHostOf(url) }
 
+    /** CO311 (D§12): what the log may call the file from [url]: nothing if it is on another phone, TV or PC. */
+    fun logName(name: String, url: String): String? = name.takeIf { !fromAnother(url) }
+
     /** The keys of the cards as they stood last (a new one comes last, so nothing moves under the focus). */
     private var order: List<String> = emptyList()
 

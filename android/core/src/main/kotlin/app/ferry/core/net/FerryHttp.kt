@@ -1,7 +1,10 @@
 package app.ferry.core.net
 
 import app.ferry.core.util.PercentEncode
+import okhttp3.Dns
 import okhttp3.OkHttpClient
+import java.net.InetAddress
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import javax.net.SocketFactory
 
@@ -39,7 +42,13 @@ object FerryHttp {
             .writeTimeout(60, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .retryOnConnectionFailure(false)
+            // Rule 0 (CO306): what is sent goes to the device it was sent to or nowhere, and never out of the home.
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .dns(HomeDns)
             .addInterceptor { chain ->
+                val host = chain.request().url.host // OkHttp asks no Dns for an address in figures
+                if (host.first().isDigit() || ':' in host) HomeDns.lookup(host)
                 val r = chain.request().newBuilder()
                     .header(DEVICE_HEADER, device)
                     .header("User-Agent", agent)
@@ -51,4 +60,10 @@ object FerryHttp {
         if (socketFactory != null) b.socketFactory(socketFactory)
         return b.build()
     }
+}
+
+/** Only addresses Ferry may call ([HomePeerRule.mayCall]); any other host is as good as unknown. */
+private object HomeDns : Dns {
+    override fun lookup(hostname: String): List<InetAddress> = Dns.SYSTEM.lookup(hostname).filter(HomePeerRule::mayCall)
+        .ifEmpty { throw UnknownHostException("not an address of a home network") }
 }

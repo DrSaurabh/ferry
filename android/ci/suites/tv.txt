@@ -61,6 +61,8 @@ app.ferry.TvBackLevelsTest | |
 app.ferry.NoSettingsButtonTest | |
 # Ph17b: TV viewing II — documents (PC-D), the TV without a PC; TvSlideshowTest gains shuffle / date line.
 app.ferry.PdfViewerTest | |
+# Code audit CO304: one damaged page stops only itself.
+app.ferry.DamagedPageTvTest | |
 app.ferry.TxtViewerTest | |
 # Ph28b (CS13): 20 PDFs in a row, open file descriptors stay flat.
 app.ferry.PdfFdTest | |

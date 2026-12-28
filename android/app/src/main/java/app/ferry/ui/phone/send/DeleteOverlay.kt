@@ -59,6 +59,7 @@ class DeleteWords(private val r: Resources) {
         Keep.NotConfirmed -> r.getQuantityString(R.plurals.delete_not_confirmed, n, n)
         Keep.TooSlow -> r.getQuantityString(R.plurals.delete_too_slow, n, n, pc)
         Keep.NotInGallery -> r.getQuantityString(R.plurals.delete_not_in_gallery, n, n)
+        Keep.Waiting -> r.getQuantityString(R.plurals.delete_waiting, n, n)
     }
 
     /** "2 stay on the phone: 1 was sent without its location, 1 changed after sending."; null = none stays. */

@@ -104,6 +104,7 @@ class PdfState(val pages: PdfPages, private val key: String) {
     }
 
     fun turn(dir: Int) {
+        if (failed != null) return onward(page + dir)
         val z = zoom
         if (heading == null && full && z != null && abs(z.scale - base) < 0.01f) {
             val before = z.offsetY
@@ -118,7 +119,20 @@ class PdfState(val pages: PdfPages, private val key: String) {
 
     fun goTo(to: Int, src: String) {
         AppGraph.event("book", "event" to "goto", "pct" to BookMath.percent(to, 0f, count), "kind" to "pdf", "src" to src)
+        if (failed != null) return onward(to)
         ask = Ask(to.coerceIn(0, count - 1), slide = false, fromEnd = false)
+    }
+
+    /** From the message about one page that can't be drawn to another page (CO304): the pager is made anew there. */
+    private fun onward(to: Int) {
+        if (to !in 0 until count || to == page) return
+        page = to
+        ask = null
+        heading = null
+        zoom = null
+        shown = false
+        failed = null
+        save()
     }
 
     fun arrived(at: Int) {
@@ -179,6 +193,7 @@ private fun PdfSheet(st: PdfState, i: Int, current: Boolean, onTap: (Float) -> U
         var whole by remember { mutableStateOf<Drawn?>(null) }
         var sharp by remember { mutableStateOf<Drawn?>(null) }
         var base by remember { mutableStateOf(1f) }
+        var bad by remember { mutableStateOf(false) }
         val tap by rememberUpdatedState(onTap)
         val scope = rememberCoroutineScope()
 
@@ -195,10 +210,12 @@ private fun PdfSheet(st: PdfState, i: Int, current: Boolean, onTap: (Float) -> U
             null
         }
 
-        fun cantShow() {
-            if (!current) return
+        /** Said when the page is the one on show: it is drawn while the page before it is still read. */
+        fun cantShow() { bad = true }
+        LaunchedEffect(current, bad) {
+            if (!current || !bad) return@LaunchedEffect
             AppGraph.event("preview", "event" to "failed", "kind" to "pdf", "reason" to "page")
-            st.failed = R.string.doc_broken
+            st.failed = R.string.reader_page_broken
         }
 
         /** The page as it opens: whole, or as wide as the screen from its top (or end, when coming back to it). */

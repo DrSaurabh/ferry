@@ -208,7 +208,11 @@ fun WelcomeScreen(onDone: (guide: Boolean) -> Unit) {
                     }
                     Text(stringResource(title), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
                     Text(bold(stringResource(text)), style = MaterialTheme.typography.bodyLarge)
-                    if (step == SetupStep.Downloads) Text(stringResource(R.string.share_note), style = MaterialTheme.typography.bodyMedium)
+                    // Below Android 11 there is no Downloads step: the photos' one says who can look (CO314).
+                    if (step == SetupStep.Downloads || step == SetupStep.Media && Build.VERSION.SDK_INT < 30)
+                        Text(stringResource(R.string.share_note), Modifier.testTag("share-note"), style = MaterialTheme.typography.bodyMedium)
+                    if (step == SetupStep.Downloads && mediaAccess(LocalContext.current) == MediaAccess.Partial)
+                        Text(stringResource(R.string.setup_downloads_partial), style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.heightIn(min = 8.dp))
                     val big = if (step == SetupStep.Updates) R.string.setup_open else R.string.setup_allow
                     FerryButton(onClick = onClickLogged("setup.allow_" + step.logName) { allow() },

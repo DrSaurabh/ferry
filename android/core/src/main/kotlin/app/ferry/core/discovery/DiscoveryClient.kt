@@ -1,6 +1,7 @@
 package app.ferry.core.discovery
 
 import app.ferry.core.model.Peer
+import app.ferry.core.net.HomePeerRule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -59,6 +60,7 @@ class DiscoveryClient(
                         Thread.sleep(10) // e.g. an ICMP "port unreachable" surfacing on the next receive
                         null
                     } ?: continue
+                    if (!HomePeerRule.mayCall(d.address)) continue // rule 0 (CO306): no device of the home answers from there
                     val peer = DiscoveryCodec.parseReply(buf, d.length, nonce, d.address) ?: continue
                     val key = "${peer.host}:${peer.port}"
                     if (key !in found) found[key] = peer

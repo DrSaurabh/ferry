@@ -64,7 +64,7 @@ class DownloadsMediaSource(
         val top = (listOf(FOLDER) + parts).joinToString("/") + "/"
         val out = ArrayList<Row>()
         // substr instead of LIKE: % and _ may stand in a folder's name
-        cr.query(MediaStore.Files.getContentUri("external"), COLUMNS, "substr(relative_path, 1, ${top.length}) = ? AND mime_type IS NOT NULL",
+        cr.query(MediaStore.Files.getContentUri("external"), COLUMNS, "substr(relative_path, 1, ${letters(top)}) = ? AND mime_type IS NOT NULL",
             arrayOf(top), null)?.use { c ->
             while (c.moveToNext()) {
                 val name = c.getString(1) ?: continue
@@ -79,7 +79,10 @@ class DownloadsMediaSource(
         return out
     }
 
-    private companion object {
+    internal companion object {
+        /** As SQLite counts: an emoji is one letter there and two in Kotlin (CS303). */
+        fun letters(s: String): Int = s.codePointCount(0, s.length)
+
         const val FOLDER = "Download"
         const val PHOTO = 1
         const val VIDEO = 3

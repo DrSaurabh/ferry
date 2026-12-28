@@ -457,7 +457,7 @@ fun TvExplorerScreen(look: TvLooked, nav: Navigator) {
             // B395 (Ph34): the hint line has its own place under the grid (it was drawn over the last row's names).
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 val note = when {
-                    rootsFailed || listFailed -> stringResource(if (look.isPc) R.string.tv_explorer_failed else R.string.look_cant_open)
+                    rootsFailed || listFailed -> stringResource(if (look.isPc) R.string.tv_explorer_failed else R.string.look_failed)
                     roots == null || (loc != null && listing == null) -> stringResource(R.string.tv_explorer_loading)
                     loc == null -> stringResource(R.string.tv_explorer_choose)
                     entries.isEmpty() -> stringResource(R.string.tv_explorer_empty)

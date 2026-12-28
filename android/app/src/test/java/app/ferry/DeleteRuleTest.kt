@@ -129,6 +129,24 @@ class DeleteRuleTest {
         assertEquals("no address known", 0, DeleteRule.plan(rows, emptyMap(), target, 34).candidates.size)
     }
 
+    /** CS302: a photo that another PC's queue still has to send is not offered; when it is through, it is. */
+    @Test fun whatAnotherPcStillWaitsForStays() {
+        val rows = listOf(row(1), row(2))
+        val refs = mapOf(1L to ref(1), 2L to ref(2))
+        val p = DeleteRule.plan(rows, refs, target, 34, waiting = setOf(2L))
+        assertEquals(listOf(1L), p.candidates.map { it.id })
+        assertEquals(mapOf(Keep.Waiting to 1), p.left)
+        var waits = listOf(ref(1), ref(2), "copy:pending/1-a.jpg")
+        val asked = mutableListOf<DeviceKey>()
+        phone = Gallery(2)
+        pc = Pc(pcKey.id!!, 2)
+        val f = DeleteFlow(scope, phone, { k -> PcCopies(k) { find(it) } }, 34, { _, _ -> }, waiting = { asked += it; waits })
+        assertEquals(0, f.candidates(1, rows, refs, target).size)
+        waits = emptyList()
+        assertEquals(2, f.candidates(1, rows, refs, target).size)
+        assertTrue(asked.all { it == pcKey })
+    }
+
     @Test fun everyVerdict() {
         val a = "a".repeat(64)
         val s = Stamp(10, 5, 7, 10, 5_000)

@@ -41,7 +41,8 @@ fun DownloadsStep() {
     FerryOverlay(
         name = "downloads_step",
         title = stringResource(R.string.setup_downloads_title),
-        body = stringResource(R.string.setup_downloads_text) + "\n\n" + stringResource(R.string.share_note),
+        body = stringResource(R.string.setup_downloads_text) + "\n\n" + stringResource(R.string.share_note) +
+            if (app.ferry.ui.common.mediaAccess(ctx) == app.ferry.ui.common.MediaAccess.Partial) "\n\n" + stringResource(R.string.setup_downloads_partial) else "",
         buttons = listOf(
             OverlayButton("downloads_step.allow", stringResource(R.string.setup_allow), choice = "allow", tag = "downloads-step-allow") {
                 AppGraph.event("perm", "name" to "all_files", "ask" to 1)

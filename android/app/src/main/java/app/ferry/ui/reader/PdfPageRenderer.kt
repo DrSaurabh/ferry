@@ -35,7 +35,11 @@ class PdfPageRenderer(file: File) : AutoCloseable {
 
     private fun open(index: Int): PdfRenderer.Page {
         check(!closed) { "PDF closed" } // CS13: a late render after the screen left (caught by the page's render)
-        page?.let { if (it.index == index) return it; it.close() }
+        page?.let {
+            if (it.index == index) return it
+            page = null // before anything can fail: a page is closed once, and the next one can still be opened (CO304)
+            it.close()
+        }
         return renderer.openPage(index).also { page = it }
     }
 

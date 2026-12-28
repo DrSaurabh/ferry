@@ -118,6 +118,7 @@ class PcFolderState {
     var query by mutableStateOf("")
     var hits by mutableStateOf<List<FsHit>?>(null)
     var truncated by mutableStateOf(false)
+    var searchFailed by mutableStateOf(false)
 }
 
 private val NOBODY = DeviceKey(null, "")
@@ -268,7 +269,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
 
     // Back order: the preview and the sheet handle their own; then search, then selection, then up (registered last wins).
     BackHandler(enabled = st.selected.isNotEmpty()) { st.selected = emptySet() }
-    BackHandler(enabled = st.searching) { st.searching = false; st.hits = null; st.query = "" }
+    BackHandler(enabled = st.searching) { st.searching = false; st.searchFailed = false; st.hits = null; st.query = "" }
 
     fun openSheet(e: FsEntry, at: FsLoc) {
         sheetNote = null
@@ -362,6 +363,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
     fun search(a: FerryApi) {
         val q = st.query.trim()
         if (q.isEmpty()) return
+        st.searchFailed = false
         scope.launch {
             val t0 = System.currentTimeMillis()
             try {
@@ -377,7 +379,9 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
                 AppGraph.log("pc", "search failed: $e")
                 AppGraph.event("fs.search", "root" to loc.root, "depth" to loc.parts.size, "ms" to System.currentTimeMillis() - t0,
                     "result" to "failed")
-                st.hits = emptyList()
+                st.hits = null
+                st.searchFailed = true
+                look.failed(a, e)
             }
         }
     }
@@ -392,7 +396,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
             }
         } else if (st.searching) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                FerryIconButton(onClickLogged("pc.search_close") { st.searching = false; st.hits = null; st.query = "" }, R.drawable.ic_arrow_back,
+                FerryIconButton(onClickLogged("pc.search_close") { st.searching = false; st.searchFailed = false; st.hits = null; st.query = "" }, R.drawable.ic_arrow_back,
                     stringResource(R.string.back))
                 OutlinedTextField(
                     value = st.query, onValueChange = { st.query = it.take(100) }, singleLine = true,
@@ -445,9 +449,15 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
                     val at = hit.loc(loc.root)
                     if (hit.kind == "folder") PcExplorer.openDeep(nav, at, of) else open(hit.entry(), at)
                 }
+                st.searching && st.searchFailed -> {
+                    val words = stringResource(R.string.pc_search_failed)
+                    app.ferry.ui.common.LogError(words)
+                    Text(words, Modifier.padding(16.dp).testTag("pc-search-failed"), style = MaterialTheme.typography.bodyLarge)
+                }
                 st.searching -> Unit
-                failed -> Text(stringResource(if (!now.isPc) R.string.look_cant_open else R.string.pc_cant_open), Modifier.padding(16.dp).testTag("pc-cant-open"),
-                    style = MaterialTheme.typography.bodyLarge)
+                failed -> CantOpen(if (!now.isPc) R.string.look_failed else R.string.pc_cant_open, Modifier.padding(16.dp)) {
+                    api?.let { a -> scope.launch { load(a, more = false) } }
+                }
                 st.listing != null && st.entries.isEmpty() -> Text(stringResource(R.string.pc_empty_folder), Modifier.padding(16.dp),
                     style = MaterialTheme.typography.bodyLarge)
                 st.entries.isEmpty() -> Unit // still loading: a list without rows would forget its place
@@ -516,7 +526,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("pc-bar"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FerryButton(onClick = onClickLogged("pc.save") {
-                    PcExplorer.save(ctx, api, device, st.entries.filter { it.id in st.selected }.map { loc.child(it) to it })
+                    PcExplorer.save(ctx, api, device, st.entries.filter { it.id in st.selected }.map { loc.child(it) to it }, !now.isPc)
                     st.selected = emptySet()
                 }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
                     Text(stringResource(R.string.pc_save_n, st.selected.size), style = MaterialTheme.typography.titleMedium)
@@ -543,7 +553,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
                 OverlayButton("pc.tv", stringResource(when { s.isFolder -> R.string.slideshow_on_tv; s.kind == FsKind.VIDEO -> R.string.picker_play; else -> R.string.show_on_tv }),
                     choice = "tv", tag = "pc-sheet-tv") { showOnTv(api, s, at) }.takeIf { s.isFolder || canShow(s) },
                 OverlayButton("pc.save", stringResource(R.string.pc_save), choice = "save", tag = "pc-sheet-save") {
-                    PcExplorer.save(ctx, api, device, listOf(at to s))
+                    PcExplorer.save(ctx, api, device, listOf(at to s), !now.isPc)
                     sheet = null
                 }.takeIf { !s.isFolder },
                 OverlayButton("pc.sheet_cancel", stringResource(R.string.cancel), choice = "cancel") { sheet = null },
@@ -570,7 +580,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
             onToggle = {},
             actionLabel = { ctx.getString(R.string.pc_save) },
             actionTap = "pc.save",
-            onAction = { m -> PcExplorer.save(ctx, api, device, listOf(item(m))) },
+            onAction = { m -> PcExplorer.save(ctx, api, device, listOf(item(m)), !now.isPc) },
             onClose = { preview = -1; linked = null },
             remote = { m -> api.absoluteUrl(api.fsFileUrl(item(m).first)) },
             // RF2: the same key as the TV's (TvExplorerScreen), from the entry itself: MediaItem has whole seconds only.

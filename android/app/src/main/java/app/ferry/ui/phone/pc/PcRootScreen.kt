@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -86,7 +87,8 @@ fun PcRootScreen(nav: Navigator) {
     var roots by remember(now.key?.key) { mutableStateOf<List<FsRoot>?>(null) } // never one device's places under another's name
     var note by remember(now.key?.key) { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(api) {
+    var again by remember { mutableIntStateOf(0) }
+    LaunchedEffect(api, again) {
         if (api == null) return@LaunchedEffect
         failed = false
         roots = try {
@@ -116,7 +118,7 @@ fun PcRootScreen(nav: Navigator) {
             now.gone -> DeviceGone(nav, look, now, conn)
             !now.isPc && api == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
             now.isPc && now.device == null && now.key != null -> LinearProgressIndicator(Modifier.fillMaxWidth()) // a PC that was just picked
-            !now.isPc && failed -> Text(stringResource(R.string.look_cant_open), style = MaterialTheme.typography.bodyLarge)
+            !now.isPc && failed -> CantOpen(R.string.look_failed) { again++ }
             !now.isPc -> if (roots == null) LinearProgressIndicator(Modifier.fillMaxWidth())
             conn !is ConnectionState.Connected -> {
                 Row(verticalAlignment = Alignment.CenterVertically) {

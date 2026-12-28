@@ -8,6 +8,7 @@ import android.database.Cursor
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
 import android.util.Size
 import app.ferry.core.fs.FsEntry
@@ -39,8 +40,16 @@ import java.io.FileNotFoundException
 class PhotosSource(
     private val ctx: Context,
     private val cr: ContentResolver = ctx.contentResolver,
-    private val access: () -> MediaAccess = { mediaAccess(ctx) },
+    private val allowed: () -> MediaAccess = { mediaAccess(ctx) },
+    /** "All files access": with it Android leaves out no photo, whatever was chosen. */
+    private val seesAll: () -> Boolean = { Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager() },
 ) : FsSource {
+    /**
+     * CO303: "selected photos" is kept only as long as Android leaves out the others. With "All files access" the list would hold
+     * every photo and nothing says which ones were chosen: then others see none.
+     */
+    private fun access(): MediaAccess = allowed().let { if (it == MediaAccess.Partial && seesAll()) MediaAccess.None else it }
+
     override val root = FsRoot("photos", "Photos and videos")
 
     private fun mayLocate(): Boolean = Build.VERSION.SDK_INT < 29 ||

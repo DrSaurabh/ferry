@@ -38,7 +38,7 @@ import java.util.concurrent.TimeUnit
 class PhoneSourcesTest {
     private val cr get() = Probe.context.contentResolver
     private val stamp = "ps" + System.currentTimeMillis() % 10_000_000
-    private val source = PhotosSource(Probe.context, access = { MediaAccess.Full })
+    private val source = PhotosSource(Probe.context, allowed = { MediaAccess.Full })
     private val made = mutableListOf<Pair<Uri?, File?>>()
 
     @After fun tidy() = made.forEach { (u, f) -> runCatching { if (u != null) cr.delete(u, null, null) }; f?.delete() }
@@ -154,8 +154,10 @@ class PhoneSourcesTest {
     }
 
     @Test fun whatTheOthersAreTold() {
-        assertEquals("partial", PhotosSource(Probe.context, access = { MediaAccess.Partial }).note())
-        val none = PhotosSource(Probe.context, access = { MediaAccess.None })
+        assertEquals("partial", PhotosSource(Probe.context, allowed = { MediaAccess.Partial }, seesAll = { false }).note())
+        val chosen = PhotosSource(Probe.context, allowed = { MediaAccess.Partial }, seesAll = { true }) // CO303
+        assertEquals("no_access" to 0, chosen.list(emptyList(), FsSort.Name, 0, 500).let { it.note to it.entries.size })
+        val none = PhotosSource(Probe.context, allowed = { MediaAccess.None })
         val l = none.list(emptyList(), FsSort.Name, 0, 500)
         assertEquals("no_access", l.note)
         assertEquals(0, l.entries.size)

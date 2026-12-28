@@ -290,7 +290,7 @@ fun TvViewerScreen(
                                 if (i == index && px.isSpecified) zoom.setSizes(viewSize.first, viewSize.second, px.width, px.height)
                             },
                             onError = {
-                                AppGraph.log("tv", "can't show ${photos[i].name}: ${it.result.throwable}")
+                                AppGraph.log("tv", "can't show ${TvLook.logName(photos[i].name, photos[i].url) ?: "a photo"}: ${it.result.throwable}")
                                 failed[i] = true
                             },
                             modifier = Modifier.fillMaxSize().then(

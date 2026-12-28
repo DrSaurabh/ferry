@@ -77,6 +77,15 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** CO315: why a video isn't shown, in his words. */
+object PreviewWords {
+    fun of(code: Int): Int = when (code) {
+        androidx.media3.common.PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS, androidx.media3.common.PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> R.string.look_cant_open
+        in 2000..2999 -> R.string.preview_no_answer // everything else about fetching it
+        else -> R.string.preview_cant_show
+    }
+}
+
 /** What instrumented tests read in-process: the overlay, its page, the photo's zoom and whether the video plays. */
 object PreviewProbe {
     @Volatile var open = false
@@ -146,6 +155,7 @@ private class PreviewPlace(private val player: ExoPlayer) {
  * when the overlay closes. Top: ← · name + info line · the round select tick (toggles the pick without leaving).
  * Bottom: [actionLabel] (Send N / Play on TV). Back / ← closes ([onClose] with the last page).
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun PreviewOverlay(
@@ -185,8 +195,9 @@ fun PreviewOverlay(
     // 2.3 RF2: the video was loaded at this saved place; the line about it shows from the first picture on.
     var continuedMs by remember { mutableStateOf<Long?>(null) }
     var pictureShown by remember { mutableStateOf(false) }
+    var cantShow by remember { mutableStateOf<Int?>(null) } // CO315: why the page on show stays black
     val player = remember {
-        ExoPlayer.Builder(ctx).setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000)
+        ExoPlayer.Builder(ctx, androidx.media3.exoplayer.source.DefaultMediaSourceFactory(app.ferry.ui.phone.preview.homeSources(ctx))).setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000)
             // A7 (CO21): a call or another app's sound pauses the preview (audio focus).
             .setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, true)
             .build()
@@ -211,6 +222,7 @@ fun PreviewOverlay(
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 continuedMs = null // no picture, so nothing was continued (rule 5)
                 AppGraph.event("preview", "event" to "failed", "kind" to "video", "reason" to error.errorCodeName)
+                cantShow = PreviewWords.of(error.errorCode)
             }
         }
         player.addListener(listener)
@@ -260,6 +272,7 @@ fun PreviewOverlay(
         place.leave("next")
         continuedMs = null
         pictureShown = false
+        cantShow = null
         if (item != null && item.isVideo) {
             val key = resumeKey?.invoke(item)
             val startMs = PhoneResume.startMs(key?.let { AppGraph.resume.get(it) })
@@ -341,8 +354,14 @@ fun PreviewOverlay(
                 AsyncImage(model = MediaThumb(m.id, true), contentDescription = null, imageLoader = AppGraph.thumbnails,
                     contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
             } else {
-                PreviewPhoto(m, remote?.invoke(m), onZoomed = { if (p == page) zoomed = it })
+                PreviewPhoto(m, remote?.invoke(m), onFailed = { if (p == page) cantShow = R.string.preview_cant_show_photo }, onZoomed = { if (p == page) zoomed = it })
             }
+        }
+        cantShow?.let { why ->
+            val words = stringResource(why)
+            app.ferry.ui.common.LogError(words)
+            Text(words, Modifier.align(Alignment.Center).padding(32.dp).testTag("preview-cant-show"), style = MaterialTheme.typography.titleMedium, color = Color.White,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
         // Top: ← · name + info line · select tick; under it (RF2) "Continued from 12:34 · Start over".
         Column(Modifier.fillMaxWidth()) {
@@ -417,7 +436,7 @@ private fun uriOf(m: MediaItem) = ContentUris.withAppendedId(MediaRepo.collectio
  * pager (only zooming or a zoomed photo consumes the gesture). B150: the image never draws outside its page.
  */
 @Composable
-private fun PreviewPhoto(m: MediaItem, url: String?, onZoomed: (Boolean) -> Unit) {
+private fun PreviewPhoto(m: MediaItem, url: String?, onFailed: () -> Unit, onZoomed: (Boolean) -> Unit) {
     val zoom = remember { ZoomState() }
     var contentW by remember { mutableFloatStateOf(0f) }
     var contentH by remember { mutableFloatStateOf(0f) }
@@ -425,6 +444,7 @@ private fun PreviewPhoto(m: MediaItem, url: String?, onZoomed: (Boolean) -> Unit
     var viewH by remember { mutableFloatStateOf(0f) }
     var lastTapMs by remember { mutableStateOf(0L) }
     val zoomedNow by androidx.compose.runtime.rememberUpdatedState(onZoomed)
+    val failedNow by androidx.compose.runtime.rememberUpdatedState(onFailed)
     fun report() {
         PreviewProbe.photoScale = zoom.scale
         zoomedNow(zoom.scale > 1.01f)
@@ -472,6 +492,10 @@ private fun PreviewPhoto(m: MediaItem, url: String?, onZoomed: (Boolean) -> Unit
             model = url ?: uriOf(m),
             contentDescription = null,
             contentScale = ContentScale.Fit,
+            onError = {
+                AppGraph.event("preview", "event" to "failed", "kind" to "photo", "reason" to it.result.throwable.javaClass.simpleName)
+                failedNow()
+            },
             onSuccess = { s ->
                 contentW = s.result.drawable.intrinsicWidth.toFloat()
                 contentH = s.result.drawable.intrinsicHeight.toFloat()

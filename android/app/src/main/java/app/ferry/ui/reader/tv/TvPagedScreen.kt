@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -100,7 +101,7 @@ fun TvTextScreen(s: Screen.TvDoc, cast: Boolean, onBack: () -> Unit) {
             is DocLoader.Got.Ok -> try {
                 PagedUi.Ready(TextSession(g.key, g.file, s.name))
             } catch (e: IOException) {
-                AppGraph.log("tv", "text not opened: ${s.name}: $e")
+                AppGraph.log("tv", "text not opened: ${app.ferry.ui.tv.TvLook.logName(s.name, s.url) ?: "a file"}: $e")
                 PagedUi.Message(R.string.tv_doc_failed)
             }
         }
@@ -221,7 +222,7 @@ private fun TvPagedScreen(
         when (ReaderBar.reading(e.keyCode)) {
             ReadKey.Next -> { if (down) reader?.next("key", held); true }
             ReadKey.Prev -> { if (down) reader?.prev("key", held); true }
-            ReadKey.Bar -> { if (down && !held && reader?.failed == null) bar?.open("ok"); true }
+            ReadKey.Bar -> { if (down && !held) bar?.open("ok"); true }
             null -> false
         }
     }
@@ -234,14 +235,14 @@ private fun TvPagedScreen(
             is PagedUi.Ready -> {
                 val r = reader!!
                 val failed = r.failed
-                if (failed != null) ReaderMessage(stringResource(failed)) else TextArea(r)
+                if (failed != null) ReaderMessage(stringResource(failed) + if (r.parts > 1) "\n" + stringResource(if (book) R.string.reader_go_on_book else R.string.reader_go_on_text) else "") else key(r.view) { TextArea(r) }
                 Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = 48.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         r.source.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).testTag("tv-book-title"),
                     )
                 }
-                if (failed == null) {
+                run { // also over the message: Previous, Next, Chapters and Go to lead on from a chapter that can't be shown (CO301)
                     val b = bar!!
                     val toc = r.source.toc
                     ReaderBarView(
@@ -436,6 +437,7 @@ object TvBookState {
         textZoom = r.textZoom
         settings = r.settings
         ready = r.ready
+        if (r.failed == null) message = null // it goes on from another chapter
     }
 
     fun close() {

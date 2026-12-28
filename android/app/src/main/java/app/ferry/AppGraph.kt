@@ -365,6 +365,7 @@ object AppGraph {
             copies = { key -> PcCopies(key) { atHand(it) ?: devices.find(it) } }, // the PC of the send by its id, whichever is chosen now
             sdk = Build.VERSION.SDK_INT,
             event = { name, kv -> event(name, *kv) },
+            waiting = { pc -> sendQueues.read().values.filter { it.pc.id != pc.id }.flatMap { q -> q.items.map { it.ref } } },
         )
         downloads = Downloads(
             api = ::apiFor,

@@ -103,9 +103,9 @@ object PcExplorer {
     fun outFile(api: FerryApi, device: DeviceKey, loc: FsLoc, e: FsEntry) =
         OutFile(Downloads.fsId(device, loc), e.name, e.size, e.mtimeMs, e.kind, api.fsFileUrl(loc))
 
-    /** Save to phone (design §4.2): files only (a folder is never saved), each verified before it is kept; from [device] or not at all. */
-    fun save(ctx: Context, api: FerryApi, device: DeviceKey, items: List<Pair<FsLoc, FsEntry>>) {
-        val list = items.filter { !it.second.isFolder && !it.second.isShortcut }.map { (loc, e) -> FsSaveItem(outFile(api, device, loc, e), device, loc) }
+    /** Save to phone (design §4.2): files only (a folder is never saved), each verified before it is kept; from [device] or not at all. [other] = it is no PC. */
+    fun save(ctx: Context, api: FerryApi, device: DeviceKey, items: List<Pair<FsLoc, FsEntry>>, other: Boolean = false) {
+        val list = items.filter { !it.second.isFolder && !it.second.isShortcut }.map { (loc, e) -> FsSaveItem(outFile(api, device, loc, e), device, loc, other) }
         if (list.isEmpty()) return
         AppGraph.log("download", "save to phone: ${list.size} file(s)")
         val json = FerryJson.encodeToString(ListSerializer(FsSaveItem.serializer()), list)
@@ -144,7 +144,7 @@ object PcExplorer {
 
     /** The row's line for a Save-to-phone download; a finished one names where it went. */
     fun statusText(res: Resources, st: DownloadStatus?, f: OutFile): String? =
-        if (st is DownloadStatus.Done) res.getString(R.string.pc_saved_as, st.savedAs) else downloadText(res, st, f)
+        if (st is DownloadStatus.Done) res.getString(R.string.pc_saved_as, st.savedAs) else downloadText(res, st, f, AppGraph.downloads.other(f.id)?.ifBlank { res.getString(R.string.received_unknown) })
 
     fun icon(kind: String): Int = when (kind) {
         FsKind.FOLDER -> R.drawable.ic_folder

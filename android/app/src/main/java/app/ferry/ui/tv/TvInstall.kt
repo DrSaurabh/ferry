@@ -53,14 +53,16 @@ fun TvInstallDialog(file: OutFile, installer: InstallFlow, onClose: () -> Unit) 
     val ctx = LocalContext.current
     val all by AppGraph.downloads.state.collectAsState()
     // The status before this dialog started a download: an older Done of the same id must not be installed again.
-    val initial = remember(file.id) { AppGraph.downloads.state.value[file.id] }
+    val from = remember(file) { AppGraph.outbox.value?.from }
+    val row = from?.let { app.ferry.service.Downloads.outId(it, file.id) } ?: -1
+    val initial = remember(row) { AppGraph.downloads.state.value[row] }
     LaunchedEffect(file.id) {
         if (!FromPcActions.active(initial)) {
             AppGraph.log("tv", "install: downloading ${file.name} (${file.size} B, id ${file.id})")
-            FromPcActions.download(ctx, listOf(file), AppGraph.outbox.value?.from)
+            FromPcActions.download(ctx, listOf(file), from)
         }
     }
-    val st = all[file.id].takeIf { it !== initial } ?: initial.takeIf { FromPcActions.active(it) }
+    val st = all[row].takeIf { it !== initial } ?: initial.takeIf { FromPcActions.active(it) }
     // 2.2 (S4, M214): only Ferry's own APK goes to the installer; anything else is deleted and said so.
     var notFerry by remember(file.id) { mutableStateOf(false) }
     LaunchedEffect(st) {
@@ -95,12 +97,12 @@ fun TvInstallDialog(file: OutFile, installer: InstallFlow, onClose: () -> Unit) 
         buttons = listOf(
             if (failed) app.ferry.ui.overlay.OverlayButton("tv_install.ok", stringResource(R.string.ok), choice = "ok", tag = "tv-install-ok") { onClose() }
             else app.ferry.ui.overlay.OverlayButton("tv_install.cancel", stringResource(R.string.cancel), choice = "cancel", tag = "tv-install-cancel") {
-                FromPcActions.cancel(ctx, file.id)
+                FromPcActions.cancel(ctx, row)
                 onClose()
             },
         ),
         dismiss = {
-            if (!failed) FromPcActions.cancel(ctx, file.id)
+            if (!failed) FromPcActions.cancel(ctx, row)
             onClose()
         },
         tag = "tv-install",

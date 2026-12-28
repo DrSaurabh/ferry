@@ -61,6 +61,7 @@ class PagedReader(val source: PagedSource, private val item: ResumeRule.Item?, p
     /** A page that can't be shown (message resource), null = the WebView is on show. */
     var failed by mutableStateOf<Int?>(null)
         private set
+    val parts: Int get() = source.parts
     val percent: Int get() = BookMath.percent(part, fraction, source.parts)
     /** The entry of the book's chapter list the reader is in (-1 = none). */
     val chapterNow: Int get() = TocParser.current(source.toc, part)
@@ -89,6 +90,15 @@ class PagedReader(val source: PagedSource, private val item: ResumeRule.Item?, p
     private var round = 0
     private var lastLogged = -1
 
+    /** CO301: the last place that was really on show: only that one is kept, never a chapter that can't be shown. */
+    private var shownPart = 0
+    private var shownAt = 0f
+    private var opened = "start"
+
+    /** Counts the WebViews: after a message the text area is made anew. */
+    var view by mutableIntStateOf(0)
+        private set
+
     init {
         AppGraph.books.get(source.key)?.let { p ->
             part = p.spine.coerceIn(0, source.parts - 1)
@@ -96,6 +106,8 @@ class PagedReader(val source: PagedSource, private val item: ResumeRule.Item?, p
             textZoom = TextSizes.nearest(p.textZoom)
         }
         place = fraction
+        shownPart = part
+        shownAt = fraction
     }
 
     private val client = object : WebViewClient() {
@@ -153,7 +165,7 @@ class PagedReader(val source: PagedSource, private val item: ResumeRule.Item?, p
         w.onSized = { width, height ->
             if (first && width == a.width && height == a.height) {
                 first = false
-                main.post { if (w === web) open(part, place, null, "start") }
+                main.post { if (w === web) open(part, place, jumpId, opened) }
             }
         }
     }
@@ -188,14 +200,23 @@ class PagedReader(val source: PagedSource, private val item: ResumeRule.Item?, p
 
     /** Opens part [i] at [at] (0 start, 1 end) or at the element [id], after checking it can be shown. */
     fun open(i: Int, at: Float, id: String?, how: String) {
-        if (i !in 0 until source.parts || failed != null) return
+        if (i !in 0 until source.parts) return
+        val again = failed != null
         part = i
+        opened = how
         place = at
         jumpId = id
         fraction = at
         page = 0
         pages = 0
         plain = false
+        if (again) { // on from the message: a new WebView opens this place as soon as it has its size
+            web?.let(::detach)
+            view++
+            failed = null
+            onChange?.invoke()
+            return
+        }
         startLoading()
         val mine = round
         scope.launch {
@@ -212,11 +233,10 @@ class PagedReader(val source: PagedSource, private val item: ResumeRule.Item?, p
             if (gone.get() || mine != round) return@launch
             if (problem != null) {
                 AppGraph.event("book", "event" to "page", "result" to problem, "kind" to source.kind, "spine" to i)
-                fail(if (problem == "io") R.string.tv_book_broken else R.string.tv_book_page_too_big)
+                fail(if (problem == "io") R.string.reader_part_broken else R.string.tv_book_page_too_big)
                 return@launch
             }
             load()
-            if (how != "start") save(how)
         }
     }
 
@@ -308,7 +328,8 @@ class PagedReader(val source: PagedSource, private val item: ResumeRule.Item?, p
             if (mine == round && w === web) {
                 ready = true
                 onChange?.invoke()
-                save("shown")
+                save(if (opened == "start") "shown" else opened)
+                opened = "start"
             }
         }, 50)
     }
@@ -321,6 +342,7 @@ class PagedReader(val source: PagedSource, private val item: ResumeRule.Item?, p
     fun prev(how: String, held: Boolean = false) = turn(-1, how, held)
 
     private fun turn(dir: Int, how: String, held: Boolean) {
+        if (failed != null) return open(part + dir, if (dir > 0) 0f else 1f, null, how)
         val w = web ?: return
         if (!ready) return
         when {
@@ -446,14 +468,18 @@ class PagedReader(val source: PagedSource, private val item: ResumeRule.Item?, p
 
     /** Keeps `{part, place, text size}` (B14: every page turn and every stop). */
     fun save(why: String) {
-        val pos = BookStore.Pos(part, fraction, textZoom, System.currentTimeMillis(), source.parts)
+        if (ready) {
+            shownPart = part
+            shownAt = fraction
+        }
+        val pos = BookStore.Pos(shownPart, shownAt, textZoom, System.currentTimeMillis(), source.parts)
         AppGraph.books.save(source.key, pos, item)
         onChange?.invoke()
         if (why != "stop" && why != "close" && why != "size" && why != "shown") {
             val pct = pos.percent
             if (pct != lastLogged) {
                 lastLogged = pct
-                AppGraph.event("book", "event" to "page", "spine" to part, "pct" to pct, "kind" to source.kind)
+                AppGraph.event("book", "event" to "page", "spine" to shownPart, "pct" to pct, "kind" to source.kind)
             }
         }
     }

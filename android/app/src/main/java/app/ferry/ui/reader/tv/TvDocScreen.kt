@@ -276,11 +276,19 @@ private const val FULL_WIDTH = 200
 /** The page on show for the current fit, zoom and pan: at once for a new page, 150 ms after the last zoom or pan. */
 @Composable
 private fun PdfPage(p: PdfPages, page: Int, full: Boolean, fromEnd: Boolean, zoom: TvZoom, viewW: Int, viewH: Int, onCantShow: () -> Unit) {
+    val said = stringResource(R.string.reader_page_broken)
     var shown by remember(p) { mutableStateOf<Bitmap?>(null) }
     var laid by remember(p) { mutableStateOf<Laid?>(null) }
     val drawn = remember(p) { arrayOfNulls<Laid>(1) }
+    var bad by remember(p) { mutableIntStateOf(-1) } // the page that can't be drawn; the others can (CO304)
     val vw = viewW.toFloat()
     val vh = viewH.toFloat()
+    fun broken(at: Int, e: Exception) {
+        AppGraph.log("tv", "pdf page failed: $e")
+        AppGraph.event("doc", "event" to "error", "kind" to "pdf", "error" to "page")
+        bad = at
+        TvDocState.message = said
+    }
     fun fitScale(w: Float, h: Float) = if (full) PdfViewportMath.fullWidth(vw, vh, w, h) else 1f
     LaunchedEffect(p, page, full, viewW, viewH) {
         if (viewW <= 0 || viewH <= 0) return@LaunchedEffect
@@ -289,7 +297,10 @@ private fun PdfPage(p: PdfPages, page: Int, full: Boolean, fromEnd: Boolean, zoo
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            AppGraph.log("tv", "pdf page failed: $e")
+            laid = null
+            zoom.setSizes(vw, vh, vw, vh) // nothing to read on in: the next key turns the page
+            zoom.startAt(1f, bottom = false)
+            broken(page, e)
             return@LaunchedEffect
         }
         zoom.setSizes(vw, vh, w, h)
@@ -307,14 +318,20 @@ private fun PdfPage(p: PdfPages, page: Int, full: Boolean, fromEnd: Boolean, zoo
             val b = withContext(Dispatchers.IO) { p.draw(l.page, PdfViewportMath.viewport(vw, vh, l.w, l.h, scale, ox, oy)) }
             drawn[0] = l
             shown = b
+            if (bad >= 0) TvDocState.message = null
+            bad = -1
             TvDocState.renders++
             TvDocState.renderedScale = scale
             AppGraph.detailed("doc", "event" to "render", "page" to l.page + 1)
             if (scale == l.scale && l.page + 1 < p.count) withContext(Dispatchers.IO) { // the next page, as it will open
-                val (w, h) = p.size(l.page + 1)
-                val s = fitScale(w, h)
-                val top = ZoomMath.maxOffset(s, vw, vh, w, h).second
-                p.prepare(l.page + 1, PdfViewportMath.viewport(vw, vh, w, h, s, 0f, top))
+                try {
+                    val (w, h) = p.size(l.page + 1)
+                    val s = fitScale(w, h)
+                    val top = ZoomMath.maxOffset(s, vw, vh, w, h).second
+                    p.prepare(l.page + 1, PdfViewportMath.viewport(vw, vh, w, h, s, 0f, top))
+                } catch (e: Exception) { // it says so itself when he gets there
+                    AppGraph.log("tv", "pdf page ahead failed: $e")
+                }
             }
         } catch (e: CancellationException) {
             throw e
@@ -322,10 +339,14 @@ private fun PdfPage(p: PdfPages, page: Int, full: Boolean, fromEnd: Boolean, zoo
             AppGraph.event("doc", "event" to "error", "kind" to "pdf", "error" to "memory")
             onCantShow()
         } catch (e: Exception) {
-            AppGraph.log("tv", "pdf render failed: $e")
+            broken(l.page, e)
         }
     }
-    shown?.let {
+    if (bad == page) {
+        Box(Modifier.fillMaxSize().background(FerryTokens.background), contentAlignment = Alignment.Center) {
+            Text(said, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(48.dp).testTag("tv-doc-page-broken"))
+        }
+    } else shown?.let {
         Image(
             it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.FillBounds,
             modifier = Modifier.fillMaxSize().testTag("tv-doc-pdf"),

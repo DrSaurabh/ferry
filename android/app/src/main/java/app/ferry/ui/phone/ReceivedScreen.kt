@@ -123,6 +123,7 @@ fun ReceivedScreen(nav: Navigator, onLayer: (Boolean) -> Unit) {
                 onAction = {},
                 onClose = { preview = null },
                 remote = { m -> media[m.id.toInt()].uri },
+                resumeKey = { m -> media[m.id.toInt()].let { app.ferry.player.ResumeRule.key(it.name, it.size, it.atMs) } }, // A2 (CO305)
             )
         }
     }

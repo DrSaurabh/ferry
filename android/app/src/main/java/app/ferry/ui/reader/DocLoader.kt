@@ -56,10 +56,10 @@ object DocLoader {
             }
             return Got.Fail(R.string.tv_doc_not_intact)
         } catch (e: IOException) {
-            AppGraph.log("tv", "document download failed: ${s.name}: $e")
+            AppGraph.log("tv", "document download failed: ${logName(s) ?: "a file"}: $e")
             return Got.Fail(R.string.tv_doc_failed)
         } catch (e: IllegalArgumentException) {
-            AppGraph.log("tv", "document URL refused: ${s.name}: $e")
+            AppGraph.log("tv", "document URL refused: ${logName(s) ?: "a file"}: $e")
             return Got.Fail(R.string.tv_doc_failed)
         }
     }
@@ -93,6 +93,8 @@ object DocLoader {
         }
     }
 
+    private fun logName(s: Screen.TvDoc) = app.ferry.ui.tv.TvLook.logName(s.name, s.url)
+
     private fun fromADeviceInUse(url: String): Boolean = app.ferry.ui.tv.TvLook.owner(url) != null // 2.3 Ph54: or from a device the TV looks into
 
     /**
@@ -112,7 +114,7 @@ object DocLoader {
             Verdict.Changed -> "mismatch" // replaced on the PC meanwhile: the second download gets the new one
             Verdict.Timeout, Verdict.Unverified -> "unverified"
         }
-        AppGraph.event("verify", "dir" to "down", "result" to result, "size" to size, "name" to s.name)
+        AppGraph.event("verify", "dir" to "down", "result" to result, "size" to size, "name" to logName(s))
         return result != "mismatch"
     }
 }

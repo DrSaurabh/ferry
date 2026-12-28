@@ -2,6 +2,11 @@
 <!-- 2.3 (CP306): the reader and the previews. Filled by Ph55 to Ph57 and Ph59. -->
 <resources>
     <string name="reader_cant_show">Ferry can\'t show this here.</string>
+    <!-- code audit CO301, CO304: one chapter or page; the rest can still be read -->
+    <string name="reader_part_broken">Ferry can\'t show this part. It may be damaged.</string>
+    <string name="reader_page_broken">Ferry can\'t show this page. It may be damaged.</string>
+    <string name="reader_go_on_book">◀ ▶ another chapter · OK: Chapters and Go to</string>
+    <string name="reader_go_on_text">◀ ▶ another part · OK: Go to</string>
     <string name="reader_chapter">Chapter %1$d</string>
     <string name="reader_part">Part %1$d of %2$d</string>
     <string name="reader_page">Page %1$d of %2$d</string>
@@ -48,10 +53,16 @@
     <string name="doc_failed">Couldn\'t open this file.</string>
     <string name="doc_broken">Ferry can\'t show this file. It may be damaged or locked with a password.</string>
     <string name="preview_unknown">Ferry can\'t show this kind of file.</string>
+    <!-- code audit CO315: the preview of a photo or video -->
+    <string name="preview_cant_show">This phone can\'t show this kind of video.</string>
+    <string name="preview_cant_show_photo">Couldn\'t show this photo. It may be gone, or of a kind this phone can\'t show.</string>
+    <string name="preview_no_answer">Couldn\'t open this: the other device doesn\'t answer. Is Ferry open there?</string>
     <string name="music_cant_play">This phone can\'t play this kind of music file.</string>
     <!-- For TalkBack: 0:42 of 3:15 -->
     <string name="music_place">%1$s of %2$s</string>
     <string name="web_plain">Shown without scripts and internet, so some pages look plain or empty.</string>
+    <!-- code audit CO316 -->
+    <string name="pc_search_failed">Couldn\'t search. The PC may be asleep or busy. Try again.</string>
     <string name="continue_reading">Continue reading</string>
     <string name="reader_next">Next page</string>
     <string name="reader_prev">Previous page</string>

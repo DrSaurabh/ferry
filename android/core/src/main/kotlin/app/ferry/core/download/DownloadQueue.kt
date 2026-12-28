@@ -98,13 +98,19 @@ class DownloadQueue(
     sealed interface Source {
         val device: DeviceKey
 
-        data class Outbox(override val device: DeviceKey) : Source
-        data class Fs(override val device: DeviceKey, val loc: FsLoc) : Source
+        /** [id] = its number in that device's outbox; every PC counts from 1, so the row has an id of its own (CS301). null = the same. */
+        data class Outbox(override val device: DeviceKey, val id: Int? = null) : Source
+        /** [quiet] = a phone's or TV's file: its name stays out of the log. */
+        data class Fs(override val device: DeviceKey, val loc: FsLoc, val quiet: Boolean = false) : Source
     }
 
     private class Entry(val file: OutFile, val source: Source, val sinkFactory: (OutFile) -> DownloadSink) {
         /** Whose file it is; a key that is only a name (2.2) gets the id with the first answer. */
         @Volatile var device: DeviceKey = source.device
+
+        /** What the log may call it (D§12: no names of other people's files). */
+        val label: String? = file.name.takeIf { (source as? Source.Fs)?.quiet != true }
+        val said: String get() = label ?: "a file"
 
         /** Its device was silent for this long in the turns before; and since when it answers but gives nothing. */
         var waitedMs = 0L
@@ -216,7 +222,7 @@ class DownloadQueue(
             } catch (x: FerryException.NotEnoughSpace) {
                 return fail(id, DownloadFail.NOT_ENOUGH_SPACE)
             } catch (x: Exception) {
-                log("download ${e.file.name}: sink: $x")
+                log("download ${e.said}: sink: $x")
                 return fail(id, DownloadFail.CANT_SAVE)
             }
             set(id, DownloadStatus.Running(0, e.file.size))
@@ -238,13 +244,13 @@ class DownloadQueue(
                 }
                 // 2.2 (S2): every byte is in the closed, not yet committed sink; the PC's hash decides.
                 set(id, DownloadStatus.Checking)
-                val verdict = VerifiedDownload.verify(sink.sha256(), e.file, { hashOf(a, e) },
+                val verdict = VerifiedDownload.verify(sink.sha256(), e.file.copy(name = e.said), { hashOf(a, e) },
                     hashLimitMs(e.file.size), hashRetryMs, log)
                 when (verdict) {
                     Verdict.Ok ->
                         event("verify", arrayOf("dir" to "down", "result" to if (mismatches > 0) "retry_ok" else "ok", "size" to e.file.size))
                     // a PC without the hash endpoint (2.1, M223): kept unverified, as in 2.1
-                    Verdict.Unverified -> log("download ${e.file.name}: not verified (the PC has no hash check)")
+                    Verdict.Unverified -> log("download ${e.said}: not verified (the PC has no hash check)")
                     Verdict.Timeout -> {
                         sink.abort()
                         event("verify", arrayOf("dir" to "down", "result" to "failed", "size" to e.file.size, "why" to "timeout"))
@@ -252,24 +258,24 @@ class DownloadQueue(
                     }
                     Verdict.Changed -> {
                         sink.abort()
-                        log("download ${e.file.name}: the file changed on the PC")
+                        log("download ${e.said}: the file changed on the PC")
                         return fail(id, DownloadFail.CHANGED_ON_PC)
                     }
                     Verdict.Mismatch -> {
                         sink.abort()
-                        event("verify", arrayOf("dir" to "down", "result" to "mismatch", "size" to e.file.size, "name" to e.file.name))
+                        event("verify", arrayOf("dir" to "down", "result" to "mismatch", "size" to e.file.size, "name" to e.label))
                         if (++mismatches >= 2) {
-                            event("verify", arrayOf("dir" to "down", "result" to "failed", "size" to e.file.size, "name" to e.file.name))
+                            event("verify", arrayOf("dir" to "down", "result" to "failed", "size" to e.file.size, "name" to e.label))
                             return fail(id, DownloadFail.NOT_INTACT)
                         }
-                        log("download ${e.file.name}: hash mismatch, downloading once more")
+                        log("download ${e.said}: hash mismatch, downloading once more")
                         set(id, DownloadStatus.Queued)
                         continue // from zero, in a fresh sink
                     }
                 }
                 val name = sink.commitNow()
                 set(id, DownloadStatus.Done(name, sink.openUri()))
-                log("download ${e.file.name}: saved as $name")
+                log("download ${e.said}: saved${if (e.label != null) " as $name" else ""}")
                 return
             } catch (x: CancellationException) {
                 sink.abort() // after the stream is closed [PB17]
@@ -277,7 +283,7 @@ class DownloadQueue(
                 throw x
             } catch (x: FerryException) {
                 sink.abort()
-                log("download ${e.file.name}: $x")
+                log("download ${e.said}: $x")
                 when (x) {
                     is FerryException.ConnectionLost, is FerryException.Timeout, is FerryException.Unreachable -> {
                         set(id, DownloadStatus.Queued)
@@ -304,7 +310,7 @@ class DownloadQueue(
                 }
             } catch (x: Exception) {
                 sink.abort()
-                log("download ${e.file.name}: $x")
+                log("download ${e.said}: $x")
                 return fail(id, DownloadFail.CANT_SAVE)
             }
         }
@@ -384,7 +390,7 @@ class DownloadQueue(
      */
     private suspend fun hashOf(a: FerryApi, e: Entry): HashAnswer? = try {
         when (val src = e.source) {
-            is Source.Outbox -> a.outboxHash(e.file.id, HashWait.ms(e.file.size))
+            is Source.Outbox -> a.outboxHash(src.id ?: e.file.id, HashWait.ms(e.file.size))
             is Source.Fs -> a.fsHash(src.loc, HashWait.ms(e.file.size))
         }
     } catch (x: FerryException.Http) {

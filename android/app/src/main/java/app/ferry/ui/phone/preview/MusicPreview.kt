@@ -78,6 +78,10 @@ import app.ferry.ui.reader.phone.saveText
 import app.ferry.ui.theme.FerryTokens
 import kotlinx.coroutines.delay
 
+/** Where the phone's two players read from: files of this phone, and other devices through Ferry's own client: home addresses, no redirects (CO306). */
+@OptIn(UnstableApi::class)
+internal fun homeSources(ctx: android.content.Context) = DefaultDataSource.Factory(ctx, androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(AppGraph.httpClient()))
+
 /** Test evidence: the music on the phone's screen. */
 object MusicProbe {
     @Volatile var name: String? = null
@@ -121,7 +125,7 @@ fun MusicPreview(nav: Navigator, doc: DocRef) {
     var turn by remember { mutableIntStateOf(0) } // "Try again"
     val player = remember {
         // Progressive only: a list of addresses (m3u8) under a music name is refused, not followed.
-        ExoPlayer.Builder(ctx, ProgressiveMediaSource.Factory(DefaultDataSource.Factory(ctx)))
+        ExoPlayer.Builder(ctx, ProgressiveMediaSource.Factory(homeSources(ctx)))
             .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             .setHandleAudioBecomingNoisy(true)
@@ -235,7 +239,7 @@ fun MusicPreview(nav: Navigator, doc: DocRef) {
         ReaderTopBar(
             title = "", onBack = { nav.pop() }, onTv = null,
             onSave = if (api != null && device != null && loc != null) ({
-                PcExplorer.save(ctx, api, device, listOf(loc to FsEntry(doc.name, doc.kind, doc.size, doc.mtimeMs)))
+                PcExplorer.save(ctx, api, device, listOf(loc to FsEntry(doc.name, doc.kind, doc.size, doc.mtimeMs)), !doc.pc)
             }) else null,
             status = saveText(doc), modifier = Modifier.align(Alignment.TopCenter),
         )

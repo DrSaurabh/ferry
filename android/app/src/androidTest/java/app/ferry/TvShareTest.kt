@@ -50,6 +50,8 @@ class TvShareTest {
     }
 
     private fun names() = dir.list().orEmpty().sorted()
+    /** Name, size, date and content of every file (rule 0, clause 11). */
+    private fun state() = dir.listFiles().orEmpty().sortedBy { it.name }.map { listOf(it.name, it.length(), it.lastModified(), Probe.sha256(it.readBytes())) }
     private fun send(name: String, b: ByteArray, batch: String = "aa;1;1") = ShareClient.send(name, b, batch)
 
     private fun open(block: (TvHelpers) -> Unit) = LaunchHelpers.launch().use { sc ->
@@ -74,13 +76,14 @@ class TvShareTest {
         val other = Random(2).nextBytes(20_000)
         assertTrue(send("holiday.jpg", other).body.contains("holiday (1).jpg"))
         assertEquals(listOf("holiday (1).jpg", "holiday.jpg"), names())
+        val before = state()
         // what others see: these two and nothing else of the TV
         val l = ShareClient.get("fs/list?root=received").body
         assertTrue(l, l.contains("\"total\":2") && l.contains("$old"))
         assertTrue(ShareClient.get("fs/roots").body.let { it.contains("received") && !it.contains("photos") && !it.contains("downloads") })
         assertEquals(200, ShareClient.get("fs/thumb?root=received&p=holiday.jpg").code)
         for (bad in listOf("fs/file?root=received&p=..&p=shared_prefs", "fs/file?root=received&p=.hidden", "fs/file?root=photos&p=all", "fs/list?root=received&p=x")) assertTrue(bad, ShareClient.get(bad).code in 400..404)
-        assertEquals("looking changes nothing", listOf("holiday (1).jpg", "holiday.jpg"), names())
+        assertEquals("looking changes nothing", before, state())
         SendHelpers.waitUntil("the row is there", 10_000) { TvReceived.entries(Probe.context).size == 2 }
         assertEquals("the last one that came is first, whatever its date", "holiday (1).jpg", TvReceived.entries(Probe.context).first().file.name)
     }

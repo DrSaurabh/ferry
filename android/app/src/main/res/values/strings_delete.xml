@@ -39,6 +39,10 @@
         <item quantity="one">%1$d isn\'t from this phone\'s gallery</item>
         <item quantity="other">%1$d aren\'t from this phone\'s gallery</item>
     </plurals>
+    <plurals name="delete_waiting">
+        <item quantity="one">%1$d still waits to be sent to another PC</item>
+        <item quantity="other">%1$d still wait to be sent to another PC</item>
+    </plurals>
     <string name="delete_trash_note">Android empties the trash after about 30 days; the space is free after that.</string>
     <string name="delete_asks">Android asks %1$d times.</string>
     <string name="delete_move">Move %1$d to trash</string>

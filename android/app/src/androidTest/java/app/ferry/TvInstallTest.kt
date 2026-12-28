@@ -85,7 +85,8 @@ open class TvInstallTest {
                     SendHelpers.waitText(apk.name, 5_000)
                     Shots.take("tv-install-dialog")
                 }
-                val target = File(File(ctx.filesDir, "apk"), "${apk.id}.apk")
+                val row = app.ferry.service.Downloads.outId(t.vm.outbox.value!!.from!!, apk.id) // CS301: a row of this PC's
+                val target = File(File(ctx.filesDir, "apk"), "$row.apk")
                 SendHelpers.waitUntil("APK downloaded", 120_000) {
                     t.vm.installing.value == null || rec.intents.isNotEmpty()
                 }
@@ -117,7 +118,7 @@ open class TvInstallTest {
                 Probe.record("install_intent", "${v.data} ${v.type} flags=0x${Integer.toHexString(v.flags)}")
                 Probe.record("installer_bytes", "len=${rec.bytesLen} sha=${rec.bytesSha}")
                 assertEquals(ApkInstaller.APK_MIME, v.type)
-                assertEquals("content://${ApkInstaller.AUTHORITY}/apk/${apk.id}.apk", v.data.toString())
+                assertEquals("content://${ApkInstaller.AUTHORITY}/apk/$row.apk", v.data.toString())
                 assertTrue(v.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
                 assertEquals(apk.size, rec.bytesLen)
                 assertEquals(pcSha, rec.bytesSha)

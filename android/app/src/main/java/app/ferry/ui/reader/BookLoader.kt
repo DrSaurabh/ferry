@@ -104,7 +104,7 @@ object BookLoader {
                 throw e
             } catch (e: Exception) { // IOException, IllegalArgumentException (bad URL)
                 part.delete()
-                AppGraph.log("tv", "book download failed: ${s.name}: $e")
+                AppGraph.log("tv", "book download failed: ${app.ferry.ui.tv.TvLook.logName(s.name, s.url) ?: "a book"}: $e")
                 return Got.Fail(R.string.tv_book_failed)
             }
             val size = part.length()
@@ -124,9 +124,9 @@ object BookLoader {
                 Verdict.Unverified -> AppGraph.event("verify", "dir" to "down", "result" to "unverified", "size" to size, "why" to if (s.cast) "phone" else "old_pc")
                 Verdict.Mismatch -> {
                     part.delete()
-                    AppGraph.event("verify", "dir" to "down", "result" to "mismatch", "size" to size, "name" to s.name)
+                    AppGraph.event("verify", "dir" to "down", "result" to "mismatch", "size" to size, "name" to app.ferry.ui.tv.TvLook.logName(s.name, s.url))
                     if (++mismatches >= 2) {
-                        AppGraph.event("verify", "dir" to "down", "result" to "failed", "size" to size, "name" to s.name)
+                        AppGraph.event("verify", "dir" to "down", "result" to "failed", "size" to size, "name" to app.ferry.ui.tv.TvLook.logName(s.name, s.url))
                         return Got.Fail(R.string.tv_book_not_intact)
                     }
                     continue
@@ -159,7 +159,7 @@ object BookLoader {
         loc: app.ferry.core.fs.FsLoc?, oid: Int?, limitMs: Long = VerifiedDownload.waitLimitMs(size),
     ): Verdict {
         val api = app.ferry.ui.tv.TvLook.owner(url) ?: AppGraph.connection.api() ?: return Verdict.Timeout // 2.3 Ph54: the device it comes from
-        val file = OutFile(oid ?: 0, name, size, mtimeMs, kind, url)
+        val file = OutFile(oid ?: 0, app.ferry.ui.tv.TvLook.logName(name, url) ?: "a file", size, mtimeMs, kind, url)
         val log = { m: String -> AppGraph.log("tv", m) }
         return when {
             loc != null -> VerifiedDownload.verify(hex, file, { api.fsHash(loc, HashWait.ms(size)) }, limitMs, log = log)

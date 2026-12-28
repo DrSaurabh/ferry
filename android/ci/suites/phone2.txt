@@ -30,6 +30,8 @@ app.ferry.ShortcutTest | |
 # checked (PC-P answers late); then books, text and PDF in the phone's reader (PC-F).
 app.ferry.PhonePreviewTest | peer_start --test-slow-hash=8 | peer_start
 app.ferry.PhoneReaderTest | |
+# Code audit CO304, CO305: a damaged PDF page, a received video that goes on.
+app.ferry.DamagedPagePhoneTest | |
 # 2.3 Ph59 (D3): sounds of PC-F are played on the phone; words and a list of addresses under a music name are not.
 app.ferry.MusicPreviewTest | |
 # 2.3 Ph59 (D3, rule 0): a saved web page: no script, no request, links do nothing; a control shows that the test would see one.
@@ -38,4 +40,6 @@ app.ferry.WebPreviewTest | |
 # files change while the phone checks them; 1500 photos of the shell. Then with selected photos only; then where no button may be.
 app.ferry.DeleteOriginalsTest | delete_pc; push_photos Del 30 del; push_photos Many 1500 many | all_files default
 app.ferry.NoDeleteButtonTest | | check_peer_got 1
-app.ferry.DeletePartialAccessTest | delete_pc; revoke READ_MEDIA_IMAGES; revoke READ_MEDIA_VIDEO; grant READ_MEDIA_VISUAL_USER_SELECTED | grant READ_MEDIA_IMAGES; grant READ_MEDIA_VIDEO
+app.ferry.DeletePartialAccessTest | delete_pc; revoke READ_MEDIA_IMAGES; revoke READ_MEDIA_VIDEO; grant READ_MEDIA_VISUAL_USER_SELECTED |
+# Code audit CO303: the same selected photos, and "All files access" for Downloads: others see no photo that wasn't chosen.
+app.ferry.PartialAllFilesTest | all_files allow | all_files default; grant READ_MEDIA_IMAGES; grant READ_MEDIA_VIDEO

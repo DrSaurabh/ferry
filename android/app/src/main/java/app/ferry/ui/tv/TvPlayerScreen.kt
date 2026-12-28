@@ -163,7 +163,7 @@ fun TvPlayerScreen(
         onDispose {
             TvPlayerState.closedAtMs = host.player.currentPosition
             savePosition("close")
-            AppGraph.log("player", "closed ${s.name} at ${host.player.currentPosition / 1000} s")
+            AppGraph.log("player", "closed ${TvLook.logName(s.name, s.url) ?: "a video"} at ${host.player.currentPosition / 1000} s")
             AppGraph.event("play", "event" to "stop", "pos" to host.player.currentPosition, "dropped" to host.dropped.get())
             TvPlayerState.host = null
             TvPlayerState.resumeOffer = null
