@@ -74,7 +74,8 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 - **61 lines, none empty.** Every one of the 21 runs named above was asked for at GitHub: all ended green (51923679750 on its second
   attempt, for a test of another clause, `ph49b.md`). Every test class or file named exists, and the emulator classes are in a suite.
 - **Final tree:** the runs above are those of the phases, each on its own tree. The tests aren't taken out since, so an `[emu]` run and
-  a pc run of the final tree repeat all lines. That run is named here when it is green: *open* (see `ph61.md`).
+  a pc run of the final tree repeat all lines. Final tree before the code audit = db4f073: android 52296055937 `[emu]` green in every job, first run; pc 52293080924 green on a70174c
+  (`pc/`, `tools/`, `testdata/` identical to db4f073). The repairs of the code audit get their own run: *open*.
 
 **Gaps, honestly:**
 
