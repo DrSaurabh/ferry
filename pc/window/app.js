@@ -7,8 +7,13 @@
   var timer = null;
   var last = null;
   var chooser = null;   // {which, root, parts}
+  var portable = false; // 2.3 Ph60 (design 11.2): Ferry runs from a pen drive and ends with its window
+  var pageId = newId();
   var setup = null;     // Ph26c first-run setup (§9.5): {copyFrom} while it is shown
 
+  function newId() {
+    return Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(8)), function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+  }
   function $(id) { return document.getElementById(id); }
   function text(id, t) { $(id).textContent = t == null ? "" : t; }
   function show(id, on) { $(id).hidden = !on; }
@@ -90,8 +95,28 @@
     text("setup_old_text", "Ferry will copy the settings from " + p + " when you click Done.");
   }
 
+  // Ferry on a pen drive: it hears from this page every 20 s, also while the window is behind others, and learns when it
+  // goes. The lock keeps Edge from putting the page to sleep.
+  function runsFromDrive() {
+    portable = true;
+    ["btn_change_inbox", "btn_change_outbox", "row_name", "row_port", "update_btns", "row_auto"].forEach(function (id) { show(id, false); });
+    show("update_how", false);
+    text("tray_text", "Closing this window ends Ferry.");
+    setInterval(function () { sign().catch(function () { }); }, 20000);
+    if (navigator.locks) navigator.locks.request("ferry-window-" + pageId, function () { return new Promise(function () { }); });
+  }
+  function sign() { return get("/local/status?page=" + pageId); }
+  window.addEventListener("pagehide", function () {
+    if (!portable) return;
+    fetch("/local/gone", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", "X-Ferry-Local": TOKEN },
+      body: JSON.stringify({ page: pageId }) }).catch(function () { });
+  });
+  window.addEventListener("pageshow", function (e) { if (e.persisted) pageId = newId(); });     // back after all: a new one
+
   function render(st) {
     last = st;
+    if (st.portable && !portable) runsFromDrive();
+    show("drive_run_box", portable);
     renderSetup(st);
     var probs = st.problems || [];
     msg("problems", probs.join(" · "), true);
@@ -141,9 +166,10 @@
   }
 
   function poll() {
-    get("/local/status").then(render).catch(function () {
+    sign().then(render).catch(function () {
       text("status_title", "Ferry isn't running");
-      text("status_sub", "Start Ferry again from the Start menu or Ferry.bat.");
+      text("status_sub", portable ? "Start it again with \u201cRun Ferry without installing\u201d on the drive." : "Start Ferry again from the Start menu or Ferry.bat.");
+      if (portable) show("drive_run_box", false);
     });
   }
   function startPolling() { stopPolling(); if (document.visibilityState === "visible") { poll(); timer = setInterval(poll, POLL_MS); } }

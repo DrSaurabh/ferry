@@ -17,7 +17,7 @@ import setup_win as S
 from helpers import ROOT, Srv, await_log
 from test_package_v22 import load_package
 
-BAT = "Install Ferry on this PC.bat"
+BAT, RUN_BAT = "Install Ferry on this PC.bat", "Run Ferry without installing.bat"      # 2.3 Ph60
 
 
 def put(path, data):
@@ -26,7 +26,7 @@ def put(path, data):
         f.write(data)
 
 
-FEW = ["on-drive/Install Ferry on this PC.bat", "on-drive/Read me first.txt", "window/app.js"]
+FEW = ["on-drive/Install Ferry on this PC.bat", "on-drive/Run Ferry without installing.bat", "on-drive/Read me first.txt", "window/app.js"]
 
 
 class Pc:
@@ -103,7 +103,7 @@ def test_layout_of_design_11_1(pc, stick):
     seen = []
     r = pc.copy(stick, lambda done, total: seen.append((done, total)))
     got = tree(stick)
-    assert sorted(os.listdir(str(stick))) == ["Ferry", "Ferry for phone.apk", BAT, "Read me first.txt"]
+    assert sorted(os.listdir(str(stick))) == ["Ferry", "Ferry for phone.apk", BAT, "Read me first.txt", RUN_BAT]
     assert sorted(os.listdir(str(stick / "Ferry"))) == sorted(["LICENSES", pc.name, D.MARKER, "launcher.pyw", "runtime"])
     assert set(got) == set(pc.plan()) | {"Ferry/" + D.MARKER}
     assert got["Ferry for phone.apk"] == got["Ferry/%s/app/Ferry.apk" % pc.name] == open(pc.apk, "rb").read()
@@ -492,9 +492,9 @@ def test_the_read_me():
     assert all(len(ln) <= 88 for ln in text.splitlines())
     flat = " ".join(text.split())
     for must in (BAT, "Ferry for phone.apk", "A pen drive in the Fire TV stick doesn't work.", "Vega OS can't run Ferry",
-                 "Downloader", "Private networks", "Put Ferry on a pen drive"):
+                 "Downloader", "Private networks", "Put Ferry on a pen drive", '"%s"' % RUN_BAT,
+                 "anyone on the same Wi-Fi with Ferry can look through that PC"):
         assert must in flat, must
-    assert "without installing" not in flat                # running from the drive is Ph60
 
 
 # ------------------------------------------------------------------ the window

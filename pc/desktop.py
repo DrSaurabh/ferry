@@ -98,20 +98,21 @@ def edge_path(reg=None, exists: Callable[[str], bool] = os.path.isfile) -> Optio
     return None
 
 
-def edge_args(edge: str, url: str) -> List[str]:
-    return [edge, "--app=" + url, "--window-size=" + WINDOW_SIZE]
+def edge_args(edge: str, url: str, private: bool = False) -> List[str]:
+    """``private`` (2.3 Ph60): from a pen drive, so that this PC's Edge keeps no history of Ferry's window."""
+    return [edge] + ["--inprivate"] * private + ["--app=" + url, "--window-size=" + WINDOW_SIZE]
 
 
 def open_window(url: str, is_win: bool = IS_WIN, reg=None, popen=subprocess.Popen,
                 browser_open: Callable[[str], bool] = webbrowser.open,
-                exists: Callable[[str], bool] = os.path.isfile) -> str:
+                exists: Callable[[str], bool] = os.path.isfile, private: bool = False) -> str:
     """Open the Ferry window: "edge" (app-style window), "browser" (default browser tab, design §13 fallback) or
     "failed"."""
     if is_win:
         edge = edge_path(reg, exists)
         if edge:
             try:
-                popen(edge_args(edge, url), close_fds=True)
+                popen(edge_args(edge, url, private), close_fds=True)
                 return "edge"
             except Exception:
                 pass

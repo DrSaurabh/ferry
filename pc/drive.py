@@ -1,6 +1,7 @@
 """Ferry 2.3 Ph43 (design 11.1, G2): "Put Ferry on a pen drive" in the window's Settings. Standard library only.
 
     Install Ferry on this PC.bat
+    Run Ferry without installing.bat
     Ferry for phone.apk
     Read me first.txt
     Ferry\\  runtime\\  app-<ver>\\  launcher.pyw  LICENSES\\  ferry-drive.json
@@ -10,7 +11,7 @@ replaced only when its content is one that Ferry wrote there itself: ferry-drive
 else of the same name stops the copy. Nothing on the drive is ever deleted but Ferry's own two helpers, TMP and BROKEN.
 Every file is written as Ferry\\<TMP>, read back, compared and only then renamed, so a drive that is pulled out has no
 half file under a real name; the same copy again goes on where it stopped. ``app`` in ferry-drive.json is the pointer to
-the version to install, written last. Only Ferry's program is copied, by a list of names: never data\\, settings or logs.
+the version to install or run (portable.py), written last; ``id`` is the drive's own, made once. Only Ferry's program is copied, by a list of names: never data\\, settings or logs.
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import shutil
 import stat
 import threading
@@ -30,11 +32,12 @@ FOLDER = "Ferry"
 TMP = "ferry-drive.tmp"
 BROKEN = "copy-not-finished.txt"                # while files that the installer itself needs are exchanged
 BROKEN_TEXT = b"Ferry wasn't copied to the end. Copy it to this drive once more.\r\n"
-TOP = ("Ferry for phone.apk", "Read me first.txt", "Install Ferry on this PC.bat")      # the .bat is the last file
-ON_DRIVE = "on-drive"                           # the read-me and the .bat inside app-<ver>
+TOP = ("Ferry for phone.apk", "Read me first.txt", "Run Ferry without installing.bat", "Install Ferry on this PC.bat")      # the .bat files come last
+ON_DRIVE = "on-drive"                           # the read-me and the .bat files inside app-<ver>
 MIN_FREE = 150 << 20                            # design 11.1
 CHUNK = 1 << 20
 APP_RE = re.compile(r"^app-[0-9A-Za-z][0-9A-Za-z.\-]*$")
+ID_RE = re.compile(r"^[0-9a-f]{16}$")
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 # Ferry's own files in app-<ver>; a copy that isn't installed keeps its settings and logs in the same folder.
 APP_FILE = re.compile(r"^(?:\w+\.py|LICENSE[\w.\-]*|ferry-icon\.svg|Ferry-Guide\.html|version\.json"
@@ -143,6 +146,8 @@ def read_marker(path: str) -> Optional[dict]:
             m = json.loads(f.read(4 << 20))
         if m["ferry_drive"] != 1 or not (m["app"] is None or APP_RE.match(m["app"])):
             return None
+        if m.get("id") is not None and not ID_RE.match(m["id"]):
+            return None
         if not all(isinstance(v, list) and all(SHA_RE.match(h) for h in v) for v in m["files"].values()):
             return None
         return m
@@ -157,6 +162,7 @@ class _Copy:
         self.tmp, self.marker = os.path.join(self.base, TMP), os.path.join(self.base, MARKER)
         self.broken = os.path.join(self.base, BROKEN)
         self.known: Dict[str, List[str]] = {}
+        self.id = secrets.token_hex(8)           # 2.3 Ph60: names the drive, so that a Ferry run from it has its own device id
         self.written = b""                       # what the marker holds now
         self.total = self.done = 0
 
@@ -189,7 +195,7 @@ class _Copy:
             if m is None and set(os.listdir(self.base)) - {TMP}:       # only TMP: pulled out right at the start
                 raise DriveError("foreign", FOLDER)
             if m:
-                old, self.known = m["app"], m["files"]
+                old, self.known, self.id = m["app"], m["files"], m.get("id") or self.id
                 if old and version_key(old) > version_key(self.app):
                     raise DriveError("newer", old[4:])
             for path, ours in ((self.tmp, None), (self.broken, BROKEN_TEXT)):
@@ -219,7 +225,7 @@ class _Copy:
                 time.sleep(0.3)
 
     def put_marker(self, app: Optional[str]) -> None:
-        data = json.dumps({"ferry_drive": 1, "app": app, "files": self.known}, indent=0, sort_keys=True).encode("utf-8")
+        data = json.dumps({"ferry_drive": 1, "app": app, "id": self.id, "files": self.known}, indent=0, sort_keys=True).encode("utf-8")
         self.put(self.marker, [data], hashlib.sha256(data).hexdigest())
         self.written = data
 

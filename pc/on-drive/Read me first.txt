@@ -1,6 +1,7 @@
 FERRY ON A PEN DRIVE
 Ferry moves photos, videos and files between phones, Fire TVs and PCs on your home
-Wi-Fi. With this drive you can install it without the internet.
+Wi-Fi. With this drive you can install it without the internet, or use it on a PC
+without installing.
 
 ON A PC (Windows 10 or 11, 64-bit)
 1. Double-click "Install Ferry on this PC.bat". If Windows asks, click Run.
@@ -8,6 +9,16 @@ ON A PC (Windows 10 or 11, 64-bit)
    When Windows asks about "Python": tick Private networks and click Allow access.
 3. Take the drive out after Windows says it's safe. The PC no longer needs it.
 Is Ferry on the PC already? Then an older one is updated and keeps its settings.
+
+ON A PC, WITHOUT INSTALLING
+1. Double-click "Run Ferry without installing.bat". If Windows asks, click Run.
+   When Windows asks about "Python": click Allow access. On a PC that isn't yours its
+   administrator may have to do that.
+2. Files sent to that PC arrive in its Downloads\Phone and stay there. Settings, logs
+   and the Ferry outbox are on this drive, in the folder Ferry.
+3. While Ferry is open, anyone on the same Wi-Fi with Ferry can look through that PC.
+   Close Ferry's window to stop, and only then take out the drive.
+Does that PC have Ferry already? Then its own Ferry opens.
 
 ON AN ANDROID PHONE
 - With a USB adapter: plug the drive into the phone, open the Files app and tap

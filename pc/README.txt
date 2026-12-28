@@ -28,7 +28,8 @@ What is in this folder:
 Ferry then lives in the tray (bottom right, near the clock). Double-click its icon
 (or the Desktop shortcut) to open the window; right-click it > Quit Ferry to stop.
 Another PC or phone without the internet? Settings > Put Ferry on a pen drive copies
-Ferry to a drive, with a "Read me first" (not for the Fire TV: see 3).
+Ferry to a drive, with a "Read me first" (not for the Fire TV: see 3). On a PC it can
+also be used from the drive, without installing.
 Used Ferry 2.1 before? The welcome page offers to copy its settings and logs (it
 copies, it never moves or deletes). The old folder and its Ferry.bat can be deleted.
 

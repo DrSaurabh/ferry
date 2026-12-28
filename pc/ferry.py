@@ -60,6 +60,7 @@ import peer  # noqa: E402
 import thumbs  # noqa: E402
 import updater  # noqa: E402
 import drive  # noqa: E402  (2.3 Ph43)
+import portable  # noqa: E402  (2.3 Ph60)
 
 try:  # bundled QR generator (optional)
     import qrcodegen  # type: ignore
@@ -528,11 +529,11 @@ def win_known_folder(guid: str, windll=None) -> Optional[str]:
         return None
 
 
-def win_message_box(text: str, windll=None) -> bool:
+def win_message_box(text: str, windll=None, icon: int = 0x10) -> bool:
     """2.2 (design §9.1): a start-up problem when there is no console (pythonw)."""
     try:
         w = _get_windll(windll)
-        w.user32.MessageBoxW(None, text, "Ferry", 0x10 | 0x40000)    # MB_ICONERROR | MB_TOPMOST
+        w.user32.MessageBoxW(None, text, "Ferry", icon | 0x40000)    # MB_ICONERROR | MB_TOPMOST
         return True
     except Exception:
         return False
@@ -711,7 +712,8 @@ def folders_from_config(args, conf: dict, problems: List[str]) -> None:
 
 
 def resolve_folders(args, state: State, is_win: bool = IS_WIN, env=None,
-                    known=win_known_folder, home: Optional[str] = None) -> Config:
+                    known=win_known_folder, home: Optional[str] = None, make: bool = True) -> Config:
+    """``make`` False (2.3 Ph60, from a pen drive): nothing is written now; the inbox is made with its first file."""
     env = os.environ if env is None else env
     home = home or os.path.expanduser("~")
 
@@ -735,16 +737,17 @@ def resolve_folders(args, state: State, is_win: bool = IS_WIN, env=None,
         raise FatalError("The inbox and outbox can't be the same folder (%s)." % inbox)
 
     outbox_existed = os.path.isdir(outbox)
-    for p in (inbox, outbox):
+    for p in (inbox, outbox) if make else ():
         try:
             os.makedirs(p, exist_ok=True)
         except OSError as e:
             raise FatalError("Can't use %s: %s." % (p, e.strerror or e))
     probe = os.path.join(inbox, ".ferry-probe-%d" % os.getpid())
     try:
-        with open(probe, "wb") as f:
-            f.write(b"x")
-        os.unlink(probe)
+        if make:
+            with open(probe, "wb") as f:
+                f.write(b"x")
+            os.unlink(probe)
     except OSError as e:
         raise FatalError("Can't save files in %s: %s." % (inbox, e.strerror or e))
 
@@ -993,7 +996,7 @@ class Inbox:
         if self.free_override is not None:
             return self.free_override
         try:
-            return shutil.disk_usage(self.path).free
+            return shutil.disk_usage(self.path if os.path.isdir(self.path) else os.path.dirname(self.path)).free
         except OSError:
             return None
 
@@ -2507,8 +2510,10 @@ RX_NONCE = re.compile(r"^[0-9a-fA-F]{8,32}$")
 class DiscoveryResponder:
     def __init__(self, port: int, reply_info: Callable[[], dict], console, reqlog, sock_factory=None,
                  clock=time.monotonic, address_hint: Callable[[], str] = lambda: "the PC's address",
-                 is_home: Optional[Callable[[str], bool]] = None, on_refused: Optional[Callable[[str], None]] = None):
+                 is_home: Optional[Callable[[str], bool]] = None, on_refused: Optional[Callable[[str], None]] = None,
+                 silent: Callable[[], bool] = lambda: False):
         self.port = port
+        self.silent = silent                                 # 2.3 Ph60: the window of a Ferry on a pen drive is closed
         self.is_home = is_home or (lambda ip: True)          # 2.2 (S1): checked before a datagram is parsed
         self.on_refused = on_refused or (lambda ip: None)    # UDP stays silent to refused peers (M232)
         self.reply_info = reply_info
@@ -2621,7 +2626,7 @@ class DiscoveryResponder:
                     self.on_refused(addr[0])
                     continue
                 reply = self.handle(data, addr)
-                if reply is None or not self._allow():
+                if reply is None or self.silent() or not self._allow():
                     continue
                 s.sendto(reply, addr)
                 self._log(data, addr[0])
@@ -2744,6 +2749,7 @@ class FerryServer(ThreadingHTTPServer):
         self.allow_reuse_address = not exclusive
         self._slots = threading.BoundedSemaphore(MAX_CONNS)          # 2.2 (M220(4))
         self._refusers = threading.BoundedSemaphore(16)              # refusal writers (≤ 0.4 s each)
+        self._running: set = set()                                   # 2.3 Ph60: connections being answered, for cut()
         super().__init__(addr, handler)
 
     # -- 2.2 S1 / S5: decided per connection before any byte of the request is read ----------------------
@@ -2791,10 +2797,20 @@ class FerryServer(ThreadingHTTPServer):
             raise
 
     def process_request_thread(self, request, client_address) -> None:
+        self._running.add(request)
         try:
             super().process_request_thread(request, client_address)
         finally:
+            self._running.discard(request)
             self._slots.release()
+
+    def cut(self) -> None:
+        """2.3 Ph60: end what still runs, so that an upload takes its unfinished file away itself."""
+        for s in list(self._running):
+            try:
+                s.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
 
     def server_bind(self) -> None:
         if self._exclusive:
@@ -2985,6 +3001,8 @@ class FerryHandler(BaseHTTPRequestHandler):
             if path == "/local" or path.startswith("/local/"):          # 2.2 the Ferry window (design §9.2)
                 local = getattr(self.app, "local", None)
                 return local.handle(self, method, path) if local is not None else self.not_found()
+            if self.refused_closing(path):                              # 2.3 Ph60 (D§11.2)
+                return None
             if not path.startswith("/favicon"):
                 self.app.tracker.seen_client(self.client_address[0], self.device)
                 note_first_phone(self.app, self.client_address[0], self.headers, self.ua)
@@ -3019,6 +3037,18 @@ class FerryHandler(BaseHTTPRequestHandler):
             if body is not None and body.left > 0 and self._status not in (None, 413):
                 self.close_connection = True
                 body.read_off(self.connection)
+
+    def refused_closing(self, path: str) -> bool:
+        """2.3 Ph60 (D§11.2): the window of a Ferry on a pen drive is closed: only what runs already goes on. This PC
+        itself still learns that Ferry is here, so a second start opens the window again."""
+        p = self.app.portable
+        if p is None or not p.closing or (path == "/api/v1/info" and self.client_address[0] == "127.0.0.1"):
+            return False
+        if path.startswith("/api/"):
+            self.send_json(503, {"result": "error", "reason": "closed", "message": portable.MSG_CLOSED})
+        else:
+            self.send_html_page(503, "Ferry is closed", portable.MSG_CLOSED)
+        return True
 
     def _log_request(self, method: str, path: str) -> None:
         reqlog = getattr(self.app, "reqlog", None)
@@ -3972,11 +4002,12 @@ def make_app(cfg: Config, console: Console, primary: Optional[str], is_win: bool
              reqlog: Optional[RequestLog] = None, logs_dir: Optional[str] = None,
              state: Optional[State] = None, guide_path: Optional[str] = None,
              homenets: Optional["homenet.HomeNets"] = None, data_dir: Optional[str] = None,
-             fs_test_root: Optional[str] = None, device_id: Optional[str] = None, test_peers=()) -> AppContext:
+             fs_test_root: Optional[str] = None, device_id: Optional[str] = None, test_peers=(),
+             drive_run: Optional["portable.Portable"] = None) -> AppContext:
     pc_name = names.default_name()
     app = AppContext(cfg=cfg, console=console, primary=primary, primary_url=page_url(primary, cfg.port),
                      pc_name=pc_name, device_id=device_id, reqlog=reqlog, state=state, guide_path=guide_path or os.path.join(HERE, GUIDE_NAME),
-                     )
+                     portable=drive_run)                     # 2.3 Ph60: None = not run from a pen drive
 
     def batch_line(text, ip, device):
         if app.reqlog is not None:
@@ -4006,10 +4037,11 @@ def make_app(cfg: Config, console: Console, primary: Optional[str], is_win: bool
     app.logs_dir = logs_dir or os.path.join(DATA_DIR, LOGS_DIR_NAME)
     win = is_win and IS_WIN
     app.fsguard = fsguard.FsGuard(                                  # 2.2 explorer (§8.1-§8.2)
-        fsguard.RootsTable(lambda: fsguard.build_roots(cfg.inbox, cfg.outbox, is_win=win, known=win_known_folder,
-                                                       test_root=fs_test_root)),
-        fsguard.default_blocked(HERE))
-    app.temp_folders = TempFolders(os.path.join(data_dir or DATA_DIR, TEMP_FOLDERS_NAME))   # 2.2 (CP229)
+        fsguard.RootsTable(lambda: [r for r in fsguard.build_roots(cfg.inbox, cfg.outbox, is_win=win, known=win_known_folder,
+                                                                   test_root=fs_test_root)
+                                    if drive_run is None or r.kind != "inbox" or os.path.isdir(r.path)]),   # Ph60: made with its first file
+        fsguard.default_blocked(HERE) + (drive_run.blocked() if drive_run else []))
+    app.temp_folders = TempFolders(os.path.join(data_dir or DATA_DIR, drive_run.temp_list if drive_run else TEMP_FOLDERS_NAME))   # 2.2 (CP229)
     app.thumbs = None                                               # Ph33: main() starts it on Windows only
     app.dest_inboxes = collections.OrderedDict()
     app.dest_lock = threading.Lock()
@@ -4028,7 +4060,7 @@ def make_app(cfg: Config, console: Console, primary: Optional[str], is_win: bool
         "open_window": lambda: "none", "quit": lambda: None, "restart": lambda: None,
         "can_restart": lambda: app.windowless,
         "zip_logs": lambda: zip_logs_to_console(console, app.logs_dir, app.reqlog),
-        "open_folder": open_folder,
+        "open_folder": lambda path: open_folder(path if drive_run is None or os.path.isdir(path) else os.path.dirname(path)),
         "change_folder": lambda which, real: change_folder(app, which, real, save=True),
         "save_settings": lambda new, changed: save_settings(app, new, changed),
         "check_network": app.homenets.refresh,
@@ -4068,7 +4100,7 @@ def sync_runkey(app: AppContext, is_win: bool = IS_WIN, reg=None) -> Optional[st
     """2.2 (design §9.1, CP231): Start with Windows = the Run key of the running layout. Only while the settings
     file exists (written by the person in the window, or by the Ph26c first-run setup), so a 2.1-style copy
     started from Ferry.bat never starts with Windows by itself [B275]."""
-    if not is_win or app.config.get("_file") != "ok":
+    if not is_win or app.portable or app.config.get("_file") != "ok":      # 2.3 Ph60: never from a pen drive
         return None
     result = desktop.sync_run_key(bool(app.config.get("start_with_windows", True)),
                                   desktop.run_command(os.path.join(HERE, "ferry.py")), reg=reg)
@@ -4083,7 +4115,8 @@ def use_name(app: AppContext) -> None:
 
 
 def save_settings(app: AppContext, new: dict, changed: List[str]) -> None:
-    config.save_config(app.config_path, new)
+    if app.portable is None or app.portable.writable:                 # 2.3 Ph60: else only in memory
+        config.save_config(app.config_path, new)
     app.config = dict(new, _file="ok")
     use_name(app)
     app.config_mtime = config.file_mtime(app.config_path)
@@ -4116,13 +4149,22 @@ def change_folder(app: AppContext, which: str, real: str, save: bool) -> None:
     app.console.note("%s is now %s" % ("Inbox" if which == "inbox" else "Outbox", real))
 
 
+def load_settings(path: str, drive_run: Optional["portable.Portable"]) -> Tuple[dict, List[str]]:
+    conf, problems = config.load_config(path, fsguard.dest_rule)
+    if drive_run is None:
+        return conf, problems
+    return (portable.settings(conf, config.defaults()),               # 2.3 Ph60: no folder, name or port of another PC
+            ([p for p in problems if "'log_detail'" in p or conf.get("_file") == "invalid"]
+             + ([] if drive_run.writable else [portable.MSG_READ_ONLY])))
+
+
 def reread_config(app: AppContext) -> bool:
     """Design §9.2: the hand-editable file is read again when its mtime changes (checked on each window poll)."""
     m = config.file_mtime(app.config_path)
     if m == app.config_mtime:
         return False
     app.config_mtime = m
-    conf, problems = config.load_config(app.config_path, fsguard.dest_rule)
+    conf, problems = load_settings(app.config_path, app.portable)
     app.config, app.config_problems = conf, problems
     use_name(app)
     for line in problems:
@@ -4141,6 +4183,11 @@ def reread_config(app: AppContext) -> bool:
 
 def window_status_extra(app: AppContext) -> dict:
     reread_config(app)
+    if app.portable is not None:                 # 2.3 Ph60: no setup, no start-up entry, no update from here
+        return {"about": ABOUT_LINE, "notices": NOTICES_LINE, "can_restart": False, "can_start_with_windows": False,
+                "first_run": False, "old_ferry": [], "update": {"state": "idle", "message": portable.MSG_UPDATE}, "portable": True,
+                "drive": {"state": "idle", "can": False},          # a drive is made by one's own PC
+                "net_hint": app.portable.hint(any(ip != "127.0.0.1" for ip in app.tracker.last_seen_copy()))}
     return {"about": ABOUT_LINE, "notices": NOTICES_LINE, "can_restart": app.windowless,
             "can_start_with_windows": IS_WIN, "first_run": app.config.get("_file") == "missing",
             "old_ferry": old_ferry_found(app) if app.config.get("_file") == "missing" else [],
@@ -4323,6 +4370,7 @@ def parse_args(argv=None):
     p.add_argument("--selftest", action="store_true", help="check this PC and write ferry-selftest.txt")
     p.add_argument("--version", action="version", version="Ferry " + VERSION)
     # Hidden test hooks [B24] [CP4]: not in --help or the README.
+    p.add_argument("--portable", action="store_true", help=argparse.SUPPRESS)   # 2.3 Ph60: portable.py on a pen drive
     p.add_argument("--discovery-port", type=_discovery_port, default=DISCOVERY_PORT, help=argparse.SUPPRESS)
     p.add_argument("--data-dir", default=None, help=argparse.SUPPRESS)
     p.add_argument("--test-free-bytes", type=int, default=None, help=argparse.SUPPRESS)
@@ -4340,6 +4388,8 @@ def parse_args(argv=None):
     p.add_argument("--test-drive", default=None, help=argparse.SUPPRESS)        # 2.3 Ph43: this folder is a pen drive
     p.add_argument("--fs-test-root", default=None, help=argparse.SUPPRESS)      # Ph25b (CP217): explorer drive "T"
     a = p.parse_args(argv)
+    if a.portable and (a.data_dir or a.selftest or a.install_desktop):
+        p.error("--portable goes with none of --data-dir, --selftest, --install-desktop")
     if a.port is not None and not (0 <= a.port <= 65535):
         p.error("port must be 1-65535")
     phone = [("--test-close-after", a.test_close_after), ("--test-busy", a.test_busy),
@@ -4402,6 +4452,14 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
         return install_desktop()
     if args.selftest:
         return selftest(args)
+    drive_run = None
+    if args.portable:                            # 2.3 Ph60 (D§11.2)
+        drive_run = portable_start()
+        if drive_run is None:
+            return EXIT_BOXED
+        paths.set_data_dir(drive_run.data)
+        DATA_DIR = paths.data_dir()
+        args.outbox = drive_run.outbox
     windowless = sys.stdout is None              # 2.2 (design §9.1): pythonw, no console
     modes = setup_stdout() if not windowless else {"ansi": False}
     if IS_WIN:
@@ -4411,12 +4469,18 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
     install_hooks(console)
     state = State.load(data_path(STATE_NAME))
     conf_path = data_path(config.CONFIG_NAME)    # 2.2 (design §9.2, CP233): data\ferry-config.json
-    conf, conf_problems = config.load_config(conf_path, fsguard.dest_rule)
+    conf, conf_problems = load_settings(conf_path, drive_run)
     folders_from_config(args, conf, conf_problems)
     port = args.port if args.port is not None else conf["port"]
     harness = bool(args.data_dir)                # test harnesses always pass --data-dir [B24]: no tray/window/Run key
     try:
-        cfg = resolve_folders(args, state)
+        cfg = resolve_folders(args, state, make=drive_run is None)
+        if drive_run:
+            port, other = portable.find_port(port, port_free, probe_ferry, portable.installed_port())
+            if other is not None:                # an installed Ferry, or this one started twice
+                return portable_hand_over(other, drive_run.device_id, windowless)
+            if port is None:
+                raise FatalError(portable.MSG_NO_PORT)
         cfg.port = port
         primary, others = detect_addresses()
         logs_dir = os.path.join(DATA_DIR, LOGS_DIR_NAME)
@@ -4426,8 +4490,9 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
         app = make_app(cfg, console, primary, app_dir=args.app_dir, free_override=args.test_free_bytes,
                        reqlog=reqlog, logs_dir=logs_dir, state=state, homenets=homenets, data_dir=DATA_DIR,
                        fs_test_root=os.path.abspath(args.fs_test_root) if args.fs_test_root else None,
-                       device_id=args.test_id or names.this_device_id(state, reqlog.event),   # 2.3 (H248, CP321)
-                       test_peers=args.test_peers or ())
+                       device_id=args.test_id or (drive_run.device_id if drive_run   # Ph60 (PR5): never the installed Ferry's
+                                                  else names.this_device_id(state, reqlog.event)),   # 2.3 (H248, CP321)
+                       test_peers=args.test_peers or (), drive_run=drive_run)
         app.inbox.flip_hash = args.test_flip_hash or 0      # CI only (CP223)
         app.inbox.flip_down = args.test_flip_hash or 0      # CI only (Ph27a): the next n fs/hash answers too
         try:
@@ -4476,7 +4541,7 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
         quit_ferry()
 
     def open_window():
-        how = desktop.open_window(window_url(cfg.port))
+        how = desktop.open_window(window_url(cfg.port), private=drive_run is not None)
         reqlog.event("window action=open via=%s" % how)
         return how
     app.local.hooks.update({"open_window": open_window, "quit": quit_ferry, "restart": restart_ferry})
@@ -4484,6 +4549,8 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
     app.updater.load_result()                    # M208: "Updated to …" / "The update … didn't start"
     app.updater.quit = quit_ferry
     app.updater.log = reqlog.event
+    if drive_run:
+        reqlog.event("drive event=portable result=ok" + ("" if drive_run.writable else " reason=read_only"))
     threading.Thread(target=app.bundle.status, name="ferry-app-warmup", daemon=True).start()   # [PB24]
     reqlog.start()
     reqlog.event("Ferry %s started (port %d, Python %s)" % (VERSION, cfg.port, sys.version.split()[0]))
@@ -4499,7 +4566,8 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
     n_temps = app.temp_folders.cleanup()         # 2.2 (CP229): leftovers in chosen folders
     if n_temps:
         reqlog.event("removed %d unfinished file%s from chosen folders" % (n_temps, "" if n_temps == 1 else "s"))
-    if IS_WIN:                                   # 2.2 Ph33 (§8.4, M205/M239): worker starts on the first request
+    if IS_WIN and not drive_run:                 # 2.2 Ph33 (§8.4, M205/M239): worker starts on the first request
+        # not from a pen drive (Ph60, B674): Windows itself would keep the small pictures in this PC's profile
         app.thumbs = thumbs.ShellThumbs(thumbs.worker_command(),
                                         thumbs.ThumbCache(os.path.join(DATA_DIR, thumbs.CACHE_DIR_NAME)),
                                         log=reqlog.event)
@@ -4520,22 +4588,22 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
                                                                        "type": args.device_type or "pc"},
                                        console, reqlog,
                                        address_hint=lambda: "%s:%d" % (primary or "the PC's address", cfg.port),
-                                       is_home=app.homenets.is_home,
+                                       is_home=app.homenets.is_home, silent=lambda: drive_run is not None and drive_run.closing,
                                        on_refused=lambda ip: app.refused_log.note(ip, "discovery", "not_home_network"))
         if not discovery.start():
             discovery = None
-    if args.data_dir:                            # test harnesses always pass --data-dir [B24]
+    if args.data_dir or drive_run:               # test harnesses always pass --data-dir [B24]; Ph60: data/logs/console.txt
         console.print("FERRY_READY port=%d discovery=%s" % (
             cfg.port, discovery.bound_port if discovery else "off"))
     console.print("  Waiting for your phone...")
     threading.Thread(target=app.outbox.run, name="ferry-outbox", daemon=True).start()
-    if IS_WIN and primary:
+    if IS_WIN and primary and not drive_run:     # Ph60: PowerShell writes files into the profile of this PC
         def check_profile():
             if win_network_category(primary) == "Public":
                 console.note("! Windows treats this network as Public, which blocks your phone.")
                 console.note("  Fix: Settings > Network & Internet > Wi-Fi > (your network) > Private.")
         threading.Thread(target=check_profile, name="ferry-netcheck", daemon=True).start()
-    if cfg.first_run and not cfg.no_open:       # first_run, not outbox_created: the self-test may have made the folder
+    if cfg.first_run and not cfg.no_open and not drive_run:       # first_run, not outbox_created: the self-test may have made the folder
         open_folder(cfg.outbox)
     state.data["last_ip"] = primary or state.data.get("last_ip")
     state.data["first_run_done"] = True
@@ -4557,7 +4625,14 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
     if app.windowless and not args.background:  # pythonw started by the person: show the window
         open_window()
     update_stop = threading.Event()
-    if not harness:                              # 2.2 Ph31 (design §9.3): at start, then daily (setting)
+    if drive_run:
+        def drive_end(why):
+            if why == "pulled":                  # whatever still needs the drive: not for ever
+                threading.Thread(target=lambda: (time.sleep(PULLED_END_S), os._exit(0)), name="ferry-pulled", daemon=True).start()
+            quit_ferry()
+        threading.Thread(target=drive_run.watch, args=(update_stop, lambda: app.tracker.active > 0, drive_end),
+                         name="ferry-drive-watch", daemon=True).start()
+    elif not harness:                              # 2.2 Ph31 (design §9.3): at start, then daily (setting)
         threading.Thread(target=app.updater.run, args=(update_stop, lambda: app.config), name="ferry-updates",
                          daemon=True).start()
     try:
@@ -4566,6 +4641,9 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
         pass
     finally:
         update_stop.set()
+        if drive_run:                            # nobody may come back to this PC: no unfinished file stays here
+            drive_run.why = drive_run.why or "tray"
+            portable_cut(app, server)
         if app.thumbs is not None:
             app.thumbs.stop()
         if icon is not None:
@@ -4578,13 +4656,67 @@ def main(argv=None, stop_event: Optional[threading.Event] = None) -> int:
         server.server_close()
         app.inbox.cleanup_temps()                # best effort; startup cleanup is the guarantee
         remove_pid(DATA_DIR)
+        if drive_run:
+            app.temp_folders.cleanup()
+            reqlog.event("drive event=portable result=ok quit=%s" % drive_run.why)
         reqlog.event("Ferry stopped")
         reqlog.stop()
         console.print("  Ferry stopped.")
         console.stop()
+    if drive_run and drive_run.why == "pulled":
+        os._exit(0)                              # Python's own end would want its files from the drive
     if app.restart_requested:                    # 2.2 window "Restart Ferry" (new port): same command, new process
         restart_process(argv)
     return 0
+
+
+# 2.3 Ph60 (D§11.2): run from a pen drive ------------------------------------------------------------------
+PULLED_END_S = 12.0
+CUT_WAIT_S = 3.0
+
+
+def portable_start() -> Optional["portable.Portable"]:
+    """The drive this ferry.py lies on; every module Ferry may want later is loaded now, while the drive is there."""
+    root = os.path.dirname(HERE)
+    m = portable.read_marker(root)
+    if m is None:
+        if not win_message_box(portable.MSG_NOT_COMPLETE):
+            print(portable.MSG_NOT_COMPLETE)
+        return None
+    try:
+        os.chdir(os.environ.get("SystemRoot") or os.sep)      # a program Ferry opens would hold the drive
+    except OSError:
+        pass
+    selftest_imports()
+    return portable.Portable(root, names.computer_name(), m["id"])
+
+
+def port_free(port: int) -> bool:
+    try:
+        FerryServer(("0.0.0.0", port), FerryHandler).server_close()
+        return True
+    except OSError:
+        return False
+
+
+def portable_hand_over(port: int, own_id: str, windowless: bool) -> int:
+    """A Ferry runs on this PC already: its window opens. Said aloud only when it isn't this same one."""
+    ask_running_to_open(port)
+    if local_info(port).get("id") != own_id:
+        if not windowless or not win_message_box(portable.MSG_OTHER, icon=0x40):      # MB_ICONINFORMATION
+            print(portable.MSG_OTHER)
+    return 0
+
+
+def portable_cut(app: AppContext, server: FerryServer) -> None:
+    for job in app.peer_jobs.status():
+        app.peer_jobs.cancel(job["device"])
+    end = time.monotonic() + CUT_WAIT_S
+    while True:
+        server.cut()
+        if app.tracker.active <= 0 or time.monotonic() >= end:
+            return
+        time.sleep(0.1)
 
 
 def write_pid(data_dir: str) -> None:
@@ -4608,15 +4740,21 @@ def remove_pid(data_dir: str) -> None:
 
 
 def local_info_version(port: int, timeout: float = 2.0) -> Optional[str]:
-    """GET http://127.0.0.1:<port>/api/v1/info → its version (None when it doesn't answer)."""
+    """The version of the Ferry on this PC's ``port`` (None when it doesn't answer)."""
+    return local_info(port, timeout).get("version")
+
+
+def local_info(port: int, timeout: float = 2.0) -> dict:
+    """GET http://127.0.0.1:<port>/api/v1/info; {} when nobody answers."""
     import http.client
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
     try:
         conn.request("GET", "/api/v1/info", headers={"Host": "127.0.0.1:%d" % port})
         r = conn.getresponse()
-        return json.loads(r.read().decode("utf-8")).get("version") if r.status == 200 else None
-    except (OSError, ValueError):
-        return None
+        d = json.loads(r.read().decode("utf-8")) if r.status == 200 else {}
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError, http.client.HTTPException):
+        return {}
     finally:
         conn.close()
 
@@ -4652,8 +4790,9 @@ def start_tray(app: AppContext, open_window: Callable, quit_ferry: Callable, req
     try:
         import tray
         icon = tray.Tray(tray.Api.windows(),
-                         {"open": open_window, "open_inbox": lambda: open_folder(app.cfg.inbox), "quit": quit_ferry,
-                          "check_updates": lambda: (start_update(app, "check"), open_window())},
+                         dict({"open": open_window, "open_inbox": lambda: app.local.hooks["open_folder"](app.cfg.inbox), "quit": quit_ferry},
+                              **({} if app.portable else       # Ph60: the drive is updated from one's own PC
+                                 {"check_updates": lambda: (start_update(app, "check"), open_window())})),
                          busy=lambda: app.tracker.active > 0 or app.drive.busy(), log=reqlog.event)
 
         def tip(n: int) -> None:
@@ -4854,6 +4993,8 @@ def run() -> int:
                 f.write("Ferry %s / Python %s / %s\n\n%s" % (VERSION, platform.python_version(), platform.platform(), tb))
         except Exception:
             pass
+        if "--portable" in sys.argv and win_message_box(portable.MSG_NO_START):       # Ph60: no silent nothing
+            return EXIT_BOXED
         print("\nFerry hit an unexpected error. Details saved to ferry-error.log")
         return 2
 

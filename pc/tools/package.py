@@ -40,10 +40,11 @@ USER_FILES = ["ferry.py", "fsapi.py", "fsguard.py",   # 2.2 (CP205)
               "config.py", "desktop.py", "local_api.py", "tray.py",                                     # 2.2 Ph26a
               "setup_win.py",                                                                          # 2.2 Ph26c
               "drive.py", "on-drive/Install Ferry on this PC.bat", "on-drive/Read me first.txt",          # 2.3 Ph43
+              "portable.py", "on-drive/Run Ferry without installing.bat",                              # 2.3 Ph60
               "updater.py",                                                                            # 2.2 Ph31
               "thumbs.py",                                                                             # 2.2 Ph33
               "window/page.html", "window/app.js", "window/style.css"]
-CRLF = {"on-drive/Install Ferry on this PC.bat", "on-drive/Read me first.txt", "README.txt", "LICENSE.txt", "LICENSE-qrcodegen.txt", "Ferry.bat", "LICENSE"}
+CRLF = {"on-drive/Install Ferry on this PC.bat", "on-drive/Run Ferry without installing.bat", "on-drive/Read me first.txt", "README.txt", "LICENSE.txt", "LICENSE-qrcodegen.txt", "Ferry.bat", "LICENSE"}
 REPO_LICENSE = os.path.join(os.path.dirname(ROOT), "LICENSE")
 EXEC = {"ferry.py"}
 

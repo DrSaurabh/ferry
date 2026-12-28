@@ -259,7 +259,7 @@ class Tray:
             for cmd, label in MENU:
                 if cmd is None:
                     u.AppendMenuW(menu, MF_SEPARATOR, 0, None)
-                else:
+                elif cmd != CMD_UPDATES or "check_updates" in self.actions:
                     u.AppendMenuW(menu, MF_STRING, cmd, label)
             u.SetMenuDefaultItem(menu, CMD_OPEN, 0)
             pt = POINT()

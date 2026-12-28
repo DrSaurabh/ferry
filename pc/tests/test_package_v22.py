@@ -72,7 +72,8 @@ def test_v22_layout(pkg, tmp_path):
         # Ph26c (M207): the one .bat is the new installer Ferry/Ferry.bat (CRLF) next to app-<ver>/setup_win.py;
         # never the 2.1 Ferry.bat / "Ferry self-test.bat" / ferry.sh, never Tcl/Tk (H126).
         assert [n for n in names if n.endswith((".bat", ".sh"))] == [
-            "Ferry/Ferry.bat", app + "on-drive/Install Ferry on this PC.bat"]        # 2.3 Ph43: for a pen drive
+            "Ferry/Ferry.bat", app + "on-drive/Install Ferry on this PC.bat",        # 2.3 Ph43: for a pen drive
+            app + "on-drive/Run Ferry without installing.bat"]                                       # 2.3 Ph60
         assert b"setup_win.py" in zf.read("Ferry/Ferry.bat") and b"\r\n" in zf.read("Ferry/Ferry.bat")
         assert app + "setup_win.py" in names
         assert not any("tcl" in n.lower() or "tkinter" in n.lower() for n in names)
@@ -163,7 +164,7 @@ def test_line_endings_guide_and_licence(pkg, tmp_path):
     app = "Ferry/app-2.2.214/"
     with zipfile.ZipFile(str(z)) as zf:
         for n in ("Ferry/README.txt", "Ferry/Ferry.bat", app + "LICENSE.txt", app + "on-drive/Read me first.txt",
-                  app + "on-drive/Install Ferry on this PC.bat"):
+                  app + "on-drive/Install Ferry on this PC.bat", app + "on-drive/Run Ferry without installing.bat"):
             d = zf.read(n)
             assert b"\r\n" in d and b"\n" not in d.replace(b"\r\n", b""), n
         for n in (app + "ferry.py", app + "setup_win.py"):      # (.pyw has no eol rule: CRLF on a Windows checkout)

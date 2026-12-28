@@ -687,7 +687,8 @@ def rule_pc_22(pc_lines):
         elif word == "drive":                     # 2.3 Ph43 (D§12): Ferry onto a pen drive
             f = parse_fields(rest)
             if f.get("result") == "failed":
-                sigs.append(Signal("G12", ln, "PC program: Ferry couldn't be put on a pen drive (%s)" % (f.get("reason") or "?")))
+                what = "start from" if f.get("event") == "portable" else "be put on"      # 2.3 Ph60: run from the drive
+                sigs.append(Signal("G12", ln, "PC program: Ferry couldn't %s a pen drive (%s)" % (what, f.get("reason") or "?")))
     return sigs
 
 

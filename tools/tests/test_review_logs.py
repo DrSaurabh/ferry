@@ -1084,6 +1084,13 @@ def test_ph43_a_pen_drive_that_did_not_work(tmp_path):
     assert [s.rule for s in sigs] == ["G12"] and "pen drive (foreign)" in sigs[0].what
 
 
+def test_ph60_a_ferry_that_did_not_start_from_the_drive(tmp_path):
+    rows = [pc_row(1, "drive event=portable result=ok reason=read_only"), pc_row(2, "drive event=portable result=ok quit=window"),
+            pc_row(3, "drive event=portable result=failed reason=exited_1")]
+    _, sigs = run(tmp_path, {}, rows)
+    assert [s.rule for s in sigs] == ["G12"] and "start from a pen drive (exited_1)" in sigs[0].what
+
+
 def test_every_signal_of_part_3_fires(tmp_path):
     cat = rl.Catalogue(rl.DEFAULT_CATALOGUE)
     assert set(SIGNAL_CASES) == set(cat.signals)

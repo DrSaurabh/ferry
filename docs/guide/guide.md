@@ -44,6 +44,7 @@ New Fire TV sticks with Vega OS can't run Ferry.
 **From a pen drive**, without the internet: in the Ferry window open **Settings** > **Put Ferry on a pen drive** > **Choose a drive**, then **Copy**. Ferry changes only its own files on the drive.
 
 - On another PC: double-click **Install Ferry on this PC.bat** on the drive.
+- On a PC without installing: double-click **Run Ferry without installing.bat**. Files sent to that PC arrive in its **Downloads › Phone**; settings and logs stay on the drive. While Ferry's window is open, anyone on the same Wi-Fi with Ferry can look through that PC. Close the window to stop, then take out the drive.
 - On a phone with a USB adapter: open the Files app and tap **Ferry for phone.apk**.
 - A pen drive in the Fire TV stick doesn't work: use Downloader, as above.
 

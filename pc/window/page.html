@@ -19,10 +19,14 @@
   <button class="nav" data-sec="logs" id="nav_logs">Logs</button>
   <button class="nav" data-sec="about" id="nav_about">About</button>
   <a class="help" href="/guide" target="_blank" rel="noopener" id="nav_help">Help</a>
-  <div class="foot">Ferry {{VERSION}}<span id="tray_line"><br>Closing this window keeps Ferry running in the tray.</span></div>
+  <div class="foot">Ferry {{VERSION}}<span id="tray_line"><br><span id="tray_text">Closing this window keeps Ferry running in the tray.</span></span></div>
 </nav>
 <main>
   <div id="problems" class="banner warn" hidden></div>
+  <div id="drive_run_box" class="card warn" hidden>
+    <p>Anyone on this Wi-Fi with Ferry can look through this PC while Ferry is open. Close this window to stop.</p>
+    <p>Close Ferry before you take out the drive.</p>
+  </div>
   <div id="update_banner" class="banner" hidden><span id="update_text"></span>
     <button id="btn_install_update" class="primary">Install</button><span id="update_warning" class="muted"></span></div>
 
@@ -120,22 +124,22 @@
     <h1>Settings</h1>
     <div class="card row" id="row_start"><div><h2>Start with Windows</h2><p class="muted">Ferry starts quietly in the tray when you sign in.</p></div>
       <label class="switch"><input type="checkbox" id="set_start_with_windows"><span>On</span></label></div>
-    <div class="card row"><div><h2>This PC's name</h2><p class="muted">Your phones, TVs and other PCs show this name. Leave it empty to use the computer's own name.</p></div>
+    <div class="card row" id="row_name"><div><h2>This PC's name</h2><p class="muted">Your phones, TVs and other PCs show this name. Leave it empty to use the computer's own name.</p></div>
       <div class="btns"><input id="set_name" type="text" maxlength="40" aria-label="This PC's name"><button id="btn_save_name" class="primary">Save</button></div></div>
-    <div class="card row"><div><h2>Port</h2><p class="muted">Normally 8765. Change it only if another program uses it.</p></div>
+    <div class="card row" id="row_port"><div><h2>Port</h2><p class="muted">Normally 8765. Change it only if another program uses it.</p></div>
       <div class="btns"><input id="set_port" type="number" min="1024" max="65535"><button id="btn_save_port" class="primary">Save</button></div></div>
     <div id="port_pending" class="banner" hidden><span>Ferry uses the new port after a restart.</span>
       <button id="btn_restart" class="primary">Restart Ferry</button></div>
-    <div class="card row"><div><h2>Updates</h2><p class="muted">Ferry looks for a new version from Ferry's GitHub page once a day.</p>
+    <div class="card row"><div><h2>Updates</h2><p class="muted" id="update_how">Ferry looks for a new version from Ferry's GitHub page once a day.</p>
       <p class="muted" id="update_state"></p></div>
-      <div class="btns"><label class="switch"><input type="checkbox" id="set_updates_check"><span>Check daily</span></label>
+      <div class="btns" id="update_btns"><label class="switch"><input type="checkbox" id="set_updates_check"><span>Check daily</span></label>
         <button id="btn_check_updates">Check now</button></div></div>
-    <div class="card row"><div><h2>Install updates automatically</h2><p class="muted">Only when no phone is sending and the PC has been quiet for 10 minutes.</p></div>
+    <div class="card row" id="row_auto"><div><h2>Install updates automatically</h2><p class="muted">Only when no phone is sending and the PC has been quiet for 10 minutes.</p></div>
       <label class="switch"><input type="checkbox" id="set_updates_auto"><span>On</span></label></div>
     <div class="card row"><div><h2>Detailed log</h2><p class="muted">Helps to find problems. Off: Ferry leaves out routine lines (looking into folders, small pictures). Transfers and problems are always written down.</p></div>
       <label class="switch"><input type="checkbox" id="set_log_detail"><span>On</span></label></div>
     <div class="card" id="row_drive" hidden>
-      <div class="row"><div><h2>Put Ferry on a pen drive</h2><p class="muted">To install Ferry on other PCs and phones without the internet. Ferry changes nothing else on the drive.</p></div>
+      <div class="row"><div><h2>Put Ferry on a pen drive</h2><p class="muted">To install Ferry on other PCs and phones without the internet, or to run it on a PC without installing. Ferry changes nothing else on the drive.</p></div>
         <div class="btns"><button id="btn_drive" class="primary">Choose a drive</button></div></div>
       <ul id="drive_list" class="list" hidden></ul>
       <div id="drive_run" hidden><p id="drive_what"></p><progress id="drive_bar" class="dev_bar" max="100" value="0" aria-label="Progress"></progress>

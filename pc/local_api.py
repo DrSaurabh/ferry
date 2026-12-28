@@ -20,6 +20,7 @@ import fsapi
 import fsguard
 import local_peer
 import names
+import portable
 
 WINDOW_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "window")
 TOKEN_HEADER = "X-Ferry-Local"
@@ -28,7 +29,7 @@ STATIC = {"/local/app.js": ("app.js", "text/javascript; charset=utf-8"),
 GET_ROUTES = {"/local/", "/local/status", "/local/folders", "/local/drive/list"} | set(STATIC) | local_peer.GET_ROUTES
 POST_NO_TOKEN = {"/local/open", "/local/quit"}            # M202/M248: loopback + Host + Origin rules only
 POST_TOKEN = {"/local/settings", "/local/folder", "/local/zip-logs", "/local/open-folder", "/local/check-network",
-              "/local/restart", "/local/setup-done", "/local/old-ferry",
+              "/local/restart", "/local/setup-done", "/local/old-ferry", "/local/gone",       # gone: 2.3 Ph60
               "/local/check-updates", "/local/install-update", "/local/drive/copy"} | local_peer.POST_ROUTES     # Ph31 (design §9.3); 2.3 Ph40
 BODY_MAX = 4096
 RECENT_MAX = 20
@@ -172,6 +173,8 @@ class LocalWindow:
             if path in STATIC:
                 return self.static(h, *STATIC[path])
             if path == "/local/status":
+                if self.app.portable is not None:                             # 2.3 Ph60 (D§11.2): the window is there
+                    self.app.portable.seen(h.q.get("page"))
                 return h.send_json(200, self.status())
             if path == "/local/drive/list":                                   # 2.3 Ph43 (D§11.1)
                 return h.send_json(200, {"drives": self.app.drive.list()})
@@ -180,6 +183,8 @@ class LocalWindow:
             if path in GET_ROUTES:
                 return h.send_json(405, {"result": "error", "message": "method not allowed"})
             return h.not_found()
+        if self.app.portable is not None and path in portable.NOT_HERE:       # 2.3 Ph60: before the body is read
+            return h.send_json(409, {"result": "error", "message": portable.MSG_UPDATE if "update" in path else portable.MSG_NOT_HERE})
         if path == local_peer.SEND:                    # 2.3 (D§5.3): every rule above held, so its body may be a file
             return self.peer.handle(h, path, None)
         body = self.read_body(h, local_peer.SAVE_BODY_MAX if path == local_peer.SAVE else BODY_MAX)
@@ -249,6 +254,12 @@ class LocalWindow:
         self.hooks["quit"]()                       # starts the shutdown on its own thread; this answer still goes out
         h.send_json(200, {"result": "ok"})
 
+    def post_gone(self, h, body) -> None:
+        """2.3 Ph60 (D§11.2): a page of the window goes. Ferry on a pen drive ends with the last one."""
+        if self.app.portable is not None:
+            self.app.portable.gone(body.get("page"))
+        h.send_json(200, {"result": "ok"})
+
     def post_setup_done(self, h, body) -> None:
         """Ph26c (§9.5, M207(6)): the first-run setup's last step. Optional ``copy_from`` = one of the 2.1 folders the
         install step found (copied, never moved: setup_win.copy_old_ferry), then ``start_with_windows`` is saved, which
@@ -313,6 +324,8 @@ class LocalWindow:
         if getattr(self.app, "config", {}).get("_file") == "invalid":
             return h.send_json(409, {"result": "error", "message": "ferry-config.json has a mistake. Fix it or "
                                      "delete it first, then change settings here."})
+        if self.app.portable is not None and set(body) - set(portable.SETTINGS):
+            return h.send_json(409, {"result": "error", "message": portable.MSG_NOT_HERE})
         try:
             new, changed = config_mod.apply_settings(self.app.config, body)
         except ValueError as e:
