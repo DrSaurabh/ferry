@@ -108,6 +108,7 @@ class DamagedPagePhoneTest {
             SendHelpers.waitUntil("closed", 10_000) { !PreviewProbe.open }
             SendHelpers.tapUntil(broken.name, By.text(broken.name), UiSelector().text(broken.name)) { PreviewProbe.open }
             SendHelpers.waitText(ctx.getString(R.string.preview_cant_show), 20_000)
+            SendHelpers.waitUntil("no player behind the words", 5_000) { SendHelpers.clearNodeCache(); !SendHelpers.device.hasObject(By.res(ctx.packageName, "exo_play_pause")) }
             Shots.take("preview-cant-show")
         }
     }

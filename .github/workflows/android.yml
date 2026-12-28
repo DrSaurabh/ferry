@@ -812,6 +812,8 @@ jobs:
     # Delivery workaround (B38): the agent workspace cannot download Actions artifacts (proxy 403), so a
     # VERIFIED main zip and its APK are also committed to the orphan branch `dist` (only the latest files,
     # force-pushed). Only this job gets a token that can write. `dist` is never merged into main.
+    # pc.yml (Windows tests of pc/) is not waited for: release.yml asks for its green run, and docs/v2.3-handoff.md asks
+    # for it before a zip from `dist` is handed over (code audit CS304).
     needs: [package, package-win]
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.package.result == 'success' && needs.package-win.result == 'success' }}
     runs-on: ubuntu-latest

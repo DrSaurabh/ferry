@@ -332,7 +332,9 @@ fun PreviewOverlay(
             modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 72.dp, bottom = 88.dp),
         ) { p ->
             val m = items[p]
-            if (m.isVideo && p == page) {
+            if (m.isVideo && p == page && cantShow != null) {
+                Box(Modifier.fillMaxSize()) // the words stand here, without the player's buttons across them
+            } else if (m.isVideo && p == page) {
                 AndroidView(
                     factory = { c ->
                         (LayoutInflater.from(c).inflate(R.layout.phone_preview_player, null, false) as PlayerView).apply {
