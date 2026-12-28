@@ -78,7 +78,7 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
   attempt, for a test of another clause, `ph49b.md`). Every test class or file named exists, and the emulator classes are in a suite.
 - **Final tree:** the runs above are those of the phases, each on its own tree. The tests aren't taken out since, so an `[emu]` run and
   a pc run of the final tree repeat all lines. Final tree before the code audit = db4f073: android 52296055937 `[emu]` green in every job, first run; pc 52293080924 green on a70174c
-  (`pc/`, `tools/`, `testdata/` identical to db4f073). The repairs of the code audit get their own run: *open*.
+  (`pc/`, `tools/`, `testdata/` identical to db4f073). After the repairs of the code audit: 5ac1498: android 52320465971 `[emu]` green in every job; pc 52311364861 green on 06bd310 (`pc/` identical).
 
 **Gaps, honestly:**
 
