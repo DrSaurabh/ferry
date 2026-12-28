@@ -84,6 +84,10 @@ class DownloadAgainstFerryPyTest {
         })
     }
 
+    /** Seen on Windows runners now and then: nothing in 20 s and no word in the log. This says where it stood (Ph61). */
+    private fun howFar(q: DownloadQueue, relay: TcpRelay, sinks: List<GateSink>) =
+        "state ${q.state.value.values}, waiting ${q.waitingForPc.value}, connections ${relay.accepted}, written ${sinks.map { it.written }}"
+
     private fun from(pc: FerryPcProcess) = DownloadQueue.Source.Outbox(DeviceKey(pc.testId, ""))
 
     private fun awaitEnd(q: DownloadQueue, id: Int, seconds: Long = 60): DownloadStatus? = runBlocking {
@@ -222,7 +226,8 @@ class DownloadAgainstFerryPyTest {
         val sinks = Collections.synchronizedList(mutableListOf<GateSink>())
         q.enqueue(f, from(pc)) { GateSink(target, if (sinks.isEmpty()) 1L shl 20 else null, atGate, release).also { sinks += it } }
 
-        assertTrue("first attempt never reached 1 MB: $log", atGate.await(20, TimeUnit.SECONDS))
+        val reached = atGate.await(20, TimeUnit.SECONDS)
+        assertTrue("first attempt never reached 1 MB: $log ${howFar(q, relay, sinks)}", reached)
         relay.mode = TcpRelay.Mode.BLACKHOLE // no RST, no FIN, nothing forwarded any more
         release.countDown()
         val t0 = System.currentTimeMillis()
@@ -263,7 +268,8 @@ class DownloadAgainstFerryPyTest {
         val release = CountDownLatch(1)
         val sinks = Collections.synchronizedList(mutableListOf<GateSink>())
         q.enqueue(f, from(a)) { GateSink(target, if (sinks.isEmpty()) 1L shl 20 else null, atGate, release).also { sinks += it } }
-        assertTrue("first attempt never reached 1 MB: $log", atGate.await(20, TimeUnit.SECONDS))
+        val reached = atGate.await(20, TimeUnit.SECONDS)
+        assertTrue("first attempt never reached 1 MB: $log ${howFar(q, relay, sinks)}", reached)
         relay.target = b.base
         relay.mode = TcpRelay.Mode.RESET
         relay.mode = TcpRelay.Mode.PASS
