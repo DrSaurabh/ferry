@@ -38,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
+import app.ferry.core.files.FileTypes
 import app.ferry.core.reader.DocRef
 import app.ferry.ui.theme.FerryTokens
 import kotlinx.coroutines.Dispatchers
@@ -235,7 +236,7 @@ private fun ReadingCard(d: DocRef, onClick: () -> Unit) {
         Icon(painterResource(PcExplorer.icon(d.kind)), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Column {
             Text(d.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(stringResource(R.string.reader_size, at), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (d.open != FileTypes.Open.Web) Text(stringResource(R.string.reader_size, at), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

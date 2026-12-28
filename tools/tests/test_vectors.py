@@ -47,13 +47,14 @@ def test_ids():
 
 def test_file_types():
     v = load("file-types.json")
-    groups = {k: v[k] for k in ("photo", "video", "pdf", "text", "book", "music", "sheet")}
+    groups = {k: v[k] for k in ("photo", "video", "pdf", "text", "book", "music", "web", "sheet")}
     flat = [e for g in groups.values() for e in g]
     assert len(flat) == len(set(flat)) and all(re.fullmatch(r"[a-z0-9]+", e) for e in flat)
     assert set(groups["text"]) == set("txt log csv tsv json xml ini srt yaml md".split())                     # D§9, slip list
     assert set(groups["music"]) == set("mp3 m4a aac flac ogg opus wav amr".split())                           # D§9, Ph59
+    assert groups["web"] == ["html", "htm"]                                                                  # D§9, Ph59
     assert groups["pdf"] == ["pdf"] and groups["book"] == ["epub"]
-    for never in ("apk", "exe", "docx", "zip", "lnk", "html"):
+    for never in ("apk", "exe", "docx", "zip", "lnk", "url"):
         assert never in groups["sheet"], never
     of = {e: g for g, es in groups.items() for e in es}
     for c in v["names"]:

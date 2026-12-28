@@ -282,7 +282,8 @@ def fs_tree(dest, photos=600):
     write("Documents/Reader/Long notes.txt", "".join("Line %d of the notes: the ferry leaves at dawn.\n" % n for n in range(1, 3001)).encode())
     write("Documents/Reader/Read me.md", READ_ME.encode())   # 2.3 Ph59
     write("Documents/Reader/Damaged.pdf", b"%PDF-1.4\nnothing else\n")
-    write("Documents/Reader/Page.html", b"<html><body>Hello</body></html>")
+    write("Documents/Reader/Letter.docx", b"PK\x03\x04 not a real letter")
+    write("Documents/Reader/Page.html", WEB_PAGE.encode())   # 2.3 Ph59
     # 2.3 Ph59: sounds: a film's own sound under a music name (its picture is ignored), a WAV, words, and a list of addresses
     os.makedirs(j(dest, "Documents", "Sounds"), exist_ok=True)
     shutil.copyfile(j(OUT, "film-one.mp4"), j(dest, "Documents", "Sounds", "Long tone.m4a"))
@@ -336,6 +337,13 @@ Pack **light**, bring *snacks*, and run `ferry --help` once.
 
 <script>document.title = "ran"</script> ![map](https://tracker.invalid/map.png)
 """
+
+
+WEB_PAGE = """<!DOCTYPE html><html><head><meta charset="utf-8"><title>Timetable</title><style>
+body { font-family: sans-serif; margin: 16px } h1 { color: #0a5 } table { border-collapse: collapse } td, th { border: 1px solid #999; padding: 6px 12px }
+</style><script>document.title = "ran"</script></head><body><h1>Boats this week</h1><p>A page with its own colours. <a href="https://tracker.invalid/">A link that does nothing.</a></p>
+<table><tr><th>Day</th><th>Out</th><th>Back</th></tr>%s</table><p><img src="https://tracker.invalid/map.png" alt="Map (from the internet)"></p></body></html>
+""" % "".join("<tr><td>Day %d</td><td>07:%02d</td><td>18:%02d</td></tr>" % (n, n, n) for n in range(1, 41))
 
 
 def long_book():

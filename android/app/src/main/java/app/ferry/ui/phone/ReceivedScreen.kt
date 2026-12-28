@@ -95,7 +95,7 @@ fun ReceivedScreen(nav: Navigator, onLayer: (Boolean) -> Unit) {
                             FileTypes.Open.Photo -> R.drawable.ic_photo
                             FileTypes.Open.Video -> R.drawable.ic_movie
                             FileTypes.Open.Pdf -> R.drawable.ic_picture_as_pdf
-                            FileTypes.Open.Text -> R.drawable.ic_description
+                            FileTypes.Open.Text, FileTypes.Open.Web -> R.drawable.ic_description
                             FileTypes.Open.Book -> R.drawable.ic_menu_book
                             FileTypes.Open.Music -> R.drawable.ic_music_note
                             FileTypes.Open.Sheet -> R.drawable.ic_draft
@@ -130,7 +130,7 @@ fun ReceivedScreen(nav: Navigator, onLayer: (Boolean) -> Unit) {
 
 private fun isMedia(f: ReceivedItem) = FileTypes.of(f.name).let { it == FileTypes.Open.Photo || it == FileTypes.Open.Video }
 
-private fun isDoc(f: ReceivedItem) = FileTypes.of(f.name).let { it == FileTypes.Open.Pdf || it == FileTypes.Open.Text || it == FileTypes.Open.Book }
+private fun isDoc(f: ReceivedItem) = FileTypes.of(f.name).let { it == FileTypes.Open.Pdf || it == FileTypes.Open.Text || it == FileTypes.Open.Book || it == FileTypes.Open.Web }
 
 private fun isThere(ctx: Context, f: ReceivedItem): Boolean = try {
     ctx.contentResolver.openFileDescriptor(Uri.parse(f.uri), "r")?.use { true } ?: false

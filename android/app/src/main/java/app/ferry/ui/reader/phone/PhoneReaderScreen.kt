@@ -66,6 +66,7 @@ import app.ferry.core.cast.TvOpen
 import app.ferry.core.files.FileTypes
 import app.ferry.core.fs.FsEntry
 import app.ferry.core.reader.TextSizes
+import app.ferry.core.reader.WebPage
 import app.ferry.service.Downloads
 import app.ferry.ui.common.FerryButton
 import app.ferry.ui.common.FerryIconButton
@@ -78,6 +79,8 @@ import app.ferry.ui.nav.Navigator
 import app.ferry.ui.phone.pc.LookViewModel
 import app.ferry.ui.phone.pc.PcExplorer
 import app.ferry.ui.phone.pc.looked
+import app.ferry.ui.phone.preview.WebDoc
+import app.ferry.ui.phone.preview.WebPreview
 import app.ferry.ui.reader.BookLoader
 import app.ferry.core.reader.DocRef
 import app.ferry.ui.reader.PagedReader
@@ -123,6 +126,7 @@ private sealed interface Doc {
     class Message(val text: Int) : Doc
     class Pages(val source: PagedSource) : Doc
     class Pdf(val pages: PdfPages, val file: PdfPageRenderer, val key: String) : Doc
+    class Web(val page: WebDoc) : Doc
     fun close() = when (this) {
         is Pages -> source.close()
         is Pdf -> file.close()
@@ -156,14 +160,15 @@ fun PhoneReaderScreen(nav: Navigator, doc: DocRef, onTv: (TvOpen.Plan) -> Unit) 
     val opening = remember { AtomicReference<Doc?>(null) } // opened, but not on the screen yet
     BackHandler(enabled = nav.stack.size > 1) { if (panel == ReaderPanel.GoTo || panel == ReaderPanel.Chapters) panel = ReaderPanel.Bar else nav.pop() }
 
+    val kind = if (doc.open == FileTypes.Open.Web) "web" else doc.kind
     fun failed(text: Int, reason: String) {
-        AppGraph.event("preview", "event" to "failed", "kind" to doc.kind, "reason" to reason)
+        AppGraph.event("preview", "event" to "failed", "kind" to kind, "reason" to reason)
         ui = Doc.Message(text)
     }
     LaunchedEffect(turn) {
         ui = Doc.Copying(0)
         got = 0
-        AppGraph.event("preview", "event" to "open", "kind" to doc.kind)
+        AppGraph.event("preview", "event" to "open", "kind" to kind)
         val loaded = withContext(Dispatchers.IO) { PhoneDocLoader.load(ctx, AppGraph.docs, api, doc) { got = it } }
         when (loaded) {
             is PhoneDocLoader.Got.Fail -> failed(loaded.text, loaded.reason)
@@ -186,7 +191,7 @@ fun PhoneReaderScreen(nav: Navigator, doc: DocRef, onTv: (TvOpen.Plan) -> Unit) 
     DisposableEffect(Unit) {
         PhoneReaderProbe.name = doc.name
         onDispose {
-            AppGraph.event("preview", "event" to "close", "kind" to doc.kind)
+            AppGraph.event("preview", "event" to "close", "kind" to kind)
             PhoneReaderProbe.name = null
             PhoneReaderProbe.ready = false
             PhoneReaderProbe.message = null
@@ -210,6 +215,7 @@ fun PhoneReaderScreen(nav: Navigator, doc: DocRef, onTv: (TvOpen.Plan) -> Unit) 
     val d = ui
     val reader = (d as? Doc.Pages)?.let { p -> remember(p) { PagedReader(p.source, null, scope, gone, PHONE_SIZE) } }
     val pdf = (d as? Doc.Pdf)?.let { p -> remember(p) { PdfState(p.pages, p.key) } }
+    val web = (d as? Doc.Web)?.page
     DisposableEffect(d) {
         PhoneReaderProbe.reader = reader
         PhoneReaderProbe.pdf = pdf
@@ -229,7 +235,7 @@ fun PhoneReaderScreen(nav: Navigator, doc: DocRef, onTv: (TvOpen.Plan) -> Unit) 
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { reader?.save("stop") }
 
-    val message = (d as? Doc.Message)?.text ?: reader?.failed?.let(::phoneWords) ?: pdf?.failed
+    val message = (d as? Doc.Message)?.text ?: reader?.failed?.let(::phoneWords) ?: pdf?.failed ?: web?.failed
     val place = when {
         reader != null -> placeText(reader)
         pdf != null -> stringResource(R.string.reader_page, pdf.page + 1, pdf.count)
@@ -241,7 +247,7 @@ fun PhoneReaderScreen(nav: Navigator, doc: DocRef, onTv: (TvOpen.Plan) -> Unit) 
         PhoneReaderProbe.message = message
         PhoneReaderProbe.place = place
         PhoneReaderProbe.panel = panel
-        PhoneReaderProbe.ready = message == null && (reader?.ready ?: pdf?.shown ?: false)
+        PhoneReaderProbe.ready = message == null && (reader?.ready ?: pdf?.shown ?: web?.shown ?: false)
     }
 
     fun turnPage(dir: Int, how: String) {
@@ -266,12 +272,32 @@ fun PhoneReaderScreen(nav: Navigator, doc: DocRef, onTv: (TvOpen.Plan) -> Unit) 
         onClick(more) { panel = if (panel == ReaderPanel.None) ReaderPanel.Bar else ReaderPanel.None; true }
         customActions = listOf(CustomAccessibilityAction(next) { turnPage(1, "talkback"); true }, CustomAccessibilityAction(prev) { turnPage(-1, "talkback"); true })
     }
+    val topBar = @Composable { m: Modifier ->
+        ReaderTopBar(
+            title = reader?.source?.title ?: doc.name,
+            onBack = { nav.pop() },
+            // the TV checks a document against its PC (B585)
+            onTv = if (doc.pc && doc.open != FileTypes.Open.Web && api != null && message == null && loc != null) ({
+                val e = FsEntry(doc.name, doc.kind, doc.size, doc.mtimeMs)
+                TvOpen.one(e, listOf(e), 0) { api.absoluteUrl(api.fsFileUrl(loc)) }?.let(onTv)
+                Unit
+            }) else null,
+            onSave = if (api != null && device != null && loc != null) ({
+                PcExplorer.save(ctx, api, device, listOf(loc to FsEntry(doc.name, doc.kind, doc.size, doc.mtimeMs)))
+            }) else null,
+            status = saveText(doc),
+            modifier = m,
+        )
+    }
     Box(
         Modifier.fillMaxSize().background(FerryTokens.background).testTag("phone-reader").pointerInput(Unit) {
             awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); touched = SystemClock.uptimeMillis() } }
         },
     ) {
-        if (shows) Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        if (web != null && message == null) Column(Modifier.fillMaxSize()) { // nothing lies over it: it scrolls and has no pages
+            topBar(Modifier)
+            WebPreview(web, Modifier.weight(1f).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)))
+        } else if (shows) Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (reader != null) PhonePages(reader, spoken, tap, onSwipe = { panel = ReaderPanel.None })
                 if (pdf != null) PhonePdf(pdf, spoken, tap)
@@ -296,21 +322,7 @@ fun PhoneReaderScreen(nav: Navigator, doc: DocRef, onTv: (TvOpen.Plan) -> Unit) 
         }
 
         val bar = panel != ReaderPanel.None
-        if (bar || !shows) ReaderTopBar(
-            title = reader?.source?.title ?: doc.name,
-            onBack = { nav.pop() },
-            // the TV checks a document against its PC (B585)
-            onTv = if (doc.pc && api != null && message == null && loc != null) ({
-                val e = FsEntry(doc.name, doc.kind, doc.size, doc.mtimeMs)
-                TvOpen.one(e, listOf(e), 0) { api.absoluteUrl(api.fsFileUrl(loc)) }?.let(onTv)
-                Unit
-            }) else null,
-            onSave = if (api != null && device != null && loc != null) ({
-                PcExplorer.save(ctx, api, device, listOf(loc to FsEntry(doc.name, doc.kind, doc.size, doc.mtimeMs)))
-            }) else null,
-            status = saveText(doc),
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
+        if ((web == null || message != null) && (bar || !shows)) topBar(Modifier.align(Alignment.TopCenter))
         if (bar && shows) BottomBar(
             panel, { panel = it }, place, percent,
             size = reader?.textZoom,
@@ -362,6 +374,8 @@ private fun open(got: PhoneDocLoader.Got.Ok, gone: AtomicBoolean): Pair<Doc?, In
                 val r = PdfPageRenderer(got.file)
                 if (r.pageCount > 0) Doc.Pdf(PdfPages(r), r, key) to 0 else { r.close(); null to R.string.doc_broken }
             }
+            FileTypes.Open.Web -> if (got.file.length() <= WebPage.MAX_BYTES) Doc.Web(WebDoc(WebPage.ready(got.file.readBytes()))) to 0
+                else Doc.Pages(TextSession(key, got.file, got.doc.name)) to 0
             FileTypes.Open.Book -> when (val b = BookLoader.open(got.file, key, got.doc.name, gone)) {
                 is PagedUi.Ready -> Doc.Pages(b.source) to 0
                 is PagedUi.Message -> null to phoneWords(b.text)
@@ -372,6 +386,9 @@ private fun open(got: PhoneDocLoader.Got.Ok, gone: AtomicBoolean): Pair<Doc?, In
     } catch (e: Exception) { // IOException (damaged), SecurityException (password)
         AppGraph.log("reader", "not opened: ${e.javaClass.simpleName}")
         null to R.string.doc_broken
+    } catch (e: OutOfMemoryError) { // a web page is held as a whole
+        AppGraph.log("reader", "not opened: memory")
+        null to R.string.doc_too_big_inside
     }
 }
 

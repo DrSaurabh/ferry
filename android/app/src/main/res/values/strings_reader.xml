@@ -51,6 +51,7 @@
     <string name="music_cant_play">This phone can\'t play this kind of music file.</string>
     <!-- For TalkBack: 0:42 of 3:15 -->
     <string name="music_place">%1$s of %2$s</string>
+    <string name="web_plain">Shown without scripts and internet, so some pages look plain or empty.</string>
     <string name="continue_reading">Continue reading</string>
     <string name="reader_next">Next page</string>
     <string name="reader_prev">Previous page</string>

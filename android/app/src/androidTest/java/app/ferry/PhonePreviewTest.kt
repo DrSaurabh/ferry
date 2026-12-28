@@ -99,7 +99,7 @@ class PhonePreviewTest {
 
         sc.onActivity { it.nav!!.push(Screen.PcFolder(dir)) }
         SendHelpers.waitUntil("Reader listed", 15_000) { PcProbe.loc == dir }
-        SendHelpers.tapUntil("Page.html", By.text("Page.html"), UiSelector().text("Page.html")) { PcProbe.sheetFor == "Page.html" }
+        SendHelpers.tapUntil("Letter.docx", By.text("Letter.docx"), UiSelector().text("Letter.docx")) { PcProbe.sheetFor == "Letter.docx" }
         SendHelpers.waitText(ctx.getString(R.string.preview_unknown))
         SendHelpers.settle()
         Shots.take("sheet-unknown")

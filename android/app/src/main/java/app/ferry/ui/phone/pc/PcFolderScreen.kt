@@ -285,7 +285,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
                 linked = if (i < 0) at to e else null // of another folder: shown alone
                 preview = i.coerceAtLeast(0)
             }
-            FileTypes.Open.Pdf, FileTypes.Open.Text, FileTypes.Open.Book ->
+            FileTypes.Open.Pdf, FileTypes.Open.Text, FileTypes.Open.Book, FileTypes.Open.Web ->
                 nav.push(Screen.Reader(DocRef(e.name, e.size, e.mtimeMs, device, now.isPc, at)))
             FileTypes.Open.Music -> nav.push(Screen.Music(DocRef(e.name, e.size, e.mtimeMs, device, now.isPc, at)))
             FileTypes.Open.Sheet -> openSheet(e, at)
