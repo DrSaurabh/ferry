@@ -322,10 +322,18 @@ def check(work, disk, print_png):
     work = os.path.join(work, "portable")
     os.makedirs(work)
     inbox = os.path.join(ferry.win_known_folder(ferry.FOLDERID_DOWNLOADS), "Phone")
-    if os.path.exists(inbox):
-        fail("%s was there before" % inbox)
     if answers():
         fail("something runs on port %d" % PORT)
+    # The selftest and the "used-none" Ferry of ci_win_check.py, which aren't portable, made this folder on the runner
+    # before. It is only renamed and put back: a visit must begin on a PC without it, or "no folder before the first
+    # file" would prove nothing.
+    aside, was = inbox + " (before ci_win_portable)", None
+    if os.path.exists(inbox):
+        was = {os.path.relpath(p, inbox): v for p, v in snapshot(inbox).items()}
+        note("%s is there from an earlier step (%d entries), set aside: %r" % (inbox, len(was), sorted(was)[:20]))
+        os.rename(inbox, aside)
+    if os.path.exists(inbox):
+        fail("%s is still there" % inbox)
     stick = Stick(disk, W.Windows())
     try:
         visit(stick, inbox, work, print_png)
@@ -333,7 +341,13 @@ def check(work, disk, print_png):
         read_only(stick)
         disk.plug()
         already(stick, work)
+        if os.path.exists(inbox):
+            fail("the last two parts made %s" % inbox)
+        if was is not None and {os.path.relpath(p, aside): v for p, v in snapshot(aside).items()} != was:
+            fail("the folder set aside has changed")
     finally:
+        if was is not None and not os.path.exists(inbox):
+            os.rename(aside, inbox)
         if os.path.isdir(stick.root):
             for n in (os.path.join("logs", "ferry-log.txt"), os.path.join("logs", "console.txt"), "launcher.log", "ferry-error.log"):
                 p = os.path.join(stick.root, "data", n)

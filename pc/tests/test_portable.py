@@ -316,7 +316,7 @@ class Guest:
         s.sendall(("POST /api/v1/upload?name=%s&size=%d HTTP/1.0\r\nHost: 127.0.0.1:%d\r\nContent-Length: %d\r\n\r\n"
                    % (name, size, self.port, size)).encode() + b"x" * (size - 1))
         end = time.time() + 10
-        while not [n for n in tree(self.home) if n.endswith(".part")]:
+        while not [n for n in tree(self.home) if "/.ferry-" in n]:
             assert time.time() < end, "no upload"
             time.sleep(0.05)
         return s
@@ -383,6 +383,23 @@ def test_a_visit_leaves_only_the_files(guest):
     new = [n for n in tree(guest.stick) if n not in on_drive]
     assert not [n for n in new if not n.startswith(("Ferry/data", "Ferry/outbox"))], new      # no .pyc, no settings elsewhere
     assert not [n for n in new if "thumbs" in n or n.endswith(".pyc")]
+
+
+def test_the_files_of_this_pc_stay_as_they_are(guest):
+    """Rule 0: somebody who has a Downloads\\Phone already keeps everything in it; the same name gets a new one."""
+    guest.inbox.mkdir()
+    (guest.inbox / "holiday.jpg").write_bytes(b"theirs")
+    (guest.inbox / "film.part").write_bytes(b"another program's")
+    guest.before = tree(guest.home)
+    guest.start()
+    st, r = guest.json("POST", "/api/v1/upload?name=holiday.jpg&size=4", b"mine")
+    assert st == 200 and guest.left() == ["Downloads/Phone/holiday (1).jpg"]
+    s = guest.slow_upload("holiday.jpg", 300000)
+    guest.json("POST", "/local/quit")
+    assert guest.p.wait(15) == 0
+    s.close()
+    assert guest.left() == ["Downloads/Phone/holiday (1).jpg"]
+    assert (guest.inbox / "holiday.jpg").read_bytes() == b"theirs" and (guest.inbox / "film.part").read_bytes() == b"another program's"
 
 
 def test_the_page_loaded_again_keeps_it(guest):
