@@ -7,6 +7,7 @@ drive's .bat, the real Edge window, the runner's own profile. Not in the zip. Ca
 3. a write-protected disk; 4. a PC where a Ferry runs already.
 """
 import base64
+import faulthandler
 import http.client
 import json
 import os
@@ -115,17 +116,25 @@ class Stick:
 
 
 def snapshot(folder):
-    out = {}
-    for d, subs, files in os.walk(folder):
-        for n in files:
-            p = os.path.join(d, n)
-            try:
-                st = os.stat(p)
-                out[p] = (st.st_size, st.st_mtime_ns)
-            except OSError:
-                pass
-        for n in subs:
-            out[os.path.join(d, n)] = None
+    """Every file and folder below, junctions not followed. The size and time come with the listing: asking for each file
+    (os.stat) took over 10 minutes in the runner's profile."""
+    out, todo = {}, [folder]
+    while todo:
+        try:
+            with os.scandir(todo.pop()) as it:
+                for e in it:
+                    try:
+                        st = e.stat(follow_symlinks=False)
+                        if e.is_dir(follow_symlinks=False):
+                            out[e.path] = None
+                            if getattr(st, "st_reparse_tag", 0) not in (0xA0000003, 0xA000000C):     # junction, link
+                                todo.append(e.path)
+                        else:
+                            out[e.path] = (st.st_size, st.st_mtime_ns)
+                    except OSError:
+                        pass
+        except OSError:
+            pass
     return out
 
 
@@ -156,7 +165,9 @@ def parts(inbox):
 def visit(stick, inbox, work, print_png):
     """1. A whole visit, and what is left of it."""
     profile = os.environ["USERPROFILE"]
+    t0 = time.monotonic()
     before, run_before = snapshot(profile), run_values()
+    note("%d entries in the profile, listed in %.1f s" % (len(before), time.monotonic() - t0))
     stick.start()
     marker = portable.read_marker(stick.root)
     st, info = ask("GET", "/api/v1/info")
@@ -335,6 +346,7 @@ def check(work, disk, print_png):
     if os.path.exists(inbox):
         fail("%s is still there" % inbox)
     stick = Stick(disk, W.Windows())
+    faulthandler.dump_traceback_later(480, exit=True)       # where it hangs, before the job's own limit hides it
     try:
         visit(stick, inbox, work, print_png)
         pulled(stick, inbox)
@@ -346,6 +358,7 @@ def check(work, disk, print_png):
         if was is not None and {os.path.relpath(p, aside): v for p, v in snapshot(aside).items()} != was:
             fail("the folder set aside has changed")
     finally:
+        faulthandler.cancel_dump_traceback_later()
         if was is not None and not os.path.exists(inbox):
             os.rename(aside, inbox)
         if os.path.isdir(stick.root):
