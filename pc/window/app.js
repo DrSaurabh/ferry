@@ -605,7 +605,7 @@
     no_access: "That phone doesn't allow Ferry to show its photos.",
     partial: "This phone shows only the photos chosen in Android's settings.",
     own_files_only: "Only Ferry's own files, photos and videos are shown here. For the rest, turn on Downloads for other devices in Ferry's settings on that phone.",
-    no_location: "That phone doesn't let Ferry read where a photo was taken. Photos saved from it come without their place."
+    no_location: "That phone doesn't let Ferry read the location of photos. Photos saved from it come without it."
   };
   var PICTURE = /\.(jpe?g|png|gif|webp)$/i, FILM = /\.(mp4|m4v|webm)$/i;
 

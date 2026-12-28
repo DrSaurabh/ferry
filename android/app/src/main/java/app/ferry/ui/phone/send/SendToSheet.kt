@@ -125,7 +125,7 @@ fun DeviceSheet(
         body = null,
         buttons = listOf(
             OverlayButton("$name.cancel", stringResource(R.string.cancel), choice = "cancel", tag = "$tag-cancel") { onClose() },
-            OverlayButton("$name.look_again", stringResource(R.string.look_again), tag = "$tag-look-again") { round++ },
+            OverlayButton("$name.look_again", stringResource(R.string.try_again), tag = "$tag-look-again") { round++ },
         ),
         dismiss = onClose,
         tag = tag,

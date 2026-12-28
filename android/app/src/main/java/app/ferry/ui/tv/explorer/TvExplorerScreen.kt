@@ -540,7 +540,7 @@ private fun Gone(name: String, onBack: () -> Unit) {
         FerryButton(
             onClick = onClickLogged("tv_explorer.look_again") { TvLook.look() },
             modifier = Modifier.tvFocusRing(shape) { has = it; TvExplorerProbe.focused = if (it) "look_again" else null }.focusRequester(first),
-        ) { Text(stringResource(R.string.look_again)) }
+        ) { Text(stringResource(R.string.try_again)) }
         FerryTonalButton(
             onClick = onClickLogged("tv_explorer.back") { onBack() },
             modifier = Modifier.tvFocusRing(shape) { if (it) TvExplorerProbe.focused = "back" },

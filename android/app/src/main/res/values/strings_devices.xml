@@ -8,7 +8,7 @@
     <string name="row_already_on">Already on %1$s</string>
     <string name="row_not_sent_device">Not sent: %1$s didn\'t answer</string>
     <string name="row_failed_no_access">That phone doesn\'t allow Ferry to save files.</string>
-    <string name="row_failed_too_big">Too big for the TV. It takes files of up to 2 GB.</string>
+    <string name="row_failed_too_big">Too large for the TV. It takes files of up to 2 GB.</string>
 
     <!-- Ph50: Send to (design 1.5, 2.5); %1$s = the device -->
     <string name="send_to_title">Send to</string>
@@ -17,7 +17,6 @@
     <string name="send_to_tv">Kept in Ferry on the TV</string>
     <string name="send_to_folder">Choose a folder on this PC…</string>
     <string name="send_to_phones_note">Phones show up here while Ferry is open on their screen.</string>
-    <string name="look_again">Look again</string>
     <string name="picker_send_to">Send to %1$s</string>
     <string name="picker_send_n_to">Send %1$d to %2$s</string>
     <string name="transfer_title_to">Sending to %1$s</string>
@@ -59,7 +58,7 @@
     <string name="shortcut_no_drive">This shortcut points to drive %1$s:, which isn\'t connected now.</string>
     <string name="shortcut_missing">What this shortcut points to isn\'t there any more.</string>
     <string name="shortcut_closed">This shortcut points to a place Ferry keeps closed.</string>
-    <string name="shortcut_web">This is a link to a web page. Ferry doesn\'t open web pages.</string>
+    <string name="shortcut_web">This is a link to a web page on the internet. Ferry only opens files.</string>
     <string name="shortcut_unreadable">Ferry can\'t follow this shortcut.</string>
     <string name="shortcut_no_folder">This shortcut doesn\'t lead to a folder.</string>
 

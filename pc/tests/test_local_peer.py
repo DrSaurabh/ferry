@@ -295,7 +295,7 @@ def test_page_is_asked_to_post_a_broken_off_file_again(pair, monkeypatch):
 
 @pytest.mark.parametrize("reason,detail,status,text", [
     ("closed", "closed", 503, "Ferry was closed on Mia. Open it there, then try again."), ("busy", "busy", 503, "Mia is busy. Try again in a moment."),
-    ("no_access", "no_access", 403, "That phone doesn't allow Ferry to save files."), ("refused", "too_big", 413, "This file is too big for Mia."),
+    ("no_access", "no_access", 403, "That phone doesn't allow Ferry to save files."), ("refused", "too_big", 413, "This file is too large for Mia."),
     ("refused", "x", 400, "Mia didn't take it."), ("hash_mismatch", "", 422, "It didn't arrive intact, so it wasn't kept."),
     ("bad_reply", "json", 200, "Mia gave an answer that Ferry doesn't understand. Is Ferry up to date on both?")])
 def test_sentences(reason, detail, status, text):

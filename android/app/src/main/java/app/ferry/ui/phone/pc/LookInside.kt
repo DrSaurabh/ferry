@@ -225,7 +225,7 @@ fun DeviceGone(nav: Navigator, look: LookViewModel, now: Looked, conn: Connectio
     LogError(words)
     Column(Modifier.fillMaxWidth().padding(16.dp).testTag("device-gone"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(words, style = MaterialTheme.typography.bodyLarge)
-        FerryButton(onClick = onClickLogged("pc.look_again") { look.look() }) { Text(stringResource(R.string.look_again)) }
+        FerryButton(onClick = onClickLogged("pc.look_again") { look.look() }) { Text(stringResource(R.string.try_again)) }
         FerryTonalButton(onClick = onClickLogged("pc.other_device") { open = true }) { Text(stringResource(R.string.look_other)) }
     }
     if (open) LookInsideSheet(now, conn, onClose = { open = false }) { d ->

@@ -197,7 +197,7 @@ def _read_json(handler, limit: int):
         raise FsError(411 if length is None else 400, "bad_request", "That request isn't right.")
     if length > limit:
         handler.drain(length)
-        raise FsError(413, "too_large", "That request is too big.")
+        raise FsError(413, "too_large", "That request is too large.")
     body = b""
     while len(body) < length:
         b = handler.rfile.read(length - len(body))

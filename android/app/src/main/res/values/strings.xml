@@ -212,9 +212,9 @@
     <!-- Ph30 (T21, design §5.5, M218): EPUB books on the TV -->
     <string name="tv_book_failed">Can\'t open this book</string>
     <string name="tv_book_locked">This book is locked and can\'t be shown.</string>
-    <string name="tv_book_too_big">This book is too big to show on the TV</string>
+    <string name="tv_book_too_big">This book is too large to show on the TV</string>
     <string name="tv_book_broken">This book can\'t be shown on the TV</string>
-    <string name="tv_book_page_too_big">This book page is too big for this TV</string>
+    <string name="tv_book_page_too_big">This book page is too large for this TV</string>
     <string name="tv_book_not_intact">This book didn\'t arrive intact. Try again.</string>
     <string name="tv_book_changed">This book changed on the PC. Open it again.</string>
     <string name="tv_book_not_checked">Couldn\'t check this book with the PC. Try again.</string>
@@ -337,7 +337,7 @@
     <string name="setup_allow">Allow</string>
     <string name="setup_open">Open the setting</string>
     <string name="setup_media_title">Photos and videos</string>
-    <string name="setup_media_text">Ferry needs to see your photos and videos to send them — with their location, so photos arrive on the PC with the place they were taken.\n\nOn the next screen choose **Allow all**. If your phone asks about location in photos, choose **Allow**.</string>
+    <string name="setup_media_text">Ferry needs to see your photos and videos to send them — together with their location, so it isn\'t lost on the way to the PC.\n\nOn the next screen choose **Allow all**. If your phone asks about location in photos, choose **Allow**.</string>
     <string name="setup_notifications_title">Notifications</string>
     <string name="setup_notifications_text">Ferry shows how a send is going and tells you when it is done.\n\nOn the next screen choose **Allow**.</string>
     <string name="setup_battery_title">Let Ferry work with the screen off</string>
@@ -545,7 +545,7 @@
     <string name="tv_copy_ok">Saved on this TV — it\'s in From other devices on Ferry\'s home.</string>
     <string name="tv_update_installer">Press OK on the remote to install the update.</string>
     <string name="tv_copy_not_intact">The file arrived damaged twice — it was not kept. Try again from the phone.</string>
-    <string name="tv_copy_too_big">This file is too big for the TV (2 GB at most).</string>
+    <string name="tv_copy_too_big">This file is too large for the TV (2 GB at most).</string>
     <string name="tv_copy_disk">The TV has no room for this file. Free some space in the Fire TV\'s Settings (apps you don\'t use), then try again.</string>
     <string name="tv_copy_failed">The copy stopped — the phone went away. Try again from the phone.</string>
     <string name="tv_copy_hide">Hide</string>
@@ -556,7 +556,7 @@
     <string name="copy_done">%1$s is on the TV — in From other devices on Ferry\'s home.</string>
     <string name="copy_no_room">The TV has no room for %1$s. Free some space in the Fire TV\'s Settings, then try again.</string>
     <string name="copy_failed">The TV couldn\'t keep %1$s. Try again.</string>
-    <string name="copy_too_big">This file is too big for the TV (2 GB at most).</string>
+    <string name="copy_too_big">This file is too large for the TV (2 GB at most).</string>
     <string name="tv_update_button">Update Ferry on the TV</string>
     <string name="tv_update_old_tv">Ferry on this TV is too old to be updated from the phone. On the TV, open Ferry: the update from your PC is at the top of its home screen.</string>
     <string name="tv_update_sending">Sending Ferry to the TV… %1$s</string>

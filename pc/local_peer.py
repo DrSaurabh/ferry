@@ -59,7 +59,7 @@ def message(e: peer.PeerError, name: str, type_: str) -> str:
     if r == "cancelled":
         return "Cancelled."
     if r == "refused" and (e.status == 413 or e.detail == "too_big"):
-        return "This file is too big for %s." % name
+        return "This file is too large for %s." % name
     if r == "refused" and e.detail in ("bad_destination", "bad_name") and e.text:
         return e.text
     if r == "refused":

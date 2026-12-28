@@ -97,7 +97,7 @@ SHORTCUT_MESSAGES = {
     "no_drive": "This shortcut points to drive %s:, which isn't connected now.",
     "missing": "What this shortcut points to isn't there any more.",
     "closed": "This shortcut points to a place Ferry keeps closed.",
-    "web": "This is a link to a web page. Ferry doesn't open web pages.",
+    "web": "This is a link to a web page on the internet. Ferry only opens files.",
     "chain": MSG_SHORTCUT, "windows_item": MSG_SHORTCUT, "unreadable": MSG_SHORTCUT}
 
 

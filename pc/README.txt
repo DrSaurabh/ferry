@@ -83,8 +83,8 @@ The phone app has four tabs:
   Send    Press and hold to pick photos and videos, then tap Send. Originals keep
           their date and place. "To:" chooses a PC and its folder, another phone
           or the TV. (Or from the Gallery or any app: Share > Ferry.)
-  Devices Look inside a PC, another phone or a TV, read and watch what is there, and
-          save files to the phone (Gallery or Download/Ferry). Read only:
+  Devices Look inside a PC, another phone or a TV; read, watch or listen to what is
+          there and save files to the phone (Gallery or Download/Ferry). Read only:
           nothing on another device can be deleted, moved or renamed.
   TV      The phone becomes the TV's remote: Browse what to play (from the phone or
           the PC), arrows, OK, zoom, volume, speed, loop, frame by frame.
