@@ -177,7 +177,7 @@
 
     <!-- Screen labels (Ph4) -->
     <string name="welcome_title">Welcome to Ferry</string>
-    <string name="welcome_line1">Send photos, videos and files from this phone to your PC over home Wi-Fi.</string>
+    <string name="welcome_line1">Photos, videos and files move between your phone, PC and TV on your home Wi-Fi.</string>
     <string name="welcome_line3">Start Ferry on the PC first. This phone finds it by itself.</string>
     <string name="continue_">Continue</string>
     <string name="btn_send_photos">Send photos &amp; videos</string>
@@ -328,9 +328,9 @@
     <string name="wrong_skip">Skip</string>
     <string name="wrong_noted">Noted. To add words, use Feedback on the phone.</string>
     <string name="settings_logging">Logging</string>
-    <string name="settings_trial_logging">Trial logging</string>
-    <string name="settings_trial_logging_text">Keeps a detailed log, so a problem can be found later. It goes to your PC only.</string>
-    <string name="settings_device_name">This phone\'s name on the PC</string>
+    <string name="settings_trial_logging">Detailed log</string>
+    <string name="settings_trial_logging_text">Helps to find problems. The log goes to your PC only.</string>
+    <string name="settings_device_name">This phone\'s name</string>
     <!-- 2.1 Ph13: setup (U2, M23, H85, H94), banners with Fix (U2, H72), discard picks (B1, H59), stop card (U9, M23) -->
     <string name="setup_step">Step %1$d of %2$d</string>
     <string name="setup_skip">Skip</string>
@@ -345,9 +345,9 @@
     <string name="setup_updates_title">Allow Ferry to install its updates</string>
     <string name="setup_updates_text">New versions of Ferry come from your PC. Android needs your OK once.\n\nOn the next screen turn on **Allow from this source**, then press Back.</string>
     <string name="setup_name_title">Almost done</string>
-    <string name="setup_name_text">This phone will appear on your PC as **%1$s**</string>
+    <string name="setup_name_text">Your other devices will show this phone as **%1$s**</string>
     <string name="setup_name_change">Change</string>
-    <string name="setup_name_field">Name on the PC</string>
+    <string name="setup_name_field">This phone\'s name</string>
     <string name="missing_media">Ferry isn\'t allowed to see your photos and videos.</string>
     <string name="missing_notifications">Notifications are off, so Ferry can\'t show how a send is going.</string>
     <string name="fix">Fix</string>
@@ -441,11 +441,11 @@
     <string name="tab_more">More</string>
     <string name="btn_other_files">Other files</string>
     <string name="more_wrong_sub">Report a problem or an idea</string>
-    <string name="more_settings_sub">Device name, location, logging</string>
+    <string name="more_settings_sub">Name, battery, Downloads for other devices</string>
     <string name="more_guide">Guide</string>
     <string name="more_guide_sub">How Ferry works, with pictures</string>
     <string name="more_setup_sub">A PC, a Fire TV or another phone</string>
-    <string name="more_about_sub">Ferry %1$s · MIT licence</string>
+    <string name="more_about_sub">Ferry %1$s · MIT Licence</string>
     <!-- 2.2 (Ph24a, P21): Gallery-style Send tab and preview overlay (design §3, mockups phone-send/-select/-preview) -->
     <string name="picker_all_photos">All photos</string>
     <string name="picker_day_select">Select</string>
