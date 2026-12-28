@@ -70,7 +70,7 @@ class CastNotificationTest {
             SendHelpers.waitUntil("TV idle after Stop", 10_000) { CastSinkImpl.show.value == null && tv.kind == CastState.IDLE }
             SendHelpers.waitUntil("phone session ended", 10_000) { phone?.phase == CastPhase.Ended }
             SendHelpers.waitUntil("notification gone", 10_000) { CastHelpers.castNotification() == null }
-            SendHelpers.waitUntil("CastService gone", 15_000) { !CastHelpers.serviceRunning() }
+            CastHelpers.waitServiceGone(15_000)
             assertTrue(SendHelpers.logged("svc.stop name=cast reason=stopped"))
             assertTrue("notification taps logged", SendHelpers.logged("notif name=cast tapped=1 action=toggle"))
             Probe.record("cast_received", CastSinkImpl.received.toList())
