@@ -86,7 +86,7 @@ def test_catalogue_is_read_from_the_docs_file():
 
 def test_a_changed_catalogue_changes_the_rules(tmp_path):
     md = open(rl.DEFAULT_CATALOGUE, encoding="utf-8").read()
-    md = md.replace("| O1 | tap id=send | send.start \\| err.shown | 5 | - |", "| O1 | tap id=send | send.start \\| err.shown | 60 | - |")
+    md = md.replace("| O1 | tap id=send | send.start \\| err.shown \\| send.line event=wait | 5 | - |", "| O1 | tap id=send | send.start \\| err.shown | 60 | - |")
     alt = tmp_path / "events.md"
     alt.write_text(md, encoding="utf-8")
     dev = Dev().at(10, "tap id=send screen=picker").at(30, "send.start batch=aa files=1 bytes=10 pc=PC").at(40, "send.done batch=aa sent=1 skipped=0 failed=0 ms=900").at(200, "screen name=home")
@@ -802,7 +802,7 @@ def test_ph27a_fs_events(tmp_path):
     _, sigs = run(tmp_path / "b", {"vivo (a3f9)": bad}, [])
     g12 = [s.what for s in sigs if s.rule == "G12"]
     assert any("Save to phone failed (not_intact" in w for w in g12), g12
-    assert any("PC folder list failed" in w for w in g12), g12
+    assert any("folder list failed (root" in w for w in g12), g12
     assert [s for s in sigs if s.rule == "G1" and "O13" in s.what], sigs
 
 
@@ -1089,6 +1089,85 @@ def test_ph60_a_ferry_that_did_not_start_from_the_drive(tmp_path):
             pc_row(3, "drive event=portable result=failed reason=exited_1")]
     _, sigs = run(tmp_path, {}, rows)
     assert [s.rule for s in sigs] == ["G12"] and "start from a pen drive (exited_1)" in sigs[0].what
+
+
+# ------------------------------------------------------------------ 2.3 Ph61: a made-up day with every new event
+
+def day_23():
+    """A normal day with 2.3: two sends (the second one stands in line), a look into a phone, reading, music, the guide
+    leafed through quickly, a delete with its undo; the TV reads and receives; the PC's window sends and saves."""
+    phone = (Dev(session="aa01", offset=0)
+             .at(1, "peer.serve event=open").at(2, "guide event=open card=hello")
+             .at(3, "tap id=guide.next screen=guide").at(4, "tap id=guide.next screen=guide").at(5, "tap id=guide.next screen=guide")
+             .at(6, "tap id=guide.next screen=guide").at(7, "guide event=close card=any")
+             .at(20, "dialog name=send_to shown=1").at(22, "dialog name=send_to choice=pc")
+             .at(24, "tap id=send screen=picker_send").at(25, "send.start batch=aa files=2 bytes=4000 pc=PC")
+             .at(27, "dialog name=send_to shown=1").at(28, "device event=chosen id=77bb type=phone").at(28.1, "dialog name=send_to choice=phone")
+             .at(30, "tap id=send screen=picker_send").at(30.1, "send.line event=wait type=phone n=3")
+             .at(200, "send.done batch=aa sent=2 skipped=0 failed=0 ms=175000").at(200.1, "send.line event=start type=phone n=3")
+             .at(200.2, "send.start batch=ab files=3 bytes=900 pc=Phone").at(204, "send.done batch=ab sent=2 skipped=1 failed=0 ms=3800")
+             .at(300, "dialog name=look_inside shown=1").at(301, "device event=chosen id=77bb type=phone").at(301.1, "dialog name=look_inside choice=phone")
+             .at(302, "tap id=fs_root screen=pc").at(303, "fs.list root=downloads depth=0 entries=4 ms=80 result=ok")
+             .at(304, "screen name=pc_folder").at(306, "screen name=reader").at(306.1, "preview event=open kind=text")
+             .at(308, "book event=page spine=0 pct=4 kind=text").at(308.1, "book event=turn slowest_ms=21 kind=text")
+             .at(309, "book event=close spine=0 pct=4 kind=text").at(309.1, "preview event=close kind=text").at(309.2, "screen name=pc_folder")
+             .at(312, "screen name=music").at(312.1, "preview event=open kind=music").at(313, "tap id=music.fwd10 screen=music")
+             .at(314, "tap id=music.fwd10 screen=music").at(315, "tap id=music.fwd10 screen=music")
+             .at(316, "preview event=close kind=music").at(316.1, "screen name=pc_folder").at(317, "shortcut result=web")
+             .at(400, "dialog name=delete_check shown=1").at(900, "delete event=check n=5 equal=3 left_out=changed:2 ms=500000 timeout=0")
+             .at(901, "dialog name=delete_confirm shown=1").at(903, "dialog name=delete_confirm choice=move")
+             .at(904, "delete event=last_look n=3 dropped=0").at(905, "delete event=ask n=3").at(908, "delete event=result n=3 dropped=0 result=done")
+             .at(910, "delete event=undo n=3").at(912, "delete event=result n=3 result=undo_done")
+             .at(1000, "peer.serve event=closed why=left in_use=no").restart(5000, "aa02", "user"))
+    tv = (Dev(layout="tv", session="bb01", offset=0).at(1, "peer.serve event=open").at(500, "recv event=start from=pc n=2")
+          .at(503, "recv event=done from=pc n=2 ms=3000 date_kept=yes").at(600, "tap id=book_open screen=tv_book")
+          .at(602, "book event=open result=ok kind=book size=9000 chapters=3").at(605, "book event=turn slowest_ms=48 kind=book")
+          .at(606, "book event=turn slowest_ms=130 kind=book").at(4000, "book event=close spine=0 pct=10 kind=book"))
+    rows = [pc_row(500, "peer event=send result=ok type=tv n=2 ms=3000"), pc_row(700, "peer event=save result=cancelled type=phone n=1 ms=50"),
+            pc_row(800, "drive event=copy result=ok"), pc_row(900, "drive event=portable result=ok quit=window"),
+            pc_row(901, "shortcut result=missing")]
+    return phone, tv, rows
+
+
+def test_ph61_a_normal_day_of_23_is_quiet_and_its_facts_are_there(tmp_path):
+    phone, tv, rows = day_23()
+    logs = write(tmp_path, {"vivo (a3f9)": phone, "Fire-TV (77aa)": tv}, rows)
+    zp = os.path.join(str(tmp_path), "ferry-logs-20261201-120000.zip")
+    with zipfile.ZipFile(zp, "w") as zf:
+        for dp, _dn, fns in os.walk(logs):
+            for fn in fns:
+                zf.write(os.path.join(dp, fn), os.path.relpath(os.path.join(dp, fn), logs))
+    report, sigs = rl.review([zp])
+    assert sigs == [], [(s.rule, s.what) for s in sigs]
+    assert "not in the catalogue" not in report
+    facts = report.split("FACTS TO CHECK")[1]
+    for want in ("vivo (a3f9) text pages turned ×1", "Fire-TV (77aa): 2 page turns, slowest frame median 130 / max 130 ms",
+                 "Fire-TV (77aa) received files from a pc (dates kept: yes) ×2", "sent to a tv → ok ×1", "send in line: wait (phone) ×1",
+                 "vivo (a3f9) checked: 5", "vivo (a3f9) equal on the PC: 3", "vivo (a3f9) left on the phone (changed): 2",
+                 "vivo (a3f9) moved to the trash: 3", "vivo (a3f9) brought back: 3", "pen drive portable → ok (window) ×1"):
+        assert want in facts, (want, facts)
+    assert re.search(r"files already there +1\n", report) and re.search(r"photos moved to the phone's trash +3\n", report), report
+
+
+def test_ph61_a_send_nobody_starts_is_g8(tmp_path):
+    """The next one in line goes on when the send before it has ended; a minute later it is a fault. A long send before
+    it, a Cancel and a start are none."""
+    head = lambda: (Dev().at(1, "send.start batch=aa files=1 bytes=9 pc=PC").at(2, "send.line event=wait type=phone n=7"))
+    done = "send.done batch=aa sent=1 skipped=0 failed=0 ms=5"
+    for name, dev, want in (
+            ("stuck", head().at(500, done).at(590, "app.bg"), ["G8"]),
+            ("alone", Dev().at(1, "send.line event=wait type=phone n=7").at(90, "app.bg"), ["G8"]),
+            ("late", head().at(500, done).at(590, "send.line event=start type=phone n=7"), ["G8"]),
+            ("long", head().at(500, "app.bg"), []),
+            ("started", head().at(500, done).at(500.1, "send.line event=start type=phone n=7").at(900, "app.bg"), []),
+            ("cancelled", head().at(500, done).at(510, "tap id=transfer.next_cancel screen=transfer").at(900, "app.bg"), [])):
+        _, sigs = run(tmp_path / name, {"vivo (a3f9)": dev})
+        assert rules(sigs) == want, (name, [(s.rule, s.what) for s in sigs])
+
+
+def test_ph61_a_delete_that_broke_off_is_g12(tmp_path):
+    _, sigs = run(tmp_path, {"vivo (a3f9)": Dev().at(1, "delete event=result n=0 result=error_IOException")})
+    assert rules(sigs) == ["G12"] and "IOException" in sigs[0].what
 
 
 def test_every_signal_of_part_3_fires(tmp_path):

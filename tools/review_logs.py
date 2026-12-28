@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ferry log review (2.1 and 2.2 logs; requirement L6, design §7.4 + M18, plan CP124). Python stdlib only.
+"""Ferry log review (2.1, 2.2 and 2.3 logs; requirement L6, design §7.4 + M18, plan CP124). Python stdlib only.
 
     python tools/review_logs.py LOGS [LOGS ...] [--catalogue docs/v2.3-log-events.md] [--context 30] [--out FILE]
 
@@ -37,9 +37,13 @@ EXIT_NOT_KILLED = {"user", "user_stopped", "self", "unknown", ""}   # G6: everyt
 ITEM_OK = {"saved", "saved_renamed", "already_on_pc", "cancelled", "not_sent_handed_over", "not_sent_cancelled"}
 EXIT_FAILED = {"crash", "crash_native", "anr", "low_memory", "init_failure"}
 # G2 (A7, CO15): remote buttons that are pressed several times on purpose.
-REPEATABLE_TAP = re.compile(r"^controller\.(volume_|back10|fwd10|next|prev|zoom_|page_|pan_|seek)")
+# 2.3 Ph61: so are the guide's Next and the +10 s of the music player.
+REPEATABLE_TAP = re.compile(r"^(controller\.(volume_|back10|fwd10|next|prev|zoom_|page_|pan_|seek)"
+                            r"|music\.(back10|fwd10|seek)|guide\.(start|next|prev))")
 # G3 (A7, CO15): a quick look that comes back on purpose (long-press preview → Back).
-LOOK_SCREENS = {"preview"}
+LOOK_SCREENS = {"preview", "reader", "music"}      # 2.3 Ph61: a file on another device, opened and left again
+# G4 (2.3 Ph61): sheets people open on purpose, again and again; opening one twice says nothing.
+MENU_DIALOGS = {"send_to", "look_inside", "pc_file", "albums", "folder_chooser", "tv_menu", "tv_send", "wrong"}
 # G5 (2.2 M233): Back in selection mode clears the picks; "Undo" is offered for 5 s (+1 s for the log clock).
 UNDO_WINDOW_S = 6
 CONTEXT_MAX_LINES = 40
@@ -557,7 +561,7 @@ def rule_device(dev, params):
             continue
         else:
             continue
-        if cur == prev:
+        if cur == prev and not (cur[0] == "dialog" and cur[1] in MENU_DIALOGS):
             sigs.append(Signal("G4", ln, "%s %r shown twice in a row" % cur))
         prev = cur
     # G5: Back that discarded picks.  G10: permission refused.  G11: every marker.
@@ -642,6 +646,46 @@ def rule_device(dev, params):
         secs = (until - ln.t).total_seconds()
         if secs > 30:
             sigs.append(Signal("G8", ln, "send %s waited %s%s" % (b, dur(secs), "" if end is not None else " (still waiting at the end of the log)")))
+    sigs.extend(stuck_in_line(L))
+    return sigs
+
+
+LINE_MIN_S = 60
+
+
+def stuck_in_line(lines):
+    """G8 (2.3 Ph61): a send for another device stood in line (``send.line event=wait``) for more than a minute after
+    the last send that was under way had ended: nobody started it. Which run a line means isn't in the log, so every
+    ``start`` / ``to_queue``, a Cancel and a restart end the waiting."""
+    sigs, wait, since, open_, last = [], None, None, set(), None
+
+    def judge(now):
+        if wait is not None and since is not None and (now - since).total_seconds() > LINE_MIN_S:
+            sigs.append(Signal("G8", wait, "a send to a %s stood in line for %s although nothing else was being sent"
+                               % (wait.f.get("type") or "device", dur((now - since).total_seconds()))))
+
+    for ln in lines:
+        ev, what = ln.event, ln.f.get("event")
+        if ev == "app.start" or (ev == "send.line" and what != "wait") or (
+                ev == "tap" and (ln.f.get("id") or "") in ("transfer.next_cancel", "transfer.cancel", "send.waiting_cancel")):
+            judge(ln.t)
+            wait = since = None
+            if ev == "app.start":
+                open_ = set()
+        elif ev == "send.line":
+            if wait is None:
+                wait, since = ln, (None if open_ else ln.t)
+        elif ev in ("send.start", "send.resume"):
+            judge(ln.t)
+            open_.add(ln.f.get("batch"))
+            since = None
+        elif ev in ("send.done", "send.cancel", "send.queued"):
+            open_.discard(ln.f.get("batch"))
+            if wait is not None and since is None and not open_:
+                since = ln.t
+        last = ln
+    if last is not None:
+        judge(last.t)
     return sigs
 
 
@@ -735,7 +779,7 @@ def rule_device_22(devices):
                 sigs.append(Signal("G12", ln, "making a PC folder failed on %s" % dev.name))
                 continue
             if ln.event in ("fs.list", "fs.search", "fs.open") and ln.f.get("result") == "failed":
-                sigs.append(Signal("G12", ln, "PC folder %s failed (root %s, depth %s) on %s"
+                sigs.append(Signal("G12", ln, "folder %s failed (root %s, depth %s) on %s"
                                    % (ln.event[3:], ln.f.get("root"), ln.f.get("depth"), dev.name)))
                 continue
             if ln.event == "card.ok" and not ln.f.get("opened") and not ln.f.get("shown"):
@@ -744,12 +788,12 @@ def rule_device_22(devices):
             # Ph30 (CP235, M218(5), M241): a book that opened with another result than ok is G15 (the TV said why on
             # screen); a page that couldn't be shown (renderer gone, too big for an API 25 stick, lying zip size) is G12.
             if ln.event == "book" and ln.f.get("event") == "open" and ln.f.get("result") not in (None, "ok"):
-                sigs.append(Signal("G15", ln, "a book did not open on %s (%s%s)" % (
-                    dev.name, ln.f.get("result"), ", %s" % ln.f["why"] if ln.f.get("why") else "")))
+                sigs.append(Signal("G15", ln, "a %s did not open on %s (%s%s)" % (
+                    ln.f.get("kind") or "book", dev.name, ln.f.get("result"), ", %s" % ln.f["why"] if ln.f.get("why") else "")))
                 continue
             if ln.event == "book" and ln.f.get("event") == "page" and ln.f.get("result"):
-                sigs.append(Signal("G12", ln, "a book page couldn't be shown on %s (%s, chapter %s)" % (
-                    dev.name, ln.f.get("result"), ln.f.get("spine") or "?")))
+                sigs.append(Signal("G12", ln, "a %s page couldn't be shown on %s (%s, chapter %s)" % (
+                    ln.f.get("kind") or "book", dev.name, ln.f.get("result"), ln.f.get("spine") or "?")))
                 continue
             # Ph32 (CP235, M1, M225): the PC program could not be got for "Set up another device" for another reason
             # than no internet (shown on the phone) or a PC without its own zip (GitHub is tried next) — G12.
@@ -778,6 +822,10 @@ def rule_device_22(devices):
             if ln.event == "recv" and ln.f.get("event") == "failed":
                 sigs.append(Signal("G12", ln, "a file from a %s didn't arrive on %s (%s)" % (
                     ln.f.get("from") or "device", dev.name, ln.f.get("reason") or "?")))
+                continue
+            # 2.3 Ph61: the check before deleting broke off with an error of its own (nothing was deleted).
+            if ln.event == "delete" and (ln.f.get("result") or "").startswith("error_"):
+                sigs.append(Signal("G12", ln, "deleting from the phone broke off on %s (%s)" % (dev.name, ln.f["result"][6:])))
                 continue
             # 2.3 Ph57: a file of another device that couldn't be shown on the phone.
             if ln.event == "preview" and ln.f.get("event") == "failed":
@@ -921,7 +969,7 @@ def summary(devices, pc_lines):
                 open_send.add(ln.f.get("batch"))
             elif ev == "send.done":
                 c["files sent"] += int(ln.f.get("sent", "0") or 0)
-                c["files already on PC"] += int(ln.f.get("skipped", "0") or 0)
+                c["files already there"] += int(ln.f.get("skipped", "0") or 0)
                 c["files failed"] += int(ln.f.get("failed", "0") or 0)
                 c["_bytes"] += batches.get(ln.f.get("batch"), 0)
                 c["_ms"] += int(ln.f.get("ms", "0") or 0)
@@ -1078,20 +1126,23 @@ def facts(devices, pc_lines=()):
         if ln.event != "book":
             continue
         ev = ln.f.get("event")
+        what = "%s %s" % (ln.device, ln.f.get("kind") or "book")      # 2.3: text and pdf, on the phone too
         if ev == "open":
-            bk["%s book open → %s" % (ln.device, ln.f.get("result"))] += 1
+            bk["%s open → %s" % (what, ln.f.get("result"))] += 1
         elif ev == "page" and ln.f.get("result"):
-            bk["%s book page failed: %s" % (ln.device, ln.f.get("result"))] += 1
+            bk["%s page failed: %s" % (what, ln.f.get("result"))] += 1
         elif ev == "page":
-            bk["%s book pages turned" % ln.device] += 1
+            bk["%s pages turned" % what] += 1
         elif ev in ("zoom", "size"):  # 2.3 Ph55: `size`
-            bk["%s book text size changed" % ln.device] += 1
+            bk["%s text size changed" % what] += 1
         elif ev == "view" and ln.f.get("webview"):  # 2.3 Ph55: once per start
             bk["%s reader in WebView %s" % (ln.device, ln.f.get("webview"))] += 1
         elif ev == "view":
-            bk["%s chapter shown without pages (%s)" % (ln.device, ln.f.get("why"))] += 1
-    section("EPUB books on the TV (T21; Amazon WebView on Fire OS 7 [uncertain]):",
-            ["%s ×%d" % (k, v) for k, v in sorted(bk.items())])
+            bk["%s chapter shown without pages (%s)" % (what, ln.f.get("why"))] += 1
+    section("the reader: books, texts, PDFs (T21; Amazon WebView on Fire OS 7 [uncertain]):",
+            ["%s ×%d" % (k, v) for k, v in sorted(bk.items())] + turn_rows(devices))
+    section("between devices (2.3):", between_rows(devices, pc_lines))
+    section("delete from the phone (2.3):", delete_rows(devices))
     # Ph32 (CP235, M1): "Set up another device" — what the setup server handed out (APK / page / PC zip) and how the
     # PC program was got (from the PC or GitHub, with the result).
     st = Counter()
@@ -1133,6 +1184,9 @@ def facts(devices, pc_lines=()):
         elif word in ("update", "pc.setup"):
             pp["%s %s %s → %s%s" % (ln.device, word, f.get("step"), f.get("result"),
                                     " (%s)" % f.get("reason") if f.get("reason") else "")] += 1
+        elif word == "drive":                      # 2.3 Ph61
+            pp["%s pen drive %s → %s%s" % (ln.device, f.get("event"), f.get("result"),
+                                           " (%s)" % (f.get("reason") or f.get("quit")) if f.get("reason") or f.get("quit") else "")] += 1
         elif word == "net.hint":
             pp["%s network hint shown: %s" % (ln.device, f.get("shown"))] += 1
         elif word in ("migrate", "runkey", "launcher", "thumb"):
@@ -1143,6 +1197,73 @@ def facts(devices, pc_lines=()):
 
 
 FRAME_BADGE_MS = 400
+
+
+def num(ln, key):
+    v = ln.f.get(key) or ""
+    return int(v) if v.isdigit() else 0
+
+
+def turn_rows(devices):
+    """2.3 Ph61 (design §8.8): the slowest frame of each page turn, per device; only a real stick can show it."""
+    rows = []
+    for d in devices:
+        ms = sorted(num(ln, "slowest_ms") for ln in d.lines if ln.event == "book" and ln.f.get("event") == "turn")
+        if ms:
+            rows.append("%s: %d page turns, slowest frame median %d / max %d ms" % (d.name, len(ms), ms[len(ms) // 2], ms[-1]))
+    return rows
+
+
+def between_rows(devices, pc_lines):
+    """2.3 Ph61: what went between phones, TVs and PCs, by kind and result (requirements B)."""
+    c = Counter()
+    for ln in (x for d in devices for x in d.lines):
+        ev, what = ln.event, ln.f.get("event")
+        if ev == "recv" and what == "done":
+            c["%s received files from a %s (dates kept: %s)" % (ln.device, ln.f.get("from"), ln.f.get("date_kept") or "?")] += num(ln, "n")
+        elif ev == "recv" and what == "failed":
+            c["%s a file from a %s didn't arrive (%s)" % (ln.device, ln.f.get("from"), ln.f.get("reason"))] += 1
+        elif ev == "device" and what in ("gone", "wrong_device") and (what != "gone" or ln.f.get("in_use") == "yes"):
+            c["%s %s: %s" % (ln.device, "a device in use went away" if what == "gone" else "another device at the address", ln.f.get("type"))] += 1
+        elif ev == "send.line":
+            c["%s send in line: %s (%s)" % (ln.device, what, ln.f.get("type"))] += 1
+        elif ev == "peer.serve" and what == "closed":
+            c["%s stopped answering others: %s%s" % (ln.device, ln.f.get("why"), ", in use" if ln.f.get("in_use") == "yes" else "")] += 1
+        elif ev == "shortcut":
+            c["%s shortcut → %s" % (ln.device, ln.f.get("result"))] += 1
+    for ln in pc_lines:
+        word, _, rest = ln.raw.partition(" ")
+        if ln.event == "pc.event" and word == "peer":
+            f = parse_fields(rest)
+            c["%s %s a %s → %s%s" % (ln.device, "sent to" if f.get("event") == "send" else "saved from", f.get("type"),
+                                     f.get("result"), " (%s)" % f["reason"] if f.get("reason") else "")] += 1
+    return ["%s ×%d" % (k, v) for k, v in sorted(c.items())]
+
+
+def delete_rows(devices):
+    """2.3 Ph61 (rule 0): what "Delete from this phone" checked, left alone and moved to the trash."""
+    rows = []
+    for d in devices:
+        c, left = Counter(), Counter()
+        for ln in d.lines:
+            if ln.event != "delete":
+                continue
+            what = ln.f.get("event")
+            if what == "check":
+                c["checked"] += num(ln, "n")
+                c["equal on the PC"] += num(ln, "equal")
+            if what in ("check", "last_look"):
+                for part in (ln.f.get("left_out") or "").split(","):
+                    reason, _, n = part.partition(":")
+                    if n.isdigit():
+                        left[reason] += int(n)
+            if what == "result":
+                res = ln.f.get("result") or "?"
+                c["brought back" if res.startswith("undo_") else "moved to the trash"] += num(ln, "n")
+                c["ended: %s" % res] += 1
+        rows.extend("%s %s: %d" % (d.name, k, v) for k, v in sorted(c.items()))
+        rows.extend("%s left on the phone (%s): %d" % (d.name, k, v) for k, v in sorted(left.items()))
+    return rows
 
 
 def frame_rows(devices):
