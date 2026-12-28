@@ -4690,6 +4690,7 @@ def portable_start() -> Optional["portable.Portable"]:
     except OSError:
         pass
     selftest_imports()
+    portable.keep_loaded(root)
     return portable.Portable(root, names.computer_name(), m["id"])
 
 

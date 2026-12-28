@@ -205,6 +205,58 @@ class Portable:
         return HINT_BLOCKED if not seen_any and self.tick >= BLOCKED_TICKS else ""
 
 
+def keep_loaded(folder: str) -> int:
+    """Windows reads a program's code from its file when it is needed, not at the start. With the drive pulled out the
+    next such read ends the process on the spot (0xC0000006, seen in CI), before it can take an unfinished file away.
+    So the code of every loaded .exe, .dll and .pyd below ``folder`` is held in memory (about 20 MB). -> bytes held."""
+    if os.name != "nt":
+        return 0
+    try:
+        return _keep_loaded(os.path.normcase(os.path.join(os.path.abspath(folder), "")))
+    except Exception:                            # then Ferry runs as well, only a pulled drive may leave a .ferry-*.part
+        return 0
+
+
+def _keep_loaded(folder: str) -> int:
+    import ctypes
+    from ctypes import byref, c_size_t, c_ulong, c_void_p, sizeof
+
+    class Region(ctypes.Structure):              # MEMORY_BASIC_INFORMATION
+        _fields_ = [("base", c_void_p), ("alloc", c_void_p), ("alloc_protect", c_ulong), ("partition", ctypes.c_ushort),
+                    ("size", c_size_t), ("state", c_ulong), ("protect", c_ulong), ("type", c_ulong)]
+
+    class Info(ctypes.Structure):                # MODULEINFO
+        _fields_ = [("base", c_void_p), ("size", c_ulong), ("entry", c_void_p)]
+    k = ctypes.WinDLL("kernel32")
+    k.GetCurrentProcess.restype = c_void_p
+    me = c_void_p(k.GetCurrentProcess())
+    mods, need = (c_void_p * 1024)(), c_ulong()
+    if not k.K32EnumProcessModules(me, mods, sizeof(mods), byref(need)):
+        return 0
+    ours = []
+    for m in mods[:min(1024, need.value // sizeof(c_void_p))]:
+        name, info = ctypes.create_unicode_buffer(1024), Info()
+        if (k.GetModuleFileNameW(c_void_p(m), name, 1024) and os.path.normcase(name.value).startswith(folder)
+                and k.K32GetModuleInformation(me, c_void_p(m), byref(info), sizeof(info))):
+            ours.append((info.base, info.size))
+    room = sum(size for _, size in ours) + (16 << 20)            # a process may hold only as much as its least working set
+    low, high = c_size_t(), c_size_t()
+    k.GetProcessWorkingSetSize(me, byref(low), byref(high))
+    k.SetProcessWorkingSetSize(me, c_size_t(low.value + room), c_size_t(high.value + 2 * room))
+    held = 0
+    for base, size in ours:
+        at = base
+        while at < base + size:
+            r = Region()
+            if not k.VirtualQuery(c_void_p(at), byref(r), c_size_t(sizeof(r))) or not r.size:
+                break
+            n = min(r.base + r.size, base + size) - at
+            if r.state == 0x1000 and not r.protect & 0x101 and k.VirtualLock(c_void_p(at), c_size_t(n)):     # MEM_COMMIT; not NOACCESS, GUARD
+                held += n
+            at += n
+    return held
+
+
 # ------------------------------------------------------------------------------------------------ the starter
 def _box(text: str) -> None:
     import ctypes

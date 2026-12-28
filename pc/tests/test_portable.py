@@ -109,6 +109,15 @@ def test_the_drive_pulled_out(run):
     assert steps(run, 5, busy=True) == (3, "pulled") and run.closing      # also with a transfer
 
 
+def test_the_programs_code_is_held_in_memory():
+    """Without it Windows ends Ferry at once when the drive is gone (ci_win_portable.py, part 2). A process of its own."""
+    code = ("import sys, os; sys.path.insert(0, sys.argv[1]); import _ssl, _socket, portable\n"
+            "print(portable.keep_loaded(os.path.dirname(os.path.abspath(sys.executable))), portable.keep_loaded(sys.argv[1]))")
+    out = subprocess.run([sys.executable, "-c", code, ROOT], capture_output=True, text=True, timeout=60)
+    held, none = [int(x) for x in out.stdout.split()]
+    assert none == 0 and (held > 4 << 20 if IS_WIN else held == 0), (out.stdout, out.stderr)
+
+
 def test_another_drive_at_this_letter(run):
     run.device = -1
     assert steps(run, 5) == (3, "pulled")
