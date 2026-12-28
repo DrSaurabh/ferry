@@ -528,10 +528,18 @@ def test_no_start_up_entry_ever(srv):
     assert ferry.sync_runkey(srv.app, is_win=True, reg=None) is None
 
 
-def test_gone_needs_the_token(srv, run):
+def test_a_window_of_an_earlier_start_can_say_goodbye(srv, run):
+    """Quit in the tray leaves the window open; Ferry started again hears of it, but its token is the old one."""
     run.seen(PAGE)
-    st, _ = srv.json("POST", "/local/gone", json.dumps({"page": PAGE}).encode(), {"Content-Type": "application/json"})
-    assert st == 403 and not run.closing
+    st, _ = srv.json("POST", "/local/gone", json.dumps({"page": PAGE}).encode(), {"Content-Type": "application/json", "X-Ferry-Local": "0" * 32})
+    assert st == 200 and run.closing
+
+
+def test_gone_from_a_web_page_is_refused(srv, run):
+    run.seen(PAGE)
+    for h in ({"Origin": "http://evil.example"}, {"Host": "evil.example"}):
+        r, _ = srv.req("POST", "/local/gone", json.dumps({"page": PAGE}).encode(), dict({"Content-Type": "application/json"}, **h))
+        assert r.status == 403 and not run.closing, h
 
 
 def test_closing_answers_only_this_window(srv, run):

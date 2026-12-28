@@ -106,6 +106,17 @@ class Stick:
         with open(p, encoding="utf-8", errors="replace") as f:
             return f.read()
 
+    def no_windows(self):
+        """Windows that the installed Ferry of the steps before left open."""
+        n, end = 0, time.monotonic() + 30
+        while self.window():
+            if time.monotonic() > end:
+                fail("a Ferry window doesn't close")
+            self.close_window()
+            time.sleep(1)
+            n += 1
+        return n
+
     def close_window(self):
         self.wins.u.PostMessageW(self.window(), 0x0010, 0, 0)       # WM_CLOSE: the X
 
@@ -116,8 +127,8 @@ class Stick:
 
 
 def snapshot(folder):
-    """Every file and folder below, junctions not followed. The size and time come with the listing: asking for each file
-    (os.stat) took over 10 minutes in the runner's profile."""
+    """Every file and folder below, junctions not followed. The size and time come with the listing (seconds);
+    os.walk with os.stat of each file hadn't ended after 13 minutes in the runner's profile."""
     out, todo = {}, [folder]
     while todo:
         try:
@@ -201,6 +212,8 @@ def visit(stick, inbox, work, print_png):
         print_png("pc-window/" + name, png)
     if ws.js("document.getElementById('drive_run_box').hidden"):
         fail("the two lines aren't shown")
+    ws.js("location.href = 'about:blank'")       # it goes as a page does; Browser.close would end it without a word
+    W.wait(lambda: "/local/gone" in stick.log(), 20, "the second page's goodbye")
     try:
         ws.call("Browser.close")
     except Exception:
@@ -324,9 +337,7 @@ def already(stick, work):
             own[0].wait(15)
         except subprocess.TimeoutExpired:
             own[0].kill()
-        while stick.window():
-            stick.close_window()
-            time.sleep(1)
+        stick.no_windows()
 
 
 def check(work, disk, print_png):
@@ -348,6 +359,7 @@ def check(work, disk, print_png):
     stick = Stick(disk, W.Windows())
     faulthandler.dump_traceback_later(480, exit=True)       # where it hangs, before the job's own limit hides it
     try:
+        note("%d windows from before closed: Ferry's is Edge's only one now" % stick.no_windows())
         visit(stick, inbox, work, print_png)
         pulled(stick, inbox)
         read_only(stick)

@@ -27,9 +27,10 @@ TOKEN_HEADER = "X-Ferry-Local"
 STATIC = {"/local/app.js": ("app.js", "text/javascript; charset=utf-8"),
           "/local/style.css": ("style.css", "text/css; charset=utf-8")}
 GET_ROUTES = {"/local/", "/local/status", "/local/folders", "/local/drive/list"} | set(STATIC) | local_peer.GET_ROUTES
-POST_NO_TOKEN = {"/local/open", "/local/quit"}            # M202/M248: loopback + Host + Origin rules only
+POST_NO_TOKEN = {"/local/open", "/local/quit",            # M202/M248: loopback + Host + Origin rules only
+                 "/local/gone"}                           # 2.3 Ph60: also a window left over from an earlier start says goodbye
 POST_TOKEN = {"/local/settings", "/local/folder", "/local/zip-logs", "/local/open-folder", "/local/check-network",
-              "/local/restart", "/local/setup-done", "/local/old-ferry", "/local/gone",       # gone: 2.3 Ph60
+              "/local/restart", "/local/setup-done", "/local/old-ferry",
               "/local/check-updates", "/local/install-update", "/local/drive/copy"} | local_peer.POST_ROUTES     # Ph31 (design §9.3); 2.3 Ph40
 BODY_MAX = 4096
 RECENT_MAX = 20

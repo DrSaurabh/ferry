@@ -108,7 +108,7 @@
   function sign() { return get("/local/status?page=" + pageId); }
   window.addEventListener("pagehide", function () {
     if (!portable) return;
-    fetch("/local/gone", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", "X-Ferry-Local": TOKEN },
+    fetch("/local/gone", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },     // no token: it may be another start's
       body: JSON.stringify({ page: pageId }) }).catch(function () { });
   });
   window.addEventListener("pageshow", function (e) { if (e.persisted) pageId = newId(); });     // back after all: a new one
