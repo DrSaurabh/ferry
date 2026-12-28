@@ -99,6 +99,8 @@ def _error(status: int, body: bytes) -> PeerError:
         reason = "no_access"
     elif 400 <= status < 500:
         reason = "refused"
+    elif status == 500 and j.get("result") == "error":      # the PC took the bytes but its disk or folder didn't
+        reason = "not_saved"
     else:                                                   # also every 3xx: a redirect is never followed
         reason = "bad_reply"
     return PeerError(reason, detail, text, status)

@@ -210,7 +210,7 @@ def _read_json(handler, limit: int):
         raise FsError(400, "bad_request", "That request isn't right.")
     try:
         req = json.loads(body.decode("utf-8"))
-    except (ValueError, UnicodeDecodeError):
+    except (ValueError, UnicodeDecodeError, RecursionError):
         raise FsError(400, "bad_request", "That request isn't right.")
     if not isinstance(req, dict):
         raise FsError(400, "bad_request", "That request isn't right.")
@@ -225,7 +225,7 @@ def mkdir(handler, sanitize) -> None:
     try:
         req = _read_json(handler, MKDIR_MAX_BODY)
         root, parts, name = req.get("root"), req.get("parts", []), req.get("name")
-        if not isinstance(root, str) or not isinstance(parts, list):
+        if not isinstance(root, str) or not isinstance(parts, list) or not all(isinstance(p, str) for p in parts):
             raise FsError(400, "bad_request", "That request isn't right.")
         parent = g.check_dest(root, parts)
         if not isinstance(name, str) or not fsguard.part_syntax_ok(name) or sanitize(name, parent) != name:

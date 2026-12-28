@@ -108,6 +108,14 @@ def test_program(fs, monkeypatch):
     assert reason(fs, local("Q:\\tool.ps1")) == "program"
 
 
+def test_a_folder_named_like_an_ending_is_no_program(fs):
+    """CO307: only what stands after a dot is an ending."""
+    for n in ("py", "reg", "com", "lnk", "url"):
+        (fs.root / "Photos" / n).mkdir()
+        st, j = ask(fs, local("T:\\Photos\\" + n))
+        assert (st, j["target"]["parts"], j["target"]["kind"]) == (200, ["Photos", n], "folder"), j
+
+
 def test_no_other_letter_turns_into_a_program(fs):
     """Letters that only some ways of ignoring case take for s or k: the ending was judged, so the match must be the same."""
     (fs.root / "Docs" / "x.scr").write_bytes(b"MZ")

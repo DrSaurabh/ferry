@@ -93,7 +93,7 @@ def test_double_click_opens_and_menu_actions():
 def test_quit_asks_only_while_busy():
     t, api, log, done, lines = make(busy=True, rets={"MessageBoxW": 7})       # IDNO
     t.command(tray.CMD_QUIT)
-    assert done == [] and calls(log, "MessageBoxW")[0][2] == "A phone is sending — quit anyway?"
+    assert done == [] and calls(log, "MessageBoxW")[0][2] == "Something is still being copied or sent. Quit anyway?"
     assert lines[-1] == "tray action=quit result=cancelled busy=yes"
     api.user32.MessageBoxW.ret = tray.IDYES
     t.command(tray.CMD_QUIT)

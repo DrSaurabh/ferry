@@ -47,7 +47,7 @@ CMD_OPEN, CMD_INBOX, CMD_UPDATES, CMD_QUIT = 1001, 1002, 1003, 1009
 MENU = [(CMD_OPEN, "Open Ferry"), (CMD_INBOX, "Open received folder"), (CMD_UPDATES, "Check for updates"),
         (None, None), (CMD_QUIT, "Quit Ferry")]
 TIP_READY = "Ferry — ready"
-QUIT_BUSY_TEXT = "A phone is sending — quit anyway?"
+QUIT_BUSY_TEXT = "Something is still being copied or sent. Quit anyway?"
 
 
 class POINT(ctypes.Structure):

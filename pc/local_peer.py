@@ -36,7 +36,7 @@ GUARDED = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sand
 RX_BATCH = re.compile(r"[0-9A-Za-z]{1,16};[0-9]{1,7};[0-9]{1,7}")
 BUSY_HERE = "Ferry is already sending to this device, or saving from it."
 # the other files of this send would fail the same way
-STOP = ("gone", "busy", "closed", "wrong_device", "disk_full", "no_access", "cancelled")
+STOP = ("gone", "busy", "closed", "wrong_device", "disk_full", "not_saved", "no_access", "cancelled")
 
 
 def message(e: peer.PeerError, name: str, type_: str) -> str:
@@ -52,6 +52,8 @@ def message(e: peer.PeerError, name: str, type_: str) -> str:
         return "It didn't arrive intact, so it wasn't kept."
     if r == "disk_full":
         return "%s is full." % name
+    if r == "not_saved":
+        return "%s couldn't save the file. Check the folder Ferry saves to there, then try again." % name
     if r == "no_access":
         return "That %s doesn't allow Ferry to save files." % {"tv": "TV", "pc": "PC"}.get(type_, "phone")
     if r == "source":

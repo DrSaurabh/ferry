@@ -3302,7 +3302,7 @@ class FerryHandler(BaseHTTPRequestHandler):
         bad = {"result": "error", "message": "bad check-batch request"}
         try:
             req = json.loads(body.decode("utf-8"))
-        except (ValueError, UnicodeDecodeError):
+        except (ValueError, UnicodeDecodeError, RecursionError):
             return self.send_json(400, bad)
         files = req.get("files") if isinstance(req, dict) else None
         if not isinstance(files, list) or len(files) > CHECK_BATCH_MAX_ITEMS:

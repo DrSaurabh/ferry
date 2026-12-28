@@ -166,7 +166,7 @@ def test_limits_and_errors(srv):
     for raw in (b"not json", b"[]", b'{"files": 3}', b'{"files": [{"name": "", "size": 1}]}',
                 b'{"files": [{"name": "a", "size": -1}]}', b'{"files": [{"name": "a", "size": "5"}]}',
                 b'{"files": [{"name": "a", "size": 5, "mtime": "x"}]}', b'{"files": [{"name": "a", "size": true}]}',
-                b'{"files": ["a"]}', b"\xff\xfe"):
+                b'{"files": ["a"]}', b"\xff\xfe", b"[" * 200000):                      # the last: CO312, too deep
         st, j = batch(srv, [], raw=raw)
         assert st == 400, raw
     r, d = srv.req("GET", "/api/v1/check-batch")

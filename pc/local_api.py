@@ -205,7 +205,7 @@ class LocalWindow:
         raw = h.rfile.read(n)
         try:
             data = json.loads(raw.decode("utf-8")) if raw.strip() else {}
-        except (ValueError, UnicodeDecodeError):
+        except (ValueError, UnicodeDecodeError, RecursionError):
             h.send_json(400, {"result": "error", "message": "bad request"})
             return None
         if not isinstance(data, dict):

@@ -214,6 +214,12 @@ def test_mkdir_refused_parent(fsrv, parts, tmp_path):
     assert not (fsrv.root / "Blocked" / "new").exists() and not (fsrv.root / "Users" / "bob" / "new").exists()
 
 
+@pytest.mark.parametrize("body", [{"root": ["T"], "parts": [], "name": "n"}, {"root": "T", "parts": [["Photos"]], "name": "n"},
+                                  {"root": "T", "parts": [{}], "name": "n"}, {"root": "T", "parts": [1], "name": "n"}])
+def test_mkdir_malformed_places_are_400(fsrv, body):
+    assert mkdir(fsrv, body)[0] == 400                                       # CO312
+
+
 def test_mkdir_name_of_existing_file(fsrv):
     st, j = mkdir(fsrv, {"root": "T", "parts": ["Docs"], "name": "notes.txt"})
     assert st == 409 and j["reason"] == "bad_name"

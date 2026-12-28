@@ -266,6 +266,23 @@ def test_result_is_in_the_list_before_the_page_has_sent_everything(pair, monkeyp
     s.close()
 
 
+def test_a_pc_that_cannot_save_says_so_and_the_send_stops(pair):
+    """CS305: its folder is a plain file now; that is no question of versions."""
+    one, two = pair
+    found(one)
+    os.rmdir(str(two.inbox))
+    with open(str(two.inbox), "wb") as f:
+        f.write(b"x")
+    st, j = send(one)
+    assert st == 409 and j["reason"] == "not_saved" and j["stop"] is True and j["retry"] is False
+    assert j["message"] == "Study couldn't save the file. Check the folder Ferry saves to there, then try again."
+
+
+def test_malformed_save_list_is_refused(pair):
+    one, _ = pair                                                            # CO312
+    assert one.json("POST", "/local/peer/save", b"[" * 100000, tok(one))[0] == 400
+
+
 def test_page_is_asked_to_post_a_broken_off_file_again(pair, monkeypatch):
     one, two = pair
     found(one)

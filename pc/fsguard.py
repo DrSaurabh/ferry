@@ -588,7 +588,7 @@ class FsGuard:
             wanted = self.check_parts(rest[:-1].split("\\") if rest.endswith("\\") else rest.split("\\") if rest else [])
         except FsError:                                                  # "..", ":", "/", an empty part, too long …
             raise not_followed("unreadable")
-        ext = "." + wanted[-1].lower().rpartition(".")[2] if wanted else ""
+        ext = "." + wanted[-1].lower().rpartition(".")[2] if wanted and "." in wanted[-1] else ""   # a folder "py" is none
         if ext in PROGRAM_EXT:                                           # .lnk and .url are in it, too
             raise not_followed({".lnk": "chain", ".url": "web"}.get(ext, "program"))
         try:
