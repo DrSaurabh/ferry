@@ -78,12 +78,10 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 
 **Gaps, honestly:**
 
-| Clause | Not shown |
-|---|---|
-| 1 to 5 | everything between two **real** devices; our own Python program or the app itself is always one of the two sides (plan §4.3) |
-| 1 | the flipped byte from the TV **to a PC or another TV** (from the TV to a phone it is; the engine is the same) |
-| 2 | two waiting queues, and Android stopping the service while something is in line: JVM tests only (`ph49a.md`). A send that stood in line for ever (`ph60.md`) lost and misdirected nothing, but didn't arrive: branch `sendruns` |
-| 3 | the date and place of photos on Android 12, 13 and 17 (no CI job) |
-| 5 | a real pen drive pulled out (a virtual disk was); a stick without power |
-| 7 | vivo's own trash question; Android 12, 13 and 17 |
-| 8 | a real foreign network; the tests use made-up addresses |
+- Clause 1 to 5: everything between two **real** devices; our own Python program or the app itself is always one of the two sides (plan §4.3)
+- Clause 1: the flipped byte from the TV **to a PC or another TV** (from the TV to a phone it is; the engine is the same)
+- Clause 2: two waiting queues, and Android stopping the service while something is in line: JVM tests only (`ph49a.md`). A send that stood in line for ever (`ph60.md`) lost and misdirected nothing, but didn't arrive: branch `sendruns`
+- Clause 3: the date and location of photos on Android 12, 13 and 17 (no CI job)
+- Clause 5: a real pen drive pulled out (a virtual disk was); a stick without power
+- Clause 7: vivo's own trash question; Android 12, 13 and 17
+- Clause 8: a real foreign network; the tests use made-up addresses
