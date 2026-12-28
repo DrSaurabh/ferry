@@ -277,7 +277,45 @@ def fs_tree(dest, photos=600):
                          ("Paper", "T:\\Documents\\report.pdf"), ("Start me", "T:\\x.exe"), ("Stick", "E:\\x")):
         write("Documents/Links/%s.lnk" % name, lnk_maker().local(target))
     write("Documents/Links/Web page.url", b"[InternetShortcut]\r\nURL=http://example.invalid/\r\n")
+    # 2.3 Ph57: what the phone's reader opens, in a folder of its own (PhonePreviewTest, PhoneReaderTest)
+    write("Documents/Reader/Long book.epub", long_book())
+    write("Documents/Reader/Long notes.txt", "".join("Line %d of the notes: the ferry leaves at dawn.\n" % n for n in range(1, 3001)).encode())
+    write("Documents/Reader/Damaged.pdf", b"%PDF-1.4\nnothing else\n")
+    write("Documents/Reader/Page.html", b"<html><body>Hello</body></html>")
     return dest
+
+
+def long_book():
+    """2.3 Ph57: three chapters of invented text with names, and a fourth that is one large link to the first."""
+    import io
+    import zipfile
+    words = "the ferry crosses a quiet river before dawn and every lamp along the pier answers with its own small light".split()
+
+    def para(seed, n):
+        return " ".join(words[(seed * 7 + k * (3 + seed % 5)) % len(words)] for k in range(n)).capitalize() + "."
+    chapters = {}
+    for c in range(1, 4):
+        chapters["c%d" % c] = "<h1>Crossing %d</h1>" % c + "".join("<p>%s</p>" % para(c * 100 + p, 60) for p in range(30))
+    chapters["c4"] = '<p><a href="c1.xhtml">%s</a></p>' % para(9, 700)
+    names = {"c1": "The pier", "c2": "The river", "c3": "The other side", "c4": "Links"}
+    opf = ('<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata '
+           'xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>The quiet river</dc:title></metadata><manifest>'
+           + "".join('<item id="%s" href="%s.xhtml" media-type="application/xhtml+xml"/>' % (c, c) for c in chapters)
+           + '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/></manifest><spine>'
+           + "".join('<itemref idref="%s"/>' % c for c in chapters) + "</spine></package>")
+    nav = ('<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol>'
+           + "".join('<li><a href="%s.xhtml">%s</a></li>' % (c, names[c]) for c in chapters) + "</ol></nav></body></html>")
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(zipfile.ZipInfo("mimetype"), "application/epub+zip")
+        z.writestr("META-INF/container.xml", '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:'
+                   'tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book.opf" media-type="application/'
+                   'oebps-package+xml"/></rootfiles></container>')
+        z.writestr("book.opf", opf)
+        z.writestr("nav.xhtml", nav)
+        for c, body in chapters.items():
+            z.writestr(c + ".xhtml", '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>%s</title></head><body>%s</body></html>' % (names[c], body))
+    return b.getvalue()
 
 
 def lnk_maker():

@@ -78,9 +78,10 @@ class ShortcutTest {
             d.pressBack()
             SendHelpers.waitUntil("closed", 10_000) { !PreviewProbe.open }
             here(sc)
-            tapRow("Paper") { PcProbe.sheetFor == "report.pdf" }
+            tapRow("Paper") { app.ferry.ui.reader.phone.PhoneReaderProbe.name == "report.pdf" } // 2.3 Ph57: the reader
+            SendHelpers.waitUntil("shown", 30_000) { app.ferry.ui.reader.phone.PhoneReaderProbe.ready }
             d.pressBack()
-            SendHelpers.waitUntil("sheet closed", 10_000) { PcProbe.sheetFor == null }
+            SendHelpers.waitUntil("reader closed", 10_000) { app.ferry.ui.reader.phone.PhoneReaderProbe.name == null }
             here(sc)
 
             // ---- refused, with the reason

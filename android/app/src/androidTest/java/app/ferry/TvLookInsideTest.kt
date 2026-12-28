@@ -175,7 +175,7 @@ class TvLookInsideTest {
             SendHelpers.waitConnected()
             val t = TvHelpers(sc)
             val phone = PhoneRemote(t)
-            t.waitFocus("a card focused", 20_000) { t.current != null }
+            t.waitFocus("the PC focused", 20_000) { t.current == RowFocus("pc", 0) }
             fun at(name: String) {
                 sc.onActivity {
                     TvExplorer.focusKey = "item:$name"
@@ -189,11 +189,10 @@ class TvLookInsideTest {
                 listed(links)
                 focus(name, "item:$name")
             }
-            sc.onActivity { a ->
-                TvExplorer.reset()
-                a.nav!!.push(Screen.TvExplorer)
-            }
-            SendHelpers.waitUntil("places", 20_000) { TvExplorerProbe.roots != null }
+            val conn = AppGraph.connection.state.value as ConnectionState.Connected
+            phone.key("ok") // the first card is the PC in use, whatever was looked into before
+            SendHelpers.waitUntil("the PC's places", 20_000) { t.screen() == Screen.TvExplorer && TvLook.other.value == null && TvExplorerProbe.roots?.any { it.id == "T" } == true }
+            assertEquals("PC-F", conn.api.base, HostPort.parse(Probe.arg("pcF", "10.0.2.2:18771")))
 
             // ---- to a folder: Back is the folder of the shortcut, on the shortcut
             at("Summer.lnk")

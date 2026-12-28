@@ -21,6 +21,8 @@ sealed interface Screen {
     object PcRoot : Screen
     /** 2.2 PC tab: one folder; the tab's stack is the folder path (Back = up one folder). [device] (2.3) = a phone or TV; null = the PC in use. */
     data class PcFolder(val loc: app.ferry.core.fs.FsLoc, val device: app.ferry.core.device.DeviceKey? = null) : Screen
+    /** 2.3 (Ph57, design §8.7): the phone's reader, over the bottom bar. */
+    data class Reader(val doc: app.ferry.core.reader.DocRef) : Screen
     data class Picker(val mode: app.ferry.media.PickerMode) : Screen
     /** The phone controller (Ph18, design §2, M21): the one TV screen (Browse, remote pad, what the TV shows). */
     object Controller : Screen
@@ -82,6 +84,7 @@ val Screen.logName: String
         Screen.Received -> "received"
         Screen.PcRoot -> "pc"
         is Screen.PcFolder -> "pc_folder"
+        is Screen.Reader -> "reader"
         is Screen.Picker -> "picker_" + mode.name.lowercase(java.util.Locale.US)
         Screen.Controller -> "controller"
         Screen.TvHome -> "tv_home"

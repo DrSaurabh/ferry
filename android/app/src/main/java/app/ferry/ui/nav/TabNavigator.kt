@@ -60,8 +60,8 @@ class TabNavigator(
         if (open) layer = tab else if (layer == tab) layer = null
     }
 
-    /** Welcome / setup, Transfer and the full-screen layers (the preview overlay) hide the bottom bar (design §2.1). */
-    val barVisible: Boolean get() = screen.let { it != Screen.Welcome && it != Screen.Transfer } && layer != current
+    /** Welcome / setup, Transfer, the reader and the full-screen layers (the preview overlay) hide the bottom bar (design §2.1). */
+    val barVisible: Boolean get() = screen.let { it != Screen.Welcome && it != Screen.Transfer && it !is Screen.Reader } && layer != current
 
     /**
      * The bottom bar (or a notification) selects [tab]. Tapping the current tab again goes back to its root
@@ -121,7 +121,7 @@ class TabNavigator(
 
         /** The tab a screen opened from a notification belongs to (`open = fromPc | remote`). */
         fun tabOf(s: Screen): Tab = when (s) {
-            Screen.FromPc, Screen.Received, Screen.PcRoot, is Screen.PcFolder -> Tab.Pc
+            Screen.FromPc, Screen.Received, Screen.PcRoot, is Screen.PcFolder, is Screen.Reader -> Tab.Pc
             Screen.Controller -> Tab.Tv
             Screen.More, Screen.Settings, Screen.About, Screen.SetupDevice -> Tab.More
             else -> Tab.Send

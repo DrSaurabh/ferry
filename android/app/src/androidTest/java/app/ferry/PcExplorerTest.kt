@@ -134,13 +134,16 @@ class PcExplorerTest {
             d.wait(Until.findObject(By.clazz("android.widget.EditText")), 5_000)!!.text = "report"
             SendHelpers.tapUntil("search go 2", By.desc(go), UiSelector().description(go)) { PcProbe.searchHits?.size == 1 }
             SendHelpers.waitUntil("report hit", 15_000) { PcProbe.searchHits == listOf(listOf("Documents", "report.pdf")) }
-            SendHelpers.tap("report.pdf")
-            SendHelpers.waitUntil("action sheet", 10_000) { PcProbe.sheetFor == "report.pdf" }
+            PhoneNav.openSheet("report.pdf") // 2.3 Ph57: a tap shows the file, the sheet is behind ⋮
             SendHelpers.settle()
             Shots.take("pc-sheet")
             assertFalse("no zip action (M238)", d.hasObject(By.textContains("zip")))
             d.pressBack() // the sheet closes (the safe answer)
             SendHelpers.waitUntil("sheet closed", 10_000) { PcProbe.sheetFor == null }
+            SendHelpers.tapUntil("report.pdf", By.text("report.pdf"), UiSelector().text("report.pdf")) { app.ferry.ui.reader.phone.PhoneReaderProbe.name == "report.pdf" }
+            SendHelpers.waitUntil("the PDF", 30_000) { app.ferry.ui.reader.phone.PhoneReaderProbe.ready }
+            d.pressBack() // back to the search as it was
+            SendHelpers.waitText("report.pdf")
             d.pressBack() // the search closes
             SendHelpers.waitUntil("search closed", 10_000) { !SendHelpers.hasFresh(By.clazz("android.widget.EditText")) }
             assertEquals(Screen.PcFolder(t), PhoneNav.screen(sc))

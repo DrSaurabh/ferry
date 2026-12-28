@@ -22,6 +22,9 @@ class PcFolderStatesTest {
         assertEquals("aaaaaaaaaaaaaaaa", s.pc(den))
         val a = s.of(loc, stack)
         a.selected = setOf("x.jpg")
+        s.keep(loc, true, 90 to 7) // 2.3 Ph57
+        assertEquals(90 to 7, s.place(loc, true))
+        assertEquals("another folder starts at its top", 0 to 0, s.place(loc.child("y"), true))
         assertEquals("away for a moment", den.key, s.pc(null))
         assertSame(a, s.of(loc, stack))
         assertEquals("renamed", den.key, s.pc(den.copy(name = "Study")))
@@ -29,6 +32,7 @@ class PcFolderStatesTest {
         assertEquals("another PC, though it has the same name", "bbbbbbbbbbbbbbbb", s.pc(DeviceKey("bbbbbbbbbbbbbbbb", "Den")))
         val b = s.of(loc, stack)
         assertNotSame("the other PC's folder starts clean", a, b)
+        assertEquals("and at its top", 0 to 0, s.place(loc, true))
         assertEquals(emptySet<String>(), b.selected)
         assertNotSame("left with Back", b, s.apply { of(FsLoc("T"), listOf(Screen.PcRoot)) }.of(loc, stack))
     }

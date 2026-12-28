@@ -34,6 +34,20 @@ class PdfViewportMathTest {
         assertEquals("the same picture", v.s / 2, h.s, eps)
     }
 
+    @Test fun thePhoneDrawsOnlyWhereThePageIs() { // 2.3 Ph57
+        val c = PdfViewportMath.cut(1080f, 2200f, 595f, 842f, 1f, 0f, 0f)
+        assertEquals(1080, c.v.bitmapW)
+        assertEquals(1529f, c.v.bitmapH.toFloat(), 1f)
+        assertEquals("in the middle", (2200 - 1528) / 2f, c.top.toFloat(), 1f)
+        assertEquals(0, c.left)
+        assertEquals("the page's top left corner is the picture's", 0f, c.v.ty, 1f)
+        val z = PdfViewportMath.cut(1080f, 2200f, 595f, 842f, 2.5f, 300f, -500f)
+        assertEquals("never more than the view", listOf(1080, 2200), listOf(z.v.bitmapW, z.v.bitmapH))
+        assertEquals(1080f / 595f * 2.5f, z.v.s, eps)
+        assertEquals(540f + 300f, z.v.tx + 595f * z.v.s / 2f + z.left, eps)
+        assertEquals(1100f - 500f, z.v.ty + 842f * z.v.s / 2f + z.top, eps)
+    }
+
     @Test fun bitmapCappedOn4kView() {
         val v = PdfViewportMath.viewport(3840f, 2160f, 595f, 842f, 1f, 0f, 0f)
         assertEquals(1920, v.bitmapW)

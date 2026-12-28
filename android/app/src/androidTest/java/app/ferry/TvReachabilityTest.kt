@@ -137,9 +137,10 @@ class TvReachabilityTest {
                 SendHelpers.waitUntil("the devices", 10_000) { c.phone.top() == "tv_send" && OverlayHost.focusedButton == "tv_send.device" }
             },
             backDone = { c -> onHome(c) && app.ferry.ui.tv.TvSend.bar.value == null && c.t.current?.row == "phones" },
-            leave = {
+            leave = { c ->
                 app.ferry.core.cast.ReceivedFiles.dir(Probe.context.filesDir).deleteRecursively()
                 app.ferry.ui.tv.TvCopy.kept.value++
+                SendHelpers.waitUntil("the card is gone, the focus on another one", 10_000) { app.ferry.ui.tv.TvSend.focused == null && c.t.current?.row.let { r -> r != null && r != "phones" } }
             },
         ),
         Row(

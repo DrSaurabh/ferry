@@ -6,6 +6,7 @@ import android.content.res.Resources
 import androidx.core.content.ContextCompat
 import app.ferry.core.device.DeviceKey
 import app.ferry.AppGraph
+import app.ferry.core.files.FileTypes
 import app.ferry.R
 import app.ferry.core.FerryJson
 import app.ferry.core.download.DownloadStatus
@@ -89,6 +90,14 @@ object PcExplorer {
 
     fun opened(loc: FsLoc, kind: String) =
         AppGraph.event("fs.open", "root" to loc.root, "depth" to loc.parts.size, "kind" to kind, "result" to "ok")
+
+    /** 2.3 (design §9): what a tap opens. The ending decides; a photo or video whose name has none is what its device says. */
+    fun shows(e: FsEntry): FileTypes.Open {
+        val t = FileTypes.of(e.name)
+        return if (t != FileTypes.Open.Sheet || !e.isMedia) t else if (e.kind == FsKind.VIDEO) FileTypes.Open.Video else FileTypes.Open.Photo
+    }
+
+    fun isMedia(e: FsEntry): Boolean = !e.isFolder && !e.isShortcut && shows(e).let { it == FileTypes.Open.Photo || it == FileTypes.Open.Video }
 
     /** The download row of a file of [device] (its id is stable per place there, [Downloads.fsId]). */
     fun outFile(api: FerryApi, device: DeviceKey, loc: FsLoc, e: FsEntry) =

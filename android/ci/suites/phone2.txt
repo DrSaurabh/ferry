@@ -26,6 +26,10 @@ app.ferry.PreviewResumeTest | |
 # 2.3 Ph51 (B4, D1, H247): the tab Devices looks into PC-P; shortcuts of PC-F are followed or say why not.
 app.ferry.LookInsideTest | peer_start --test-note=own_files_only | peer_start
 app.ferry.ShortcutTest | |
+# 2.3 Ph57 (D3, E1, H245): a tap shows the file: copied, checked, kept in the cache; wrong checksums twice; Back while it is being
+# checked (PC-P answers late); then books, text and PDF in the phone's reader (PC-F).
+app.ferry.PhonePreviewTest | peer_start --test-slow-hash=8 | peer_start
+app.ferry.PhoneReaderTest | |
 # 2.3 Ph52 (rule 0, design §7): Delete from this phone, with Android's own question and trash, against PC-X (delete_pc.py), whose
 # files change while the phone checks them; 1500 photos of the shell. Then with selected photos only; then where no button may be.
 app.ferry.DeleteOriginalsTest | delete_pc; push_photos Del 30 del; push_photos Many 1500 many | all_files default

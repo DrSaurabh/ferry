@@ -210,6 +210,7 @@ fun PreviewOverlay(
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 continuedMs = null // no picture, so nothing was continued (rule 5)
+                AppGraph.event("preview", "event" to "failed", "kind" to "video", "reason" to error.errorCodeName)
             }
         }
         player.addListener(listener)

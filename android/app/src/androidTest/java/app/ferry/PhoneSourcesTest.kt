@@ -69,6 +69,13 @@ class PhoneSourcesTest {
     }
 
     private fun entries(vararg parts: String) = source.list(parts.toList(), FsSort.Name, 0, 500).entries
+    /** Every photo, page by page: on a second attempt the emulator still has the 1,500 photos of a later class. */
+    private fun all(): List<FsEntry> = buildList {
+        do {
+            val page = source.list(listOf("all"), FsSort.Name, size, 500).entries
+            addAll(page)
+        } while (page.size == 500)
+    }
     private fun album(name: String): FsEntry = entries().single { it.name == name }
     private fun read(vararg parts: String): ByteArray = source.open(parts.toList()).let { f -> f.source.openAt(0).use { it.readBytes() }.also { assertEquals(f.size, it.size.toLong()) } }
 
@@ -164,8 +171,8 @@ class PhoneSourcesTest {
     /** Clause 3: the location stays in; the bytes are the file's own. The photo is pushed by the suite and belongs to nobody. */
     @Test fun aPhotoWithItsLocationByteForByte() {
         val name = SendHelpers.gpsName
-        SendHelpers.waitUntil("$name in the list", 30_000) { entries("all").any { it.name == name } }
-        val e = entries("all").first { it.name == name }
+        SendHelpers.waitUntil("$name in the list", 30_000) { all().any { it.name == name } }
+        val e = all().first { it.name == name }
         assertNull(source.note())
         assertEquals(Probe.arg("gpsSha", ""), FreeNames.sha256(read("all", e.key!!).inputStream()))
     }

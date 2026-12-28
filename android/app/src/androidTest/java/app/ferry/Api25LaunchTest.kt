@@ -39,7 +39,14 @@ class Api25LaunchTest {
                 PhoneNav.screen(sc) is app.ferry.ui.nav.Screen.PcFolder
             }
             SendHelpers.waitText("report.pdf", 30_000)
+            // 2.3 Ph57 (adapted): a tap shows the file, here on Android 7.1, too; it is no download. The sheet is behind ⋮.
             SendHelpers.tap("report.pdf")
+            SendHelpers.waitUntil("the PDF is shown", 30_000) { app.ferry.ui.reader.phone.PhoneReaderProbe.ready }
+            SendHelpers.settle()
+            Shots.take("reader-android7")
+            SendHelpers.device.pressBack()
+            SendHelpers.waitUntil("the reader closed", 10_000) { app.ferry.ui.reader.phone.PhoneReaderProbe.name == null }
+            PhoneNav.openSheet("report.pdf")
             Thread.sleep(2_000)
             Probe.record("api25_downloads", AppGraph.downloads.state.value)
             assertTrue("a download started on API 25", AppGraph.downloads.state.value.isEmpty())

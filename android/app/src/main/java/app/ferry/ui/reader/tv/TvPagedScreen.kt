@@ -266,7 +266,7 @@ private fun TvPagedScreen(
 }
 
 /** The lines of the chapter list: the book's own, else "Chapter 1…n"; a text file has none. */
-private fun chapterLines(r: PagedReader): Int = when {
+internal fun chapterLines(r: PagedReader): Int = when {
     r.source.kind != PagedSource.BOOK -> 0
     r.source.toc.isEmpty() -> r.source.parts
     else -> r.source.toc.size

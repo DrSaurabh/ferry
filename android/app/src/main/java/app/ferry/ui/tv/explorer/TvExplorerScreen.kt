@@ -252,7 +252,7 @@ fun TvExplorerScreen(look: TvLooked, nav: Navigator) {
         AppGraph.event("card.ok", *kv.toTypedArray()) // B20: what one OK on a tile did
     }
 
-    fun opens(e: FsEntry, o: FileTypes.Open) = !e.isFolder && !e.isShortcut && FileTypes.of(e.name) == o
+    fun opens(e: FsEntry, o: FileTypes.Open) = !e.isFolder && !e.isShortcut && PcExplorer.shows(e) == o
 
     fun photo(a: FerryApi, dir: FsLoc, e: FsEntry) =
         TvPhoto(e.name, a.absoluteUrl(a.fsFileUrl(dir.child(e))), ResumeRule.key(e.name, e.size, e.mtimeMs), dateMs = e.mtimeMs)
@@ -262,7 +262,7 @@ fun TvExplorerScreen(look: TvLooked, nav: Navigator) {
         val target = dir.child(e)
         val url = a.absoluteUrl(a.fsFileUrl(target))
         val kind = FileTypes.kind(e.name)
-        when (val open = FileTypes.of(e.name)) {
+        when (val open = PcExplorer.shows(e)) {
             FileTypes.Open.Video -> {
                 val videos = entries.filter { opens(it, open) }
                 val list = videos.map { PlayItem(it.name, a.absoluteUrl(a.fsFileUrl(dir.child(it))), ResumeRule.key(it.name, it.size, it.mtimeMs)) }

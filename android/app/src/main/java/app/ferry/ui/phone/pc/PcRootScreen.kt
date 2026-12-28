@@ -29,6 +29,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import app.ferry.core.reader.DocRef
+import app.ferry.ui.theme.FerryTokens
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import app.ferry.AppGraph
 import app.ferry.R
 import app.ferry.core.download.DownloadStatus
@@ -86,6 +99,8 @@ fun PcRootScreen(nav: Navigator) {
             null
         }
     }
+    var docs by remember { mutableStateOf<List<DocRef>>(emptyList()) }
+    LaunchedEffect(Unit) { docs = withContext(Dispatchers.IO) { AppGraph.docs.list() } }
     val last = remember(now.key) { if (now.isPc) PcExplorer.lastFolder(now.key) else null }
     // Every download of this run (Save to phone and the 2.1 outbox list), newest id first.
     val saves = downloads.keys.filter { AppGraph.downloads.file(it) != null }.sortedDescending()
@@ -132,6 +147,15 @@ fun PcRootScreen(nav: Navigator) {
             }
         }
         LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // 2.3 (H245, Ph57): the documents whose copies are still here, whichever device they came from
+            if (docs.isNotEmpty()) {
+                item("reading-h") { Header(stringResource(R.string.continue_reading)) }
+                item("reading") {
+                    LazyRow(Modifier.fillMaxWidth().testTag("continue-reading"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(docs, key = { it.key.orEmpty() }) { d -> ReadingCard(d) { nav.push(Screen.Reader(d)) } }
+                    }
+                }
+            }
             // 2.3 (H245): what other devices sent to this phone, whichever device is looked into
             if (received.isNotEmpty()) item("received") {
                 FerryListRow(stringResource(R.string.received_title), Modifier.testTag("pc-received"), icon = R.drawable.ic_download,
@@ -197,6 +221,23 @@ fun PcRootScreen(nav: Navigator) {
     }
     installer.Overlay()
     DownloadsStep()
+}
+
+/** One document of **Continue reading**: icon, name, how far. */
+@Composable
+private fun ReadingCard(d: DocRef, onClick: () -> Unit) {
+    val at = remember(d.key) { d.key?.let { AppGraph.books.get(it) }?.percent ?: 0 }
+    Row(
+        Modifier.width(220.dp).heightIn(min = 64.dp).clip(FerryTokens.shapeM).background(MaterialTheme.colorScheme.surfaceContainer)
+            .clickable(onClick = onClickLogged("pc.continue_reading", onClick)).padding(12.dp).testTag("reading-" + d.name),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(painterResource(PcExplorer.icon(d.kind)), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column {
+            Text(d.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(R.string.reader_size, at), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 @Composable

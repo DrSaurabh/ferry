@@ -24,6 +24,14 @@ object PhoneNav {
         return s
     }
 
+    /** 2.3 Ph57: ⋮ on the row of [name] in a folder of another device: its sheet (a tap shows the file itself). */
+    fun openSheet(name: String) {
+        val more = ctx.getString(R.string.pc_row_more, name)
+        SendHelpers.tapUntil("⋮ of $name", androidx.test.uiautomator.By.desc(more), androidx.test.uiautomator.UiSelector().description(more)) {
+            app.ferry.ui.phone.pc.PcProbe.sheetFor == name
+        }
+    }
+
     fun waitScreen(sc: ActivityScenario<MainActivity>, want: Screen, what: String = "screen $want") =
         SendHelpers.waitUntil(what, 10_000) { screen(sc) == want }
 

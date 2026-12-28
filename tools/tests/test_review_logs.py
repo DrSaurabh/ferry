@@ -975,6 +975,15 @@ def test_book_rows_and_g15(tmp_path):
     assert any("book page couldn't be shown" in s.what and "renderer_gone" in s.what for s in sigs if s.rule == "G12"), sigs
 
 
+def test_ph57_a_file_that_cannot_be_shown(tmp_path):
+    """2.3 Ph57: `preview event=failed` is G12; opening and closing one, and turning its pages, is nothing."""
+    d = (Dev().at(1, "tap id=pc.file screen=pc_folder").at(2, "preview event=open kind=pdf").at(3, "preview event=failed kind=pdf reason=hash")
+         .at(9, "preview event=close kind=pdf").at(20, "preview event=open kind=book").at(21, "book event=open result=ok kind=book size=9000 chapters=3")
+         .at(30, "book event=goto pct=60 kind=book src=touch").at(40, "book event=close spine=0 pct=10 kind=book").at(41, "preview event=close kind=book"))
+    text, sigs = run(tmp_path, {"vivo (a3f9)": d}, [])
+    assert [s.rule for s in sigs] == ["G12"] and "a pdf couldn't be shown" in sigs[0].what and "hash" in sigs[0].what
+
+
 def test_ph55_reader_facts(tmp_path):
     """2.3 Ph55: the reader's WebView, a new text size and a chapter without pages are facts, no failures."""
     d = (Dev(layout="tv").at(1, "tap id=book_open screen=tv_book").at(2, "book event=open result=ok kind=book size=9000 chapters=3")

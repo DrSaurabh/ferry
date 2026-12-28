@@ -31,6 +31,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import app.ferry.ui.nav.Screen
+import app.ferry.core.reader.DocRef
 import app.ferry.AppGraph
 import app.ferry.R
 import app.ferry.core.files.FileTypes
@@ -50,8 +52,8 @@ import java.util.Locale
 
 /**
  * 2.3 (design §3.2): **Received**: the newest 100 files other devices sent: name, size, sender, folder. Photos and videos open
- * in the preview. Everything else is only listed: an arrived APK or program has nothing here that opens or installs it
- * (rule 0). Books, PDF and text join with the phone's reader (Ph57). Back closes it.
+ * in the preview, books, PDF and text in the reader (Ph57). Everything else is only listed: an arrived APK or program has
+ * nothing here that opens or installs it (rule 0). Back closes it.
  */
 @Composable
 fun ReceivedScreen(nav: Navigator, onLayer: (Boolean) -> Unit) {
@@ -83,6 +85,7 @@ fun ReceivedScreen(nav: Navigator, onLayer: (Boolean) -> Unit) {
                 itemsIndexed(items) { i, f ->
                     val missing = f.uri in gone
                     val opens = !missing && f.uri.isNotEmpty() && isMedia(f)
+                    val reads = !missing && f.uri.isNotEmpty() && isDoc(f)
                     val about = stringResource(R.string.received_row, Format.size(f.size), ReceiveText.from(ctx.resources, f.from), f.place)
                     FerryListRow(
                         f.name, Modifier.testTag("received-$i"),
@@ -95,7 +98,11 @@ fun ReceivedScreen(nav: Navigator, onLayer: (Boolean) -> Unit) {
                             FileTypes.Open.Book -> R.drawable.ic_menu_book
                             FileTypes.Open.Sheet -> R.drawable.ic_draft
                         },
-                        onClick = if (opens) onClickLogged("received.open") { preview = f } else null,
+                        onClick = when { // tap-id: received.open, received.read
+                            opens -> onClickLogged("received.open") { preview = f }
+                            reads -> onClickLogged("received.read") { nav.push(Screen.Reader(DocRef(f.name, f.size, f.atMs, uri = f.uri))) }
+                            else -> null
+                        },
                     )
                 }
             }
@@ -119,6 +126,8 @@ fun ReceivedScreen(nav: Navigator, onLayer: (Boolean) -> Unit) {
 }
 
 private fun isMedia(f: ReceivedItem) = FileTypes.of(f.name).let { it == FileTypes.Open.Photo || it == FileTypes.Open.Video }
+
+private fun isDoc(f: ReceivedItem) = FileTypes.of(f.name).let { it == FileTypes.Open.Pdf || it == FileTypes.Open.Text || it == FileTypes.Open.Book }
 
 private fun isThere(ctx: Context, f: ReceivedItem): Boolean = try {
     ctx.contentResolver.openFileDescriptor(Uri.parse(f.uri), "r")?.use { true } ?: false

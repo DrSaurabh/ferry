@@ -15,7 +15,7 @@ object ZoomMath {
     const val MIN = 1f
     const val MAX = 4f
 
-    fun clampScale(s: Float): Float = s.coerceIn(MIN, MAX)
+    fun clampScale(s: Float, max: Float = MAX): Float = s.coerceIn(MIN, max)
 
     fun stepUp(s: Float): Float = STEPS.firstOrNull { it > s + 0.01f } ?: MAX
     fun stepDown(s: Float): Float = STEPS.lastOrNull { it < s - 0.01f } ?: MIN
@@ -36,8 +36,8 @@ object ZoomMath {
     fun clamp(v: Float, limit: Float): Float = v.coerceIn(-limit, limit)
 }
 
-/** Compose state over [ZoomMath]: [scale], [offsetX], [offsetY] for a `graphicsLayer`. */
-class ZoomState {
+/** Compose state over [ZoomMath]: [scale], [offsetX], [offsetY] for a `graphicsLayer`. [max] = the largest zoom (2.3: 5× for a PDF on the phone). */
+class ZoomState(private val max: Float = ZoomMath.MAX) {
     var scale by mutableFloatStateOf(1f)
         private set
     var offsetX by mutableFloatStateOf(0f)
@@ -64,12 +64,12 @@ class ZoomState {
     }
 
     fun zoomBy(factor: Float) {
-        scale = ZoomMath.clampScale(scale * factor)
+        scale = ZoomMath.clampScale(scale * factor, max)
         clampOffsets()
     }
 
     fun zoomTo(s: Float) {
-        scale = ZoomMath.clampScale(s)
+        scale = ZoomMath.clampScale(s, max)
         clampOffsets()
     }
 
