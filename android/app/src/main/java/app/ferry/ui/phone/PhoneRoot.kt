@@ -141,6 +141,7 @@ private fun TabScreen(tabs: TabNavigator, nav: Navigator, s: Screen, castVm: Cas
         is Screen.PcFolder -> app.ferry.ui.phone.pc.PcFolderScreen(nav, s.loc, s.device, onLayer = { open -> tabs.setLayer(tabs.tabOfNav(nav), open) },
             onTv = { p -> toTv(tabs, castVm, TvPending.Open(p)) })
         is Screen.Reader -> app.ferry.ui.reader.phone.PhoneReaderScreen(nav, s.doc, onTv = { p -> toTv(tabs, castVm, TvPending.Open(p)) })
+        is Screen.Music -> app.ferry.ui.phone.preview.MusicPreview(nav, s.doc)
         Screen.More -> MoreScreen(nav)
         Screen.Controller -> app.ferry.ui.phone.controller.ControllerScreen(nav, castVm)
         is Screen.Picker -> app.ferry.ui.phone.send.SendScreen(

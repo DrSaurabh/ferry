@@ -283,7 +283,26 @@ def fs_tree(dest, photos=600):
     write("Documents/Reader/Read me.md", READ_ME.encode())   # 2.3 Ph59
     write("Documents/Reader/Damaged.pdf", b"%PDF-1.4\nnothing else\n")
     write("Documents/Reader/Page.html", b"<html><body>Hello</body></html>")
+    # 2.3 Ph59: sounds: a film's own sound under a music name (its picture is ignored), a WAV, words, and a list of addresses
+    os.makedirs(j(dest, "Documents", "Sounds"), exist_ok=True)
+    shutil.copyfile(j(OUT, "film-one.mp4"), j(dest, "Documents", "Sounds", "Long tone.m4a"))
+    write("Documents/Sounds/Short tone.wav", tone_wav(4))
+    write("Documents/Sounds/Only words.mp3", b"These are only words.\n" * 50)
+    write("Documents/Sounds/List.mp3", b"#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:5\n#EXTINF:5,\nhttp://127.0.0.1:18790/next.ts\n#EXT-X-ENDLIST\n")
     return dest
+
+
+def tone_wav(seconds, rate=16000):
+    import io
+    import math
+    import wave
+    b = io.BytesIO()
+    with wave.open(b, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(b"".join(int(6000 * math.sin(n * 440 * 2 * math.pi / rate)).to_bytes(2, "little", signed=True) for n in range(rate * seconds)))
+    return b.getvalue()
 
 
 # 2.3 Ph59: every kind of Markdown Ferry shows, and two things it only shows as text

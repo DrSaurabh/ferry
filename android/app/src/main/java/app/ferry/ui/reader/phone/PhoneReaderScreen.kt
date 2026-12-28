@@ -296,7 +296,7 @@ fun PhoneReaderScreen(nav: Navigator, doc: DocRef, onTv: (TvOpen.Plan) -> Unit) 
         }
 
         val bar = panel != ReaderPanel.None
-        if (bar || !shows) TopBar(
+        if (bar || !shows) ReaderTopBar(
             title = reader?.source?.title ?: doc.name,
             onBack = { nav.pop() },
             // the TV checks a document against its PC (B585)
@@ -309,6 +309,7 @@ fun PhoneReaderScreen(nav: Navigator, doc: DocRef, onTv: (TvOpen.Plan) -> Unit) 
                 PcExplorer.save(ctx, api, device, listOf(loc to FsEntry(doc.name, doc.kind, doc.size, doc.mtimeMs)))
             }) else null,
             status = saveText(doc),
+            modifier = Modifier.align(Alignment.TopCenter),
         )
         if (bar && shows) BottomBar(
             panel, { panel = it }, place, percent,
@@ -330,7 +331,7 @@ fun PhoneReaderScreen(nav: Navigator, doc: DocRef, onTv: (TvOpen.Plan) -> Unit) 
 
 /** The line of a "Save to phone" of this document, once there is one. */
 @Composable
-private fun saveText(doc: DocRef): String? {
+internal fun saveText(doc: DocRef): String? {
     val all by AppGraph.downloads.state.collectAsState()
     val id = Downloads.fsId(doc.device ?: return null, doc.loc ?: return null)
     val st = all[id]
@@ -375,9 +376,9 @@ private fun open(got: PhoneDocLoader.Got.Ok, gone: AtomicBoolean): Pair<Doc?, In
 }
 
 @Composable
-private fun BoxScope.TopBar(title: String, onBack: () -> Unit, onTv: (() -> Unit)?, onSave: (() -> Unit)?, status: String?) {
+internal fun ReaderTopBar(title: String, onBack: () -> Unit, onTv: (() -> Unit)?, onSave: (() -> Unit)?, status: String?, modifier: Modifier = Modifier) {
     Column(
-        Modifier.align(Alignment.TopCenter).fillMaxWidth().background(MaterialTheme.colorScheme.surface)
+        modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
             .pointerInput(Unit) { detectTapGestures { } } // a tap beside a button is none on the page
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).testTag("reader-top"),
     ) {

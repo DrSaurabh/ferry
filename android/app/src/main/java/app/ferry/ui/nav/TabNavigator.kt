@@ -62,7 +62,7 @@ class TabNavigator(
 
     /** Welcome / setup, Transfer, the reader, the guide and the full-screen layers (the preview overlay) hide the bottom bar (design §2.1). */
     val barVisible: Boolean get() = screen.let {
-        it != Screen.Welcome && it != Screen.Transfer && it !is Screen.Reader && it != Screen.Guide && it != Screen.GuideHelp
+        it != Screen.Welcome && it != Screen.Transfer && it !is Screen.Reader && it !is Screen.Music && it != Screen.Guide && it != Screen.GuideHelp
     } && layer != current
 
     /**
@@ -123,7 +123,7 @@ class TabNavigator(
 
         /** The tab a screen opened from a notification belongs to (`open = fromPc | remote`). */
         fun tabOf(s: Screen): Tab = when (s) {
-            Screen.FromPc, Screen.Received, Screen.PcRoot, is Screen.PcFolder, is Screen.Reader -> Tab.Pc
+            Screen.FromPc, Screen.Received, Screen.PcRoot, is Screen.PcFolder, is Screen.Reader, is Screen.Music -> Tab.Pc
             Screen.Controller -> Tab.Tv
             Screen.More, Screen.Settings, Screen.About, Screen.SetupDevice, Screen.Guide, Screen.GuideHelp -> Tab.More
             else -> Tab.Send

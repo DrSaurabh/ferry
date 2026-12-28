@@ -287,6 +287,7 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
             }
             FileTypes.Open.Pdf, FileTypes.Open.Text, FileTypes.Open.Book ->
                 nav.push(Screen.Reader(DocRef(e.name, e.size, e.mtimeMs, device, now.isPc, at)))
+            FileTypes.Open.Music -> nav.push(Screen.Music(DocRef(e.name, e.size, e.mtimeMs, device, now.isPc, at)))
             FileTypes.Open.Sheet -> openSheet(e, at)
         }
     }

@@ -283,7 +283,7 @@ fun TvExplorerScreen(look: TvLooked, nav: Navigator) {
                 nav.push(Screen.TvBook(e.name, url, fsLoc = target, size = e.size, mtimeMs = e.mtimeMs))
                 cardOk(kind, opened = "tv_book")
             }
-            FileTypes.Open.Sheet -> { // programs and other files are never opened on the TV
+            FileTypes.Open.Music, FileTypes.Open.Sheet -> { // music is the phone's (design §9); programs and other files are never opened on the TV
                 val m = ctx.getString(R.string.tv_doc_kinds)
                 message = m
                 TvExplorerProbe.message = m
