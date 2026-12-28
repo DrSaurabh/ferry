@@ -576,7 +576,7 @@ private fun PlaceRow(root: FsRoot, selected: Boolean, modifier: Modifier, onFocu
                 root.label,
                 style = MaterialTheme.typography.titleLarge,
                 color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
+                maxLines = 2, // "Photos and videos" of a phone
                 overflow = TextOverflow.Ellipsis,
             )
         }
