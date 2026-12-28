@@ -30,13 +30,13 @@ may not take one out. The coordinator reads this table at the checkpoints (plan 
 | 4 Same name → new name, never replaced, never mixed | unique temp file, one lock, reserved free name (D§3.2) | `FsServerTest`: 20 uploads at once, nothing mixed | 44 | android 51843146598 |
 | 4 Same name → new name, never replaced, never mixed | unique temp file, one lock, reserved free name (D§3.2) | `ReceiverContractTest`: same name with other content; 20 at once; 40 of one name | 46 | android 51867719877 |
 | 4 Same name → new name, never replaced, never mixed | unique temp file, one lock, reserved free name (D§3.2) | `ReceivedPlaceTest`, `TvShareTest`: the same cases against the TV's receiver | 53 | android 52163478247 |
-| 4 Same name → new name, never replaced, never mixed | unique temp file, one lock, reserved free name (D§3.2) | `test_portable.py`: from a pen drive, files that are in `Downloads\Phone` already stay as they are | 60 | |
+| 4 Same name → new name, never replaced, never mixed | unique temp file, one lock, reserved free name (D§3.2) | `test_portable.py`: from a pen drive, files that are in `Downloads\Phone` already stay as they are | 60 | pc 52265887185 |
 | 5 No partial files | pending rows, `.part` files, cleaned at start | `test_peer.py`: connection cut mid-file on the PC | 39 | pc 51860726555 |
 | 5 No partial files | pending rows, `.part` files, cleaned at start | `StreamRouteTest`: cut at 1 GB → `abort`; `FsServerTest`: cut at any point, a failing receiver | 44 | android 51843146598 |
 | 5 No partial files | pending rows, `.part` files, cleaned at start | `ReceiverContractTest`: cut; process ended between reserving and renaming | 46 | android 51867719877 |
 | 5 No partial files | pending rows, `.part` files, cleaned at start | `ReceivedPlaceTest`, `TvShareTest`: connection cut mid-file on the TV | 53 | android 52163478247 |
 | 5 No partial files | pending rows, `.part` files, cleaned at start | `test_drive.py`: drive pulled out leaves no half file under a real name | 43 | pc 51924716044 |
-| 5 No partial files | pending rows, `.part` files, cleaned at start | `test_portable.py`, `ci_win_portable.py`: Ferry on a drive that is quit or pulled out in mid-upload leaves no part file | 60 | |
+| 5 No partial files | pending rows, `.part` files, cleaned at start | `test_portable.py`, `ci_win_portable.py`: Ferry on a drive that is quit or pulled out in mid-upload leaves no part file | 60 | pc 52265887185 |
 | 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | `fs-contract.json`: no route that deletes, renames or writes, on the PC (`test_fs_contract.py`) | 36 | pc 51830450217 |
 | 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | `FsContractTest`: the same list against `FsRoutes` | 44 | android 51843146598 |
 | 6 No device deletes or changes files of another | no such route; the Downloads class is read-only | source test: only `DeleteOriginals.kt` may name `createTrashRequest` | 52 | android 52154440634 |

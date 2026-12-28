@@ -11,7 +11,8 @@ replaced only when its content is one that Ferry wrote there itself: ferry-drive
 else of the same name stops the copy. Nothing on the drive is ever deleted but Ferry's own two helpers, TMP and BROKEN.
 Every file is written as Ferry\\<TMP>, read back, compared and only then renamed, so a drive that is pulled out has no
 half file under a real name; the same copy again goes on where it stopped. ``app`` in ferry-drive.json is the pointer to
-the version to install or run (portable.py), written last; ``id`` is the drive's own, made once. Only Ferry's program is copied, by a list of names: never data\\, settings or logs.
+the version to install or run (portable.py), written last; ``id`` is the drive's own, made once. Only Ferry's program is
+copied, by a list of names: never data\\, settings or logs.
 """
 from __future__ import annotations
 
