@@ -24,7 +24,7 @@
     <string name="guide_room">Make room</string>
     <string name="guide_room_text">After a checked send you can move the photos to the phone\'s trash; nothing goes unless you tap.</string>
     <string name="guide_look">Look inside other devices</string>
-    <string name="guide_look_text">Open folders on a PC, phone or TV and save what you need; Ferry never changes anything there.</string>
+    <string name="guide_look_text">Open folders on a PC, phone or TV and save what you need; Ferry never changes anything there. The TV can look inside and send, too.</string>
     <string name="guide_play">Play on the TV</string>
     <string name="guide_play_text">Tap Play on TV and the video starts on the big screen.</string>
     <string name="guide_remote">Your phone is the remote</string>
