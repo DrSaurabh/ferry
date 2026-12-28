@@ -2809,6 +2809,8 @@ class FerryServer(ThreadingHTTPServer):
         for s in list(self._running):
             try:
                 s.shutdown(socket.SHUT_RDWR)
+                if IS_WIN:                                           # there a read that waits only wakes when the socket is closed
+                    socket.close(s.detach())
             except OSError:
                 pass
 
