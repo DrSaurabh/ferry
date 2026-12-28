@@ -44,8 +44,8 @@ sealed interface Screen {
     data class TvViewer(val photos: List<app.ferry.ui.tv.TvPhoto>, val start: Int, val slideshow: Boolean) : Screen
     /** TV document (Ph17b, T8): a PDF or text file; [url] absolute; [kind] = [PDF] | [TEXT]. */
     data class TvDoc(val name: String, val url: String, val kind: String) : Screen {
-        /** The URL path on the PC for the Continue row (2.3 Ph56; null: not a file of a PC). */
-        val path: String? get() = if (url.startsWith("file:")) null else app.ferry.player.ResumeRule.pathOf(url)
+        /** The URL path on the PC for the Continue row (2.3 Ph56; null: not a file of the PC in use). */
+        val path: String? get() = if (url.startsWith("file:") || app.ferry.ui.tv.TvLook.fromAnother(url)) null else app.ferry.player.ResumeRule.pathOf(url)
 
         companion object {
             const val PDF = "pdf"
@@ -70,7 +70,7 @@ sealed interface Screen {
         val name: String, val url: String, val key: String? = null, val fsLoc: app.ferry.core.fs.FsLoc? = null,
         val outboxId: Int? = null, val size: Long = -1, val mtimeMs: Long? = null, val cast: Boolean = false,
     ) : Screen {
-        val path: String? get() = if (cast) null else app.ferry.player.ResumeRule.pathOf(url)
+        val path: String? get() = if (cast || app.ferry.ui.tv.TvLook.fromAnother(url)) null else app.ferry.player.ResumeRule.pathOf(url)
     }
 }
 

@@ -153,12 +153,12 @@ object BookLoader {
         }
     }
 
-    /** S2: [hex] against the PC's own hash of the file at [loc] / outbox [oid]; no PC = [Verdict.Timeout]. */
+    /** S2: [hex] against the own hash of the PC (2.3: of the device the file comes from) of the file at [loc] / outbox [oid]; no PC = [Verdict.Timeout]. */
     suspend fun askPc(
         hex: String, name: String, size: Long, mtimeMs: Long?, kind: String, url: String,
         loc: app.ferry.core.fs.FsLoc?, oid: Int?, limitMs: Long = VerifiedDownload.waitLimitMs(size),
     ): Verdict {
-        val api = AppGraph.connection.api() ?: return Verdict.Timeout
+        val api = app.ferry.ui.tv.TvLook.owner(url) ?: AppGraph.connection.api() ?: return Verdict.Timeout // 2.3 Ph54: the device it comes from
         val file = OutFile(oid ?: 0, name, size, mtimeMs, kind, url)
         val log = { m: String -> AppGraph.log("tv", m) }
         return when {

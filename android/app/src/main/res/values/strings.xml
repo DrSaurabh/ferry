@@ -399,7 +399,6 @@
     <string name="tv_sort_name">Name</string>
     <string name="tv_sort_date">Date</string>
     <string name="tv_menu_slideshow">Slideshow this folder</string>
-    <string name="tv_browse_pc">Browse PC</string>
     <string name="tv_row_continue">Continue</string>
     <string name="tv_continue_at">%1$s of %2$s</string>
     <string name="tv_first_video">First video</string>
@@ -550,7 +549,7 @@
     <string name="tv_copy_disk">The TV has no room for this file. Free some space in the Fire TV\'s Settings (apps you don\'t use), then try again.</string>
     <string name="tv_copy_failed">The copy stopped — the phone went away. Try again from the phone.</string>
     <string name="tv_copy_hide">Hide</string>
-    <string name="tv_received_other">The TV can\'t show this kind of file.</string>
+    <string name="tv_received_other">The TV can\'t show this kind of file. Menu ☰: send it to another device.</string>
     <string name="browse_copy">A file for the TV (APK, PDF, book)</string>
     <string name="copy_old_tv">Ferry on the TV is too old to take files from the phone. Update Ferry on the TV first.</string>
     <string name="copy_running">Copying %1$s to the TV… %2$s</string>

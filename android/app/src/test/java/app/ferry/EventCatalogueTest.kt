@@ -98,7 +98,6 @@ class EventCatalogueTest {
          * keep one entry per line.
          */
         val PENDING: Map<String, String> = mapOf(
-            "shortcut" to "51, 54",
         )
 
         /** Written outside `EventLog.event` (LogReader's `gap`, M8). */

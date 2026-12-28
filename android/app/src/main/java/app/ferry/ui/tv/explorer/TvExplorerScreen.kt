@@ -53,16 +53,26 @@ import app.ferry.core.fs.FsLoc
 import app.ferry.core.fs.FsRoot
 import app.ferry.core.fs.FsSort
 import app.ferry.core.fs.child
+import app.ferry.core.files.FileTypes
 import app.ferry.core.net.FerryApi
-import app.ferry.net.ConnectionState
+import app.ferry.core.net.FerryException
 import app.ferry.player.ResumeRule
+import app.ferry.ui.common.FerryButton
+import app.ferry.ui.common.FerryTonalButton
+import app.ferry.ui.common.LogError
+import app.ferry.ui.common.onClickLogged
 import app.ferry.ui.common.requestFocusSoon
+import app.ferry.ui.common.tvFocusRing
 import app.ferry.ui.common.tvClickable
 import app.ferry.ui.nav.Navigator
 import app.ferry.ui.nav.Screen
+import app.ferry.ui.overlay.FerryOverlay
+import app.ferry.ui.overlay.OverlayButton
+import app.ferry.ui.phone.pc.LookRule
 import app.ferry.ui.phone.pc.PcExplorer
 import app.ferry.ui.theme.FerryTokens
 import app.ferry.ui.tv.PlayItem
+import app.ferry.ui.tv.TvLook
 import app.ferry.ui.tv.TvMenu
 import app.ferry.ui.tv.TvMenuItem
 import app.ferry.ui.tv.TvMenuKind
@@ -77,12 +87,17 @@ import kotlinx.coroutines.launch
  */
 object TvExplorer {
     val loc = mutableStateOf<FsLoc?>(null)
-    /** The tile or place to focus when the screen shows again: `item:<name>` or `root:<id>`. */
+    /** The tile or place to focus when the screen shows again: `item:<FsEntry.id>` or `root:<id>`. */
     var focusKey: String? = null
+
+    /** 2.3 Ph54 (design §6): a shortcut at [from] ([key] = its tile) led to the folder [to]: Back from there is [from] again. */
+    class Jump(val from: FsLoc, val key: String, val to: FsLoc)
+    val jumps = mutableListOf<Jump>()
 
     fun reset() {
         loc.value = null
         focusKey = null
+        jumps.clear()
     }
 }
 
@@ -93,7 +108,14 @@ object TvExplorerProbe {
     @Volatile var listing: FsListing? = null
     @Volatile var focused: String? = null
     @Volatile var message: String? = null
+    /** 2.3 Ph54: the note under the title, why a shortcut wasn't followed, the focus of "doesn't answer". */
+    @Volatile var note: String? = null
+    @Volatile var refused: String? = null
+    @Volatile var gone = false
 }
+
+/** 2.3 Ph54 (design §4.2): whose files the explorer shows. [api] null = it is being looked for, or [gone]. */
+class TvLooked(val name: String, val api: FerryApi?, val isPc: Boolean, val gone: Boolean = false)
 
 /**
  * The TV explorer (Ph28a, X4, design §4.4, mockup `tv-explorer`, M236(f)): left the PC's quick links and drives
@@ -101,12 +123,13 @@ object TvExplorerProbe {
  * on two lines). OK: folder → open; video → the player with the folder's videos as its playlist (B17); photo → the viewer
  * over the folder's photos; PDF / text → the document screen; anything else → a line (H96: one OK = one click).
  * Back = up one folder; on a place's top → the TV home. Read-only: nothing here changes the PC (S3).
+ * 2.3 Ph54 (design §4.2, §6): any device that shows its files; the ending of a name decides what OK does ([FileTypes]); shortcuts.
  */
 @Composable
-fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
+fun TvExplorerScreen(look: TvLooked, nav: Navigator) {
     val ctx = LocalContext.current
-    val api = PcExplorer.api(conn)
-    if (api == null) { // a 2.1 PC has no explorer (the home shows no tile for it); never stay on an empty screen
+    val api = look.api
+    if (api == null && look.isPc) { // a 2.1 PC has no explorer (the home shows no tile for it); never stay on an empty screen
         LaunchedEffect(Unit) { nav.pop() }
         return
     }
@@ -121,14 +144,20 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
     fun req(key: String) = requesters.getOrPut(key) { FocusRequester() }
     var focused by remember { mutableStateOf<String?>(null) }
 
+    /** The other device stopped answering: that is said instead of the folder. */
+    fun failed(a: FerryApi, e: Exception) { if (!look.isPc) TvLook.failed(a, e) }
+
+    var rootsNote by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(api) {
-        roots = try {
-            api.fsRoots().roots
+        rootsFailed = false
+        roots = if (api == null) null else try {
+            api.fsRoots().also { rootsNote = it.note }.roots
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             AppGraph.log("tv", "explorer roots failed: $e")
             rootsFailed = true
+            failed(api, e)
             null
         }
         TvExplorerProbe.roots = roots
@@ -142,12 +171,13 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
     suspend fun nextPage(): Boolean {
         val l = listing ?: return false
         val at = loc ?: return false
+        val a = api ?: return false
         if (paging || l.entries.size >= l.total) return false
         paging = true
         try {
-            val p = PcExplorer.list(api, at, sort, l.entries.size)
+            val p = PcExplorer.list(a, at, sort, l.entries.size)
             if (listing !== l) return false // another folder or order meanwhile
-            val all = (l.entries + p.entries).distinctBy { it.name }
+            val all = (l.entries + p.entries).distinctBy { it.id }
             listing = l.copy(entries = all, total = if (all.size == l.entries.size) all.size else p.total)
             TvExplorerProbe.listing = listing
             return true
@@ -159,19 +189,20 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
             paging = false
         }
     }
-    LaunchedEffect(loc, sort) {
+    LaunchedEffect(if (look.isPc) Unit else api, loc, sort) { // the PC in use may get a new address: the folder stays as it is
         listing = null
         listFailed = false
         TvExplorerProbe.loc = loc
         TvExplorerProbe.listing = null
         val l = loc ?: return@LaunchedEffect
+        if (api == null) return@LaunchedEffect
         listing = try {
             // The tile to come back to may be on a later page.
             var got = PcExplorer.list(api, l, sort, 0)
             val want = TvExplorer.focusKey?.takeIf { it.startsWith("item:") }?.removePrefix("item:")
-            while (want != null && got.entries.size < got.total && got.entries.none { it.name == want }) {
+            while (want != null && got.entries.size < got.total && got.entries.none { it.id == want }) {
                 val p = PcExplorer.list(api, l, sort, got.entries.size)
-                val all = (got.entries + p.entries).distinctBy { it.name }
+                val all = (got.entries + p.entries).distinctBy { it.id }
                 if (all.size == got.entries.size) break
                 got = got.copy(entries = all, total = p.total)
             }
@@ -180,6 +211,7 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
             throw e
         } catch (e: Exception) {
             listFailed = true
+            failed(api, e)
             null
         }
         TvExplorerProbe.listing = listing
@@ -194,7 +226,7 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
     val entries = listing?.entries.orEmpty()
     // The focus comes near the end of what is loaded → the next page.
     LaunchedEffect(focused, entries.size) {
-        val i = if (focused?.startsWith("item:") == true) entries.indexOfFirst { "item:" + it.name == focused } else -1
+        val i = if (focused?.startsWith("item:") == true) entries.indexOfFirst { "item:" + it.id == focused } else -1
         if (i >= entries.size - PAGE_AHEAD && i >= 0) scope.launch { nextPage() }
     }
 
@@ -203,83 +235,121 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
         val r = roots ?: return@LaunchedEffect
         val want = TvExplorer.focusKey
         val key = when {
-            want != null && (want.startsWith("root:") || entries.any { "item:" + it.name == want }) -> want
+            want != null && (want.startsWith("root:") || entries.any { "item:" + it.id == want }) -> want
             loc != null && listing == null -> return@LaunchedEffect // still loading
-            entries.isNotEmpty() -> "item:" + entries.first().name
+            entries.isNotEmpty() -> "item:" + entries.first().id
             loc != null -> "root:" + loc!!.root
             r.isNotEmpty() -> "root:" + r.first().id
             else -> return@LaunchedEffect
         }
-        val i = entries.indexOfFirst { "item:" + it.name == key }
+        val i = entries.indexOfFirst { "item:" + it.id == key }
         if (i >= 0 && grid.layoutInfo.visibleItemsInfo.none { it.index == i }) grid.scrollToItem(i)
         requestFocusSoon(req(key)) { focused == key }
     }
-
-    fun absolute(l: FsLoc) = api.absoluteUrl(api.fsFileUrl(l))
 
     fun cardOk(kind: String, opened: String? = null, shown: String? = null) {
         val kv = listOfNotNull("kind" to kind, opened?.let { "opened" to it }, shown?.let { "shown" to it })
         AppGraph.event("card.ok", *kv.toTypedArray()) // B20: what one OK on a tile did
     }
 
-    fun openNow(e: FsEntry) {
-        val entries = listing?.entries.orEmpty()
-        val here = loc ?: return
-        val target = here.child(e)
-        TvExplorer.focusKey = "item:" + e.name
-        message = null
-        when (e.kind) {
-            FsKind.FOLDER -> {
-                TvExplorer.focusKey = null
-                TvExplorer.loc.value = target
-                cardOk(e.kind, opened = "tv_explorer")
-                return
-            }
-            FsKind.VIDEO -> {
-                val videos = entries.filter { it.kind == FsKind.VIDEO }
-                val list = videos.map { PlayItem(it.name, absolute(here.child(it)), ResumeRule.key(it.name, it.size, it.mtimeMs)) }
-                val i = videos.indexOfFirst { it.name == e.name }.coerceAtLeast(0)
+    fun opens(e: FsEntry, o: FileTypes.Open) = !e.isFolder && !e.isShortcut && PcExplorer.shows(e) == o
+
+    fun photo(a: FerryApi, dir: FsLoc, e: FsEntry) =
+        TvPhoto(e.name, a.absoluteUrl(a.fsFileUrl(dir.child(e))), ResumeRule.key(e.name, e.size, e.mtimeMs), dateMs = e.mtimeMs)
+
+    /** 2.3 (design §9): the ending decides, on every device the same; [entries] = what ← and → go through. */
+    fun openFile(a: FerryApi, dir: FsLoc, e: FsEntry, entries: List<FsEntry>) {
+        val target = dir.child(e)
+        val url = a.absoluteUrl(a.fsFileUrl(target))
+        val kind = FileTypes.kind(e.name)
+        when (val open = PcExplorer.shows(e)) {
+            FileTypes.Open.Video -> {
+                val videos = entries.filter { opens(it, open) }
+                val list = videos.map { PlayItem(it.name, a.absoluteUrl(a.fsFileUrl(dir.child(it))), ResumeRule.key(it.name, it.size, it.mtimeMs)) }
+                val i = videos.indexOfFirst { it.id == e.id }.coerceAtLeast(0)
                 nav.push(Screen.TvPlayer(e.name, list[i].url, list[i].resumeKey, list, i))
-                cardOk(e.kind, opened = "tv_player")
+                cardOk(kind, opened = "tv_player")
             }
-            FsKind.PHOTO -> {
-                val photos = entries.filter { it.kind == FsKind.PHOTO }
-                    .map { TvPhoto(it.name, absolute(here.child(it)), ResumeRule.key(it.name, it.size, it.mtimeMs), dateMs = it.mtimeMs) }
-                val i = photos.indexOfFirst { it.name == e.name }.coerceAtLeast(0)
-                nav.push(Screen.TvViewer(photos, i, slideshow = false))
-                cardOk(e.kind, opened = "tv_viewer")
+            FileTypes.Open.Photo -> {
+                val photos = entries.filter { opens(it, open) }
+                nav.push(Screen.TvViewer(photos.map { photo(a, dir, it) }, photos.indexOfFirst { it.id == e.id }.coerceAtLeast(0), slideshow = false))
+                cardOk(kind, opened = "tv_viewer")
             }
-            FsKind.PDF, FsKind.TEXT -> {
-                nav.push(Screen.TvDoc(e.name, absolute(target), if (e.kind == FsKind.PDF) Screen.TvDoc.PDF else Screen.TvDoc.TEXT))
-                cardOk(e.kind, opened = "tv_doc")
+            FileTypes.Open.Pdf, FileTypes.Open.Text -> {
+                nav.push(Screen.TvDoc(e.name, url, if (open == FileTypes.Open.Pdf) Screen.TvDoc.PDF else Screen.TvDoc.TEXT))
+                cardOk(kind, opened = "tv_doc")
             }
-            FsKind.BOOK -> { // Ph30 (T21): the reader; the download is checked with the PC's fs/hash (S2)
-                nav.push(Screen.TvBook(e.name, absolute(target), fsLoc = target, size = e.size, mtimeMs = e.mtimeMs))
-                cardOk(e.kind, opened = "tv_book")
+            FileTypes.Open.Book -> { // Ph30 (T21): the reader; the download is checked with the device's fs/hash (S2)
+                nav.push(Screen.TvBook(e.name, url, fsLoc = target, size = e.size, mtimeMs = e.mtimeMs))
+                cardOk(kind, opened = "tv_book")
             }
-            else -> { // programs and other files are never opened on the TV
+            FileTypes.Open.Sheet -> { // programs and other files are never opened on the TV
                 val m = ctx.getString(R.string.tv_doc_kinds)
                 message = m
                 TvExplorerProbe.message = m
-                cardOk(e.kind, shown = "message")
+                cardOk(kind, shown = "message")
                 return
             }
         }
-        PcExplorer.opened(target, e.kind)
+        PcExplorer.opened(target, kind)
     }
 
     var opening by remember { mutableStateOf(false) }
+    var refused by remember { mutableStateOf<Pair<String, FerryException.Shortcut?>?>(null) }
+
+    /** 2.3 (design §6): where the shortcut leads is asked now, and opened by the normal calls, so every rule is checked again. */
+    fun follow(a: FerryApi, here: FsLoc, e: FsEntry) {
+        if (opening) return
+        opening = true
+        scope.launch {
+            try {
+                val to = PcExplorer.follow(a, here.child(e))
+                if (loc != here) return@launch // another folder was opened meanwhile
+                if (to.kind == FsKind.FOLDER) {
+                    TvExplorer.jumps += TvExplorer.Jump(here, "item:" + e.id, to.loc)
+                    TvExplorer.focusKey = null
+                    TvExplorer.loc.value = to.loc
+                    cardOk(FsKind.SHORTCUT, opened = "tv_explorer")
+                    return@launch
+                }
+                val f = PcExplorer.entry(a, to.loc)
+                val dir = to.loc.parent()
+                if (f == null || dir == null) throw FerryException.Shortcut("missing", null)
+                if (loc == here) openFile(a, dir, f, listOf(f))
+            } catch (x: CancellationException) {
+                throw x
+            } catch (x: Exception) {
+                refused = e.title to (x as? FerryException.Shortcut)
+                cardOk(FsKind.SHORTCUT, shown = "message")
+                failed(a, x)
+            } finally {
+                opening = false
+            }
+        }
+    }
 
     /** R202: a photo or video opens with the whole folder as its list, so the rest of a big folder is read first. */
     fun open(e: FsEntry) {
-        val l = listing
-        if ((e.kind != FsKind.PHOTO && e.kind != FsKind.VIDEO) || l == null || l.entries.size >= l.total) return openNow(e)
+        val l = listing ?: return
+        val a = api ?: return
+        val here = loc ?: return
         if (opening) return // a second OK while the first one still reads
+        TvExplorer.focusKey = "item:" + e.id
+        message = null
+        if (e.isFolder) {
+            TvExplorer.focusKey = null
+            TvExplorer.loc.value = here.child(e)
+            return cardOk(e.kind, opened = "tv_explorer")
+        }
+        if (e.isShortcut) return follow(a, here, e)
+        val many = opens(e, FileTypes.Open.Photo) || opens(e, FileTypes.Open.Video)
+        if (!many || l.entries.size >= l.total) return openFile(a, here, e, l.entries)
         opening = true
         scope.launch {
             try {
                 // R209: a new sort order chosen meanwhile empties or reorders the list; then OK is simply pressed again
-                if (loadAll() && listing?.entries?.any { it.name == e.name } == true) openNow(e)
+                val all = if (loadAll()) listing?.entries.orEmpty() else emptyList()
+                if (all.any { it.id == e.id }) openFile(a, here, e, all)
             } finally {
                 opening = false
             }
@@ -310,13 +380,12 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
             TvMenuItem.SLIDESHOW -> scope.launch {
                 val here = loc
                 if (!loadAll()) return@launch // the whole folder, not only the pages seen so far
-                val photos = listing?.entries.orEmpty().filter { it.kind == FsKind.PHOTO }
-                if (here == null || photos.isEmpty()) {
+                val photos = listing?.entries.orEmpty().filter { opens(it, FileTypes.Open.Photo) }
+                if (here == null || api == null || photos.isEmpty()) {
                     message = res.getString(R.string.tv_explorer_no_photos)
                     TvExplorerProbe.message = message
                 } else {
-                    val list = photos.map { TvPhoto(it.name, absolute(here.child(it)), ResumeRule.key(it.name, it.size, it.mtimeMs), dateMs = it.mtimeMs) }
-                    nav.push(Screen.TvViewer(list, 0, slideshow = true))
+                    nav.push(Screen.TvViewer(photos.map { photo(api, here, it) }, 0, slideshow = true))
                 }
             }
             else -> {}
@@ -325,7 +394,12 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
 
     BackHandler {
         val l = loc
-        if (l == null || l.parts.isEmpty()) {
+        val j = TvExplorer.jumps.lastOrNull()?.takeIf { it.to == l }
+        if (j != null && !look.gone) { // back to the folder of the shortcut, not to the one above its target
+            TvExplorer.jumps.removeAt(TvExplorer.jumps.lastIndex)
+            TvExplorer.focusKey = j.key
+            TvExplorer.loc.value = j.from
+        } else if (l == null || l.parts.isEmpty() || look.gone) {
             nav.pop()
         } else {
             TvExplorer.focusKey = "item:" + l.parts.last()
@@ -338,7 +412,7 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            Text(conn.name, style = MaterialTheme.typography.headlineMedium)
+            Text(look.name, style = MaterialTheme.typography.headlineMedium)
             val crumbs = listing?.path.orEmpty()
             if (crumbs.isNotEmpty()) {
                 Text(
@@ -351,7 +425,15 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
                 )
             }
         }
-        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        // 2.3 (design §3.4): what the other device can't show, and why
+        val lookNote = if (look.isPc || look.gone) null
+            else LookRule.note(if (loc == null) rootsNote else listing?.note, loc?.root)?.let { stringResource(it) }
+        androidx.compose.runtime.SideEffect { TvExplorerProbe.note = lookNote; TvExplorerProbe.gone = look.gone }
+        if (lookNote != null) Text(
+            lookNote, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("tv-explorer-look-note"),
+        )
+        if (look.gone) Gone(look.name) { nav.pop() } else Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             LazyColumn(
                 Modifier.width(280.dp).fillMaxHeight().testTag("tv-explorer-places"),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -366,6 +448,7 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
                         onFocus = { if (it) { focused = key; TvExplorerProbe.focused = key } },
                     ) {
                         TvExplorer.focusKey = null
+                        TvExplorer.jumps.clear()
                         message = null
                         TvExplorer.loc.value = FsLoc(root.id)
                     }
@@ -374,7 +457,7 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
             // B395 (Ph34): the hint line has its own place under the grid (it was drawn over the last row's names).
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 val note = when {
-                    rootsFailed || listFailed -> stringResource(R.string.tv_explorer_failed)
+                    rootsFailed || listFailed -> stringResource(if (look.isPc) R.string.tv_explorer_failed else R.string.look_cant_open)
                     roots == null || (loc != null && listing == null) -> stringResource(R.string.tv_explorer_loading)
                     loc == null -> stringResource(R.string.tv_explorer_choose)
                     entries.isEmpty() -> stringResource(R.string.tv_explorer_empty)
@@ -393,9 +476,9 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
                             contentPadding = PaddingValues(8.dp),
                             modifier = Modifier.fillMaxSize().testTag("tv-explorer-grid"),
                         ) {
-                            itemsIndexed(entries, key = { _, e -> "item:" + e.name }) { _, e ->
-                                val key = "item:" + e.name
-                                Tile(
+                            itemsIndexed(entries, key = { _, e -> "item:" + e.id }) { _, e ->
+                                val key = "item:" + e.id
+                                if (api != null) Tile(
                                     api, here, e,
                                     modifier = Modifier.focusRequester(req(key)),
                                     onFocus = { if (it) { focused = key; TvExplorerProbe.focused = key } },
@@ -423,6 +506,45 @@ fun TvExplorerScreen(conn: ConnectionState.Connected, nav: Navigator) {
                 }
             }
         }
+    }
+
+    var closed by remember { mutableStateOf(0) }
+    LaunchedEffect(closed) { TvExplorer.focusKey?.takeIf { closed > 0 }?.let { k -> requestFocusSoon(req(k)) { focused == k } } }
+    androidx.compose.runtime.SideEffect { TvExplorerProbe.refused = refused?.let { it.second?.reason ?: "failed" } }
+    refused?.let { no ->
+        val e = no.second
+        fun close() {
+            refused = null
+            closed++
+        }
+        FerryOverlay(
+            name = "shortcut", title = no.first,
+            body = if (e == null) stringResource(R.string.look_cant_open) else stringResource(LookRule.shortcut(e.reason, e.drive), e.drive.orEmpty()),
+            buttons = listOf(OverlayButton("shortcut.ok", stringResource(R.string.front_ok_button), choice = "ok") { close() }),
+            dismiss = ::close,
+        )
+    }
+}
+
+/** 2.3 (design §4.2): "Mia's phone doesn't answer. …" with **Look again** (has the focus) and **Back**. */
+@Composable
+private fun Gone(name: String, onBack: () -> Unit) {
+    val words = stringResource(R.string.look_gone, name)
+    LogError(words)
+    val first = remember { FocusRequester() }
+    var has by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { requestFocusSoon(first) { has } }
+    val shape = FerryTokens.shapeXl
+    Column(Modifier.testTag("tv-explorer-gone"), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Text(words, style = MaterialTheme.typography.titleLarge)
+        FerryButton(
+            onClick = onClickLogged("tv_explorer.look_again") { TvLook.look() },
+            modifier = Modifier.tvFocusRing(shape) { has = it; TvExplorerProbe.focused = if (it) "look_again" else null }.focusRequester(first),
+        ) { Text(stringResource(R.string.look_again)) }
+        FerryTonalButton(
+            onClick = onClickLogged("tv_explorer.back") { onBack() },
+            modifier = Modifier.tvFocusRing(shape) { if (it) TvExplorerProbe.focused = "back" },
+        ) { Text(stringResource(R.string.tv_look_back)) }
     }
 }
 
@@ -454,7 +576,7 @@ private fun PlaceRow(root: FsRoot, selected: Boolean, modifier: Modifier, onFocu
                 root.label,
                 style = MaterialTheme.typography.titleLarge,
                 color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
+                maxLines = 2, // "Photos and videos" of a phone
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -466,7 +588,8 @@ private fun placeIcon(root: FsRoot): Int = when {
     root.id == "inbox" || root.id == "outbox" -> R.drawable.ic_send
     root.id == "desktop" -> R.drawable.ic_desktop_windows
     root.id == "downloads" -> R.drawable.ic_download
-    root.id == "pictures" -> R.drawable.ic_photo
+    root.id == "pictures" || root.id == "photos" -> R.drawable.ic_photo
+    root.id == "received" -> R.drawable.ic_download
     root.id == "videos" -> R.drawable.ic_movie
     root.id == "documents" -> R.drawable.ic_description
     else -> R.drawable.ic_folder
@@ -476,7 +599,7 @@ private fun placeIcon(root: FsRoot): Int = when {
 @Composable
 private fun Tile(api: FerryApi, here: FsLoc, e: FsEntry, modifier: Modifier, onFocus: (Boolean) -> Unit, onClick: () -> Unit) {
     val shape = FerryTokens.shapeM
-    var thumbFailed by remember(e.name) { mutableStateOf(false) }
+    var thumbFailed by remember(e.id) { mutableStateOf(false) }
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = shape,
@@ -501,7 +624,7 @@ private fun Tile(api: FerryApi, here: FsLoc, e: FsEntry, modifier: Modifier, onF
             }
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.5f).background(FerryTokens.scrimTile))
             Text(
-                e.name,
+                e.title, // a shortcut without its ending
                 style = MaterialTheme.typography.titleSmall, // B343: 22 sp on two lines (TV floor 20 sp), not 26 sp on one
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

@@ -24,6 +24,12 @@ class TvViewModel : ViewModel() {
     /** The card that had focus last (design §5.1 [A13]); null before the first visit. */
     @Volatile var focus: RowFocus? = null
 
+    /** What that card is ([TvCardData.key]): rows change while something else is on the screen, and then the place isn't the same. */
+    @Volatile var focusKey: Any? = null
+
+    /** 2.3 Ph54: the card that was opened on the home without a PC. */
+    @Volatile var noPcCard: String? = null
+
     /** The card that has focus right now and its title, or null (tests; the banner has its own flag). */
     @Volatile var current: RowFocus? = null
     @Volatile var currentTitle: String? = null
@@ -36,11 +42,14 @@ class TvViewModel : ViewModel() {
     @Volatile var addressDraft: String? = null
     @Volatile var addressFieldFocused = false
 
-    fun onCardFocus(f: RowFocus, title: String, has: Boolean) {
+    fun onCardFocus(f: RowFocus, key: Any, title: String, has: Boolean) {
         if (has) {
             // B252: while an overlay is open (and until the screen has put its focus back after the last one closed)
             // a card can get the focus only by Compose's default placement, not by the user: keep the memory.
-            if (!app.ferry.ui.overlay.OverlayHost.holdFocusMemory) focus = f
+            if (!app.ferry.ui.overlay.OverlayHost.holdFocusMemory) {
+                focus = f
+                focusKey = key
+            }
             current = f
             currentTitle = title
         } else if (current == f) {

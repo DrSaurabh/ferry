@@ -707,7 +707,7 @@ def _peer_steps(tmp_path, steps):
 def test_peer_steps(tmp_path):
     out = _peer_steps(tmp_path / "a", "peer_start && peer_check; peer_browse; peer_done; peer_send 3; peer_done; check_peer_got 3")
     assert "FAILED=0" in out and "peer_done: peer_ci send type=phone files=3 results=saved,saved,saved ok" in out, out
-    assert "peer_done: peer_ci browse type=phone folders=6 files=11 " in out and "check_peer_got 3: OK" in out, out
+    assert "peer_done: peer_ci browse type=phone folders=6 files=12 " in out and "check_peer_got 3: OK" in out, out
 
 
 def test_peer_steps_notice_trouble(tmp_path):

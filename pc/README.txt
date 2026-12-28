@@ -91,8 +91,9 @@ The phone app has four tabs:
 Every copied file is checked: it arrived complete and unchanged, or it isn't kept.
 If the PC is off, sends wait; Ferry checks about every 15 minutes and sends them once
 the PC is back (opening Ferry sends them at once).
-On the TV: Browse PC shows the PC's folders; videos, photos, PDF, text files and EPUB
-books open there. The Menu key shows Zoom, Feedback and About.
+On the TV: Look inside shows the folders of a PC, a phone or another TV; videos,
+photos, PDF, text files and EPUB books open there. The Menu key shows Zoom, Feedback
+and About.
 
 ====================================================================================
 6. UPDATING FERRY
