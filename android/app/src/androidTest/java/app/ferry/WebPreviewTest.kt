@@ -1,6 +1,7 @@
 package app.ferry
 
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -129,7 +130,7 @@ ${(1..60).joinToString("") { "<p>Line $it</p>" }}</body></html>"""
             var plain: WebView? = null
             val seen = asked { at ->
                 sc.onActivity { a ->
-                    plain = WebView(a).apply { settings.javaScriptEnabled = true }
+                    plain = WebView(a).apply { settings.javaScriptEnabled = true; webViewClient = WebViewClient() } // without a client Android stops a page that goes on by itself
                     a.addContentView(plain, FrameLayout.LayoutParams(-1, -1))
                     plain!!.loadDataWithBaseURL("$at/", hostile(at), "text/html", "utf-8", null)
                 }
@@ -161,7 +162,8 @@ ${(1..60).joinToString("") { "<p>Line $it</p>" }}</body></html>"""
                     shown(way)
                     SendHelpers.settle()
                     d.click(d.displayWidth / 2, d.displayHeight / 2)
-                    if (!way.startsWith("form")) SendHelpers.waitUntil("$way: the tap was on the link", 5_000) { web(sc) { it.hitTestResult.type } != WebView.HitTestResult.UNKNOWN_TYPE }
+                    // Android doesn't tell of a form or a javascript: link; the tap is the same one
+                    if (!way.startsWith("form") && !way.startsWith("javascript:")) SendHelpers.waitUntil("$way: the tap was on the link", 5_000) { web(sc) { it.hitTestResult.type } != WebView.HitTestResult.UNKNOWN_TYPE }
                     Thread.sleep(1_000)
                     assertEquals("$way: still Ferry", "app.ferry", d.currentPackageName)
                     assertEquals("$way: still here", Screen.Reader(doc), PhoneNav.screen(sc))
@@ -190,6 +192,7 @@ ${(1..60).joinToString("") { "<p>Line $it</p>" }}</body></html>"""
             SendHelpers.waitText(ctx.getString(R.string.web_plain))
             SendHelpers.settle()
             Shots.take("web-page")
+            assertTrue("text in its full size: ${web(sc) { @Suppress("DEPRECATION") it.scale }}", web(sc) { @Suppress("DEPRECATION") it.scale } > ctx.resources.displayMetrics.density * 0.9f)
             assertTrue("larger than the screen", web(sc) { it.canScrollVertically(1) })
             val save = ctx.getString(R.string.pc_save)
             assertTrue("it can be saved", SendHelpers.hasFresh(By.desc(save)))

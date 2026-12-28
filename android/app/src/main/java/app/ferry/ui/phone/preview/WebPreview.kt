@@ -71,8 +71,8 @@ class WebDoc(private val page: ByteArray) {
         // "As high as its content" (what Compose gives otherwise) makes a WebView count the height of the screen as 0 (`vh`, `height: 100%`).
         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         with(settings) {
-            useWideViewPort = true
-            loadWithOverviewMode = true
+            useWideViewPort = false // as wide as the phone: a page that says nothing about phones would else be laid out 980 wide, its text half as large
+            loadWithOverviewMode = true // what is wider all the same is made to fit
             setSupportZoom(true)
             builtInZoomControls = true
             displayZoomControls = false

@@ -164,7 +164,13 @@ class IntegrityTest {
             val all = FsLoc("photos", listOf("all"))
             val list = runBlocking { api.fsList(all, FsSort.Date, 0) }
             assertEquals("no note: the location is inside", null, list.note)
-            val at = all.child(list.entries.first { it.name == SendHelpers.gpsName })
+            val entries = list.entries.toMutableList() // every page: on a second attempt the emulator still has the 1,500 photos of a later class
+            while (entries.size < list.total && entries.none { it.name == SendHelpers.gpsName }) {
+                val more = runBlocking { api.fsList(all, FsSort.Date, entries.size) }.entries
+                if (more.isEmpty()) break
+                entries += more
+            }
+            val at = all.child(entries.first { it.name == SendHelpers.gpsName })
             val loaded = AppGraph.httpClient().newCall(okhttp3.Request.Builder().url(api.absoluteUrl(api.fsFileUrl(at))).build()).execute().use { it.body!!.bytes() }
             assertEquals(sha, Probe.sha256(loaded))
             assertEquals(sha, runBlocking { api.fsHash(at, 30_000) }!!.sha256)
