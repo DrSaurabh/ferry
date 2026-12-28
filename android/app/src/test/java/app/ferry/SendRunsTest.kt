@@ -22,6 +22,7 @@ import app.ferry.core.upload.OpenedSource
 import app.ferry.core.upload.Phase
 import app.ferry.core.upload.SourceMeta
 import app.ferry.core.upload.StopReason
+import app.ferry.core.upload.UploadEngine
 import app.ferry.core.upload.UploadItem
 import app.ferry.core.upload.UploadSource
 import app.ferry.core.upload.UploadTarget
@@ -34,7 +35,9 @@ import app.ferry.send.Run
 import app.ferry.send.RunItem
 import app.ferry.send.RunState
 import app.ferry.send.SendRuns
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -69,6 +72,8 @@ class SendRunsTest {
         override val base = HostPort(host)
         var on = true
         var fails: String? = null
+        /** The upload stands still before its end until this is done. */
+        var gate: CompletableDeferred<Unit>? = null
         val has = LinkedHashMap<String, String>()
         var uploads = 0
         val key get() = DeviceKey.of(id, name)
@@ -94,6 +99,7 @@ class SendRunsTest {
                 delay(100)
                 if (!on) throw FerryException.ConnectionLost(false, 0, IOException("cut"))
             }
+            gate?.await()
             if (item.name == fails) throw FerryException.Http(500, "no")
             uploads++
             assertNull("${item.name} came twice to $name", has.put(item.name, bytes))
@@ -119,9 +125,11 @@ class SendRunsTest {
     private var process = 0
     private var waits: String? = null
 
-    private inner class App(t: TestScope) {
+    /** [threads]: real threads and real time instead of the test's. */
+    private inner class App(t: TestScope, threads: Boolean = false) {
         val me = ++process
-        private val job = CoroutineScope(t.backgroundScope.coroutineContext + Job())
+        private val job = CoroutineScope((if (threads) Dispatchers.Default else t.backgroundScope.coroutineContext) + Job())
+        private val now: () -> Long = if (threads) System::currentTimeMillis else ({ t.testScheduler.currentTime })
         val events = mutableListOf<String>()
         val queued = mutableListOf<String>()
         var checksEnded = 0
@@ -137,14 +145,14 @@ class SendRunsTest {
             api = { chosen },
             rediscover = { to -> all.filter { it.on && Devices.fits(to.key, it.id, it.name, it.type) }.singleOrNull().also { delay(200) } ?: if (to.key.unknown) chosen.takeIf { it.on } else null },
             queues = queues,
-            newKeeper = { s, pc -> QueueKeeper(s, { PendingCopier(fs) }, pc, { t.testScheduler.currentTime }, ::println) },
+            newKeeper = { s, pc -> QueueKeeper(s, { PendingCopier(fs) }, pc, now, ::println) },
             prepare = { throw UnsupportedOperationException() },
             load = { q, id -> q.items.map { i -> id(i).let { n -> RunItem(upload(n, i), i.copy(id = n)) } } },
-            log = { println("${t.testScheduler.currentTime} $it") },
+            log = { println("${now()} $it") },
             event = { name, kv -> events += name + " " + kv.joinToString(" ") { "${it.first}=${it.second}" } },
             onQueued = { queued += it },
             scope = job,
-            clock = Clock { t.testScheduler.currentTime },
+            clock = Clock { now() },
         )
 
         private fun read(ref: String): String = when {
@@ -193,6 +201,48 @@ class SendRunsTest {
 
     private fun has(d: Dev, vararg names: String) = assertEquals("${d.name} has exactly its files", names.associateWith { "content of $it" }.toSortedMap(), d.has.toSortedMap())
     private fun nothingLeft() = assertEquals("files left behind", emptyList<String>(), tmp.root.walk().filter { it.isFile }.map { it.name }.toList())
+
+    /**
+     * CI, 2026-12-28: the send to PC A had ended, and the Retry to the phone stood in line for ever. The engine's publisher had
+     * overwritten "Finished" with its snapshot from just before, so A's run counted as the running one until Ferry was closed.
+     * Real threads; why the monitor is held: see `UploadEngineThreadsTest`.
+     */
+    @Test fun aSendThatHasEndedNeverKeepsTheLineShut() = runTest {
+        val a = App(this, threads = true)
+        val gate = CompletableDeferred<Unit>()
+        pcA.gate = gate
+        fun soon(what: String, cond: () -> Boolean) {
+            val end = System.nanoTime() + 15_000_000_000
+            while (!cond()) {
+                assertTrue("not in time: $what", System.nanoTime() < end)
+                Thread.sleep(20)
+            }
+        }
+        val one = a.send(pcA.target, "a1")
+        soon("a1 on its way") { a.run(one)?.engine?.items?.any { it.status is ItemStatus.Sending } == true }
+        Thread.sleep(1_200) // Dev.upload has come to its gate
+        synchronized(engineState(a.runs)) {
+            Thread.sleep(1_500) // the publisher looks at the running send at least once in this time …
+            gate.complete(Unit) // … and only then the send ends
+            Thread.sleep(200)
+        }
+        soon("a1 is there") { pcA.has.isNotEmpty() }
+        Thread.sleep(500)
+        val two = a.send(phoneB.target, "b1")
+        soon("b1 is there, and the line empty; ${a.lines()}") { phoneB.has.isNotEmpty() && !a.runs.busy }
+        has(pcA, "a1")
+        has(phoneB, "b1")
+        assertEquals(1, pcA.uploads)
+        assertEquals(1, phoneB.uploads)
+        assertEquals(listOf(RunState.Finished, RunState.Finished), listOf(one, two).map { a.run(it)?.state })
+        a.kill()
+    }
+
+    /** The state flow of the only run's engine; nothing outside the tests needs it. */
+    private fun engineState(runs: SendRuns): Any {
+        val slot = (SendRuns::class.java.getDeclaredField("slots").apply { isAccessible = true }.get(runs) as List<*>).single()!!
+        return (slot.javaClass.getDeclaredField("engine").apply { isAccessible = true }.get(slot) as UploadEngine).state
+    }
 
     @Test fun aQueueForAWaitsWhilePhoneBAndPcCGetTheirs() = runTest {
         pcA.on = false

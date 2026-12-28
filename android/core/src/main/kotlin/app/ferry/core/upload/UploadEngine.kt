@@ -1029,8 +1029,9 @@ class UploadEngine(
         while (true) {
             // also refresh about once a second without changes, so the speed falls during a stall
             seen = withTimeoutOrNull(1_000) { dirty.first { it != seen } } ?: seen
-            val s = synchronized(lock) { if (finishedFlag) null else snapshotLocked() }
-            if (s != null) _state.value = s
+            // Written under the lock, too: else the end of the run could come in between, and this older state would
+            // stand over "Finished" for ever (docs/build/2.3/sendruns.md).
+            synchronized(lock) { if (!finishedFlag) _state.value = snapshotLocked() }
             delay(config.progressEveryMs)
         }
     }
