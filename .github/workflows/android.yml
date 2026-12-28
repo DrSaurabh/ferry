@@ -225,7 +225,7 @@ jobs:
       || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[emu]')
           || contains(github.event.head_commit.message, '[emu:phone]') || contains(github.event.head_commit.message, '[emu:phone2]')))
     runs-on: ubuntu-24.04
-    timeout-minutes: 65
+    timeout-minutes: 85   # two attempts at their limits; 34 min each since Ph61 (B687): a green one takes 20 to 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -265,7 +265,7 @@ jobs:
       - name: Phone suite, second half (attempt 1)
         id: try1
         continue-on-error: true
-        timeout-minutes: 30
+        timeout-minutes: 40
         uses: reactivecircus/android-emulator-runner@v2.33.0
         with:
           api-level: 34
@@ -275,7 +275,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save
-          script: timeout -k 30 24m bash android/ci/run_instrumented.sh phone2 1
+          script: timeout -k 30 34m bash android/ci/run_instrumented.sh phone2 1
       - name: Clear the way for attempt 2
         if: steps.try1.outcome == 'failure'
         run: set +e; pkill -9 qemu-system; pkill -9 crashpad; pkill -9 -x adb; pkill -9 -f 'ferry.py --no-open'; true
@@ -283,7 +283,7 @@ jobs:
         id: try2
         if: steps.try1.outcome == 'failure'
         continue-on-error: true
-        timeout-minutes: 30
+        timeout-minutes: 40
         uses: reactivecircus/android-emulator-runner@v2.33.0
         with:
           api-level: 34
@@ -293,7 +293,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save -no-snapshot-load
-          script: timeout -k 30 24m bash android/ci/run_instrumented.sh phone2 2
+          script: timeout -k 30 34m bash android/ci/run_instrumented.sh phone2 2
       - name: Result
         if: steps.try1.outcome == 'failure' && steps.try2.outcome != 'success'
         run: exit 1
