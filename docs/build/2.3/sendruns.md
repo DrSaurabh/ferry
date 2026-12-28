@@ -35,11 +35,14 @@ Both run on real threads and hold the monitor of the `StateFlow` to force the or
 ## Runs
 | Run | Commit | Result |
 |---|---|---|
-| android 52284270614 `[emu:phone]` | a361bcf | `core-jvm` Linux and Windows, `app-build` (both new tests in them), `emulator-phone`: green. **`emulator-phone2` open at 12:12 UTC:** attempt 1 inside the job was not enough (it went on to attempt 2 at 11:51), reason unknown: its log can't be read before the job ends |
+| android 52284270614 `[emu:phone]` | a361bcf | `core-jvm` Linux and Windows, `app-build` (both new tests in them), `emulator-phone`: green. **`emulator-phone2` open at 12:12 UTC:** attempt 1 inside the job had `SendToDeviceTest` green and one red class, `NoDeleteButtonTest` (below); attempt 2 runs since 11:51 |
 
 ## Not the same thing
 - "CastService gone": not shown to share this cause. Cast doesn't use `UploadEngine`, and there the service did stop (`svc.stop` is in the log).
 - Seen while reading, not proven and not touched: `SendRuns.done()` ends with `publish()`, not `next()`, and drops the collector that would have called it. If Done is tapped in the few milliseconds between the end of a run and its last `follow()`, a run in line would wait until the next call. For the code audit.
 
+## `NoDeleteButtonTest`, attempt 1
+`NullPointerException` in `SendHelpers.doneTitle`: `AppGraph.transfers.state` had no summary yet although the test had just seen the run `Finished` in `runs`. Probable cause, from the code only: `SendRuns.publish()` writes `runs` first and `state` after it, and the test read in between. That code is the same as on `main`. Not repaired here; a `waitUntil` for the summary in `doneTitle()` would do.
+
 ## Left
-The end of `emulator-phone2` (job 161694776818): read which class failed in attempt 1 and whether attempt 2 is green, look at `SendToDeviceTest` in both. Not to be merged before that. Then `Status: done`.
+The end of `emulator-phone2` (job 161694776818): is attempt 2 green, `SendToDeviceTest` included? Not to be merged before that. Then `Status: done`.
