@@ -31,6 +31,14 @@ BAT = "Run Ferry without installing.bat"
 PORT = 8765
 
 
+def suspicious(path):
+    """A path in the profile that only Ferry could have touched here. The start-up folder by its whole name: Firefox's own
+    background task on the runner writes a "startupCache" (28 Dec 2026)."""
+    p = path.lower()
+    return "\\startup\\" in p + "\\" or any(w in p for w in (
+        "ferry", "\\desktop\\", "\\start menu\\", ".pyc", "\\downloads\\", "powershell", "thumbcache"))
+
+
 def fail(text):
     print("ci_win_portable: FAILED: " + text, flush=True)
     sys.exit(1)
@@ -267,8 +275,7 @@ def visit(stick, inbox, work, print_png):
     lost = [p for p in before if p not in after and "Downloads" in p]
     if lost or [p for p in ours if p not in others]:
         fail("Downloads: %r %r" % (lost, others))
-    foreign = [p for p in others if p not in ours and any(w in p.lower() for w in (
-        "ferry", "\\desktop\\", "\\start menu\\", "\\startup", ".pyc", "\\downloads\\", "powershell", "thumbcache"))]
+    foreign = [p for p in others if p not in ours and suspicious(p)]
     if foreign:
         fail("left on the PC: %r" % foreign)
     if run_values() != run_before:
