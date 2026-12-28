@@ -1,4 +1,4 @@
-Status: open
+Status: done
 
 # A send stood in line for ever (from Ph60, `SendToDeviceTest`)
 
@@ -35,7 +35,7 @@ Both run on real threads and hold the monitor of the `StateFlow` to force the or
 ## Runs
 | Run | Commit | Result |
 |---|---|---|
-| android 52284270614 `[emu:phone]` | a361bcf | `core-jvm` Linux and Windows, `app-build` (both new tests in them), `emulator-phone`: green. **`emulator-phone2` open at 12:12 UTC:** attempt 1 inside the job had `SendToDeviceTest` green and one red class, `NoDeleteButtonTest` (below); attempt 2 runs since 11:51 |
+| android 52284270614 `[emu:phone]` | a361bcf | `core-jvm` Linux and Windows, `app-build` (both new tests in them), `emulator-phone`: green. **`emulator-phone2`:** attempt 1 inside the job had `SendToDeviceTest` green and one red class, `NoDeleteButtonTest` (below); attempt 2 green, so the run is green |
 
 ## Not the same thing
 - "CastService gone": not shown to share this cause. Cast doesn't use `UploadEngine`, and there the service did stop (`svc.stop` is in the log).
@@ -45,4 +45,4 @@ Both run on real threads and hold the monitor of the `StateFlow` to force the or
 `NullPointerException` in `SendHelpers.doneTitle`: `AppGraph.transfers.state` had no summary yet although the test had just seen the run `Finished` in `runs`. Probable cause, from the code only: `SendRuns.publish()` writes `runs` first and `state` after it, and the test read in between. That code is the same as on `main`. Not repaired here; a `waitUntil` for the summary in `doneTitle()` would do.
 
 ## Left
-The end of `emulator-phone2` (job 161694776818): is attempt 2 green, `SendToDeviceTest` included? Not to be merged before that. Then `Status: done`.
+The end of `emulator-phone2` (job 161694776818): green on attempt 2 (12:26 UTC). Merged into `ph61-all`.
