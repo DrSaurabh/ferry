@@ -39,11 +39,13 @@ EXIT_FAILED = {"crash", "crash_native", "anr", "low_memory", "init_failure"}
 # G2 (A7, CO15): remote buttons that are pressed several times on purpose.
 # 2.3 Ph61: so are the guide's Next and the +10 s of the music player.
 REPEATABLE_TAP = re.compile(r"^(controller\.(volume_|back10|fwd10|next|prev|zoom_|page_|pan_|seek)"
-                            r"|music\.(back10|fwd10|seek)|guide\.(start|next|prev))")
+                            r"|music\.(back10|fwd10|seek)|guide\.(start|next|prev)"
+                            r"|(pc\.file|fs_folder|chooser\.folder|tv_explorer\.item)$)")   # one id for every row: ticking, going down
 # G3 (A7, CO15): a quick look that comes back on purpose (long-press preview → Back).
-LOOK_SCREENS = {"preview", "reader", "music"}      # 2.3 Ph61: a file on another device, opened and left again
+LOOK_SCREENS = {"preview", "reader", "music", "tv_doc", "tv_book", "tv_viewer"}      # 2.3 Ph61: a file opened and left again
 # G4 (2.3 Ph61): sheets people open on purpose, again and again; opening one twice says nothing.
-MENU_DIALOGS = {"send_to", "look_inside", "pc_file", "albums", "folder_chooser", "tv_menu", "tv_send", "wrong"}
+MENU_DIALOGS = {"send_to", "look_inside", "pc_file", "albums", "folder_chooser", "tv_menu", "tv_send", "wrong",
+                "delete_check", "delete_confirm"}                         # these two come with every delete
 # G5 (2.2 M233): Back in selection mode clears the picks; "Undo" is offered for 5 s (+1 s for the log clock).
 UNDO_WINDOW_S = 6
 CONTEXT_MAX_LINES = 40
@@ -736,6 +738,12 @@ def rule_pc_22(pc_lines):
     return sigs
 
 
+def sender(ln):
+    """`recv from=`: phone, tv, pc or unknown (a sender that didn't say what it is)."""
+    kind = ln.f.get("from")
+    return "a %s" % kind if kind and kind != "unknown" else "an unknown device"
+
+
 NOT_FOUND_MIN_S = 10  # B19 (design §6.3): "not found" only after 10 s unreachable; the log has whole seconds
 
 
@@ -760,8 +768,8 @@ def rule_device_22(devices):
                 key = (ln.f.get("dir"), ln.f.get("name"))
                 mism[key] += 1
                 if mism[key] == 2:
-                    sigs.append(Signal("G13", ln, "file %s arrived damaged twice (%s, %s)"
-                                       % (ln.f.get("name"), dev.name, ln.f.get("dir"))))
+                    sigs.append(Signal("G13", ln, "%s arrived damaged twice (%s, %s)"
+                                       % ("file " + ln.f["name"] if ln.f.get("name") else "a file of another device", dev.name, ln.f.get("dir"))))
                 continue
             if ln.event == "not_found":
                 u = ln.f.get("unreachable_s") or ""
@@ -820,8 +828,8 @@ def rule_device_22(devices):
                 continue
             # 2.3 Ph47: a file from another device that didn't arrive.
             if ln.event == "recv" and ln.f.get("event") == "failed":
-                sigs.append(Signal("G12", ln, "a file from a %s didn't arrive on %s (%s)" % (
-                    ln.f.get("from") or "device", dev.name, ln.f.get("reason") or "?")))
+                sigs.append(Signal("G12", ln, "a file from %s didn't arrive on %s (%s)" % (
+                    sender(ln), dev.name, ln.f.get("reason") or "?")))
                 continue
             # 2.3 Ph61: the check before deleting broke off with an error of its own (nothing was deleted).
             if ln.event == "delete" and (ln.f.get("result") or "").startswith("error_"):
@@ -830,7 +838,7 @@ def rule_device_22(devices):
             # 2.3 Ph57: a file of another device that couldn't be shown on the phone.
             if ln.event == "preview" and ln.f.get("event") == "failed":
                 sigs.append(Signal("G12", ln, "a %s couldn't be shown on %s (%s)" % (
-                    ln.f.get("kind") or "file", dev.name, ln.f.get("reason") or "?")))
+                    {"music": "music file", "web": "web page"}.get(ln.f.get("kind"), ln.f.get("kind") or "file"), dev.name, ln.f.get("reason") or "?")))
                 continue
             if ln.event == "update.apk" and ln.f.get("signature") == "mismatch":
                 sigs.append(Signal("G17", ln, "an app file that isn't Ferry was offered as an update on %s%s"
@@ -1220,9 +1228,9 @@ def between_rows(devices, pc_lines):
     for ln in (x for d in devices for x in d.lines):
         ev, what = ln.event, ln.f.get("event")
         if ev == "recv" and what == "done":
-            c["%s received files from a %s (dates kept: %s)" % (ln.device, ln.f.get("from"), ln.f.get("date_kept") or "?")] += num(ln, "n")
+            c["%s received files from %s (dates kept: %s)" % (ln.device, sender(ln), ln.f.get("date_kept") or "?")] += num(ln, "n")
         elif ev == "recv" and what == "failed":
-            c["%s a file from a %s didn't arrive (%s)" % (ln.device, ln.f.get("from"), ln.f.get("reason"))] += 1
+            c["%s a file from %s didn't arrive (%s)" % (ln.device, sender(ln), ln.f.get("reason"))] += 1
         elif ev == "device" and what in ("gone", "wrong_device") and (what != "gone" or ln.f.get("in_use") == "yes"):
             c["%s %s: %s" % (ln.device, "a device in use went away" if what == "gone" else "another device at the address", ln.f.get("type"))] += 1
         elif ev == "send.line":
@@ -1258,7 +1266,7 @@ def delete_rows(devices):
                     if n.isdigit():
                         left[reason] += int(n)
             if what == "result":
-                res = ln.f.get("result") or "?"
+                res = (ln.f.get("result") or "?").replace("pcoff", "pc_off")      # written in two ways
                 c["brought back" if res.startswith("undo_") else "moved to the trash"] += num(ln, "n")
                 c["ended: %s" % res] += 1
         rows.extend("%s %s: %d" % (d.name, k, v) for k, v in sorted(c.items()))

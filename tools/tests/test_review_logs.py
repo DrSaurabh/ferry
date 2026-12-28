@@ -86,7 +86,7 @@ def test_catalogue_is_read_from_the_docs_file():
 
 def test_a_changed_catalogue_changes_the_rules(tmp_path):
     md = open(rl.DEFAULT_CATALOGUE, encoding="utf-8").read()
-    md = md.replace("| O1 | tap id=send | send.start \\| err.shown \\| send.line event=wait | 5 | - |", "| O1 | tap id=send | send.start \\| err.shown | 60 | - |")
+    md = md.replace("| O1 | tap id=send | send.start \\| err.shown \\| send.line event=wait \\| svc.start name=cast | 5 | - |", "| O1 | tap id=send | send.start \\| err.shown | 60 | - |")
     alt = tmp_path / "events.md"
     alt.write_text(md, encoding="utf-8")
     dev = Dev().at(10, "tap id=send screen=picker").at(30, "send.start batch=aa files=1 bytes=10 pc=PC").at(40, "send.done batch=aa sent=1 skipped=0 failed=0 ms=900").at(200, "screen name=home")
@@ -1163,6 +1163,18 @@ def test_ph61_a_send_nobody_starts_is_g8(tmp_path):
             ("cancelled", head().at(500, done).at(510, "tap id=transfer.next_cancel screen=transfer").at(900, "app.bg"), [])):
         _, sigs = run(tmp_path / name, {"vivo (a3f9)": dev})
         assert rules(sigs) == want, (name, [(s.rule, s.what) for s in sigs])
+
+
+def test_ph61_seen_in_the_logs_of_the_emulators(tmp_path):
+    """Ticking rows and walking down folders use one tap id; names of other devices' files are never logged."""
+    d = (Dev().at(1, "tap id=pc.file screen=pc_folder").at(2, "tap id=pc.file screen=pc_folder").at(3, "tap id=pc.file screen=pc_folder")
+         .at(10, "tap id=fs_folder screen=pc").at(10.1, "fs.list root=d depth=1 entries=1 ms=9 result=ok")
+         .at(20, "verify dir=down result=mismatch size=9").at(21, "verify dir=down result=mismatch size=9")
+         .at(30, "recv event=failed from=unknown reason=cut").at(40, "preview event=failed kind=music reason=x"))
+    _, sigs = run(tmp_path, {"vivo (a3f9)": d})
+    assert rules(sigs) == ["G12", "G12", "G13"], [(s.rule, s.what) for s in sigs]
+    text = " ".join(s.what for s in sigs)
+    assert "a file of another device arrived damaged twice" in text and "from an unknown device" in text and "a music file" in text
 
 
 def test_ph61_a_delete_that_broke_off_is_g12(tmp_path):
