@@ -219,11 +219,11 @@ private fun LookInsideSheet(now: Looked, conn: ConnectionState, onClose: () -> U
 
 /** "Mia's phone doesn't answer. …" with **Look again** and **Choose another device**. */
 @Composable
-fun DeviceGone(nav: Navigator, look: LookViewModel, now: Looked, conn: ConnectionState) {
+fun DeviceGone(nav: Navigator, look: LookViewModel, now: Looked, conn: ConnectionState, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     val words = stringResource(R.string.look_gone, now.name)
     LogError(words)
-    Column(Modifier.fillMaxWidth().padding(16.dp).testTag("device-gone"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.fillMaxWidth().padding(vertical = 16.dp).testTag("device-gone"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(words, style = MaterialTheme.typography.bodyLarge)
         FerryButton(onClick = onClickLogged("pc.look_again") { look.look() }) { Text(stringResource(R.string.try_again)) }
         FerryTonalButton(onClick = onClickLogged("pc.other_device") { open = true }) { Text(stringResource(R.string.look_other)) }
@@ -236,9 +236,9 @@ fun DeviceGone(nav: Navigator, look: LookViewModel, now: Looked, conn: Connectio
 
 /** What the other device can't show, and why (design §3.4). */
 @Composable
-fun LookNote(code: String?, root: String?) {
+fun LookNote(code: String?, root: String?, modifier: Modifier = Modifier) {
     val text = LookRule.note(code, root) ?: return
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+    Row(modifier.fillMaxWidth().padding(vertical = 4.dp)
         .background(MaterialTheme.colorScheme.surfaceContainer, FerryTokens.shapeM).padding(12.dp).testTag("look-note"),
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = FerryTokens.warning)

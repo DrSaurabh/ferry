@@ -436,11 +436,11 @@ fun PcFolderScreen(nav: Navigator, loc: FsLoc, of: DeviceKey?, onLayer: (Boolean
             }
         }
         if (loading || following || !now.isPc && api == null && !now.gone) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
-        if (!now.isPc) LookNote(st.listing?.note, loc.root)
+        if (!now.isPc) LookNote(st.listing?.note, loc.root, Modifier.padding(horizontal = 16.dp))
         Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
             val h = st.hits
             when {
-                now.gone -> DeviceGone(nav, look, now, conn)
+                now.gone -> DeviceGone(nav, look, now, conn, Modifier.padding(horizontal = 16.dp))
                 st.searching && h != null -> SearchResults(h, st.truncated, loc, onMore = { hit -> openSheet(hit.entry(), hit.loc(loc.root)) }) { hit ->
                     val at = hit.loc(loc.root)
                     if (hit.kind == "folder") PcExplorer.openDeep(nav, at, of) else open(hit.entry(), at)

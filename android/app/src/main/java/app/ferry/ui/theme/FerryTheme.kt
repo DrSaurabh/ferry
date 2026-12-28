@@ -29,7 +29,9 @@ val FerryColorScheme = darkColorScheme(
     tertiary = Color(FerryPalette.success),
     onTertiary = Color(FerryPalette.onSuccess),
     tertiaryContainer = Color(FerryPalette.surfaceContainerHigh),
-    onTertiaryContainer = Color(FerryPalette.success),
+    // Not green: `Card` has this very surface, and Material takes the first pair that fits it for the text, so "6 failed"
+    // stood in the colour of success (2.3 Ph61, B685).
+    onTertiaryContainer = Color(FerryPalette.onSurface),
     background = Color(FerryPalette.background),
     onBackground = Color(FerryPalette.onSurface),
     surface = Color(FerryPalette.surface),
