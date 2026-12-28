@@ -37,6 +37,8 @@
     <string name="guide_feedback_text">Tap Feedback in More when something is odd or you have an idea.</string>
 
     <string name="guide_help">If something doesn\'t work</string>
+    <!-- The title of that screen: the whole sentence doesn't fit beside Back -->
+    <string name="guide_help_title">Help</string>
     <string name="guide_help_pc">The PC isn\'t found</string>
     <string name="guide_help_pc_text">Is Ferry running on the PC, with its icon near the clock? Phone and PC must be on the same Wi-Fi, not on the guest Wi-Fi. Then tap Try again in Devices. Ferry\'s window on the PC says under Status when Windows may be blocking it.</string>
     <string name="guide_help_device">Another phone isn\'t found</string>

@@ -256,7 +256,7 @@ fun GuideHelpScreen(nav: Navigator) {
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 16.dp).testTag("guide-help-screen"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        PhoneTopBar(stringResource(R.string.guide_help), showBack = true)
+        PhoneTopBar(stringResource(R.string.guide_help_title), showBack = true)
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             for (h in GuideHelp.of()) {
                 val id = h.name.lowercase()
