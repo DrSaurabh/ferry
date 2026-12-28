@@ -53,4 +53,40 @@ class TvNoPcHomeTest {
             }
         }
     }
+
+    /** 2.3 Ph54 (B613): phones and TVs can be looked into without a PC, and Back is the same card again. */
+    @Test
+    fun aPhoneCanBeLookedIntoWithoutAPc() {
+        LaunchHelpers.cleanPrefs(welcomeDone = false)
+        TvHelpers.leaveTouchMode()
+        AppGraph.prefs.manual = HostPort.parse("10.0.2.2:18799") // nothing listens there
+        val peer = HostPort.parse(Probe.arg("peerP", "10.0.2.2:18775"))!!
+        AppGraph.debugPeers = listOf(peer)
+        try {
+            LaunchHelpers.launch().use { sc ->
+                val t = TvHelpers(sc)
+                SendHelpers.waitUntil("PC not found", 60_000) { AppGraph.connection.state.value is ConnectionState.NotFound }
+                SendHelpers.waitUntil("Try again focused (focus=${t.vm.pcNotFoundFocus})", 10_000) { t.vm.pcNotFoundFocus == "try" }
+                SendHelpers.waitUntil("the phone has a card", 40_000) { app.ferry.ui.tv.TvLook.shown.any { it.device.address == peer } }
+                val phone = PhoneRemote(t)
+                assertEquals("the focus stays", "try", t.vm.pcNotFoundFocus)
+                val at = app.ferry.ui.tv.TvLook.shown.indexOfFirst { it.device.address == peer }
+                fun focused() = SendHelpers.hasFresh(androidx.test.uiautomator.By.focused(true).hasDescendant(androidx.test.uiautomator.By.text("Test phone")))
+                phone.key("down")
+                repeat(at) { phone.key("right") }
+                SendHelpers.waitUntil("the phone's card", 10_000) { focused() }
+                SendHelpers.settle()
+                Shots.take("tv-no-pc-look")
+                phone.key("ok")
+                SendHelpers.waitUntil("its places", 30_000) {
+                    t.screen() == app.ferry.ui.nav.Screen.TvExplorer && app.ferry.ui.tv.explorer.TvExplorerProbe.roots?.any { it.id == "photos" } == true
+                }
+                phone.key("back")
+                SendHelpers.waitUntil("home", 10_000) { t.screen() is app.ferry.ui.nav.Screen.TvHome }
+                SendHelpers.waitUntil("the same card", 10_000) { focused() }
+            }
+        } finally {
+            AppGraph.debugPeers = emptyList()
+        }
+    }
 }
